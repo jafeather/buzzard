@@ -10,6 +10,7 @@ python -m buzzard
 ```
 
 - **TV view:** http://localhost:8000. Press **H R G B Y** on the keyboard (or click the on-screen buttons) to act as the host button and the red, green, blue and yellow remotes. The circle at top right is the simulated lid ring.
+- **AI assistants:** MCP endpoint at http://localhost:8000/mcp, PIN shown at the bottom of the TV and in the log (set `BUZZARD_PIN=123456` to fix it while developing). See [../docs/mcp.md](../docs/mcp.md).
 - **Host view:** http://localhost:8000/host (open on a phone on the same network with your computer's IP). Pick clues, mark answers right or wrong, rename players, adjust scores, switch games.
 
 ### How a clue plays
@@ -32,9 +33,12 @@ pytest
 |---|---|
 | `buzzard/engine.py` | Buzzer arbitration: first press by timestamp, early-buzz penalty, wrong-answer lockout, handicaps |
 | `buzzard/jeopardy.py` | Jeopardy rules, scores, game loading/validation, ring state |
-| `buzzard/server.py` | FastAPI app, WebSocket live state, `handle_press()` (the one entry point GPIO will call later) |
+| `buzzard/hub.py` | Running hub: current game, `ACTIONS`, `do()` and `handle_press()`, the single path for web, MCP and (later) GPIO |
+| `buzzard/server.py` | FastAPI app: pages, REST API, WebSocket live state, mounts `/mcp` |
+| `buzzard/mcp_server.py` | MCP tools for AI assistants (PIN-protected) |
+| `buzzard/storage.py` | Game library: built-in games + saved games in `$BUZZARD_DATA` (default `~/.buzzard`), stars, validation |
 | `buzzard/static/` | `tv.html`, `host.html`, `shared.js` |
-| `buzzard/games/*.json` | Saved games (drop a new JSON file here to add one) |
+| `buzzard/games/*.json` | Built-in games (Family Starter, Middle School Challenge). Games made via MCP are saved to `$BUZZARD_DATA/games` |
 | `tests/` | pytest suite |
 
 ## Game file format
@@ -53,4 +57,4 @@ Up to 6 categories; any number of clues each.
 
 ## Not yet (see ../docs/open-items.md)
 
-Real GPIO and ring drivers, Daily Doubles / Final Jeopardy, the AI (MCP) interface, the game editor, saved player history, Pi provisioning and CI.
+Real GPIO and ring drivers, Daily Doubles / Final Jeopardy, the game editor, saved player history, Pi provisioning and CI.

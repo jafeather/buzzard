@@ -25,6 +25,7 @@ HDMI with the game board, and serves web pages for the host and for importing AI
 README.md              this file
 docs/
   v1-spec.md           v1 features, AI interface, 10-foot UI, buzzing rules, stack
+  mcp.md               connect an AI assistant (Claude, Copilot, ChatGPT): setup, tools, game format
   game-ideas.md        other buzzer games to add after Jeopardy
   wiring.md            GPIO map, connector pinout, power, perfboard
   bom.md               parts list

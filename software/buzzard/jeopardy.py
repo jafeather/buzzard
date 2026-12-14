@@ -1,45 +1,7 @@
 """Jeopardy-style game rules on top of the buzzer engine."""
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from .engine import COLOR_NAMES, COLORS, PLAYERS, Buzzer
-
-GAMES_DIR = Path(__file__).parent / "games"
-
-
-def list_games() -> list[dict]:
-    out = []
-    for f in sorted(GAMES_DIR.glob("*.json")):
-        try:
-            out.append({"id": f.stem, "title": json.loads(f.read_text())["title"]})
-        except (ValueError, KeyError):
-            continue
-    return out
-
-
-def load_game_data(game_id: str) -> dict:
-    path = (GAMES_DIR / f"{game_id}.json").resolve()
-    if path.parent != GAMES_DIR.resolve():
-        raise ValueError("bad game id")
-    data = json.loads(path.read_text())
-    validate(data)
-    return data
-
-
-def validate(data: dict) -> None:
-    if not data.get("title"):
-        raise ValueError("game needs a title")
-    cats = data.get("categories") or []
-    if not 1 <= len(cats) <= 6:
-        raise ValueError("game needs 1-6 categories")
-    for c in cats:
-        if not c.get("name"):
-            raise ValueError("every category needs a name")
-        for q in c.get("clues", []):
-            if not (q.get("clue") and q.get("response") and int(q.get("value", 0)) > 0):
-                raise ValueError(f"incomplete clue in {c['name']!r}")
 
 
 class Game:

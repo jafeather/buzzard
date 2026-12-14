@@ -1,0 +1,134 @@
+"""Game library: built-in games ship with the code, user/AI games live in the data dir.
+
+Data dir: $BUZZARD_DATA (default ~/.buzzard). On the Pi this is a persistent path
+outside the git checkout, so deploys never touch saved games.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+
+BUILTIN_DIR = Path(__file__).parent / "games"
+
+
+def data_dir() -> Path:
+    d = Path(os.environ.get("BUZZARD_DATA", Path.home() / ".buzzard"))
+    (d / "games").mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def user_dir() -> Path:
+    return data_dir() / "games"
+
+
+def _stars_file() -> Path:
+    return data_dir() / "stars.json"
+
+
+def stars() -> set[str]:
+    try:
+        return set(json.loads(_stars_file().read_text()))
+    except (FileNotFoundError, ValueError):
+        return set()
+
+
+def set_star(game_id: str, starred: bool) -> None:
+    find(game_id)  # raises if unknown
+    s = stars()
+    s.add(game_id) if starred else s.discard(game_id)
+    _stars_file().write_text(json.dumps(sorted(s)))
+
+
+def _valid_id(game_id: str) -> str:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", game_id or ""):
+        raise ValueError("game_id must be lowercase letters, digits and dashes")
+    return game_id
+
+
+def slugify(title: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48]
+    return s or "game"
+
+
+def find(game_id: str) -> tuple[Path, bool]:
+    """Returns (path, is_builtin). User games shadow built-ins with the same id."""
+    _valid_id(game_id)
+    for d, builtin in ((user_dir(), False), (BUILTIN_DIR, True)):
+        p = d / f"{game_id}.json"
+        if p.exists():
+            return p, builtin
+    raise FileNotFoundError(f"no game with id {game_id!r}")
+
+
+def validate(data: dict) -> None:
+    if not isinstance(data, dict) or not str(data.get("title", "")).strip():
+        raise ValueError("game needs a title")
+    cats = data.get("categories")
+    if not isinstance(cats, list) or not 1 <= len(cats) <= 6:
+        raise ValueError("game needs 1 to 6 categories")
+    for c in cats:
+        if not str(c.get("name", "")).strip():
+            raise ValueError("every category needs a name")
+        clues = c.get("clues")
+        if not isinstance(clues, list) or not 1 <= len(clues) <= 10:
+            raise ValueError(f"category {c['name']!r} needs 1 to 10 clues")
+        for i, q in enumerate(clues):
+            if not str(q.get("clue", "")).strip() or not str(q.get("response", "")).strip():
+                raise ValueError(f"{c['name']!r} clue {i + 1}: needs 'clue' and 'response'")
+            try:
+                if int(q.get("value", 0)) <= 0:
+                    raise ValueError
+            except (TypeError, ValueError):
+                raise ValueError(f"{c['name']!r} clue {i + 1}: 'value' must be a positive number")
+
+
+def load(game_id: str) -> dict:
+    path, _ = find(game_id)
+    data = json.loads(path.read_text())
+    validate(data)
+    return data
+
+
+def list_all() -> list[dict]:
+    starred, out, seen = stars(), [], set()
+    for d, builtin in ((user_dir(), False), (BUILTIN_DIR, True)):
+        for f in sorted(d.glob("*.json")):
+            if f.stem in seen:
+                continue
+            try:
+                data = json.loads(f.read_text())
+                validate(data)
+            except (ValueError, KeyError, AttributeError):
+                continue
+            seen.add(f.stem)
+            out.append({
+                "id": f.stem, "title": data["title"], "builtin": builtin,
+                "starred": f.stem in starred,
+                "categories": [c["name"] for c in data["categories"]],
+                "audience": data.get("audience", ""),
+            })
+    out.sort(key=lambda g: (not g["starred"], g["title"].lower()))
+    return out
+
+
+def save(data: dict, game_id: str | None = None, overwrite: bool = False) -> str:
+    validate(data)
+    game_id = _valid_id(game_id) if game_id else slugify(data["title"])
+    path = user_dir() / f"{game_id}.json"
+    if not overwrite:
+        base, n = game_id, 2
+        while path.exists() or (BUILTIN_DIR / f"{game_id}.json").exists():
+            game_id = f"{base}-{n}"
+            path, n = user_dir() / f"{game_id}.json", n + 1
+    path.write_text(json.dumps(data, indent=2))
+    return game_id
+
+
+def delete(game_id: str) -> None:
+    path, builtin = find(game_id)
+    if builtin:
+        raise ValueError("built-in games can't be deleted")
+    path.unlink()
+    set_star(game_id, False) if game_id in stars() else None

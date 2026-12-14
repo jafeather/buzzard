@@ -1,2 +1,3 @@
 fastapi>=0.110
+mcp>=2.3,<3
 uvicorn[standard]>=0.29

@@ -1,12 +1,12 @@
-"""Web server: TV page, host page, live state over a WebSocket.
+"""Web server: TV page, host page, REST API, live WebSocket, and the MCP endpoint.
 
-Run:  python -m buzzard            (simulator: on-screen + keyboard buttons)
+Run:  python -m buzzard        (simulator: on-screen + keyboard buttons)
 """
 from __future__ import annotations
 
-import asyncio
+import contextlib
 import json
-import os
+import logging
 import time
 from pathlib import Path
 
@@ -15,43 +15,23 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .engine import HOST
-from .jeopardy import Game, list_games, load_game_data
+from . import storage
+from .hub import PIN, SIM, hub
+from .mcp_server import mcp, mcp_asgi
 
 STATIC = Path(__file__).parent / "static"
-SIM = os.environ.get("BUZZARD_SIM", "1") == "1"
+log = logging.getLogger("uvicorn.error")
 
-app = FastAPI(title="Buzzard")
+
+@contextlib.asynccontextmanager
+async def lifespan(app):
+    log.info("Buzzard AI PIN: %s  (MCP endpoint: /mcp)", PIN)
+    async with mcp.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Buzzard", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
-
-_first = list_games()[0]["id"]
-game = Game(load_game_data(_first), _first)
-clients: set[WebSocket] = set()
-
-
-def state() -> dict:
-    return {"game": game.snapshot(), "games": list_games(), "sim": SIM}
-
-
-async def broadcast() -> None:
-    msg = json.dumps(state())
-    for ws in list(clients):
-        try:
-            await ws.send_text(msg)
-        except Exception:
-            clients.discard(ws)
-
-
-async def handle_press(button: str, ts: int) -> None:
-    """Single entry point for every button press (simulated or GPIO)."""
-    if button == HOST:
-        game.host_button()
-    elif game.press(button, ts) == "accepted":
-        wait_ns = game.buzzer.arbitration_ns()
-        if wait_ns:
-            await asyncio.sleep(wait_ns / 1e9)
-        game.resolve(time.monotonic_ns())
-    await broadcast()
 
 
 # --- pages ----------------------------------------------------------------
@@ -65,23 +45,29 @@ def host_page():
     return FileResponse(STATIC / "host.html")
 
 
-# --- API ------------------------------------------------------------------
+# --- REST API (used by the web pages) -------------------------------------
 @app.get("/api/state")
 def get_state():
-    return state()
+    return hub.state()
+
+
+@app.get("/api/pin")
+def get_pin():
+    # Shown on the TV so family members can connect their AI assistant.
+    return {"pin": PIN}
 
 
 @app.post("/api/press/{button}")
 async def press(button: str):
     if not SIM:
         raise HTTPException(403, "simulated buttons are off")
-    await handle_press(button.upper(), time.monotonic_ns())
+    await hub.handle_press(button, time.monotonic_ns())
     return {"ok": True}
 
 
 class Action(BaseModel):
     action: str
-    cat: int | None = None
+    category: int | None = None
     clue: int | None = None
     player: str | None = None
     name: str | None = None
@@ -91,46 +77,34 @@ class Action(BaseModel):
 
 @app.post("/api/action")
 async def action(a: Action):
-    global game
     try:
-        match a.action:
-            case "select":
-                game.select(a.cat, a.clue)
-            case "open":
-                game.open_buzzers()
-            case "correct":
-                game.judge(True)
-            case "wrong":
-                game.judge(False)
-            case "reveal":
-                game.reveal()
-            case "board":
-                game.back_to_board()
-            case "name":
-                game.set_name(a.player, a.name)
-            case "adjust":
-                game.adjust(a.player, a.delta or 0)
-            case "load":
-                names = game.names
-                game = Game(load_game_data(a.game_id), a.game_id)
-                game.names = names
-            case _:
-                raise HTTPException(400, f"unknown action {a.action}")
+        await hub.do(**a.model_dump())
     except (IndexError, TypeError, ValueError, FileNotFoundError) as e:
         raise HTTPException(400, str(e))
-    await broadcast()
     return {"ok": True}
+
+
+@app.get("/api/games/{game_id}")
+def get_game(game_id: str):
+    try:
+        return storage.load(game_id)
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(404, str(e))
 
 
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     await ws.accept()
-    clients.add(ws)
-    await ws.send_text(json.dumps(state()))
+    hub.clients.add(ws)
+    await ws.send_text(json.dumps(hub.state()))
     try:
         while True:
             msg = json.loads(await ws.receive_text())
             if SIM and "press" in msg:
-                await handle_press(str(msg["press"]).upper(), time.monotonic_ns())
+                await hub.handle_press(str(msg["press"]), time.monotonic_ns())
     except WebSocketDisconnect:
-        clients.discard(ws)
+        hub.clients.discard(ws)
+
+
+# --- MCP (AI assistants), PIN-protected ------------------------------------
+app.mount("/", mcp_asgi)  # serves /mcp; must be the last route

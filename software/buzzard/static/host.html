@@ -87,7 +87,7 @@ connect((S) => {
     }).join("");
   b.innerHTML = html;
   b.querySelectorAll("button").forEach((el) =>
-    el.onclick = () => act("select", { cat: +el.dataset.c, clue: +el.dataset.q }));
+    el.onclick = () => act("select", { category: +el.dataset.c, clue: +el.dataset.q }));
 
   if (!editing) {
     $("players").innerHTML = g.players.map((p) => `

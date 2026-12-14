@@ -67,7 +67,8 @@ for (let i = 0; i < 16; i++) {
   ring.appendChild(d);
 }
 
-let S = null;
+let S = null, PIN = "";
+fetch("/api/pin").then((r) => r.json()).then((j) => { PIN = j.pin; if (S) render(); });
 const link = connect((s) => { S = s; render(); });
 
 // Simulated buttons: on-screen and keyboard (H R G B Y)
@@ -90,9 +91,9 @@ function render() {
   $("title").textContent = g.title;
   $("msg").textContent = g.message;
   sim.style.display = S.sim ? "flex" : "none";
-  $("hint").textContent = S.sim
-    ? `Simulator: press H R G B Y on the keyboard. Host controls: ${location.host}/host`
-    : "";
+  const ai = PIN ? `Connect your AI: http://${location.host}/mcp · PIN ${PIN}` : "";
+  $("hint").textContent = [S.sim ? "Simulator: press H R G B Y" : "", `Host: ${location.host}/host`, ai]
+    .filter(Boolean).join("   ·   ");
 
   // ring
   ring.className = g.ring.mode === "pulse" ? "pulse" : "";

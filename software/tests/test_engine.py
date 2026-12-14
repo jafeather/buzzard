@@ -1,5 +1,6 @@
 from buzzard.engine import MS, Buzzer
-from buzzard.jeopardy import Game, load_game_data
+from buzzard import storage
+from buzzard.jeopardy import Game
 
 
 def test_first_press_wins():
@@ -55,7 +56,7 @@ def test_handicap_waits_and_adjusts():
 
 
 def test_game_scoring_flow():
-    g = Game(load_game_data("family-starter"))
+    g = Game(storage.load("family-starter"))
     g.select(0, 0)
     assert g.press("R", 0) == "early"      # buzzed while host reading
     g.host_button()

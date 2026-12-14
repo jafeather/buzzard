@@ -1,0 +1,66 @@
+{
+  "title": "Middle School Challenge",
+  "audience": "middle school (ages 11-14)",
+  "categories": [
+    {
+      "name": "U.S. History",
+      "clues": [
+        {"value": 200, "clue": "The first President of the United States", "response": "Who is George Washington?"},
+        {"value": 400, "clue": "Adopted on July 4, 1776, this document announced the colonies' break from Britain", "response": "What is the Declaration of Independence?"},
+        {"value": 600, "clue": "The first 10 amendments to the U.S. Constitution are known as this", "response": "What is the Bill of Rights?"},
+        {"value": 800, "clue": "This 1803 land deal with France roughly doubled the size of the United States", "response": "What is the Louisiana Purchase?"},
+        {"value": 1000, "clue": "The Civil War began in 1861 when Confederate forces fired on this fort in Charleston Harbor", "response": "What is Fort Sumter?"}
+      ]
+    },
+    {
+      "name": "World History",
+      "clues": [
+        {"value": 200, "clue": "Ancient Egyptians built these giant stone tombs for their pharaohs", "response": "What are the pyramids?"},
+        {"value": 400, "clue": "This long wall was built over centuries to protect China's northern border", "response": "What is the Great Wall of China?"},
+        {"value": 600, "clue": "This network of trade routes linked China with the Mediterranean and was named for a luxury fabric", "response": "What is the Silk Road?"},
+        {"value": 800, "clue": "Signed in 1215, this English charter limited the power of the king", "response": "What is the Magna Carta?"},
+        {"value": 1000, "clue": "The Berlin Wall fell in this year", "response": "What is 1989?"}
+      ]
+    },
+    {
+      "name": "Geography",
+      "clues": [
+        {"value": 200, "clue": "The largest ocean on Earth", "response": "What is the Pacific Ocean?"},
+        {"value": 400, "clue": "The only continent with no permanent residents", "response": "What is Antarctica?"},
+        {"value": 600, "clue": "The capital city of Canada", "response": "What is Ottawa?"},
+        {"value": 800, "clue": "Mount Everest is part of this mountain range", "response": "What are the Himalayas?"},
+        {"value": 1000, "clue": "The smallest country in the world by area, located inside Rome", "response": "What is Vatican City?"}
+      ]
+    },
+    {
+      "name": "Sports",
+      "clues": [
+        {"value": 200, "clue": "A touchdown in American football is worth this many points", "response": "What is six?"},
+        {"value": 400, "clue": "In basketball, a shot made from behind the arc is worth this many points", "response": "What is three?"},
+        {"value": 600, "clue": "The NFL's championship game", "response": "What is the Super Bowl?"},
+        {"value": 800, "clue": "This American swimmer has won more Olympic gold medals than any other athlete", "response": "Who is Michael Phelps?"},
+        {"value": 1000, "clue": "A marathon is this many miles long", "response": "What is 26.2?"}
+      ]
+    },
+    {
+      "name": "Science",
+      "clues": [
+        {"value": 200, "clue": "H2O is the chemical formula for this", "response": "What is water?"},
+        {"value": 400, "clue": "The process plants use to turn sunlight, water and carbon dioxide into food", "response": "What is photosynthesis?"},
+        {"value": 600, "clue": "Often called the powerhouse of the cell", "response": "What is the mitochondrion (mitochondria)?"},
+        {"value": 800, "clue": "This scientist is famous for the equation E = mc²", "response": "Who is Albert Einstein?"},
+        {"value": 1000, "clue": "The hardest natural substance on Earth", "response": "What is diamond?"}
+      ]
+    },
+    {
+      "name": "Words & Numbers",
+      "clues": [
+        {"value": 200, "clue": "The number of sides on a hexagon", "response": "What is six?"},
+        {"value": 400, "clue": "A word that means the opposite of another word", "response": "What is an antonym?"},
+        {"value": 600, "clue": "The value of pi, rounded to two decimal places", "response": "What is 3.14?"},
+        {"value": 800, "clue": "The Roman numeral for 50", "response": "What is L?"},
+        {"value": 1000, "clue": "The only prime number between 90 and 100", "response": "What is 97?"}
+      ]
+    }
+  ]
+}

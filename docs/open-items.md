@@ -13,7 +13,7 @@ See `v1-spec.md` for the full v1 feature list.
 - [ ] Lid ring driver (SPI), player colors
 - [ ] SQLite schema: games, clues, players, results
 - [ ] TV board + 10-foot menus (CEC remote), host phone page, web editor
-- [ ] MCP server + REST/OpenAPI with TV-shown PIN
+- [x] MCP server with TV-shown PIN (`docs/mcp.md`); REST/OpenAPI for non-MCP clients still to do
 - [ ] Scoreboard history
 - [ ] After v1: Quick Draw, Stop When It's Right, Family Feud style (see `game-ideas.md`)
 - [ ] Phone web app: player setup (names, check-in by button press), host controls
