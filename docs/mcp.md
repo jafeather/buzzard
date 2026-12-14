@@ -56,6 +56,12 @@ claude mcp add --transport http buzzard http://buzzard.local/mcp --header "Autho
 Tailscale Funnel is off. Instead: ask the assistant for the game JSON (point it at the format below)
 and import it on the hub.
 
+**ChatGPT (desktop app, web, phone)**: not supported directly. ChatGPT runs its code and its MCP connectors on
+OpenAI's servers, not on your computer, so it can't reach `localhost` or `buzzard.local` (its code sandbox fails with
+"Operation not permitted"). Its connectors also require a public HTTPS address. Use the **import box**: ask ChatGPT for
+the game JSON in the format below, then paste it on the host page (`/host` → Game → Save & play). A future option is
+Tailscale Funnel (currently off) to give the hub a public HTTPS address.
+
 **Anything else**: any MCP client that supports Streamable HTTP plus a custom header works.
 
 ## Example prompts
