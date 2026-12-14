@@ -8,7 +8,8 @@
 
 ## Software (Pi)
 See `v1-spec.md` for the full v1 feature list.
-- [ ] Repo skeleton + `setup.sh` (Pi OS Lite, Tailscale, Wi-Fi profiles from `secrets.env`, kiosk)
+- [ ] Provisioning per `deploy.md`: `bootstrap.sh`, Ansible `site.yml`, systemd units (app, kiosk, hotspot, updater), CI workflow
+- [ ] Hardware drivers: `gpio.py` (libgpiod, kernel timestamps), `ring.py` (SPI), `/diag` page
 - [ ] Buzzer service: timestamped edges, host lockout, early-buzz penalty, handicap field
 - [ ] Lid ring driver (SPI), player colors
 - [ ] SQLite schema: games, clues, players, results

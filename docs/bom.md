@@ -7,7 +7,7 @@
 | Raspberry Pi 4 + microSD | 1 | Have it |
 | 5V 5A power supply, 5.5×2.1 barrel | 1 | 5.1–5.25V output preferred |
 | Panel-mount 5.5×2.1 barrel jack | 1 | ~11 mm hole |
-| Inline fuse holder + fuse | 1 | At the barrel jack |
+| Inline fuse holder + 5 A slow-blow fuse | 1 | At the barrel jack |
 | GX12 2-pin panel socket | 5 | Ordered (GX12-2, 10 sets) |
 | 16-LED WS2812 5050 ring | 1 | ~44.5 mm OD; measure before printing the lens |
 | 74AHCT125 (DIP-14) + socket | 1 | 3.3V → 5V for ring data |

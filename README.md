@@ -28,6 +28,7 @@ README.md              this file
 docs/
   v1-spec.md           v1 features, AI interface, 10-foot UI, buzzing rules, stack
   mcp.md               connect an AI assistant (Claude, Copilot, ChatGPT): setup, tools, game format
+  deploy.md            Raspberry Pi: wiring diagram, first install, what runs at boot, updates
   game-ideas.md        other buzzer games to add after Jeopardy
   wiring.md            GPIO map, connector pinout, power, perfboard
   bom.md               parts list

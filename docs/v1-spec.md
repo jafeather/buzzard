@@ -118,6 +118,6 @@ The buzzer service only reports "player N pressed at time T" and lets you set ri
 | CEC | `cec-utils` / `libcec` → keyboard events |
 | AI interface | Python MCP SDK (Streamable HTTP) mounted in the same FastAPI app |
 | Frontend | One small single-page app with three views: TV board, host phone page, editor |
-| Setup | One `setup.sh` that installs everything from the repo and reads `secrets.env` |
+| Setup | Raspberry Pi Imager + one bootstrap command, then an Ansible playbook (see `deploy.md`) |
 | Sound | HDMI audio through the TV (decided); no speaker in the hub |
-| Updates | `git pull && systemctl restart buzzard` from the admin page or over Tailscale SSH |
+| Updates | Pull-based: the Pi fetches the CI-approved `deploy` branch every 5 min when no game is running, health-checks, rolls back on failure (see `deploy.md`) |
