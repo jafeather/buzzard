@@ -1,0 +1,215 @@
+// Buzzer Hub case: Raspberry Pi 4 only (buttons + lights straight off the GPIO)
+// 4x6 cm perfboard for the 74AHCT125 (ring data) and button input protection (1k + 100nF each).
+// 5x GX12 2-pin button sockets, labeled H R G B Y left-to-right seen from the back
+// (H = host, R/G/B/Y = red/green/blue/yellow player remotes),
+// 5.5x2.1 panel barrel jack (single 5V supply), 12 mm safe-shutdown button,
+// 16-LED WS2812 "winner" ring under a light lens in the lid.
+//
+// Render one part at a time:  part = "base" | "lid" | "lens" | "all"
+// All dimensions in mm. Measure your parts and adjust the PARAMETERS block.
+
+part = "all";
+
+/* ---------------- PARAMETERS ---------------- */
+wall   = 2.4;     // side wall thickness
+floor_t = 2.4;    // floor thickness
+in_w   = 150;     // inside width  (X)
+in_d   = 100;     // inside depth  (Y)
+in_h   = 45;      // inside height (Z), floor top to lid underside
+corner_r = 4;
+
+// Lid
+lid_t    = 3;
+lip_h    = 4;
+lip_t    = 1.6;
+lip_gap  = 0.3;
+
+// Lid screw posts (M3 heat-set inserts)
+post_d      = 9;
+insert_d    = 4.0;   // hole for M3 heat-set insert (check your insert's spec)
+insert_depth= 6;
+screw_clear = 3.4;
+
+// Raspberry Pi 4 (board 85 x 56, M2.5 holes)
+pi_standoff_h = 5;
+pi_standoff_d = 6;
+pi_screw_hole = 2.2;   // M2.5 self-tapping into plastic
+pi_gap_right  = 1.5;   // board end (USB/Ethernet) to inner right wall
+pi_gap_front  = 1.0;   // board edge (HDMI/audio) to inner front wall
+
+// Driver perfboard (4 x 6 cm protoboard, long side front-to-back)
+pb_w = 40; pb_d = 60;
+pb_hole_inset = 2.0;   // hole centre from board edge, measure yours
+pb_hole_d = 2.0;       // self-tap M2
+pb_standoff_h = 5;
+pb_x0 = 1.0;           // gap from inner left wall
+pb_y0 = 12;            // gap from inner front wall
+// Safe-shutdown momentary button (front wall, sits above the perfboard parts)
+sd_btn_d = 12.2;       // 12 mm panel pushbutton
+sd_btn_x = 26;         // inner X position
+sd_btn_zc = 30;        // centre height above floor top
+
+// Button jacks (back wall)
+btn_jack_d = 12.2;     // GX12 (M12 thread). 3.5 mm panel jack = 6.2
+jack_zc = 22;          // centre height above floor top
+jack_x = [18, 40, 62, 84, 106];   // centres, inner X coords (inner X runs right-to-left seen from the back)
+jack_lbl = ["Y", "B", "G", "R", "H"];  // so it reads H R G B Y from the back
+
+// DC barrel jack (panel mount, threaded)
+dc_d = 11.2;
+dc_x = 129;
+dc_zc = 20;
+
+// Winner LED ring (generic 16-LED WS2812 5050 ring, ~44.5 OD / ~32 ID) - measure yours
+ring_od = 45.1;        // pocket OD (ring OD + clearance)
+ring_id = 31.2;        // pocket ID
+ring_t  = 3.2;         // pocket depth: PCB + LED height
+lens_r  = 24.6;        // lens body radius (fits lid hole)
+lens_hole_r = 24.8;    // hole in lid
+lens_flange_r = 27.5;
+lens_flange_t = 1.2;
+lens_skin = 1.0;       // plastic over the LEDs (print lens in white/natural)
+
+$fn = 64;
+
+/* ---------------- DERIVED ---------------- */
+out_w = in_w + 2*wall;
+out_d = in_d + 2*wall;
+base_h = floor_t + in_h;
+ft = floor_t;
+
+// Pi board origin (board coords: X along 85, Y along 56, HDMI edge at Y=0)
+pi_x0 = wall + in_w - pi_gap_right - 85;
+pi_y0 = wall + pi_gap_front;
+pi_pcb_top = ft + pi_standoff_h + 1.4;
+pi_holes = [[3.5,3.5],[61.5,3.5],[3.5,52.5],[61.5,52.5]];
+
+pb_xa = wall + pb_x0;
+pb_ya = wall + pb_y0;
+
+// Lid post positions (avoid Pi ports + perfboard)
+posts = [
+  [wall+5,        wall+5],          // front-left
+  [wall+52.5,     wall+5],          // front-middle, between perfboard and Pi
+  [wall+5,        wall+in_d-5],     // back-left
+  [wall+in_w-5,   wall+in_d-5],     // back-right
+];
+
+ring_c = [out_w/2, out_d/2];
+
+/* ---------------- HELPERS ---------------- */
+module rbox(w, d, h, r) {
+  hull() for (x=[r, w-r], y=[r, d-r]) translate([x,y,0]) cylinder(r=r, h=h);
+}
+
+module deboss_back(txt, x, z, size=6) {
+  translate([x, out_d + 0.01, z]) rotate([90,0,0]) mirror([1,0,0])
+    linear_extrude(0.81) text(txt, size=size, halign="center", valign="center");
+}
+
+/* ---------------- BASE ---------------- */
+module base() {
+  difference() {
+    union() {
+      difference() {
+        rbox(out_w, out_d, base_h, corner_r);
+        translate([wall, wall, ft]) rbox(in_w, in_d, base_h, max(corner_r-wall, 0.5));
+      }
+      // lid posts
+      for (p = posts) translate([p[0], p[1], 0]) cylinder(d=post_d, h=base_h);
+      // Pi standoffs
+      for (h = pi_holes) translate([pi_x0+h[0], pi_y0+h[1], 0])
+        cylinder(d=pi_standoff_d, h=ft+pi_standoff_h);
+      // perfboard standoffs
+      for (sx=[pb_hole_inset, pb_w-pb_hole_inset], sy=[pb_hole_inset, pb_d-pb_hole_inset])
+        translate([pb_xa+sx, pb_ya+sy, 0]) cylinder(d=5.5, h=ft+pb_standoff_h);
+    }
+
+    // heat-set insert holes
+    for (p = posts) translate([p[0], p[1], base_h-insert_depth]) cylinder(d=insert_d, h=insert_depth+1);
+    // standoff screw holes
+    for (h = pi_holes) translate([pi_x0+h[0], pi_y0+h[1], 1]) cylinder(d=pi_screw_hole, h=ft+pi_standoff_h);
+    for (sx=[pb_hole_inset, pb_w-pb_hole_inset], sy=[pb_hole_inset, pb_d-pb_hole_inset])
+      translate([pb_xa+sx, pb_ya+sy, 1]) cylinder(d=pb_hole_d, h=ft+pb_standoff_h);
+
+    // ---- FRONT wall: Pi micro-HDMI x2 (one slot for plug overmolds) + audio
+    hdmi_zc = pi_pcb_top + 1.8;
+    translate([pi_x0+26-8, -1, hdmi_zc-5]) cube([13.5+16, wall+2, 10]);
+    translate([pi_x0+53.5, -1, pi_pcb_top+3]) rotate([-90,0,0]) cylinder(d=8, h=wall+2);
+
+    // ---- RIGHT wall: Pi USB x2 + Ethernet
+    for (u = [[9,14,17], [27,14,17], [45.75,16.5,14.5]])
+      translate([wall+in_w-1, pi_y0+u[0]-u[1]/2, pi_pcb_top-0.5])
+        cube([wall+2, u[1], u[2]]);
+
+    // ---- FRONT wall: safe-shutdown button
+    translate([wall+sd_btn_x, -1, ft+sd_btn_zc]) rotate([-90,0,0]) cylinder(d=sd_btn_d, h=wall+2);
+
+    // ---- BACK wall: 4 button jacks + barrel jack
+    for (x = jack_x)
+      translate([wall+x, out_d-wall-1, ft+jack_zc]) rotate([-90,0,0]) cylinder(d=btn_jack_d, h=wall+2);
+    translate([wall+dc_x, out_d-wall-1, ft+dc_zc]) rotate([-90,0,0]) cylinder(d=dc_d, h=wall+2);
+
+    // labels on back
+    for (i = [0:len(jack_x)-1]) deboss_back(jack_lbl[i], wall+jack_x[i], ft+jack_zc+btn_jack_d/2+6);
+    deboss_back("5V", wall+dc_x, ft+dc_zc+dc_d/2+6);
+
+    // floor vents under the Pi
+    for (x = [pi_x0+14 : 6 : pi_x0+56]) translate([x, pi_y0+12, -1]) cube([2.5, 32, ft+2]);
+
+    // rubber-foot recesses (10 mm bumpers)
+    for (x=[12, out_w-12], y=[12, out_d-12]) translate([x,y,-0.01]) cylinder(d=10.4, h=0.6);
+  }
+}
+
+/* ---------------- LID ---------------- */
+module lid() {
+  difference() {
+    union() {
+      rbox(out_w, out_d, lid_t, corner_r);
+      // locating lip (hangs below the plate, printed upside-down it sits on top)
+      translate([0,0,-lip_h]) difference() {
+        translate([wall+lip_gap, wall+lip_gap, 0])
+          rbox(in_w-2*lip_gap, in_d-2*lip_gap, lip_h, max(corner_r-wall,0.5));
+        translate([wall+lip_gap+lip_t, wall+lip_gap+lip_t, -1])
+          rbox(in_w-2*lip_gap-2*lip_t, in_d-2*lip_gap-2*lip_t, lip_h+2, 0.5);
+        for (p = posts) translate([p[0], p[1], -1]) cylinder(d=post_d+1.5, h=lip_h+2);
+      }
+    }
+    // screw holes + counterbore for M3 button heads
+    for (p = posts) {
+      translate([p[0], p[1], -lip_h-1]) cylinder(d=screw_clear, h=lid_t+lip_h+2);
+      translate([p[0], p[1], lid_t-1.4]) cylinder(d=6.4, h=2);
+    }
+    // lens hole
+    translate([ring_c[0], ring_c[1], -1]) cylinder(r=lens_hole_r, h=lid_t+2);
+    // vent slots over the Pi side
+    for (x = [out_w-38 : 6 : out_w-14]) translate([x, 18, -1]) cube([2.5, out_d-36, lid_t+2]);
+  }
+}
+
+/* ---------------- LENS (print in white / natural PETG or PLA) ---------------- */
+module lens() {
+  total = lid_t + lens_flange_t;
+  difference() {
+    union() {
+      cylinder(r=lens_r, h=lid_t);
+      translate([0,0,lid_t]) cylinder(r=lens_flange_r, h=lens_flange_t);
+    }
+    // LED ring pocket from below (LEDs face up)
+    translate([0,0,-0.01]) difference() {
+      cylinder(d=ring_od, h=total-lens_skin);
+      translate([0,0,-1]) cylinder(d=ring_id, h=total+2);
+    }
+  }
+}
+
+/* ---------------- OUTPUT ---------------- */
+if (part == "base") base();
+else if (part == "lid")  translate([0,0,lid_t]) mirror([0,0,1]) lid();          // print plate-down
+else if (part == "lens") translate([0,0,lid_t+lens_flange_t]) mirror([0,0,1]) lens(); // print flange-down
+else {
+  color("SteelBlue") base();
+  color("LightSteelBlue", 0.9) translate([0,0,base_h+25]) lid();
+  color("White") translate([ring_c[0], ring_c[1], base_h+25]) lens();
+}
