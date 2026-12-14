@@ -152,7 +152,9 @@ function render() {
   $("open").classList.toggle("hide", !g.started);
   $("open").disabled = g.phase !== "reading";
   $("correct").disabled = $("wrong").disabled = g.phase !== "answering";
-  $("reveal").disabled = !["reading", "open", "answering", "dd_wager"].includes(g.phase);
+  $("reveal").disabled = !(["reading", "open", "answering", "dd_wager"].includes(g.phase) ||
+    (g.phase === "reveal" && !g.answer_shown));
+  $("reveal").textContent = g.phase === "reveal" ? "Show answer on TV" : "Reveal answer";
   $("board-btn").disabled = g.phase !== "reveal";
 
   // Daily Double wager

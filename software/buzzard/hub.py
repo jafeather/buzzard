@@ -31,7 +31,7 @@ ACTIONS = {
     "open": "Open buzzing after reading the clue (same as the physical host button).",
     "correct": "Mark the answering player right: adds the clue value (or Daily Double wager).",
     "wrong": "Mark the answering player wrong: subtracts it; on a normal clue buzzing reopens for the others.",
-    "reveal": "Stop and show the correct response.",
+    "reveal": "Show the correct response on the TV (ends the clue if still live). After a timeout the answer stays hidden until this.",
     "board": "Return to the board after a clue. After the last clue: Final Jeopardy (if any) or game over.",
     "dd_wager": "Daily Double: needs player and amount (5 up to max(score, top clue value)).",
     "final_wager": "Final Jeopardy: record a wager, needs player and amount (0 up to their score).",

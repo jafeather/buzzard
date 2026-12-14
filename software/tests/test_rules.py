@@ -51,6 +51,9 @@ def test_timeout_reveals():
     g = Game(small())
     g.select(0, 0); g.open_buzzers(); g.timeout()
     assert g.phase == "reveal" and g.event["type"] == "timeout"
+    assert g.answer_shown is False          # hidden on the TV after a timeout
+    g.reveal()                              # host chooses to show it
+    assert g.answer_shown is True and g.phase == "reveal"
 
 
 def test_final_jeopardy():

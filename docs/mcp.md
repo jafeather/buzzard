@@ -86,7 +86,7 @@ Tailscale Funnel (currently off) to give the hub a public HTTPS address.
 | `load_game` | Put a saved game on the TV (scores reset, names kept) |
 | `set_players` | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
 | `adjust_score` | Add or subtract points for a player |
-| `host_action` | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal`, `board` |
+| `host_action` | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board` |
 | `daily_double_wager` | Daily Double (phase `dd_wager`): player + amount, then `host_action` correct/wrong |
 | `final_jeopardy` | `wager` (player, amount) per finalist → `show_clue` → `judge` (player, correct) per finalist |
 | `set_handicap` | Slow one player's buzzer by 0–500 ms; saved with their name |

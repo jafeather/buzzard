@@ -39,6 +39,7 @@ class Game:
         self.finalists: list[str] = []
         self.event = {"seq": 0, "type": "", "player": None}
         self.started = False                    # False = TV shows the title screen
+        self.answer_shown = False               # response visible on the TV during reveal
         self.daily_doubles = self._pick_daily_doubles(seed)
 
     # --- helpers ---------------------------------------------------------
@@ -85,6 +86,7 @@ class Game:
         self.current = (ci, qi)
         self.buzzer.new_clue()
         self.wager = None
+        self.answer_shown = False
         if (ci, qi) in self.daily_doubles:
             self.phase = "dd_wager"
             who = self.names[self.picker] if self.picker else "Host: choose a player"
@@ -135,11 +137,13 @@ class Game:
             self.scores[p] += value
             self.picker = p
             self.phase = "reveal"
+            self.answer_shown = True
             self.message = f"{self.names[p]} is right! +{value}"
             self._event("correct", p)
         elif self.wager is not None:            # Daily Double: no one else can answer
             self.scores[p] -= value
             self.phase = "reveal"
+            self.answer_shown = True
             self.message = f"{self.names[p]} −{value}"
             self._event("wrong", p)
         else:
@@ -151,20 +155,28 @@ class Game:
                 self.message = f"{self.names[p]} −{value}. Anyone else?"
             else:
                 self.phase = "reveal"
+                self.answer_shown = True
                 self.message = f"{self.names[p]} −{value}. Nobody got it."
 
     def timeout(self) -> None:
-        """Nobody buzzed in time. (A press still being arbitrated wins over the timer.)"""
+        """Nobody buzzed in time. (A press still being arbitrated wins over the timer.)
+        The answer stays hidden on the TV until the host chooses to show it."""
         if self.phase == "open" and not self.buzzer.presses:
             self.buzzer.close()
             self.phase = "reveal"
+            self.answer_shown = False
             self.message = "Time's up!"
             self._event("timeout")
 
     def reveal(self) -> None:
+        """Show the correct response on the TV (also ends the clue if it's still live)."""
         if self.phase in ("reading", "open", "answering", "dd_wager"):
             self.buzzer.close()
             self.phase = "reveal"
+            self.answer_shown = True
+            self.message = "Here's the answer"
+        elif self.phase == "reveal" and not self.answer_shown:
+            self.answer_shown = True
             self.message = "Here's the answer"
 
     def back_to_board(self) -> None:
@@ -268,6 +280,7 @@ class Game:
             "title": self.data["title"],
             "phase": self.phase,
             "started": self.started,
+            "answer_shown": self.answer_shown,
             "message": self.message,
             "settings": self.settings,
             "categories": [

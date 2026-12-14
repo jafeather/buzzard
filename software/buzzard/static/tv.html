@@ -219,7 +219,7 @@ function renderOverlay(g) {
     html = `<div class="ov-top">${top}</div><div class="ov-text">${esc(g.clue.clue)}</div>`;
     if (g.phase === "answering" && w)
       html += `<div class="who" style="background:${w.color};color:${textOn(w.color)}">${esc(w.name)}</div>`;
-    if (g.phase === "reveal") html += `<div class="ov-resp">${esc(g.clue.response)}</div>`;
+    if (g.phase === "reveal" && g.answer_shown) html += `<div class="ov-resp">${esc(g.clue.response)}</div>`;
     if (g.phase === "open" && g.deadline) html += `<div class="bar" id="bar"></div>`;
   } else if (g.phase === "final_wager" && g.final) {
     html = `<div class="ov-top">Final round</div><div class="ov-text">${esc(g.final.category)}</div>
