@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buzzard – Host</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; font-family: system-ui, sans-serif; background: #111; color: #eee; }
+  h2 { font-size: 15px; text-transform: uppercase; color: #999; margin: 18px 0 8px; }
+  .card { background: #1d1d1d; border-radius: 10px; padding: 12px; }
+  #phase { font-size: 13px; color: #ffcc33; text-transform: uppercase; }
+  #msg { font-size: 18px; margin: 4px 0 8px; }
+  #clue { font-size: 18px; } #resp { color: #8f8; margin-top: 6px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  button { font-size: 17px; padding: 14px; border: 0; border-radius: 8px; background: #333; color: #fff; }
+  button:disabled { opacity: .3; }
+  .go { background: #1e6fd9; } .ok { background: #2e7d32; } .no { background: #c62828; }
+  #board { display: grid; gap: 4px; }
+  #board .c { font-size: 10px; text-align: center; color: #aaa; overflow: hidden; }
+  #board button { padding: 10px 0; font-size: 14px; background: #0a1a8c; color: #ffcc33; }
+  .p { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .p .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+  .p input { flex: 1; min-width: 0; font-size: 16px; padding: 8px; background: #222; color: #fff;
+             border: 1px solid #333; border-radius: 6px; }
+  .p .s { width: 64px; text-align: right; }
+  .p button { padding: 8px 10px; font-size: 14px; }
+  select { font-size: 16px; padding: 8px; width: 100%; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="phase"></div>
+  <div id="msg"></div>
+  <div id="clue"></div>
+  <div id="resp"></div>
+  <div class="btns">
+    <button class="go" id="open" style="grid-column:1/-1">Open buzzing (host button)</button>
+    <button class="ok" id="correct">Correct</button>
+    <button class="no" id="wrong">Wrong</button>
+    <button id="reveal">Reveal answer</button>
+    <button id="board-btn">Back to board</button>
+  </div>
+</div>
+
+<h2>Board</h2>
+<div id="board"></div>
+
+<h2>Players</h2>
+<div id="players"></div>
+
+<h2>Game</h2>
+<select id="games"></select>
+
+<script type="module">
+import { connect, act, esc } from "/static/shared.js";
+const $ = (id) => document.getElementById(id);
+
+$("open").onclick = () => act("open");
+$("correct").onclick = () => act("correct");
+$("wrong").onclick = () => act("wrong");
+$("reveal").onclick = () => act("reveal");
+$("board-btn").onclick = () => act("board");
+$("games").onchange = (e) => confirm("Load this game? Scores reset.") && act("load", { game_id: e.target.value });
+
+let editing = false;
+connect((S) => {
+  const g = S.game;
+  $("phase").textContent = g.phase;
+  $("msg").textContent = g.message;
+  $("clue").textContent = g.clue ? `$${g.clue.value}: ${g.clue.clue}` : "Pick a clue below.";
+  $("resp").textContent = g.clue ? `Answer: ${g.clue.response}` : "";
+  $("open").disabled = g.phase !== "reading";
+  $("correct").disabled = $("wrong").disabled = g.phase !== "answering";
+  $("reveal").disabled = !["reading", "open", "answering"].includes(g.phase);
+  $("board-btn").disabled = g.phase !== "reveal";
+
+  const cats = g.categories, rows = Math.max(...cats.map((c) => c.clues.length));
+  const b = $("board");
+  b.style.gridTemplateColumns = `repeat(${cats.length}, 1fr)`;
+  let html = cats.map((c) => `<div class="c">${esc(c.name)}</div>`).join("");
+  for (let r = 0; r < rows; r++)
+    html += cats.map((c, ci) => {
+      const q = c.clues[r];
+      if (!q) return "<div></div>";
+      return `<button data-c="${ci}" data-q="${r}" ${q.used || g.phase !== "board" ? "disabled" : ""}>${q.value}</button>`;
+    }).join("");
+  b.innerHTML = html;
+  b.querySelectorAll("button").forEach((el) =>
+    el.onclick = () => act("select", { cat: +el.dataset.c, clue: +el.dataset.q }));
+
+  if (!editing) {
+    $("players").innerHTML = g.players.map((p) => `
+      <div class="p">
+        <span class="dot" style="background:${p.color}"></span>
+        <input data-p="${p.id}" value="${esc(p.name)}">
+        <span class="s">$${p.score}</span>
+        <button data-p="${p.id}" data-d="-100">−</button>
+        <button data-p="${p.id}" data-d="100">+</button>
+      </div>`).join("");
+    $("players").querySelectorAll("input").forEach((el) => {
+      el.onfocus = () => (editing = true);
+      el.onblur = () => { editing = false; act("name", { player: el.dataset.p, name: el.value }); };
+    });
+    $("players").querySelectorAll("button").forEach((el) =>
+      el.onclick = () => act("adjust", { player: el.dataset.p, delta: +el.dataset.d }));
+  }
+
+  $("games").innerHTML = S.games.map((x) =>
+    `<option value="${esc(x.id)}" ${x.id === g.game_id ? "selected" : ""}>${esc(x.title)}</option>`).join("");
+});
+</script>
+</body>
+</html>

@@ -1,3 +1,56 @@
-# Software
+# Buzzard software
 
-Pi app, GPIO service, game format and MCP server go here. See ../docs/open-items.md.
+## Run the simulator (any computer, no Pi needed)
+
+```bash
+cd software
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m buzzard
+```
+
+- **TV view:** http://localhost:8000. Press **H R G B Y** on the keyboard (or click the on-screen buttons) to act as the host button and the red, green, blue and yellow remotes. The circle at top right is the simulated lid ring.
+- **Host view:** http://localhost:8000/host (open on a phone on the same network with your computer's IP). Pick clues, mark answers right or wrong, rename players, adjust scores, switch games.
+
+### How a clue plays
+
+1. Host taps a value: the clue shows on the TV, the ring glows dim. Buzzing now is **early** and locks that player out for 0.25 s.
+2. Host presses **H** (or "Open buzzing"): the ring pulses white.
+3. First press wins (by timestamp): the ring and the TV show that player's color.
+4. Host marks **Correct** (+value) or **Wrong** (−value, that player is out for this clue, buzzing reopens for the rest).
+5. **Reveal answer** / **Back to board**.
+
+## Tests
+
+```bash
+pytest
+```
+
+## Layout
+
+| Path | What |
+|---|---|
+| `buzzard/engine.py` | Buzzer arbitration: first press by timestamp, early-buzz penalty, wrong-answer lockout, handicaps |
+| `buzzard/jeopardy.py` | Jeopardy rules, scores, game loading/validation, ring state |
+| `buzzard/server.py` | FastAPI app, WebSocket live state, `handle_press()` (the one entry point GPIO will call later) |
+| `buzzard/static/` | `tv.html`, `host.html`, `shared.js` |
+| `buzzard/games/*.json` | Saved games (drop a new JSON file here to add one) |
+| `tests/` | pytest suite |
+
+## Game file format
+
+```json
+{
+  "title": "Family Starter",
+  "categories": [
+    { "name": "Animals",
+      "clues": [ { "value": 200, "clue": "This animal says moo", "response": "What is a cow?" } ] }
+  ]
+}
+```
+
+Up to 6 categories; any number of clues each.
+
+## Not yet (see ../docs/open-items.md)
+
+Real GPIO and ring drivers, Daily Doubles / Final Jeopardy, the AI (MCP) interface, the game editor, saved player history, Pi provisioning and CI.

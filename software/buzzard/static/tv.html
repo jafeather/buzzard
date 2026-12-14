@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buzzard</title>
+<style>
+  :root { --blue: #0a1a8c; --deep: #050d4d; --gold: #ffcc33; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #000;
+         color: #fff; font-family: "Arial Narrow", Arial, sans-serif; overflow: hidden; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 1vh 2vw; }
+  h1 { margin: 0; font-size: 4vh; letter-spacing: .1em; }
+  #msg { font-size: 3.2vh; color: var(--gold); min-height: 4vh; }
+  #board { flex: 1; display: grid; gap: .6vh; padding: 0 2vw; }
+  .cell { background: var(--blue); display: flex; align-items: center; justify-content: center;
+          text-align: center; padding: .5vh; border-radius: .4vh; }
+  .cat { font-weight: bold; text-transform: uppercase; font-size: 2.4vh; background: var(--deep); }
+  .val { color: var(--gold); font-size: 5vh; font-weight: bold; }
+  .used { color: transparent; }
+  #clue { position: fixed; inset: 0; background: var(--blue); display: none; flex-direction: column;
+          align-items: center; justify-content: center; padding: 6vw; text-align: center; }
+  #clue .text { font-size: 6vh; line-height: 1.25; text-transform: uppercase; max-width: 80vw; }
+  #clue .resp { margin-top: 4vh; font-size: 5vh; color: var(--gold); }
+  #clue .who { margin-top: 4vh; font-size: 5vh; padding: 1vh 3vw; border-radius: 1vh; }
+  #scores { display: flex; gap: 1.5vw; padding: 1.5vh 2vw; }
+  .score { flex: 1; background: var(--deep); border-radius: 1vh; padding: 1vh; text-align: center;
+           border-top: 1vh solid; }
+  .score .n { font-size: 3vh; } .score .s { font-size: 4.5vh; font-weight: bold; }
+  .score.out { opacity: .35; }
+  .neg { color: #ff6e6e; }
+  #ring { width: 9vh; height: 9vh; position: relative; }
+  #ring i { position: absolute; width: 1.4vh; height: 1.4vh; border-radius: 50%; left: 50%; top: 50%;
+            margin: -.7vh; background: #222; }
+  #ring.pulse i { animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  #sim { display: none; gap: 1vw; justify-content: center; padding: 0 0 1.5vh; }
+  #sim button { border: 0; border-radius: 50%; width: 7vh; height: 7vh; font-weight: bold;
+                font-size: 1.6vh; cursor: pointer; color: #000; }
+  #sim button:active { transform: scale(.92); }
+  .hint { text-align: center; font-size: 1.6vh; color: #888; padding-bottom: .8vh; }
+  #clue, #scores, #sim { z-index: 1; }
+  header { position: relative; z-index: 2; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">BUZZARD</h1>
+  <div id="msg"></div>
+  <div id="ring" title="Lid ring (simulated)"></div>
+</header>
+<div id="board"></div>
+<div id="clue"><div class="text"></div><div class="who"></div><div class="resp"></div></div>
+<div id="scores"></div>
+<div id="sim"></div>
+<div class="hint" id="hint"></div>
+
+<script type="module">
+import { connect, esc, BUTTONS } from "/static/shared.js";
+
+const $ = (id) => document.getElementById(id);
+const ring = $("ring");
+for (let i = 0; i < 16; i++) {
+  const a = (i / 16) * 2 * Math.PI, r = 3.6;
+  const d = document.createElement("i");
+  d.style.transform = `translate(${Math.cos(a) * r}vh, ${Math.sin(a) * r}vh)`;
+  ring.appendChild(d);
+}
+
+let S = null;
+const link = connect((s) => { S = s; render(); });
+
+// Simulated buttons: on-screen and keyboard (H R G B Y)
+const sim = $("sim");
+for (const b of BUTTONS) {
+  const el = document.createElement("button");
+  el.textContent = `${b.label} (${b.key.toUpperCase()})`;
+  el.style.background = b.color;
+  el.onpointerdown = () => link.press(b.id);
+  sim.appendChild(el);
+}
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || !S?.sim) return;
+  const b = BUTTONS.find((x) => x.key === e.key.toLowerCase());
+  if (b) link.press(b.id);
+});
+
+function render() {
+  const g = S.game;
+  $("title").textContent = g.title;
+  $("msg").textContent = g.message;
+  sim.style.display = S.sim ? "flex" : "none";
+  $("hint").textContent = S.sim
+    ? `Simulator: press H R G B Y on the keyboard. Host controls: ${location.host}/host`
+    : "";
+
+  // ring
+  ring.className = g.ring.mode === "pulse" ? "pulse" : "";
+  const c = g.ring.mode === "off" ? "#222" : g.ring.color;
+  ring.querySelectorAll("i").forEach((d) => {
+    d.style.background = c;
+    d.style.opacity = g.ring.mode === "dim" ? 0.3 : 1;
+    d.style.boxShadow = g.ring.mode === "off" ? "none" : `0 0 1vh ${c}`;
+  });
+
+  // board
+  const cats = g.categories, rows = Math.max(...cats.map((c) => c.clues.length));
+  const board = $("board");
+  board.style.gridTemplateColumns = `repeat(${cats.length}, 1fr)`;
+  board.style.gridTemplateRows = `1.3fr repeat(${rows}, 1fr)`;
+  let html = cats.map((c) => `<div class="cell cat">${esc(c.name)}</div>`).join("");
+  for (let r = 0; r < rows; r++)
+    html += cats.map((c) => {
+      const q = c.clues[r];
+      return q ? `<div class="cell val ${q.used ? "used" : ""}">$${q.value}</div>` : `<div class="cell"></div>`;
+    }).join("");
+  if (g.phase === "done") html = `<div class="cell val" style="grid-column:1/-1;grid-row:1/-1">Game over!</div>`;
+  board.innerHTML = html;
+
+  // clue overlay
+  const clue = $("clue");
+  if (g.clue) {
+    clue.style.display = "flex";
+    clue.querySelector(".text").textContent = g.clue.clue;
+    const w = g.players.find((p) => p.id === g.winner);
+    const who = clue.querySelector(".who");
+    who.textContent = g.phase === "answering" && w ? w.name : "";
+    who.style.background = g.phase === "answering" && w ? w.color : "transparent";
+    who.style.color = w && w.id === "Y" ? "#000" : "#fff";
+    clue.querySelector(".resp").textContent = g.phase === "reveal" ? g.clue.response : "";
+  } else clue.style.display = "none";
+
+  // scores
+  $("scores").innerHTML = g.players.map((p) => `
+    <div class="score ${p.excluded ? "out" : ""}" style="border-color:${p.color}">
+      <div class="n">${esc(p.name)}</div>
+      <div class="s ${p.score < 0 ? "neg" : ""}">$${p.score}</div>
+    </div>`).join("");
+}
+</script>
+</body>
+</html>
