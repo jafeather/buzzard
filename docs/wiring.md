@@ -15,7 +15,7 @@ Install, boot and updates: [deploy.md](deploy.md).
 | Host button (H) | 26 | 37 | |
 | Lid ring data | 10 (SPI0 MOSI) | 19 | 330 Ω straight to the ring's DIN (fallbacks below if it flickers) |
 | Safe shutdown button | 3 | 5 | `dtoverlay=gpio-shutdown`; same press wakes the Pi from halt. GPIO3 has a built-in pull-up; keep I2C off |
-| 5V in | — | 2, 4 | From the supply rail (bypasses the Pi's input fuse, so fuse the barrel jack) |
+| 5V out | — | 2 | To the ring's 5V (through the 1N4001 if fitted). The Pi itself is powered by its USB-C port |
 | GND | — | 6, 9, 14, 20, 25, 30, 34, 39 | |
 
 ## Button input protection (each of the 5 sockets)
@@ -34,7 +34,7 @@ Default (first build): **direct connection, no level shifter.**
 
 - Data: GPIO10 (pin 19) → **330 Ω** → ring DIN. Put the resistor near the Pi, keep the data wire short
   (the lid is about 10–15 cm away) and twist it with a ground wire if you can.
-- Power: 5V and GND from the supply rail, 470–1000 µF capacitor across them at the ring.
+- Power: from the Pi's 5V pin [2] and a GND pin [6], with a 470–1000 µF capacitor across them at the ring.
 - The ring's GND and the Pi's GND must connect.
 - WS2812s keep their last color while powered, even after the Pi shuts down, so the app turns the ring
   off when it stops (`ExecStopPost` in `buzzard.service`).
@@ -62,13 +62,16 @@ run fine on 4.2V, just slightly dimmer. One part, inline, heat-shrunk; nothing e
   core_freq=500
   core_freq_min=500
   ```
-- Max draw ~1 A at full white; cap brightness in software anyway.
+- Max draw ~1 A at full white, so the software caps brightness at about 50% to stay inside the Pi's 3 A supply.
 
 ## Power
 
-- 5V, 5A brick, 5.5×2.1 barrel → panel jack on the hub (prefer a 5.1–5.25V supply; the Pi 4 flags under-voltage at a flat 5.0V).
-- Inline fuse at the barrel jack: 5 A slow-blow (the Pi's own input fuse is bypassed).
-- 18 AWG from the jack to a pair of Wago lever nuts (5V / GND), branches to the Pi GPIO 5V pins and the ring (and the 74AHCT125, if fitted).
+- The Pi is powered through its own **USB-C port** (opening in the case's front wall) by a **5.1 V 3 A** supply. The official
+  Raspberry Pi 15 W supply is ideal; generic 5.0 V chargers can trigger the under-voltage warning.
+- The ring takes 5V from the Pi's pin [2] and ground from pin [6]; the five socket grounds join at pin [39] (any GND pin works).
+  Budget: Pi about 1–1.5 A plus the ring under 0.5 A at capped brightness.
+- If you fit the 74AHCT125, power it from the same 5V pin.
+- No separate supply, fuse or distribution block needed.
 
 ## Perfboard (4×6 cm)
 

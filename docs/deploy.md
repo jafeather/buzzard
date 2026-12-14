@@ -17,7 +17,7 @@ Pin-by-pin details, parts and notes: [wiring.md](wiring.md). Diagram source: `im
 | Host / Red / Green / Blue / Yellow buttons | 26 / 5 / 6 / 13 / 19 | 37 / 29 / 31 / 33 / 35 |
 | Ring data (SPI MOSI, 330 Ω straight to DIN) | 10 | 19 |
 | Shutdown / wake button | 3 | 5 |
-| 5V in | | 2, 4 |
+| 5V out to the ring | | 2 |
 | GND | | 6, 39 (any GND) |
 
 ## 2. The pieces on the Pi
@@ -41,6 +41,7 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
 
 ## 3. First-time install
 
+0. Power: the Pi's own USB-C supply (5.1 V 3 A), plugged in through the front of the case.
 1. **Flash the SD card** with Raspberry Pi Imager:
    - Device: Raspberry Pi 4. OS: **Raspberry Pi OS Lite (64-bit)**.
    - Edit settings: hostname `buzzard`, your username and password, **SSH with your public key**,
@@ -199,5 +200,5 @@ Pi: buzzard-update.timer (every 5 min) ─── git fetch deploy ◀───�
 | A button does nothing | `/diag` page; GX12 plug seated; `journalctl -u buzzard` |
 | Ring wrong colors / flicker | `core_freq` lines in `config.txt`; common ground; then the 1N4001 diode, then the 74AHCT125 (see wiring.md) |
 | Can't reach `buzzard.local` | Phone on the same Wi-Fi; or use the Tailscale name `buzzard`; or join `BuzzardSetup` |
-| Lightning bolt / under-voltage | Supply must be 5.1–5.25 V; check 18 AWG to the Wago nuts |
+| Lightning bolt / under-voltage | Use a 5.1 V 3 A USB-C supply (official one is ideal); keep ring brightness capped |
 | Update didn't apply | Game in progress? `/etc/buzzard/hold`? `journalctl -u buzzard-update` |

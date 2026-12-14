@@ -131,31 +131,25 @@ text(950, 580, "2. Still flaky: 74AHCT125 level shifter between the", 13, MUTED)
 text(950, 598, "   330 Ω and GPIO10 (see wiring.md), diode removed.", 13, MUTED)
 
 # --- Power ----------------------------------------------------------------------
-section(40, 690, 860, 350, "Power: one 5V supply")
-add(f'<rect x="70" y="770" width="120" height="70" rx="10" fill="#fff" stroke="{INK}" stroke-width="3"/>')
-text(130, 800, "5V 5A", 15, INK, "middle", 900)
-text(130, 822, "barrel jack", 13, INK, "middle")
-line([(190, 790), (260, 790)], RED5V, 4)
-add(f'<rect x="260" y="778" width="70" height="24" rx="12" fill="#fff" stroke="{INK}" stroke-width="2.5"/>')
-text(295, 795, "5A fuse", 12, INK, "middle", 900)
-line([(330, 790), (450, 790)], RED5V, 4)
-add(f'<rect x="450" y="760" width="110" height="60" rx="8" fill="#f2a83b" stroke="{INK}" stroke-width="3"/>')
-text(505, 786, "Wago 5V", 14, INK, "middle", 900)
-text(505, 806, "lever nut", 12, INK, "middle")
-line([(190, 825), (260, 825), (260, 900), (450, 900)], INK, 4)
-add(f'<rect x="450" y="870" width="110" height="60" rx="8" fill="#888" stroke="{INK}" stroke-width="3"/>')
-text(505, 896, "Wago GND", 14, "#fff", "middle", 900)
-text(505, 916, "lever nut", 12, "#fff", "middle")
-for j, lab in enumerate(["Pi 5V [2] and [4]", "Ring 5V (via 1N4001 if fitted)"]):
-    y = 770 + j * 24
-    line([(560, 790), (600, y), (640, y)], RED5V, 3)
-    text(650, y + 5, lab, 14)
-for j, lab in enumerate(["Pi GND [6] and [39]", "Ring GND", "Socket pin 2s (common)"]):
-    y = 880 + j * 24
-    line([(560, 900), (600, y), (640, y)], INK, 3)
-    text(650, y + 5, lab, 14)
-text(70, 1010, "18 AWG from the jack to the Wago nuts. All grounds connect together. "
-     "A 5.1–5.25 V supply keeps the Pi from flagging under-voltage.", 13, MUTED)
+section(40, 690, 860, 350, "Power: the Pi's own USB-C supply")
+add(f'<rect x="70" y="780" width="150" height="80" rx="10" fill="#fff" stroke="{INK}" stroke-width="3"/>')
+text(145, 812, "USB-C supply", 15, INK, "middle", 900)
+text(145, 834, "5.1 V 3 A", 13, INK, "middle")
+line([(220, 820), (330, 820)], INK, 6)
+text(275, 808, "USB-C", 12, MUTED, "middle")
+add(f'<rect x="330" y="760" width="170" height="200" rx="12" fill="#2f7d46" stroke="{INK}" stroke-width="3"/>')
+text(415, 795, "Raspberry Pi 4", 15, "#fff", "middle", 900)
+text(415, 815, "USB-C power in", 12, "#e6ffe9", "middle")
+for j, (pin, lab, col) in enumerate([("5V [2]", "Ring 5V (via 1N4001 if fitted)", RED5V),
+                                      ("GND [6]", "Ring GND", INK),
+                                      ("GND [39]", "Socket pin 2s (common ground)", INK)]):
+    y = 850 + j * 36
+    add(f'<rect x="420" y="{y-13}" width="80" height="26" rx="6" fill="{INK}"/>')
+    text(460, y + 5, pin, 13, "#fcecc0", "middle", 900)
+    line([(500, y), (580, y)], col, 4)
+    text(592, y + 5, lab, 14)
+text(70, 990, "Budget: Pi about 1–1.5 A + ring under 0.5 A (brightness capped at about 50% in software) stays inside 3 A.", 13, MUTED)
+text(70, 1010, "Use a 5.1 V supply (the official Pi one is ideal): generic 5.0 V chargers can trigger the Pi's under-voltage warning.", 13, MUTED)
 
 # --- Shutdown -----------------------------------------------------------------------
 section(930, 690, 530, 350, "Safe shutdown / wake button (front panel)")

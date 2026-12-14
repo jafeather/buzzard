@@ -2,7 +2,7 @@
 // 4x6 cm perfboard for the 74AHCT125 (ring data) and button input protection (1k + 100nF each).
 // 5x GX12 2-pin button sockets, labeled H R G B Y left-to-right seen from the back
 // (H = host, R/G/B/Y = red/green/blue/yellow player remotes),
-// 5.5x2.1 panel barrel jack (single 5V supply), 12 mm safe-shutdown button,
+// powered through the Pi's own USB-C port (opening in the front wall), 12 mm safe-shutdown button,
 // 16-LED WS2812 "winner" ring under a light lens in the lid.
 //
 // Render one part at a time:  part = "base" | "lid" | "lens" | "all"
@@ -52,13 +52,9 @@ sd_btn_zc = 30;        // centre height above floor top
 // Button jacks (back wall)
 btn_jack_d = 12.2;     // GX12 (M12 thread). 3.5 mm panel jack = 6.2
 jack_zc = 22;          // centre height above floor top
-jack_x = [18, 40, 62, 84, 106];   // centres, inner X coords (inner X runs right-to-left seen from the back)
+jack_x = [25, 50, 75, 100, 125];   // centres, inner X coords (inner X runs right-to-left seen from the back)
 jack_lbl = ["Y", "B", "G", "R", "H"];  // so it reads H R G B Y from the back
 
-// DC barrel jack (panel mount, threaded)
-dc_d = 11.2;
-dc_x = 129;
-dc_zc = 20;
 
 // Winner LED ring (generic 16-LED WS2812 5050 ring, ~44.5 OD / ~32 ID) - measure yours
 ring_od = 45.1;        // pocket OD (ring OD + clearance)
@@ -132,9 +128,9 @@ module base() {
     for (sx=[pb_hole_inset, pb_w-pb_hole_inset], sy=[pb_hole_inset, pb_d-pb_hole_inset])
       translate([pb_xa+sx, pb_ya+sy, 1]) cylinder(d=pb_hole_d, h=ft+pb_standoff_h);
 
-    // ---- FRONT wall: Pi micro-HDMI x2 (one slot for plug overmolds) + audio
+    // ---- FRONT wall: Pi USB-C power + micro-HDMI x2 (one slot, room for plug overmolds) + audio
     hdmi_zc = pi_pcb_top + 1.8;
-    translate([pi_x0+26-8, -1, hdmi_zc-5]) cube([13.5+16, wall+2, 10]);
+    translate([pi_x0+11.2-6, -1, hdmi_zc-5]) cube([(39.5+8) - (11.2-6), wall+2, 10]);
     translate([pi_x0+53.5, -1, pi_pcb_top+3]) rotate([-90,0,0]) cylinder(d=8, h=wall+2);
 
     // ---- RIGHT wall: Pi USB x2 + Ethernet
@@ -145,14 +141,12 @@ module base() {
     // ---- FRONT wall: safe-shutdown button
     translate([wall+sd_btn_x, -1, ft+sd_btn_zc]) rotate([-90,0,0]) cylinder(d=sd_btn_d, h=wall+2);
 
-    // ---- BACK wall: 4 button jacks + barrel jack
+    // ---- BACK wall: 5 button sockets
     for (x = jack_x)
       translate([wall+x, out_d-wall-1, ft+jack_zc]) rotate([-90,0,0]) cylinder(d=btn_jack_d, h=wall+2);
-    translate([wall+dc_x, out_d-wall-1, ft+dc_zc]) rotate([-90,0,0]) cylinder(d=dc_d, h=wall+2);
 
     // labels on back
     for (i = [0:len(jack_x)-1]) deboss_back(jack_lbl[i], wall+jack_x[i], ft+jack_zc+btn_jack_d/2+6);
-    deboss_back("5V", wall+dc_x, ft+dc_zc+dc_d/2+6);
 
     // floor vents under the Pi
     for (x = [pi_x0+14 : 6 : pi_x0+56]) translate([x, pi_y0+12, -1]) cube([2.5, 32, ft+2]);

@@ -17,7 +17,7 @@ HDMI with the game board, and serves web pages for the host and for importing AI
 | Player buttons | Adafruit 3D-printed button cases, unlit, 2 wires each |
 | Connectors | GX12 2-pin panel sockets (4 players + host "H") |
 | Winner light | 16-LED WS2812 (5050) ring under a printed lens in the hub lid |
-| Power | One 5V supply (5A is plenty), barrel jack on the hub |
+| Power | The Pi's own USB-C supply (5.1 V 3 A); the ring runs off the Pi's 5V pin |
 | Fairness | Kernel-timestamped GPIO edge events (libgpiod), earliest timestamp wins |
 | AI question authoring | JSON game format + import page; MCP server on the Pi later |
 

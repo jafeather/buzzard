@@ -155,32 +155,29 @@
 <text x="950" y="580" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">2. Still flaky: 74AHCT125 level shifter between the</text>
 <text x="950" y="598" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">   330 Ω and GPIO10 (see wiring.md), diode removed.</text>
 <rect x="40" y="690" width="860" height="350" rx="16" fill="#fffaf0" stroke="#e2d3b8" stroke-width="2"/>
-<text x="58" y="720" font-size="19" fill="#2b142a" text-anchor="start" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Power: one 5V supply</text>
-<rect x="70" y="770" width="120" height="70" rx="10" fill="#fff" stroke="#2b142a" stroke-width="3"/>
-<text x="130" y="800" font-size="15" fill="#2b142a" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">5V 5A</text>
-<text x="130" y="822" font-size="13" fill="#2b142a" text-anchor="middle" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">barrel jack</text>
-<polyline points="190,790 260,790" fill="none" stroke="#d63a2a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="260" y="778" width="70" height="24" rx="12" fill="#fff" stroke="#2b142a" stroke-width="2.5"/>
-<text x="295" y="795" font-size="12" fill="#2b142a" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">5A fuse</text>
-<polyline points="330,790 450,790" fill="none" stroke="#d63a2a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="450" y="760" width="110" height="60" rx="8" fill="#f2a83b" stroke="#2b142a" stroke-width="3"/>
-<text x="505" y="786" font-size="14" fill="#2b142a" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Wago 5V</text>
-<text x="505" y="806" font-size="12" fill="#2b142a" text-anchor="middle" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">lever nut</text>
-<polyline points="190,825 260,825 260,900 450,900" fill="none" stroke="#2b142a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="450" y="870" width="110" height="60" rx="8" fill="#888" stroke="#2b142a" stroke-width="3"/>
-<text x="505" y="896" font-size="14" fill="#fff" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Wago GND</text>
-<text x="505" y="916" font-size="12" fill="#fff" text-anchor="middle" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">lever nut</text>
-<polyline points="560,790 600,770 640,770" fill="none" stroke="#d63a2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="650" y="775" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Pi 5V [2] and [4]</text>
-<polyline points="560,790 600,794 640,794" fill="none" stroke="#d63a2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="650" y="799" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Ring 5V (via 1N4001 if fitted)</text>
-<polyline points="560,900 600,880 640,880" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="650" y="885" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Pi GND [6] and [39]</text>
-<polyline points="560,900 600,904 640,904" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="650" y="909" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Ring GND</text>
-<polyline points="560,900 600,928 640,928" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="650" y="933" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Socket pin 2s (common)</text>
-<text x="70" y="1010" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">18 AWG from the jack to the Wago nuts. All grounds connect together. A 5.1–5.25 V supply keeps the Pi from flagging under-voltage.</text>
+<text x="58" y="720" font-size="19" fill="#2b142a" text-anchor="start" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Power: the Pi's own USB-C supply</text>
+<rect x="70" y="780" width="150" height="80" rx="10" fill="#fff" stroke="#2b142a" stroke-width="3"/>
+<text x="145" y="812" font-size="15" fill="#2b142a" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">USB-C supply</text>
+<text x="145" y="834" font-size="13" fill="#2b142a" text-anchor="middle" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">5.1 V 3 A</text>
+<polyline points="220,820 330,820" fill="none" stroke="#2b142a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="275" y="808" font-size="12" fill="#6b4a6b" text-anchor="middle" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">USB-C</text>
+<rect x="330" y="760" width="170" height="200" rx="12" fill="#2f7d46" stroke="#2b142a" stroke-width="3"/>
+<text x="415" y="795" font-size="15" fill="#fff" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Raspberry Pi 4</text>
+<text x="415" y="815" font-size="12" fill="#e6ffe9" text-anchor="middle" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">USB-C power in</text>
+<rect x="420" y="837" width="80" height="26" rx="6" fill="#2b142a"/>
+<text x="460" y="855" font-size="13" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">5V [2]</text>
+<polyline points="500,850 580,850" fill="none" stroke="#d63a2a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="592" y="855" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Ring 5V (via 1N4001 if fitted)</text>
+<rect x="420" y="873" width="80" height="26" rx="6" fill="#2b142a"/>
+<text x="460" y="891" font-size="13" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GND [6]</text>
+<polyline points="500,886 580,886" fill="none" stroke="#2b142a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="592" y="891" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Ring GND</text>
+<rect x="420" y="909" width="80" height="26" rx="6" fill="#2b142a"/>
+<text x="460" y="927" font-size="13" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GND [39]</text>
+<polyline points="500,922 580,922" fill="none" stroke="#2b142a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="592" y="927" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Socket pin 2s (common ground)</text>
+<text x="70" y="990" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Budget: Pi about 1–1.5 A + ring under 0.5 A (brightness capped at about 50% in software) stays inside 3 A.</text>
+<text x="70" y="1010" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Use a 5.1 V supply (the official Pi one is ideal): generic 5.0 V chargers can trigger the Pi's under-voltage warning.</text>
 <rect x="930" y="690" width="530" height="350" rx="16" fill="#fffaf0" stroke="#e2d3b8" stroke-width="2"/>
 <text x="948" y="720" font-size="19" fill="#2b142a" text-anchor="start" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Safe shutdown / wake button (front panel)</text>
 <rect x="960" y="790" width="170" height="40" rx="8" fill="#2b142a"/>
