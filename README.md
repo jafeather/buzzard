@@ -1,3 +1,5 @@
+![Buzzard: a family game-show buzzer system](docs/img/banner.jpg)
+
 # Buzzard
 
 A family game-show buzzer system (Jeopardy-style first, more games later). Hostname: `buzzard.local`.

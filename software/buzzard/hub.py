@@ -26,6 +26,7 @@ PIN = os.environ.get("BUZZARD_PIN") or f"{secrets.randbelow(1_000_000):06d}"
 
 # Every action the host (web or AI) can take, with a one-line description.
 ACTIONS = {
+    "start": "Leave the title screen and show the board (the host button does this too).",
     "select": "Show a clue: needs category (0-based column) and clue (0-based row). Only from the board.",
     "open": "Open buzzing after reading the clue (same as the physical host button).",
     "correct": "Mark the answering player right: adds the clue value (or Daily Double wager).",
@@ -125,7 +126,9 @@ class Hub:
 
         if action not in ACTIONS:
             raise ValueError(f"unknown action {action!r}; valid: {', '.join(ACTIONS)}")
-        if action == "select":
+        if action == "start":
+            g.start()
+        elif action == "select":
             need(category=category, clue=clue)
             g.select(int(category), int(clue))
         elif action == "open":

@@ -1,0 +1,21 @@
+/* Buzzard theme: palette from the mascot art. Fonts are bundled so the Pi works offline (OFL, see fonts/). */
+@font-face { font-family: "Lilita One"; src: url("/static/fonts/lilita-one.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Nunito"; src: url("/static/fonts/nunito-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("/static/fonts/nunito-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("/static/fonts/nunito-900.woff2") format("woff2"); font-weight: 900; font-display: swap; }
+
+:root {
+  --night: #07001f;   /* background */
+  --plum: #23033a;    /* panels */
+  --plum2: #351056;
+  --wing: #514083;    /* purple */
+  --coral: #ff8067;
+  --gold: #ffbf3f;
+  --cream: #fcecc0;
+  --zap: #27c1a9;     /* teal accent */
+  --ink: #2b142a;     /* cartoon outline */
+  --soft: #e5dcf7;
+  --muted: #b7a8d9;
+  --display: "Lilita One", "Arial Rounded MT Bold", sans-serif;
+  --body: "Nunito", system-ui, sans-serif;
+}

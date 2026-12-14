@@ -3,52 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b1a9e">
+<meta name="theme-color" content="#23033a">
 <title>Buzzard – Host</title>
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/icon-192.png">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="stylesheet" href="/static/theme.css">
 <style>
-  :root { --gold: #ffc934; --card: #1a1d2e; --line: #2a2f48; }
+  :root { --card: #23033a; --line: #3d1f5e; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0e1020; color: #eef; }
-  .top { position: sticky; top: 0; z-index: 5; background: #0e1020f2; padding: 12px; border-bottom: 1px solid var(--line); }
+  body { margin: 0; font-family: var(--body); background: var(--night); color: var(--cream); }
+  .top { position: sticky; top: 0; z-index: 5; background: #150528f5; padding: 10px 12px 12px; border-bottom: 2px solid var(--ink); }
+  .brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .brand img { height: 34px; }
   .wrap { padding: 0 12px 40px; }
-  h2 { font-size: 12px; letter-spacing: .15em; text-transform: uppercase; color: #8b90b8; margin: 22px 0 8px; }
-  .card { background: var(--card); border-radius: 12px; padding: 12px; }
-  #phase { font-size: 11px; letter-spacing: .15em; color: var(--gold); text-transform: uppercase; }
-  #msg { font-size: 19px; font-weight: 600; margin: 2px 0 6px; }
-  #clue { font-size: 16px; } #resp { color: #7ef0a0; margin-top: 4px; font-weight: 600; }
+  h2 { font-family: var(--display); font-weight: 400; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--zap); margin: 22px 0 8px; }
+  h2 .sub { font-family: var(--body); text-transform: none; letter-spacing: 0; }
+  .card { background: var(--card); border-radius: 14px; padding: 12px; border: 2px solid var(--ink); }
+  #phase { font-family: var(--display); font-size: 13px; letter-spacing: .1em; color: var(--zap); text-transform: uppercase; }
+  #msg { font-family: var(--display); font-size: 22px; color: var(--gold); margin: 2px 0 6px; }
+  #clue { font-size: 16px; font-weight: 700; } #resp { color: var(--zap); margin-top: 4px; font-weight: 900; }
   .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-  button { font: inherit; font-size: 16px; padding: 13px; border: 0; border-radius: 10px; background: #2c3150; color: #fff; }
-  button:disabled { opacity: .28; }
-  .go { background: #2d6cf0; grid-column: 1 / -1; font-weight: 700; } .ok { background: #23914a; } .no { background: #c8323b; }
-  .gold { background: var(--gold); color: #000; font-weight: 700; }
-  #board { display: grid; gap: 4px; }
-  #board .c { font-size: 10px; text-align: center; color: #9aa; line-height: 1.1; overflow: hidden; padding-bottom: 2px; }
-  #board button { padding: 10px 0; font-size: 14px; font-weight: 700; background: #0b1a9e; color: var(--gold); }
+  button { font: inherit; font-family: var(--display); font-size: 17px; padding: 13px; border: 2px solid var(--ink); border-radius: 12px;
+           background: var(--wing); color: var(--cream); box-shadow: 0 3px 0 var(--ink); }
+  button:active { transform: translateY(2px); box-shadow: none; }
+  button:disabled { opacity: .3; }
+  .go { background: var(--zap); color: var(--ink); grid-column: 1 / -1; } .ok { background: #2f9e57; } .no { background: var(--coral); color: var(--ink); }
+  .gold { background: var(--gold); color: var(--ink); }
+  #board { display: grid; gap: 5px; }
+  #board .c { font-family: var(--display); font-size: 11px; text-align: center; color: var(--soft); line-height: 1.1; overflow: hidden; padding-bottom: 2px; }
+  #board button { padding: 10px 0; font-size: 15px; background: var(--wing); color: var(--gold); }
   .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-  .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; }
-  .row input[type=text], .row input[type=number] { flex: 1; min-width: 0; font-size: 16px; padding: 9px; background: #10131f;
-    color: #fff; border: 1px solid var(--line); border-radius: 8px; }
-  .row .s { width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
-  .row button { padding: 9px 11px; font-size: 14px; }
-  .sub { font-size: 12px; color: #8b90b8; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; border: 2px solid var(--ink); }
+  .row input[type=text], .row input[type=number] { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; padding: 9px; background: var(--night);
+    color: var(--cream); border: 2px solid var(--line); border-radius: 10px; }
+  .row .s { width: 72px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 900; }
+  .row button { padding: 8px 11px; font-size: 15px; }
+  .sub { font-size: 12px; color: var(--muted); }
   input[type=range] { flex: 1; accent-color: var(--gold); }
-  select, textarea { width: 100%; font-size: 15px; padding: 9px; background: #10131f; color: #fff;
-    border: 1px solid var(--line); border-radius: 8px; }
+  select, textarea { width: 100%; font: inherit; font-size: 15px; padding: 9px; background: var(--night); color: var(--cream);
+    border: 2px solid var(--line); border-radius: 10px; }
   textarea { height: 140px; font-family: ui-monospace, monospace; font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  td, th { padding: 6px 4px; text-align: left; } th { color: #8b90b8; font-weight: 500; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; font-weight: 700; }
+  td, th { padding: 6px 4px; text-align: left; } th { color: var(--muted); font-weight: 700; font-size: 12px; }
   .hide { display: none !important; }
-  #err { color: #ff8a8a; font-size: 13px; margin-top: 6px; }
+  #err { color: var(--coral); font-size: 13px; margin-top: 6px; font-weight: 700; }
 </style>
 </head>
 <body>
 <div class="top">
+  <div class="brand"><img src="/static/img/logo.webp" alt="Buzzard"><span class="sub">Host</span></div>
   <div id="phase"></div>
   <div id="msg"></div>
   <div id="clue"></div>
   <div id="resp"></div>
 
   <div class="btns" id="play-btns">
+    <button class="go hide" id="start">Start the game</button>
     <button class="go" id="open">Open buzzing (host button)</button>
     <button class="ok" id="correct">✓ Correct</button>
     <button class="no" id="wrong">✗ Wrong</button>
@@ -101,6 +112,7 @@ const $ = (id) => document.getElementById(id);
 const money = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString();
 
 $("open").onclick = () => act("open");
+$("start").onclick = () => act("start");
 $("correct").onclick = () => act("correct");
 $("wrong").onclick = () => act("wrong");
 $("reveal").onclick = () => act("reveal");
@@ -136,6 +148,8 @@ function render() {
   $("resp").textContent = g.clue ? `Answer: ${g.clue.response}` : fin && g.final ? `Answer: ${g.final.response}` : "";
 
   $("play-btns").classList.toggle("hide", !!fin);
+  $("start").classList.toggle("hide", g.started);
+  $("open").classList.toggle("hide", !g.started);
   $("open").disabled = g.phase !== "reading";
   $("correct").disabled = $("wrong").disabled = g.phase !== "answering";
   $("reveal").disabled = !["reading", "open", "answering", "dd_wager"].includes(g.phase);

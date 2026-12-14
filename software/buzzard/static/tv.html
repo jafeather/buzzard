@@ -4,75 +4,90 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Buzzard</title>
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="stylesheet" href="/static/theme.css">
 <style>
-  :root { --blue: #0b1a9e; --blue2: #071270; --deep: #040a3d; --gold: #ffc934; --ink: #fff; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
-  body { display: flex; flex-direction: column; overflow: hidden; color: var(--ink);
-         background: radial-gradient(ellipse at top, #16207a 0%, #050822 70%);
-         font-family: "Helvetica Neue", "Arial Narrow", Arial, sans-serif; }
-  header { position: relative; z-index: 3; display: flex; align-items: center; gap: 2vw; padding: 1.4vh 2vw; }
-  #title { font-size: 3.6vh; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; flex: none; }
-  #title small { display: block; font-size: 1.5vh; letter-spacing: .3em; color: var(--gold); font-weight: 600; }
-  #msg { flex: 1; text-align: center; font-size: 3.4vh; font-weight: 700; color: var(--gold);
-         text-shadow: 0 .3vh 1vh #000; min-height: 4vh; }
+  body { display: flex; flex-direction: column; overflow: hidden; color: var(--cream); font-family: var(--body);
+         background: var(--night) url("/static/img/stage.jpg") center / cover no-repeat; }
+  body::before { content: ""; position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 45%, #07001fcc 0%, #07001f66 70%, transparent 100%); pointer-events: none; }
+  header, #scores, #sim, #hint { position: relative; z-index: 3; }
+  main { position: relative; z-index: 1; }
+  header { display: flex; align-items: center; gap: 2vw; padding: 1.4vh 2.4vw; }
+  #title { display: flex; align-items: center; gap: 1.2vw; flex: none; }
+  #title img { height: 6.4vh; }
+  #title span { font-family: var(--display); font-size: 2.8vh; color: var(--soft); letter-spacing: .02em; }
+  #msg { flex: 1; text-align: center; font-family: var(--display); font-size: 3.8vh; color: var(--gold);
+         text-shadow: .35vh .35vh 0 var(--ink); min-height: 4vh; }
   #ring { width: 9vh; height: 9vh; position: relative; flex: none; }
   #ring i { position: absolute; width: 1.5vh; height: 1.5vh; border-radius: 50%; left: 50%; top: 50%;
-            margin: -.75vh; background: #1b1b2b; transition: background .15s, opacity .15s; }
+            margin: -.75vh; background: #2a1a3e; transition: background .15s, opacity .15s; }
   #ring.pulse i { animation: pulse 1s infinite; }
   @keyframes pulse { 50% { opacity: .2; } }
 
-  main { flex: 1; position: relative; padding: 0 2vw; min-height: 0; }
-  #board { height: 100%; display: grid; gap: .7vh; }
+  main { flex: 1; padding: 0 2.4vw; min-height: 0; }
+  #board { height: 100%; display: grid; gap: .9vh; }
   .cell { display: flex; align-items: center; justify-content: center; text-align: center; padding: .6vh;
-          border-radius: .6vh; background: linear-gradient(180deg, var(--blue) 0%, var(--blue2) 100%);
-          box-shadow: inset 0 0 0 .25vh #ffffff14, 0 .5vh 1vh #0008; }
-  .cat { background: var(--deep); font-weight: 800; text-transform: uppercase; font-size: 2.3vh; line-height: 1.15;
-         letter-spacing: .03em; }
-  .val { color: var(--gold); font-size: 5.4vh; font-weight: 800; text-shadow: .3vh .3vh 0 #000; }
-  .used { background: #060b33; box-shadow: none; color: transparent; text-shadow: none; }
-  .picker-tag { position: absolute; left: 2vw; bottom: -.2vh; font-size: 2vh; padding: .3vh 1vw;
-                border-radius: 1vh 1vh 0 0; font-weight: 700; }
+          border-radius: 1.2vh; background: linear-gradient(180deg, var(--wing) 0%, #3b2c6b 100%);
+          border: .35vh solid var(--ink); box-shadow: 0 .6vh 0 var(--ink); }
+  .cat { background: var(--plum2); font-family: var(--display); text-transform: uppercase; font-size: 2.6vh;
+         line-height: 1.1; color: var(--cream); letter-spacing: .02em; }
+  .val { font-family: var(--display); color: var(--gold); font-size: 5.6vh; text-shadow: .35vh .35vh 0 var(--ink); }
+  .used { background: #1a0a2e; box-shadow: none; color: transparent; text-shadow: none; border-color: #1a0a2e; }
+  .picker-tag { position: absolute; left: 2.4vw; bottom: -.4vh; font-family: var(--display); font-size: 2.2vh;
+                padding: .4vh 1.2vw; border-radius: 1vh 1vh 0 0; border: .3vh solid var(--ink); border-bottom: 0; }
 
   .overlay { position: fixed; inset: 0; z-index: 2; display: none; flex-direction: column; align-items: center;
-             justify-content: center; text-align: center; padding: 14vh 7vw 20vh;
-             background: radial-gradient(ellipse at center, #1428c8 0%, var(--blue2) 75%); }
+             justify-content: center; text-align: center; padding: 13vh 7vw 20vh;
+             background: radial-gradient(ellipse at center, #351056f2 0%, #07001ff5 75%); }
+  .overlay.title { background: none; padding: 6vh 7vw 18vh; }
+  .overlay.done { padding: 3vh 7vw 6vh; }
   .overlay.show { display: flex; animation: zoom .35s ease-out; }
   @keyframes zoom { from { transform: scale(.6); opacity: 0; } }
-  .ov-top { font-size: 2.6vh; letter-spacing: .25em; text-transform: uppercase; color: var(--gold); margin-bottom: 3vh; }
-  .ov-text { font-size: 6.2vh; line-height: 1.25; font-weight: 700; text-transform: uppercase; max-width: 82vw;
-             text-shadow: .35vh .35vh 0 #000; }
-  .ov-resp { margin-top: 4vh; font-size: 5vh; color: var(--gold); font-weight: 700; }
-  .who { margin-top: 4vh; font-size: 5vh; font-weight: 800; padding: 1.2vh 4vw; border-radius: 1.2vh;
-         box-shadow: 0 0 4vh currentColor; }
-  .bar { position: absolute; left: 0; bottom: 0; height: 1.2vh; background: var(--gold); }
-  .dd-title { font-size: 13vh; font-weight: 900; color: var(--gold); letter-spacing: .04em;
-              text-shadow: .6vh .6vh 0 #000; animation: spin .7s ease-out; }
+  .ov-top { font-family: var(--display); font-size: 3vh; letter-spacing: .12em; text-transform: uppercase; color: var(--zap); margin-bottom: 3vh; }
+  .ov-text { font-family: var(--display); font-size: 6.4vh; line-height: 1.2; text-transform: uppercase; max-width: 82vw;
+             color: var(--cream); text-shadow: .45vh .45vh 0 var(--ink); }
+  .ov-resp { margin-top: 4vh; font-family: var(--display); font-size: 5vh; color: var(--gold); text-shadow: .35vh .35vh 0 var(--ink); }
+  .who { margin-top: 4vh; font-family: var(--display); font-size: 5.4vh; padding: 1.2vh 4vw; border-radius: 1.6vh;
+         border: .45vh solid var(--ink); box-shadow: 0 .7vh 0 var(--ink), 0 0 5vh currentColor; }
+  .bar { position: absolute; left: 0; bottom: 0; height: 1.4vh; background: linear-gradient(90deg, var(--zap), var(--gold), var(--coral)); }
+  .dd-title { font-family: var(--display); font-size: 13vh; color: var(--gold); letter-spacing: .02em;
+              -webkit-text-stroke: .5vh var(--ink); paint-order: stroke fill; text-shadow: .7vh .7vh 0 var(--ink); animation: spin .7s ease-out; }
   @keyframes spin { from { transform: rotate(-12deg) scale(.3); } }
+  .mascot { height: 30vh; filter: drop-shadow(0 1vh 0 #0006); }
+  .side-mascot { position: fixed; left: 3vw; bottom: 16vh; height: 36vh; z-index: 2; filter: drop-shadow(0 1vh 0 #0006); }
+  .logo-big { width: 56vw; max-width: 1100px; filter: drop-shadow(0 1vh 0 #0007); }
+  .lights { display: flex; gap: 2vw; margin: 3vh 0 2vh; }
+  .lights i { width: 3.6vh; height: 3.6vh; border-radius: 50%; border: .45vh solid var(--ink); }
+  .start { font-family: var(--display); font-size: 4.2vh; color: var(--cream); text-shadow: .3vh .3vh 0 var(--ink); }
+  .start b { color: var(--zap); font-weight: 400; }
+  .sub { font-size: 2.4vh; color: var(--soft); margin-top: 1.4vh; }
 
-  #scores { position: relative; z-index: 3; display: flex; gap: 1.4vw; padding: 1.6vh 2vw 1.2vh; }
-  .score { flex: 1; border-radius: 1vh; padding: .9vh; text-align: center; background: var(--deep);
-           border-top: .9vh solid; box-shadow: 0 .5vh 1.5vh #000a; transition: transform .2s, opacity .2s; }
-  .score .n { font-size: 2.8vh; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .score .s { font-size: 4.4vh; font-weight: 800; }
+  #scores { display: flex; gap: 1.4vw; padding: 1.8vh 2.4vw 1.2vh; }
+  .score { flex: 1; border-radius: 1.4vh; padding: .9vh; text-align: center; background: var(--plum);
+           border: .35vh solid var(--ink); border-top: 1vh solid; box-shadow: 0 .6vh 0 var(--ink); transition: transform .2s, opacity .2s; }
+  .score .n { font-family: var(--display); font-size: 2.9vh; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .score .s { font-family: var(--display); font-size: 4.6vh; color: var(--cream); }
   .score.out { opacity: .35; } .score.hot { transform: translateY(-1vh) scale(1.04); }
-  .neg { color: #ff7a7a; }
+  .neg { color: var(--coral) !important; }
 
-  .podium { display: flex; gap: 2.5vw; align-items: flex-end; margin: 2.5vh 0 1vh; }
-  .podium div { padding: 2vh 3vw; border-radius: 1.2vh; background: var(--deep); font-size: 3vh; font-weight: 700; border-top: 1vh solid; }
-  .podium b { display: block; font-size: 5vh; }
-  table.lb { margin-top: 2vh; border-collapse: collapse; font-size: 2.6vh; }
-  table.lb th { color: var(--gold); font-weight: 600; padding: .5vh 2vw; text-transform: uppercase; font-size: 1.8vh; letter-spacing: .15em; }
-  table.lb td { padding: .5vh 2vw; }
+  .podium { display: flex; gap: 2vw; align-items: flex-end; margin: 2vh 0 1vh; }
+  .podium div { padding: 1.6vh 2.6vw; border-radius: 1.4vh; background: var(--plum); font-family: var(--display); font-size: 3vh;
+                border: .35vh solid var(--ink); border-top: 1vh solid; box-shadow: 0 .6vh 0 var(--ink); color: var(--soft); }
+  .podium b { display: block; font-size: 5vh; font-weight: 400; color: var(--cream); }
+  table.lb { margin-top: 2vh; border-collapse: collapse; font-size: 2.5vh; font-weight: 700; }
+  table.lb th { font-family: var(--display); font-weight: 400; color: var(--zap); padding: .4vh 2vw; text-transform: uppercase; font-size: 2vh; letter-spacing: .1em; }
+  table.lb td { padding: .4vh 2vw; }
 
-  #sim { position: relative; z-index: 3; display: none; gap: 1vw; justify-content: center; padding: 0 0 .8vh; }
-  #sim button { border: 0; border-radius: 50%; width: 6.5vh; height: 6.5vh; font-weight: 800; font-size: 1.5vh;
-                cursor: pointer; color: #000; box-shadow: 0 .4vh 0 #0006; }
-  #sim button:active { transform: translateY(.3vh); box-shadow: none; }
-  #hint { position: relative; z-index: 3; text-align: center; font-size: 1.7vh; color: #9aa3d6; padding-bottom: .8vh; }
-  #hint b { color: #fff; }
-  #sound { position: fixed; right: 2vw; bottom: 2vh; z-index: 9; border: 0; border-radius: 1vh; padding: 1vh 1.5vw;
-           font-size: 1.8vh; background: var(--gold); color: #000; font-weight: 700; cursor: pointer; }
+  #sim { display: none; gap: 1vw; justify-content: center; padding: 0 0 .8vh; }
+  #sim button { border: .3vh solid var(--ink); border-radius: 50%; width: 6.5vh; height: 6.5vh; font-family: var(--display);
+                font-size: 1.8vh; cursor: pointer; color: var(--ink); box-shadow: 0 .5vh 0 var(--ink); }
+  #sim button:active { transform: translateY(.4vh); box-shadow: none; }
+  #hint { text-align: center; font-size: 1.8vh; color: var(--muted); padding-bottom: .8vh; }
+  #hint b { color: var(--cream); }
+  #sound { position: fixed; right: 2vw; bottom: 2vh; z-index: 9; border: .3vh solid var(--ink); border-radius: 1.2vh; padding: 1vh 1.5vw;
+           font-family: var(--display); font-size: 1.9vh; background: var(--gold); color: var(--ink); cursor: pointer; box-shadow: 0 .4vh 0 var(--ink); }
 </style>
 </head>
 <body>
@@ -86,7 +101,7 @@
 <div id="scores"></div>
 <div id="sim"></div>
 <div id="hint"></div>
-<button id="sound">🔈 Click for sound</button>
+<button id="sound">Click for sound</button>
 
 <script type="module">
 import { connect, esc, BUTTONS } from "/static/shared.js";
@@ -131,8 +146,10 @@ const textOn = (hex) => (hex === "#fdd835" ? "#000" : "#fff");
 
 function render() {
   const g = S.game;
-  $("title").innerHTML = `${esc(g.title)}<small>BUZZARD</small>`;
+  $("title").innerHTML = `<img src="/static/img/logo.webp" alt="Buzzard"><span>${esc(g.title)}</span>`;
   $("msg").textContent = g.message;
+  document.querySelector("header").style.visibility = g.started ? "" : "hidden";
+  document.querySelector("main").style.visibility = g.started ? "" : "hidden";
   $("sim").style.display = S.sim ? "flex" : "none";
   $("hint").innerHTML = [S.sim ? "Simulator: keys <b>H R G B Y</b>" : "",
     `Host: <b>${location.host}/host</b>`, PIN ? `AI: <b>${location.host}/mcp</b> · PIN <b>${PIN}</b>` : ""]
@@ -144,7 +161,7 @@ function render() {
 
   // ring
   ring.className = g.ring.mode === "pulse" ? "pulse" : "";
-  const rc = g.ring.mode === "off" ? "#1b1b2b" : g.ring.color;
+  const rc = g.ring.mode === "off" ? "#2a1a3e" : g.ring.color;
   ring.querySelectorAll("i").forEach((d) => {
     d.style.background = rc;
     d.style.opacity = g.ring.mode === "dim" ? 0.3 : 1;
@@ -171,7 +188,7 @@ function render() {
   renderOverlay(g);
 
   // scores (the game-over screen has its own podium)
-  $("scores").style.visibility = g.phase === "done" ? "hidden" : "";
+  $("scores").style.visibility = g.phase === "done" || !g.started ? "hidden" : "";
   $("scores").innerHTML = g.players.map((p) => `
     <div class="score ${p.excluded ? "out" : ""} ${g.winner === p.id && g.phase === "answering" ? "hot" : ""}"
          style="border-color:${p.color}">
@@ -182,11 +199,19 @@ function render() {
 
 function renderOverlay(g) {
   const ov = $("ov");
-  let html = "", show = true;
+  let html = "", show = true, cls = "";
   const cat = g.current ? g.categories[g.current[0]].name : "";
-  if (g.phase === "dd_wager") {
+  if (!g.started) {
+    cls = " title";
+    html = `<img class="logo-big" src="/static/img/logo.webp" alt="Buzzard">
+      <div class="ov-text" style="font-size:5vh;color:var(--gold)">${esc(g.title)}</div>
+      <div class="lights">${g.players.map((p) => `<i style="background:${p.color};box-shadow:0 0 3vh ${p.color}"></i>`).join("")}</div>
+      <div class="start">Press the <b>host button</b> to start</div>
+      <div class="sub">Host: ${location.host}/host</div>
+      <img class="side-mascot" src="/static/img/mascot.webp" alt="">`;
+  } else if (g.phase === "dd_wager") {
     const pk = g.picker && P(g, g.picker);
-    html = `<div class="ov-top">${esc(cat)}</div><div class="dd-title">DAILY DOUBLE</div>
+    html = `<div class="ov-top">${esc(cat)}</div><img class="mascot" src="/static/img/mascot.webp" alt=""><div class="dd-title">DAILY DOUBLE</div>
             <div class="ov-resp">${pk ? esc(pk.name) + ", make your wager" : "Host: choose who plays"}</div>`;
   } else if (g.clue && ["reading", "open", "answering", "reveal"].includes(g.phase)) {
     const w = P(g, g.winner);
@@ -203,7 +228,8 @@ function renderOverlay(g) {
     html = `<div class="ov-top">Final round · ${esc(g.final.category)}</div><div class="ov-text">${esc(g.final.clue)}</div>`;
   } else if (g.phase === "done") {
     const ranked = [...g.players].sort((a, b) => b.score - a.score);
-    html = `<div class="ov-top">Game over</div>
+    cls = " done";
+    html = `<img class="mascot" style="height:20vh" src="/static/img/mascot.webp" alt=""><div class="ov-top">Game over</div>
       ${g.final ? `<div class="ov-resp" style="margin:0 0 2vh">${esc(g.final.response)}</div>` : ""}
       <div class="dd-title" style="font-size:9vh">${esc(g.message)}</div>
       <div class="podium">${ranked.map((p) =>
@@ -219,7 +245,7 @@ function renderOverlay(g) {
     void ov.offsetWidth;
     ov.innerHTML = html;
     ov.dataset.html = html;
-    ov.className = "overlay" + (show ? " show" : "");
+    ov.className = "overlay" + cls + (show ? " show" : "");
   }
 
   cancelAnimationFrame(timerRaf);

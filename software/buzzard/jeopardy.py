@@ -38,6 +38,7 @@ class Game:
         self.final_results: dict[str, bool] = {}
         self.finalists: list[str] = []
         self.event = {"seq": 0, "type": "", "player": None}
+        self.started = False                    # False = TV shows the title screen
         self.daily_doubles = self._pick_daily_doubles(seed)
 
     # --- helpers ---------------------------------------------------------
@@ -80,6 +81,7 @@ class Game:
         if self.phase != "board" or (ci, qi) in self.used:
             return
         self.data["categories"][ci]["clues"][qi]  # IndexError if bad
+        self.started = True
         self.current = (ci, qi)
         self.buzzer.new_clue()
         self.wager = None
@@ -111,9 +113,18 @@ class Game:
             self.message = "Buzz in!"
             self._event("open")
 
+    def start(self) -> None:
+        """Leave the title screen and show the board."""
+        if not self.started:
+            self.started = True
+            self._event("start")
+
     def host_button(self) -> None:
-        """The physical host button: opens buzzing after reading the clue."""
-        self.open_buzzers()
+        """The physical host button: starts the game from the title screen, then opens buzzing."""
+        if not self.started:
+            self.start()
+        else:
+            self.open_buzzers()
 
     def judge(self, correct: bool) -> None:
         if self.phase != "answering":
@@ -256,6 +267,7 @@ class Game:
             "game_id": self.game_id,
             "title": self.data["title"],
             "phase": self.phase,
+            "started": self.started,
             "message": self.message,
             "settings": self.settings,
             "categories": [

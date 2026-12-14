@@ -196,11 +196,12 @@ async def adjust_score(player: str, delta: int) -> list[dict]:
 
 # --- hosting ----------------------------------------------------------------
 @tool
-async def host_action(action: Literal["select", "open", "correct", "wrong", "reveal", "board"],
+async def host_action(action: Literal["start", "select", "open", "correct", "wrong", "reveal", "board"],
                       category: int | None = None, clue: int | None = None) -> dict:
     """Run the game as the host. See list_actions for details.
 
-    select needs category and clue (0-based column and row on the board).
+    start leaves the title screen (a new game opens on it). select needs category and clue
+    (0-based column and row on the board).
     Typical loop: select -> open -> (a player buzzes) -> correct or wrong -> board.
     Returns the new status.
     """
@@ -268,7 +269,7 @@ def get_history(game_type: str = "jeopardy") -> dict:
 
 # Tools that cover each hub action (checked by tests/test_mcp.py).
 ACTION_COVERAGE = {
-    "select": "host_action", "open": "host_action", "correct": "host_action",
+    "start": "host_action", "select": "host_action", "open": "host_action", "correct": "host_action",
     "wrong": "host_action", "reveal": "host_action", "board": "host_action",
     "adjust": "adjust_score", "name": "set_players", "load": "load_game",
     "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",

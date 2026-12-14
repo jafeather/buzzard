@@ -86,7 +86,7 @@ Tailscale Funnel (currently off) to give the hub a public HTTPS address.
 | `load_game` | Put a saved game on the TV (scores reset, names kept) |
 | `set_players` | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
 | `adjust_score` | Add or subtract points for a player |
-| `host_action` | `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal`, `board` |
+| `host_action` | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal`, `board` |
 | `daily_double_wager` | Daily Double (phase `dd_wager`): player + amount, then `host_action` correct/wrong |
 | `final_jeopardy` | `wager` (player, amount) per finalist → `show_clue` → `judge` (player, correct) per finalist |
 | `set_handicap` | Slow one player's buzzer by 0–500 ms; saved with their name |
@@ -94,7 +94,8 @@ Tailscale Funnel (currently off) to give the hub a public HTTPS address.
 | `get_history` | All-time leaderboard (games, wins, best score), saved players, recent results |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
 
-Phases reported by `get_status`: `board` → `reading` (buzzing closed) → `open` → `answering` → `reveal` → `board`.
+A newly loaded game opens on the TV's title screen (`started: false` in `get_status`); `start`, the host button or
+selecting a clue leaves it. Phases reported by `get_status`: `board` → `reading` (buzzing closed) → `open` → `answering` → `reveal` → `board`.
 Daily Double: `board` → `dd_wager` → `answering` → `reveal`. After the last clue: `final_wager` → `final_clue` → `done`
 (or straight to `done` if the game has no final). `picker` is who chooses the next clue (last correct answer).
 

@@ -44,7 +44,7 @@ pytest
 | `buzzard/server.py` | FastAPI app: pages, REST API, WebSocket live state, mounts `/mcp` |
 | `buzzard/mcp_server.py` | MCP tools for AI assistants (PIN-protected) |
 | `buzzard/storage.py` | Game library: built-in games + saved games in `$BUZZARD_DATA` (default `~/.buzzard`), stars, validation |
-| `buzzard/static/` | `tv.html`, `host.html`, `shared.js` |
+| `buzzard/static/` | `tv.html`, `host.html`, `shared.js`, `sounds.js`, `theme.css` (palette), `img/` (mascot, logo, stage, icons), `fonts/` (Lilita One + Nunito, bundled for offline use, SIL Open Font License) |
 | `buzzard/games/*.json` | Built-in games (Family Starter, Middle School Challenge). Games made via MCP are saved to `$BUZZARD_DATA/games` |
 | `tests/` | pytest suite |
 
