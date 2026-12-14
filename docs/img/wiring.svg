@@ -112,54 +112,48 @@
 <text x="70" y="640" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Internal pull-up on each GPIO (set in software). Pressed = pin pulled to GND. 1 kΩ + 100 nF guard against static on long cables.</text>
 <rect x="930" y="100" width="530" height="560" rx="16" fill="#fffaf0" stroke="#e2d3b8" stroke-width="2"/>
 <text x="948" y="130" font-size="19" fill="#2b142a" text-anchor="start" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Light ring: 16× WS2812 under the lid</text>
-<rect x="1170" y="160" width="150" height="240" rx="8" fill="#fff" stroke="#2b142a" stroke-width="3"/>
-<text x="1245" y="190" font-size="15" fill="#2b142a" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">74AHCT125</text>
-<text x="1180" y="235" font-size="13" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">1  1OE</text>
-<text x="1180" y="285" font-size="13" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">2  1A</text>
-<text x="1180" y="335" font-size="13" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">3  1Y</text>
-<text x="1180" y="380" font-size="13" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">7  GND</text>
-<text x="1310" y="235" font-size="13" fill="#2b142a" text-anchor="end" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">VCC  14</text>
-<rect x="950" y="260" width="150" height="40" rx="8" fill="#2b142a"/>
-<text x="1025.0" y="286" font-size="16" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GPIO10 [19]</text>
-<text x="1025" y="314" font-size="12" fill="#1fa892" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">SPI MOSI</text>
-<polyline points="1100,280 1170,280" fill="none" stroke="#1fa892" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="1170,230 1140,230 1140,242" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<line x1="1128" y1="242" x2="1152" y2="242" stroke="#2b142a" stroke-width="3"/><line x1="1133" y1="247" x2="1147" y2="247" stroke="#2b142a" stroke-width="3"/><line x1="1137" y1="252" x2="1143" y2="252" stroke="#2b142a" stroke-width="3"/>
-<polyline points="1170,375 1140,375 1140,387" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<line x1="1128" y1="387" x2="1152" y2="387" stroke="#2b142a" stroke-width="3"/><line x1="1133" y1="392" x2="1147" y2="392" stroke="#2b142a" stroke-width="3"/><line x1="1137" y1="397" x2="1143" y2="397" stroke="#2b142a" stroke-width="3"/>
-<polyline points="1320,230 1355,230 1355,212" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="1347,214 1363,214 1355,202" fill="#d63a2a"/>
-<text x="1355" y="196" font-size="13" fill="#d63a2a" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">5V</text>
-<polyline points="1170,330 1110,330 1110,455 1180,455" fill="none" stroke="#1fa892" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="1180" y="446" width="60" height="18" rx="3" fill="#fff" stroke="#2b142a" stroke-width="2.5"/>
-<text x="1210" y="441" font-size="13" fill="#2b142a" text-anchor="middle" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">330 Ω</text>
-<polyline points="1240,455 1304,455" fill="none" stroke="#1fa892" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1296" y="445" font-size="13" fill="#2b142a" text-anchor="end" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">DIN</text>
-<circle cx="1360" cy="455" r="56" fill="none" stroke="#2b142a" stroke-width="14"/>
-<circle cx="1416.0" cy="455.0" r="5.5" fill="#e53935"/>
-<circle cx="1411.7" cy="476.4" r="5.5" fill="#e53935"/>
-<circle cx="1399.6" cy="494.6" r="5.5" fill="#e53935"/>
-<circle cx="1381.4" cy="506.7" r="5.5" fill="#e53935"/>
-<circle cx="1360.0" cy="511.0" r="5.5" fill="#43a047"/>
-<circle cx="1338.6" cy="506.7" r="5.5" fill="#43a047"/>
-<circle cx="1320.4" cy="494.6" r="5.5" fill="#43a047"/>
-<circle cx="1308.3" cy="476.4" r="5.5" fill="#43a047"/>
-<circle cx="1304.0" cy="455.0" r="5.5" fill="#1e88e5"/>
-<circle cx="1308.3" cy="433.6" r="5.5" fill="#1e88e5"/>
-<circle cx="1320.4" cy="415.4" r="5.5" fill="#1e88e5"/>
-<circle cx="1338.6" cy="403.3" r="5.5" fill="#1e88e5"/>
-<circle cx="1360.0" cy="399.0" r="5.5" fill="#f2c200"/>
-<circle cx="1381.4" cy="403.3" r="5.5" fill="#f2c200"/>
-<circle cx="1399.6" cy="415.4" r="5.5" fill="#f2c200"/>
-<circle cx="1411.7" cy="433.6" r="5.5" fill="#f2c200"/>
-<polyline points="1344,517 1344,541 1314,541 1314,525" fill="none" stroke="#d63a2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="1306,527 1322,527 1314,515" fill="#d63a2a"/>
-<text x="1314" y="509" font-size="13" fill="#d63a2a" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">5V</text>
-<polyline points="1376,517 1376,541" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<line x1="1364" y1="541" x2="1388" y2="541" stroke="#2b142a" stroke-width="3"/><line x1="1369" y1="546" x2="1383" y2="546" stroke="#2b142a" stroke-width="3"/><line x1="1373" y1="551" x2="1379" y2="551" stroke="#2b142a" stroke-width="3"/>
-<text x="950" y="585" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">1000 µF capacitor across the ring's 5V and GND.</text>
-<text x="950" y="607" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Unused: OE pins 4, 10, 13 → 5V · inputs 5, 9, 12 → GND.</text>
-<text x="950" y="629" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">The 74AHCT125 lifts the Pi's 3.3 V data to the ring's 5 V logic.</text>
+<rect x="950" y="230" width="150" height="40" rx="8" fill="#2b142a"/>
+<text x="1025.0" y="256" font-size="16" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GPIO10 [19]</text>
+<text x="1025" y="284" font-size="12" fill="#1fa892" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">SPI MOSI</text>
+<polyline points="1100,250 1140,250" fill="none" stroke="#1fa892" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1140" y="241" width="60" height="18" rx="3" fill="#fff" stroke="#2b142a" stroke-width="2.5"/>
+<text x="1170" y="236" font-size="13" fill="#2b142a" text-anchor="middle" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">330 Ω</text>
+<polyline points="1200,250 1304,250" fill="none" stroke="#1fa892" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1296" y="240" font-size="13" fill="#2b142a" text-anchor="end" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">DIN</text>
+<circle cx="1360" cy="250" r="56" fill="none" stroke="#2b142a" stroke-width="14"/>
+<circle cx="1416.0" cy="250.0" r="5.5" fill="#e53935"/>
+<circle cx="1411.7" cy="271.4" r="5.5" fill="#e53935"/>
+<circle cx="1399.6" cy="289.6" r="5.5" fill="#e53935"/>
+<circle cx="1381.4" cy="301.7" r="5.5" fill="#e53935"/>
+<circle cx="1360.0" cy="306.0" r="5.5" fill="#43a047"/>
+<circle cx="1338.6" cy="301.7" r="5.5" fill="#43a047"/>
+<circle cx="1320.4" cy="289.6" r="5.5" fill="#43a047"/>
+<circle cx="1308.3" cy="271.4" r="5.5" fill="#43a047"/>
+<circle cx="1304.0" cy="250.0" r="5.5" fill="#1e88e5"/>
+<circle cx="1308.3" cy="228.6" r="5.5" fill="#1e88e5"/>
+<circle cx="1320.4" cy="210.4" r="5.5" fill="#1e88e5"/>
+<circle cx="1338.6" cy="198.3" r="5.5" fill="#1e88e5"/>
+<circle cx="1360.0" cy="194.0" r="5.5" fill="#f2c200"/>
+<circle cx="1381.4" cy="198.3" r="5.5" fill="#f2c200"/>
+<circle cx="1399.6" cy="210.4" r="5.5" fill="#f2c200"/>
+<circle cx="1411.7" cy="228.6" r="5.5" fill="#f2c200"/>
+<polyline points="1344,312 1344,342" fill="none" stroke="#d63a2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1324" y="340" width="40" height="32" rx="6" fill="#fff" stroke="#2b142a" stroke-width="2.5" stroke-dasharray="5 4"/>
+<polygon points="1335,364 1353,364 1344,350" fill="#2b142a"/><line x1="1334" y1="349" x2="1354" y2="349" stroke="#2b142a" stroke-width="3"/>
+<text x="1316" y="361" font-size="12" fill="#2b142a" text-anchor="end" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">1N4001</text>
+<text x="1316" y="377" font-size="11" fill="#6b4a6b" text-anchor="end" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">optional</text>
+<polyline points="1344,372 1344,408" fill="none" stroke="#d63a2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1336,422 1352,422 1344,410" fill="#d63a2a"/>
+<text x="1344" y="404" font-size="13" fill="#d63a2a" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">5V</text>
+<polyline points="1380,312 1380,386" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="1368" y1="386" x2="1392" y2="386" stroke="#2b142a" stroke-width="3"/><line x1="1373" y1="391" x2="1387" y2="391" stroke="#2b142a" stroke-width="3"/><line x1="1377" y1="396" x2="1383" y2="396" stroke="#2b142a" stroke-width="3"/>
+<text x="950" y="470" font-size="13" fill="#2b142a" text-anchor="start" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Default: direct. 330 Ω near the Pi, short data wire,</text>
+<text x="950" y="490" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">1000 µF across the ring's 5V and GND, common ground.</text>
+<text x="950" y="520" font-size="13" fill="#2b142a" text-anchor="start" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Flicker or wrong colors?</text>
+<text x="950" y="540" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">1. Add a 1N4001 in the ring's 5V wire (stripe to ring):</text>
+<text x="950" y="558" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">   ring runs at ~4.2 V, so 3.3 V data is plenty.</text>
+<text x="950" y="580" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">2. Still flaky: 74AHCT125 level shifter between the</text>
+<text x="950" y="598" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">   330 Ω and GPIO10 (see wiring.md), diode removed.</text>
 <rect x="40" y="690" width="860" height="350" rx="16" fill="#fffaf0" stroke="#e2d3b8" stroke-width="2"/>
 <text x="58" y="720" font-size="19" fill="#2b142a" text-anchor="start" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Power: one 5V supply</text>
 <rect x="70" y="770" width="120" height="70" rx="10" fill="#fff" stroke="#2b142a" stroke-width="3"/>
@@ -179,17 +173,13 @@
 <polyline points="560,790 600,770 640,770" fill="none" stroke="#d63a2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="650" y="775" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Pi 5V [2] and [4]</text>
 <polyline points="560,790 600,794 640,794" fill="none" stroke="#d63a2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="650" y="799" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">74AHCT125 VCC [14]</text>
-<polyline points="560,790 600,818 640,818" fill="none" stroke="#d63a2a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="650" y="823" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Ring 5V</text>
+<text x="650" y="799" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Ring 5V (via 1N4001 if fitted)</text>
 <polyline points="560,900 600,880 640,880" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="650" y="885" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Pi GND [6] and [39]</text>
 <polyline points="560,900 600,904 640,904" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="650" y="909" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">74AHCT125 GND [7]</text>
+<text x="650" y="909" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Ring GND</text>
 <polyline points="560,900 600,928 640,928" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="650" y="933" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Ring GND</text>
-<polyline points="560,900 600,952 640,952" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="650" y="957" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Socket pin 2s (common)</text>
+<text x="650" y="933" font-size="14" fill="#2b142a" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Socket pin 2s (common)</text>
 <text x="70" y="1010" font-size="13" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">18 AWG from the jack to the Wago nuts. All grounds connect together. A 5.1–5.25 V supply keeps the Pi from flagging under-voltage.</text>
 <rect x="930" y="690" width="530" height="350" rx="16" fill="#fffaf0" stroke="#e2d3b8" stroke-width="2"/>
 <text x="948" y="720" font-size="19" fill="#2b142a" text-anchor="start" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">Safe shutdown / wake button (front panel)</text>

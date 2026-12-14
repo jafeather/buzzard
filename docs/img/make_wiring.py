@@ -97,40 +97,38 @@ text(70, 640, "Internal pull-up on each GPIO (set in software). Pressed = pin pu
 
 # --- Ring -----------------------------------------------------------------------
 section(930, 100, 530, 560, "Light ring: 16× WS2812 under the lid")
-ix, iy = 1170, 160
-add(f'<rect x="{ix}" y="{iy}" width="150" height="240" rx="8" fill="#fff" stroke="{INK}" stroke-width="3"/>')
-text(ix + 75, iy + 30, "74AHCT125", 15, INK, "middle", 900)
-oe, a1, y1, gp = iy + 70, iy + 120, iy + 170, iy + 215
-for lab, yy in [("1  1OE", oe), ("2  1A", a1), ("3  1Y", y1), ("7  GND", gp)]:
-    text(ix + 10, yy + 5, lab, 13)
-text(ix + 140, oe + 5, "VCC  14", 13, anchor="end")
-# GPIO10 -> 1A
-pinbox(950, a1, "GPIO10 [19]", 150)
-text(1025, a1 + 34, "SPI MOSI", 12, TEAL, "middle", 900)
-line([(1100, a1), (ix, a1)], TEAL, 4)
-# 1OE -> GND, pin 7 -> GND
-line([(ix, oe), (ix - 30, oe), (ix - 30, oe + 12)]); gnd(ix - 30, oe + 12)
-line([(ix, gp), (ix - 30, gp), (ix - 30, gp + 12)]); gnd(ix - 30, gp + 12)
-# VCC -> 5V
-line([(ix + 150, oe), (ix + 185, oe), (ix + 185, oe - 18)]); v5(ix + 185, oe - 24)
-# 1Y -> 330 R -> ring DIN
-rx, ry, rr = 1360, 455, 56
-line([(ix, y1), (ix - 60, y1), (ix - 60, ry), (1180, ry)], TEAL, 4)
-res(1180, ry, "330 Ω")
-line([(1240, ry), (rx - rr, ry)], TEAL, 4)
+ry = 250
+pinbox(950, ry, "GPIO10 [19]", 150)
+text(1025, ry + 34, "SPI MOSI", 12, TEAL, "middle", 900)
+line([(1100, ry), (1140, ry)], TEAL, 4)
+res(1140, ry, "330 Ω")
+rx, rr = 1360, 56
+line([(1200, ry), (rx - rr, ry)], TEAL, 4)
 text(rx - rr - 8, ry - 10, "DIN", 13, INK, "end", 900)
 add(f'<circle cx="{rx}" cy="{ry}" r="{rr}" fill="none" stroke="{INK}" stroke-width="14"/>')
 cols = ["#e53935", "#43a047", "#1e88e5", "#f2c200"]
 for i in range(16):
     a = i / 16 * 2 * math.pi
     add(f'<circle cx="{rx+rr*math.cos(a):.1f}" cy="{ry+rr*math.sin(a):.1f}" r="5.5" fill="{cols[i//4]}"/>')
-# ring power
-line([(rx - 16, ry + rr + 6), (rx - 16, ry + rr + 30), (rx - 46, ry + rr + 30), (rx - 46, ry + rr + 14)], RED5V, 3)
-v5(rx - 46, ry + rr + 8)
-line([(rx + 16, ry + rr + 6), (rx + 16, ry + rr + 30)]); gnd(rx + 16, ry + rr + 30)
-text(950, 585, "1000 µF capacitor across the ring's 5V and GND.", 13, MUTED)
-text(950, 607, "Unused: OE pins 4, 10, 13 → 5V · inputs 5, 9, 12 → GND.", 13, MUTED)
-text(950, 629, "The 74AHCT125 lifts the Pi's 3.3 V data to the ring's 5 V logic.", 13, MUTED)
+# ring power: 5V via optional diode, GND
+dy = ry + rr + 50
+line([(rx - 16, ry + rr + 6), (rx - 16, dy - 14)], RED5V, 3)
+add(f'<rect x="{rx-36}" y="{dy-16}" width="40" height="32" rx="6" fill="#fff" stroke="{INK}" stroke-width="2.5" stroke-dasharray="5 4"/>')
+# diode pointing up: anode (supply) below, cathode bar toward the ring
+add(f'<polygon points="{rx-25},{dy+8} {rx-7},{dy+8} {rx-16},{dy-6}" fill="{INK}"/><line x1="{rx-26}" y1="{dy-7}" x2="{rx-6}" y2="{dy-7}" stroke="{INK}" stroke-width="3"/>')
+text(rx - 44, dy + 5, "1N4001", 12, INK, "end", 900)
+text(rx - 44, dy + 21, "optional", 11, MUTED, "end")
+line([(rx - 16, dy + 16), (rx - 16, dy + 52)], RED5V, 3)
+v5(rx - 16, dy + 58)
+line([(rx + 20, ry + rr + 6), (rx + 20, dy + 30)])
+gnd(rx + 20, dy + 30)
+text(950, 470, "Default: direct. 330 Ω near the Pi, short data wire,", 13, INK, weight=900)
+text(950, 490, "1000 µF across the ring's 5V and GND, common ground.", 13, MUTED)
+text(950, 520, "Flicker or wrong colors?", 13, INK, weight=900)
+text(950, 540, "1. Add a 1N4001 in the ring's 5V wire (stripe to ring):", 13, MUTED)
+text(950, 558, "   ring runs at ~4.2 V, so 3.3 V data is plenty.", 13, MUTED)
+text(950, 580, "2. Still flaky: 74AHCT125 level shifter between the", 13, MUTED)
+text(950, 598, "   330 Ω and GPIO10 (see wiring.md), diode removed.", 13, MUTED)
 
 # --- Power ----------------------------------------------------------------------
 section(40, 690, 860, 350, "Power: one 5V supply")
@@ -148,11 +146,11 @@ line([(190, 825), (260, 825), (260, 900), (450, 900)], INK, 4)
 add(f'<rect x="450" y="870" width="110" height="60" rx="8" fill="#888" stroke="{INK}" stroke-width="3"/>')
 text(505, 896, "Wago GND", 14, "#fff", "middle", 900)
 text(505, 916, "lever nut", 12, "#fff", "middle")
-for j, lab in enumerate(["Pi 5V [2] and [4]", "74AHCT125 VCC [14]", "Ring 5V"]):
+for j, lab in enumerate(["Pi 5V [2] and [4]", "Ring 5V (via 1N4001 if fitted)"]):
     y = 770 + j * 24
     line([(560, 790), (600, y), (640, y)], RED5V, 3)
     text(650, y + 5, lab, 14)
-for j, lab in enumerate(["Pi GND [6] and [39]", "74AHCT125 GND [7]", "Ring GND", "Socket pin 2s (common)"]):
+for j, lab in enumerate(["Pi GND [6] and [39]", "Ring GND", "Socket pin 2s (common)"]):
     y = 880 + j * 24
     line([(560, 900), (600, y), (640, y)], INK, 3)
     text(650, y + 5, lab, 14)

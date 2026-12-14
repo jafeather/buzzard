@@ -10,7 +10,8 @@
 | Inline fuse holder + 5 A slow-blow fuse | 1 | At the barrel jack |
 | GX12 2-pin panel socket | 5 | Ordered (GX12-2, 10 sets) |
 | 16-LED WS2812 5050 ring | 1 | ~44.5 mm OD; measure before printing the lens |
-| 74AHCT125 (DIP-14) + socket | 1 | 3.3V → 5V for ring data |
+| 1N4001 diode | 1 | Optional: ring-flicker fallback 1 (inline in the ring's 5V wire) |
+| 74AHCT125 (DIP-14) + socket | 1 | Optional: ring-flicker fallback 2 (3.3V → 5V level shifter) |
 | 1k resistor | 5 | Button inputs |
 | 100 nF ceramic capacitor | 5 | Button inputs |
 | 330 Ω resistor | 1 | Ring data line |
