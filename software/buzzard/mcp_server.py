@@ -19,7 +19,10 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 
-from . import storage
+import logging
+from urllib.parse import parse_qs
+
+from . import history, storage
 from .engine import COLOR_NAMES, PLAYERS
 from .hub import ACTIONS, PIN, SIM, hub, player_id
 
@@ -32,7 +35,9 @@ Typical requests and how to handle them:
   (set load=true to put it on the TV). Pitch clue difficulty to the audience the user describes.
 - "Dad is red, Emma is green...": call set_players.
 - "What's the score?": call get_status.
-- Running the game yourself: host_action select -> (players buzz) -> correct/wrong -> board.
+- Running the game yourself: host_action select -> open -> (players buzz) -> correct/wrong -> board.
+  Daily Double (phase dd_wager): daily_double_wager. After the last clue: final_jeopardy wager/show_clue/judge.
+- "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
 Never reveal a clue's response to players unless the user asks; the host sees it on their phone.
 """
 
@@ -68,10 +73,13 @@ GAME_FORMAT = {
                 "value": "positive integer; standard rows are 200, 400, 600, 800, 1000",
                 "clue": "the prompt shown on the TV (Jeopardy style: a statement)",
                 "response": "the answer, ideally phrased as a question ('What is Mars?')",
+                "daily_double": "optional true. If no clue is flagged, the hub hides daily_doubles at random",
             }],
         }],
+        "daily_doubles": "optional 0-3, how many random Daily Doubles when none are flagged (default 1)",
+        "final": "optional {category, clue, response}: Final Jeopardy after the board is cleared",
     },
-    "limits": "1-6 categories, 1-10 clues each. A standard board is 6 categories x 5 clues.",
+    "limits": "1-6 categories, 1-10 clues each. A standard board is 6 categories x 5 clues plus a final.",
     "tips": [
         "Clues get harder as value goes up within a category.",
         "Keep clue text under ~120 characters so it is readable from the couch.",
@@ -85,6 +93,8 @@ GAME_FORMAT = {
             {"value": 200, "clue": "The planet we live on", "response": "What is Earth?"},
             {"value": 400, "clue": "The closest star to Earth", "response": "What is the Sun?"},
         ]}],
+        "final": {"category": "Holidays", "clue": "This reindeer has a very shiny nose",
+                  "response": "Who is Rudolph?"},
     },
 }
 
@@ -208,11 +218,62 @@ async def press_button(button: Literal["host", "red", "green", "blue", "yellow"]
     return hub.game.snapshot()
 
 
+@tool
+async def daily_double_wager(player: str, amount: int) -> dict:
+    """Daily Double (phase dd_wager): the player who picked it wagers. Usually the 'picker' in get_status.
+
+    amount: 5 up to max(player's score, the board's top clue value). Then use host_action correct/wrong.
+    """
+    await hub.do("dd_wager", player=player, amount=amount)
+    return hub.game.snapshot()
+
+
+@tool
+async def final_jeopardy(action: Literal["wager", "show_clue", "judge"], player: str | None = None,
+                         amount: int | None = None, correct: bool | None = None) -> dict:
+    """Final round, after the last board clue (phase final_wager, then final_clue).
+
+    wager: player + amount (0 up to their score) for each finalist; keep wagers secret from players.
+    show_clue: puts the final clue on the TV (missing wagers count as 0).
+    judge: player + correct for each finalist; the game ends and results are saved when all are judged.
+    """
+    mapping = {"wager": "final_wager", "show_clue": "final_clue", "judge": "final_judge"}
+    await hub.do(mapping[action], player=player, amount=amount, correct=correct)
+    return hub.game.snapshot()
+
+
+@tool
+async def set_handicap(player: str, ms: int) -> list[dict]:
+    """Slow one player's buzzer by ms (0-500) so younger players get a chance. 0 = no handicap.
+
+    Saved with the player's name and reapplied next time they play. 100-200 ms is noticeable.
+    """
+    await hub.do("handicap", player=player, ms=ms)
+    return hub.game.snapshot()["players"]
+
+
+@tool
+async def update_settings(buzz_timeout_s: float) -> dict:
+    """Seconds players have to buzz in after buzzing opens (0 = no limit). Saved on the hub."""
+    await hub.do("settings", buzz_timeout_s=buzz_timeout_s)
+    return hub.settings
+
+
+@tool
+def get_history(game_type: str = "jeopardy") -> dict:
+    """All-time leaderboard (games, wins, best score per player) and saved players with handicaps."""
+    return {"leaderboard": history.leaderboard(game_type), "players": history.list_players(),
+            "recent": history.recent(10)}
+
+
 # Tools that cover each hub action (checked by tests/test_mcp.py).
 ACTION_COVERAGE = {
     "select": "host_action", "open": "host_action", "correct": "host_action",
     "wrong": "host_action", "reveal": "host_action", "board": "host_action",
     "adjust": "adjust_score", "name": "set_players", "load": "load_game",
+    "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",
+    "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
+    "handicap": "set_handicap", "settings": "update_settings",
 }
 
 # --- HTTP app with PIN check -------------------------------------------------
@@ -223,17 +284,46 @@ _inner = mcp.streamable_http_app(
 )
 
 
+log = logging.getLogger("buzzard.mcp")
+
+
+def _token(scope) -> tuple[str, str]:
+    """Accepts 'Authorization: Bearer PIN' (any case), 'Authorization: PIN',
+    'X-Buzzard-Pin: PIN' or '?pin=PIN'. Returns (token, where it came from)."""
+    headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers") or []}
+    auth = headers.get("authorization", "").strip()
+    if auth:
+        parts = auth.split(None, 1)
+        return (parts[1] if len(parts) == 2 and parts[0].lower() == "bearer" else auth).strip(), "authorization"
+    if headers.get("x-buzzard-pin"):
+        return headers["x-buzzard-pin"].strip(), "x-buzzard-pin"
+    q = parse_qs(scope.get("query_string", b"").decode()).get("pin")
+    return (q[0].strip(), "query") if q else ("", "none")
+
+
+async def _reply(send, status: int, body: bytes) -> None:
+    await send({"type": "http.response.start", "status": status,
+                "headers": [(b"content-type", b"application/json")]})
+    await send({"type": "http.response.body", "body": body})
+
+
 async def mcp_asgi(scope, receive, send):
-    if scope["type"] == "http":
-        auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode()
-        token = auth.removeprefix("Bearer ").strip()
-        if not hmac.compare_digest(token, PIN):
-            body = b'{"error":"PIN required: send header Authorization: Bearer <PIN shown on the TV>"}'
-            await send({"type": "http.response.start", "status": 401,
-                        "headers": [(b"content-type", b"application/json"),
-                                    (b"www-authenticate", b"Bearer")]})
-            await send({"type": "http.response.body", "body": body})
-            return
+    if scope["type"] != "http":
+        return await _inner(scope, receive, send)
+    path = scope.get("path", "")
+    if path.rstrip("/") != "/mcp":
+        # Plain 404 (no auth challenge) so MCP clients don't start an OAuth login
+        # when they probe /.well-known/... endpoints.
+        return await _reply(send, 404, b'{"error":"not found"}')
+    token, source = _token(scope)
+    if not hmac.compare_digest(token, PIN):
+        client = (scope.get("client") or ("?",))[0]
+        reason = "no PIN sent" if source == "none" else f"wrong PIN via {source} ({len(token)} chars)"
+        log.warning("MCP refused from %s: %s", client, reason)
+        return await _reply(send, 401, b'{"error":"PIN required: send header '
+                            b'Authorization: Bearer <PIN shown on the TV> (or X-Buzzard-Pin, or ?pin=)"}')
+    if path != "/mcp":
+        scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
     await _inner(scope, receive, send)
 
 

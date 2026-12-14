@@ -36,6 +36,11 @@ so each one is a separate rules module.
 | **Name That Sound** | Animal noises, household sounds, cartoon effects | Perfect for little kids |
 | **Picture Reveal** | A photo starts blurred and sharpens; earlier buzz = more points | Best with **family photos**: "Who's this baby?", "Where was this vacation?" |
 
+## Future: AI voice
+
+An optional voice host that reads each clue aloud (local text-to-speech on the Pi, or a cloud voice) so the
+host can play too, and possibly speech recognition (Whisper-style) to judge spoken answers.
+
 ## Suggested build order after Jeopardy
 
 1. **Quick Draw** – almost no new code; also tests the buttons and ring.

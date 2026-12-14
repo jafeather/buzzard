@@ -1,0 +1,87 @@
+"""Saved players (name, usual color, handicap) and game results, in SQLite.
+
+Games stay as JSON files (easy for AI and git); people and history live here.
+Only named players are saved: default names like "Red" are skipped.
+"""
+from __future__ import annotations
+
+import sqlite3
+import time
+
+from .engine import COLOR_NAMES
+from .storage import data_dir
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS players (
+  name TEXT PRIMARY KEY COLLATE NOCASE,
+  color TEXT, handicap_ms INTEGER NOT NULL DEFAULT 0, created REAL);
+CREATE TABLE IF NOT EXISTS results (
+  id INTEGER PRIMARY KEY, ts REAL, game_type TEXT, game_id TEXT, title TEXT,
+  name TEXT COLLATE NOCASE, color TEXT, score INTEGER, won INTEGER);
+"""
+
+
+def _db() -> sqlite3.Connection:
+    con = sqlite3.connect(data_dir() / "buzzard.db")
+    con.row_factory = sqlite3.Row
+    con.executescript(SCHEMA)
+    return con
+
+
+def is_real_name(name: str) -> bool:
+    return bool(name) and name not in COLOR_NAMES.values()
+
+
+def get_player(name: str) -> dict | None:
+    with _db() as con:
+        row = con.execute("SELECT * FROM players WHERE name = ?", (name,)).fetchone()
+    return dict(row) if row else None
+
+
+def save_player(name: str, color: str | None = None, handicap_ms: int | None = None) -> None:
+    if not is_real_name(name):
+        return
+    with _db() as con:
+        con.execute("INSERT OR IGNORE INTO players (name, created) VALUES (?, ?)", (name, time.time()))
+        if color is not None:
+            con.execute("UPDATE players SET color = ? WHERE name = ?", (color, name))
+        if handicap_ms is not None:
+            con.execute("UPDATE players SET handicap_ms = ? WHERE name = ?", (int(handicap_ms), name))
+
+
+def list_players() -> list[dict]:
+    with _db() as con:
+        return [dict(r) for r in con.execute("SELECT name, color, handicap_ms FROM players ORDER BY name")]
+
+
+def record(game_type: str, game_id: str, title: str, rows: list[tuple[str, str, int, bool]]) -> int:
+    """rows: (name, color, score, won). Returns how many rows were saved."""
+    rows = [r for r in rows if is_real_name(r[0])]
+    now = time.time()
+    with _db() as con:
+        con.executemany(
+            "INSERT INTO results (ts, game_type, game_id, title, name, color, score, won) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [(now, game_type, game_id, title, n, c, int(s), int(w)) for n, c, s, w in rows])
+    for n, c, _, _ in rows:
+        save_player(n, color=c)
+    return len(rows)
+
+
+def leaderboard(game_type: str | None = "jeopardy") -> list[dict]:
+    """All-time standings: games played, wins, best score (per game type)."""
+    where, args = ("WHERE game_type = ?", (game_type,)) if game_type else ("", ())
+    with _db() as con:
+        rows = con.execute(
+            f"SELECT name, COUNT(*) AS games, SUM(won) AS wins, MAX(score) AS best "
+            f"FROM results {where} GROUP BY name COLLATE NOCASE "
+            f"ORDER BY wins DESC, best DESC", args).fetchall()
+    return [dict(r) for r in rows]
+
+
+def recent(limit: int = 10) -> list[dict]:
+    with _db() as con:
+        rows = con.execute(
+            "SELECT ts, game_type, title, name, score, won FROM results "
+            "ORDER BY ts DESC, score DESC LIMIT ?", (limit * 4,)).fetchall()
+    return [dict(r) for r in rows]

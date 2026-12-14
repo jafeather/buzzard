@@ -27,5 +27,23 @@ See `v1-spec.md` for the full v1 feature list.
 - Sound: HDMI audio through the TV
 - Remote colors fixed: red, green, blue, yellow; hub sockets labeled H R G B Y
 - License: MIT
+- Daily Doubles + Final Jeopardy: yes (wagers entered on the host phone)
+- Wrong answers cost points (no kid mode)
+- Buzz-in timer: on (default 5 s), adjustable on the host phone; answer timer: none
+- Next clue picker: last correct player, shown on the TV; host still taps it
+- Early-buzz 0.25 s lockout: keep
+- Handicap: manual sliders on the host phone, saved per player
+- Storage: games as JSON files; players and results in SQLite
+- All-time scoreboard: wins + best score (+ games), per game type
+- Host page / AI answer visibility: open on the home network for now
+- Game creation: import box on the host page; AI via MCP only (no REST API for now)
+- TV-remote (HDMI-CEC) control: v1.1
+- Other game types: not until Jeopardy is solid
+- Sound effects: original, synthesized in the browser
+- Frontend: plain HTML/JS, polished
+
+## Future
+- Optional AI voice that reads clues aloud (local text-to-speech on the Pi, or a cloud voice); Whisper-style speech recognition to check spoken answers
 
 ## Decisions pending
+(none)

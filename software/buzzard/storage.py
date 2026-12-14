@@ -82,6 +82,25 @@ def validate(data: dict) -> None:
                     raise ValueError
             except (TypeError, ValueError):
                 raise ValueError(f"{c['name']!r} clue {i + 1}: 'value' must be a positive number")
+    final = data.get("final")
+    if final is not None:
+        if not isinstance(final, dict) or not all(str(final.get(k, "")).strip()
+                                                  for k in ("category", "clue", "response")):
+            raise ValueError("'final' needs 'category', 'clue' and 'response'")
+    dd = data.get("daily_doubles", 1)
+    if not isinstance(dd, int) or not 0 <= dd <= 3:
+        raise ValueError("'daily_doubles' must be 0 to 3")
+
+
+def load_settings() -> dict:
+    try:
+        return json.loads((data_dir() / "settings.json").read_text())
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def save_settings(settings: dict) -> None:
+    (data_dir() / "settings.json").write_text(json.dumps(settings, indent=2))
 
 
 def load(game_id: str) -> dict:

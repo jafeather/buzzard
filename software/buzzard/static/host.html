@@ -3,78 +3,158 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1a9e">
 <title>Buzzard – Host</title>
 <style>
+  :root { --gold: #ffc934; --card: #1a1d2e; --line: #2a2f48; }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 12px; font-family: system-ui, sans-serif; background: #111; color: #eee; }
-  h2 { font-size: 15px; text-transform: uppercase; color: #999; margin: 18px 0 8px; }
-  .card { background: #1d1d1d; border-radius: 10px; padding: 12px; }
-  #phase { font-size: 13px; color: #ffcc33; text-transform: uppercase; }
-  #msg { font-size: 18px; margin: 4px 0 8px; }
-  #clue { font-size: 18px; } #resp { color: #8f8; margin-top: 6px; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0e1020; color: #eef; }
+  .top { position: sticky; top: 0; z-index: 5; background: #0e1020f2; padding: 12px; border-bottom: 1px solid var(--line); }
+  .wrap { padding: 0 12px 40px; }
+  h2 { font-size: 12px; letter-spacing: .15em; text-transform: uppercase; color: #8b90b8; margin: 22px 0 8px; }
+  .card { background: var(--card); border-radius: 12px; padding: 12px; }
+  #phase { font-size: 11px; letter-spacing: .15em; color: var(--gold); text-transform: uppercase; }
+  #msg { font-size: 19px; font-weight: 600; margin: 2px 0 6px; }
+  #clue { font-size: 16px; } #resp { color: #7ef0a0; margin-top: 4px; font-weight: 600; }
   .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-  button { font-size: 17px; padding: 14px; border: 0; border-radius: 8px; background: #333; color: #fff; }
-  button:disabled { opacity: .3; }
-  .go { background: #1e6fd9; } .ok { background: #2e7d32; } .no { background: #c62828; }
+  button { font: inherit; font-size: 16px; padding: 13px; border: 0; border-radius: 10px; background: #2c3150; color: #fff; }
+  button:disabled { opacity: .28; }
+  .go { background: #2d6cf0; grid-column: 1 / -1; font-weight: 700; } .ok { background: #23914a; } .no { background: #c8323b; }
+  .gold { background: var(--gold); color: #000; font-weight: 700; }
   #board { display: grid; gap: 4px; }
-  #board .c { font-size: 10px; text-align: center; color: #aaa; overflow: hidden; }
-  #board button { padding: 10px 0; font-size: 14px; background: #0a1a8c; color: #ffcc33; }
-  .p { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-  .p .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; }
-  .p input { flex: 1; min-width: 0; font-size: 16px; padding: 8px; background: #222; color: #fff;
-             border: 1px solid #333; border-radius: 6px; }
-  .p .s { width: 64px; text-align: right; }
-  .p button { padding: 8px 10px; font-size: 14px; }
-  select { font-size: 16px; padding: 8px; width: 100%; }
+  #board .c { font-size: 10px; text-align: center; color: #9aa; line-height: 1.1; overflow: hidden; padding-bottom: 2px; }
+  #board button { padding: 10px 0; font-size: 14px; font-weight: 700; background: #0b1a9e; color: var(--gold); }
+  .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+  .row input[type=text], .row input[type=number] { flex: 1; min-width: 0; font-size: 16px; padding: 9px; background: #10131f;
+    color: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .row .s { width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+  .row button { padding: 9px 11px; font-size: 14px; }
+  .sub { font-size: 12px; color: #8b90b8; }
+  input[type=range] { flex: 1; accent-color: var(--gold); }
+  select, textarea { width: 100%; font-size: 15px; padding: 9px; background: #10131f; color: #fff;
+    border: 1px solid var(--line); border-radius: 8px; }
+  textarea { height: 140px; font-family: ui-monospace, monospace; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { padding: 6px 4px; text-align: left; } th { color: #8b90b8; font-weight: 500; font-size: 12px; }
+  .hide { display: none !important; }
+  #err { color: #ff8a8a; font-size: 13px; margin-top: 6px; }
 </style>
 </head>
 <body>
-<div class="card">
+<div class="top">
   <div id="phase"></div>
   <div id="msg"></div>
   <div id="clue"></div>
   <div id="resp"></div>
-  <div class="btns">
-    <button class="go" id="open" style="grid-column:1/-1">Open buzzing (host button)</button>
-    <button class="ok" id="correct">Correct</button>
-    <button class="no" id="wrong">Wrong</button>
+
+  <div class="btns" id="play-btns">
+    <button class="go" id="open">Open buzzing (host button)</button>
+    <button class="ok" id="correct">✓ Correct</button>
+    <button class="no" id="wrong">✗ Wrong</button>
     <button id="reveal">Reveal answer</button>
     <button id="board-btn">Back to board</button>
   </div>
+
+  <div id="dd" class="hide">
+    <div class="row"><select id="dd-player"></select></div>
+    <div class="row"><input type="number" id="dd-amount" inputmode="numeric" placeholder="Wager">
+      <button class="gold" id="dd-go">Lock wager</button></div>
+    <div class="sub" id="dd-max"></div>
+  </div>
+
+  <div id="final" class="hide"></div>
 </div>
 
-<h2>Board</h2>
-<div id="board"></div>
+<div class="wrap">
+  <h2>Board</h2>
+  <div id="board"></div>
 
-<h2>Players</h2>
-<div id="players"></div>
+  <h2>Players</h2>
+  <div class="card" id="players"></div>
 
-<h2>Game</h2>
-<select id="games"></select>
+  <h2>Handicap <span class="sub">(slows a buzzer so younger players get a chance)</span></h2>
+  <div class="card" id="handicaps"></div>
+
+  <h2>Settings</h2>
+  <div class="card">
+    <div class="row">Time to buzz in
+      <input type="range" id="timeout" min="0" max="15" step="1"><span id="timeout-v" class="s"></span></div>
+  </div>
+
+  <h2>Game</h2>
+  <div class="card">
+    <select id="games"></select>
+    <p class="sub">Import a game: paste JSON from any AI assistant (see docs/mcp.md for the format).</p>
+    <textarea id="import" placeholder='{"title": "...", "categories": [...]}'></textarea>
+    <div class="btns"><button id="imp-save">Save</button><button class="gold" id="imp-play">Save &amp; play</button></div>
+    <div id="err"></div>
+  </div>
+
+  <h2>All-time</h2>
+  <div class="card" id="lb"></div>
+</div>
 
 <script type="module">
 import { connect, act, esc } from "/static/shared.js";
 const $ = (id) => document.getElementById(id);
+const money = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString();
 
 $("open").onclick = () => act("open");
 $("correct").onclick = () => act("correct");
 $("wrong").onclick = () => act("wrong");
 $("reveal").onclick = () => act("reveal");
 $("board-btn").onclick = () => act("board");
-$("games").onchange = (e) => confirm("Load this game? Scores reset.") && act("load", { game_id: e.target.value });
+$("games").onchange = (e) => confirm("Load this game? Scores reset.") ? act("load", { game_id: e.target.value }) : render();
+$("dd-go").onclick = () => act("dd_wager", { player: $("dd-player").value, amount: +$("dd-amount").value });
+$("dd-player").onchange = () => render();
+$("timeout").oninput = (e) => ($("timeout-v").textContent = +e.target.value ? `${e.target.value}s` : "no limit");
+$("timeout").onchange = (e) => act("settings", { buzz_timeout_s: +e.target.value });
 
-let editing = false;
-connect((S) => {
+async function importGame(load) {
+  $("err").textContent = "";
+  let game;
+  try { game = JSON.parse($("import").value); } catch { $("err").textContent = "That isn't valid JSON."; return; }
+  const r = await fetch("/api/games", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ game, load }) });
+  const j = await r.json();
+  if (!r.ok) $("err").textContent = j.detail; else { $("import").value = ""; $("err").textContent = `Saved as ${j.game_id}`; }
+}
+$("imp-save").onclick = () => importGame(false);
+$("imp-play").onclick = () => importGame(true);
+
+let S, editing = false;
+connect((s) => { S = s; render(); });
+
+function render() {
   const g = S.game;
-  $("phase").textContent = g.phase;
-  $("msg").textContent = g.message;
-  $("clue").textContent = g.clue ? `$${g.clue.value}: ${g.clue.clue}` : "Pick a clue below.";
-  $("resp").textContent = g.clue ? `Answer: ${g.clue.response}` : "";
+  $("phase").textContent = g.phase.replace("_", " ");
+  $("msg").textContent = g.message || (g.picker ? `${g.players.find((p) => p.id === g.picker).name} picks` : "Pick a clue");
+  const fin = g.phase.startsWith("final") || (g.phase === "done" && g.final);
+  $("clue").textContent = g.clue ? `${g.wager ? "Daily Double $" + g.wager : "$" + g.clue.value}: ${g.clue.clue}`
+    : fin && g.final ? `Final (${g.final.category}): ${g.final.clue}` : "";
+  $("resp").textContent = g.clue ? `Answer: ${g.clue.response}` : fin && g.final ? `Answer: ${g.final.response}` : "";
+
+  $("play-btns").classList.toggle("hide", !!fin);
   $("open").disabled = g.phase !== "reading";
   $("correct").disabled = $("wrong").disabled = g.phase !== "answering";
-  $("reveal").disabled = !["reading", "open", "answering"].includes(g.phase);
+  $("reveal").disabled = !["reading", "open", "answering", "dd_wager"].includes(g.phase);
   $("board-btn").disabled = g.phase !== "reveal";
 
+  // Daily Double wager
+  $("dd").classList.toggle("hide", g.phase !== "dd_wager");
+  if (g.phase === "dd_wager" && !$("dd").dataset.on) {
+    $("dd-player").innerHTML = g.players.map((p) =>
+      `<option value="${p.id}" ${p.id === g.picker ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+    $("dd-amount").value = "";
+  }
+  $("dd").dataset.on = g.phase === "dd_wager" ? "1" : "";
+  const ddp = g.players.find((p) => p.id === $("dd-player").value);
+  $("dd-max").textContent = ddp ? `${ddp.name} can wager 5 to ${money(ddp.max_wager)}` : "";
+
+  renderFinal(g);
+
+  // board
   const cats = g.categories, rows = Math.max(...cats.map((c) => c.clues.length));
   const b = $("board");
   b.style.gridTemplateColumns = `repeat(${cats.length}, 1fr)`;
@@ -91,12 +171,11 @@ connect((S) => {
 
   if (!editing) {
     $("players").innerHTML = g.players.map((p) => `
-      <div class="p">
+      <div class="row">
         <span class="dot" style="background:${p.color}"></span>
-        <input data-p="${p.id}" value="${esc(p.name)}">
-        <span class="s">$${p.score}</span>
-        <button data-p="${p.id}" data-d="-100">−</button>
-        <button data-p="${p.id}" data-d="100">+</button>
+        <input type="text" data-p="${p.id}" value="${esc(p.name)}">
+        <span class="s">${money(p.score)}</span>
+        <button data-p="${p.id}" data-d="-100">−</button><button data-p="${p.id}" data-d="100">+</button>
       </div>`).join("");
     $("players").querySelectorAll("input").forEach((el) => {
       el.onfocus = () => (editing = true);
@@ -104,11 +183,63 @@ connect((S) => {
     });
     $("players").querySelectorAll("button").forEach((el) =>
       el.onclick = () => act("adjust", { player: el.dataset.p, delta: +el.dataset.d }));
+
+    $("handicaps").innerHTML = g.players.map((p) => `
+      <div class="row"><span class="dot" style="background:${p.color}"></span>
+        <span style="width:70px;overflow:hidden">${esc(p.name)}</span>
+        <input type="range" min="0" max="300" step="25" value="${p.handicap_ms}" data-p="${p.id}">
+        <span class="s">${p.handicap_ms ? p.handicap_ms + " ms" : "off"}</span></div>`).join("");
+    $("handicaps").querySelectorAll("input").forEach((el) => {
+      el.oninput = () => (el.nextElementSibling.textContent = +el.value ? el.value + " ms" : "off");
+      el.onchange = () => act("handicap", { player: el.dataset.p, ms: +el.value });
+    });
+
+    const t = g.settings.buzz_timeout_s;
+    $("timeout").value = t;
+    $("timeout-v").textContent = +t ? `${t}s` : "no limit";
   }
 
   $("games").innerHTML = S.games.map((x) =>
-    `<option value="${esc(x.id)}" ${x.id === g.game_id ? "selected" : ""}>${esc(x.title)}</option>`).join("");
-});
+    `<option value="${esc(x.id)}" ${x.id === g.game_id ? "selected" : ""}>${x.starred ? "★ " : ""}${esc(x.title)}${x.audience ? " · " + esc(x.audience) : ""}</option>`).join("");
+
+  $("lb").innerHTML = S.leaderboard.length
+    ? `<table><tr><th>Player</th><th>Wins</th><th>Best</th><th>Games</th></tr>${S.leaderboard.map((r) =>
+        `<tr><td>${esc(r.name)}</td><td>${r.wins}</td><td>${money(r.best)}</td><td>${r.games}</td></tr>`).join("")}</table>`
+    : `<span class="sub">Finish a game with named players to start the leaderboard.</span>`;
+}
+
+function renderFinal(g) {
+  const box = $("final");
+  const on = g.final && (g.phase === "final_wager" || g.phase === "final_clue");
+  box.classList.toggle("hide", !on);
+  if (!on) { box.dataset.key = ""; return; }
+  const F = g.final, fins = g.players.filter((p) => F.finalists.includes(p.id));
+  const key = g.phase + JSON.stringify(F.wagers) + JSON.stringify(F.results);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  if (g.phase === "final_wager") {
+    box.innerHTML = `<p class="sub">Get each wager privately (0 to their score), then show the clue.</p>` +
+      fins.map((p) => `<div class="row"><span class="dot" style="background:${p.color}"></span>
+        <span style="width:80px">${esc(p.name)}</span>
+        <input type="number" inputmode="numeric" min="0" max="${Math.max(p.score, 0)}" data-p="${p.id}"
+          placeholder="0–${Math.max(p.score, 0)}" value="${F.wagers[p.id] ?? ""}">
+        <span class="s">${F.wagers[p.id] != null ? "✓" : ""}</span></div>`).join("") +
+      `<div class="btns"><button class="gold go" id="final-show">Show final clue</button></div>`;
+    box.querySelectorAll("input").forEach((el) =>
+      el.onchange = () => el.value !== "" && act("final_wager", { player: el.dataset.p, amount: +el.value }));
+    $("final-show").onclick = () => act("final_clue");
+  } else {
+    box.innerHTML = `<p class="sub">Read each answer, then mark it.</p>` + fins.map((p) => {
+      const r = F.results[p.id];
+      return `<div class="row"><span class="dot" style="background:${p.color}"></span>
+        <span style="flex:1">${esc(p.name)} <span class="sub">wagered ${money(F.wagers[p.id] || 0)}</span></span>
+        ${r === undefined ? `<button class="ok" data-p="${p.id}" data-c="1">✓</button><button class="no" data-p="${p.id}" data-c="0">✗</button>`
+          : r ? "✓ right" : "✗ wrong"}</div>`;
+    }).join("");
+    box.querySelectorAll("button").forEach((el) =>
+      el.onclick = () => act("final_judge", { player: el.dataset.p, correct: el.dataset.c === "1" }));
+  }
+}
 </script>
 </body>
 </html>

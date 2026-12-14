@@ -8,7 +8,7 @@ games, assign players and even host.
 |---|---|
 | Endpoint | `http://<hub>/mcp` (Streamable HTTP, stateless, JSON responses) |
 | Hub address | `buzzard.local` on the home network, `buzzard` on the tailnet, `localhost:8000` in the simulator |
-| Auth | Header `Authorization: Bearer <PIN>` on every request |
+| Auth | PIN on every request: `Authorization: Bearer <PIN>` (preferred), or `Authorization: <PIN>`, `X-Buzzard-Pin: <PIN>`, or `?pin=<PIN>` on the URL |
 | PIN | 6 digits, **new every time the hub starts**. Shown at the bottom of the TV and in the server log. Simulator: set `BUZZARD_PIN` to fix it |
 
 Anyone on the home network can see the TV, so treat the PIN as "you're in the room", not as a password.
@@ -81,9 +81,16 @@ and import it on the hub.
 | `set_players` | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
 | `adjust_score` | Add or subtract points for a player |
 | `host_action` | `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal`, `board` |
+| `daily_double_wager` | Daily Double (phase `dd_wager`): player + amount, then `host_action` correct/wrong |
+| `final_jeopardy` | `wager` (player, amount) per finalist → `show_clue` → `judge` (player, correct) per finalist |
+| `set_handicap` | Slow one player's buzzer by 0–500 ms; saved with their name |
+| `update_settings` | `buzz_timeout_s`: seconds to buzz in after opening (0 = no limit) |
+| `get_history` | All-time leaderboard (games, wins, best score), saved players, recent results |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
 
-Phases reported by `get_status`: `board` → `reading` (buzzing closed) → `open` → `answering` → `reveal` → `board` … `done`.
+Phases reported by `get_status`: `board` → `reading` (buzzing closed) → `open` → `answering` → `reveal` → `board`.
+Daily Double: `board` → `dd_wager` → `answering` → `reveal`. After the last clue: `final_wager` → `final_clue` → `done`
+(or straight to `done` if the game has no final). `picker` is who chooses the next clue (last correct answer).
 
 ## Game format
 
@@ -94,14 +101,30 @@ Phases reported by `get_status`: `board` → `reading` (buzzing closed) → `ope
   "categories": [
     { "name": "Geography",
       "clues": [
-        { "value": 200, "clue": "The largest ocean on Earth", "response": "What is the Pacific Ocean?" }
+        { "value": 200, "clue": "The largest ocean on Earth", "response": "What is the Pacific Ocean?" },
+        { "value": 400, "clue": "The only continent with no permanent residents", "response": "What is Antarctica?",
+          "daily_double": true }
       ] }
-  ]
+  ],
+  "final": { "category": "U.S. Presidents", "clue": "The only president elected to more than two terms",
+             "response": "Who is Franklin D. Roosevelt?" }
 }
 ```
 
+- `daily_double` (optional) marks a clue. If none are marked, the hub hides `daily_doubles` (default 1, max 3) at random, never in the top row.
+- `final` (optional) adds Final Jeopardy after the board is cleared.
+
 1–6 categories, 1–10 clues each (standard: 6 × 5 with values 200–1000). `get_game_format` returns the
 full schema and tips.
+
+## Troubleshooting
+
+- **401 / "permission denied"**: the PIN changes every time the hub starts. Check the number on the TV, and that your
+  client sends it (any of the forms in the table at the top). The hub logs every refusal with the reason
+  (`no PIN sent` or `wrong PIN via authorization`) in `$BUZZARD_DATA/logs/buzzard.log` (default `~/.buzzard/logs/buzzard.log`).
+- Clients that try an OAuth sign-in: the hub answers discovery probes (`/.well-known/...`) with a plain 404 so clients
+  fall back to the header. If a client insists on OAuth, use `mcp-remote` with `--header` as shown above.
+- Can't connect at all: the assistant must run on a computer on the same network (or tailnet) as the hub.
 
 ## Keeping the MCP complete (for contributors and agents)
 

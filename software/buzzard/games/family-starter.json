@@ -1,65 +1,191 @@
 {
   "title": "Family Starter",
+  "audience": "ages 6 and up",
   "categories": [
     {
       "name": "Animals",
       "clues": [
-        {"value": 200, "clue": "This animal says \"moo\"", "response": "What is a cow?"},
-        {"value": 400, "clue": "The largest animal that has ever lived", "response": "What is the blue whale?"},
-        {"value": 600, "clue": "A baby kangaroo is called this", "response": "What is a joey?"},
-        {"value": 800, "clue": "This bird can fly backwards", "response": "What is a hummingbird?"},
-        {"value": 1000, "clue": "An octopus has this many hearts", "response": "What is three?"}
+        {
+          "value": 200,
+          "clue": "This animal says \"moo\"",
+          "response": "What is a cow?"
+        },
+        {
+          "value": 400,
+          "clue": "The largest animal that has ever lived",
+          "response": "What is the blue whale?"
+        },
+        {
+          "value": 600,
+          "clue": "A baby kangaroo is called this",
+          "response": "What is a joey?"
+        },
+        {
+          "value": 800,
+          "clue": "This bird can fly backwards",
+          "response": "What is a hummingbird?"
+        },
+        {
+          "value": 1000,
+          "clue": "An octopus has this many hearts",
+          "response": "What is three?"
+        }
       ]
     },
     {
       "name": "Space",
       "clues": [
-        {"value": 200, "clue": "The planet we live on", "response": "What is Earth?"},
-        {"value": 400, "clue": "The closest star to Earth", "response": "What is the Sun?"},
-        {"value": 600, "clue": "This planet is known as the Red Planet", "response": "What is Mars?"},
-        {"value": 800, "clue": "The largest planet in our solar system", "response": "What is Jupiter?"},
-        {"value": 1000, "clue": "In 1969 he became the first person to walk on the Moon", "response": "Who is Neil Armstrong?"}
+        {
+          "value": 200,
+          "clue": "The planet we live on",
+          "response": "What is Earth?"
+        },
+        {
+          "value": 400,
+          "clue": "The closest star to Earth",
+          "response": "What is the Sun?"
+        },
+        {
+          "value": 600,
+          "clue": "This planet is known as the Red Planet",
+          "response": "What is Mars?"
+        },
+        {
+          "value": 800,
+          "clue": "The largest planet in our solar system",
+          "response": "What is Jupiter?"
+        },
+        {
+          "value": 1000,
+          "clue": "In 1969 he became the first person to walk on the Moon",
+          "response": "Who is Neil Armstrong?"
+        }
       ]
     },
     {
       "name": "Food",
       "clues": [
-        {"value": 200, "clue": "Bees make this sweet, sticky food", "response": "What is honey?"},
-        {"value": 400, "clue": "Guacamole is made mostly from this fruit", "response": "What is an avocado?"},
-        {"value": 600, "clue": "Popcorn pops because of this, trapped inside each kernel", "response": "What is water (steam)?"},
-        {"value": 800, "clue": "The country where pizza was invented", "response": "What is Italy?"},
-        {"value": 1000, "clue": "The only food that never spoils, found edible in ancient Egyptian tombs", "response": "What is honey?"}
+        {
+          "value": 200,
+          "clue": "Bees make this sweet, sticky food",
+          "response": "What is honey?"
+        },
+        {
+          "value": 400,
+          "clue": "Guacamole is made mostly from this fruit",
+          "response": "What is an avocado?"
+        },
+        {
+          "value": 600,
+          "clue": "Popcorn pops because of this, trapped inside each kernel",
+          "response": "What is water (steam)?"
+        },
+        {
+          "value": 800,
+          "clue": "The country where pizza was invented",
+          "response": "What is Italy?"
+        },
+        {
+          "value": 1000,
+          "clue": "The only food that never spoils, found edible in ancient Egyptian tombs",
+          "response": "What is honey?"
+        }
       ]
     },
     {
       "name": "Sports",
       "clues": [
-        {"value": 200, "clue": "In this sport you shoot a ball through a hoop", "response": "What is basketball?"},
-        {"value": 400, "clue": "A soccer team has this many players on the field", "response": "What is eleven?"},
-        {"value": 600, "clue": "Three strikes and you're this", "response": "What is out?"},
-        {"value": 800, "clue": "In tennis, a score of zero is called this", "response": "What is love?"},
-        {"value": 1000, "clue": "The Summer Olympics are held every this many years", "response": "What is four?"}
+        {
+          "value": 200,
+          "clue": "In this sport you shoot a ball through a hoop",
+          "response": "What is basketball?"
+        },
+        {
+          "value": 400,
+          "clue": "A soccer team has this many players on the field",
+          "response": "What is eleven?"
+        },
+        {
+          "value": 600,
+          "clue": "Three strikes and you're this",
+          "response": "What is out?"
+        },
+        {
+          "value": 800,
+          "clue": "In tennis, a score of zero is called this",
+          "response": "What is love?"
+        },
+        {
+          "value": 1000,
+          "clue": "The Summer Olympics are held every this many years",
+          "response": "What is four?"
+        }
       ]
     },
     {
       "name": "Around the House",
       "clues": [
-        {"value": 200, "clue": "You sleep on this", "response": "What is a bed?"},
-        {"value": 400, "clue": "This appliance keeps food cold", "response": "What is a refrigerator?"},
-        {"value": 600, "clue": "You use this to change TV channels", "response": "What is a remote?"},
-        {"value": 800, "clue": "This room usually has a sink, a toilet and a tub", "response": "What is a bathroom?"},
-        {"value": 1000, "clue": "A device in the ceiling that beeps when it senses smoke", "response": "What is a smoke detector?"}
+        {
+          "value": 200,
+          "clue": "You sleep on this",
+          "response": "What is a bed?"
+        },
+        {
+          "value": 400,
+          "clue": "This appliance keeps food cold",
+          "response": "What is a refrigerator?"
+        },
+        {
+          "value": 600,
+          "clue": "You use this to change TV channels",
+          "response": "What is a remote?"
+        },
+        {
+          "value": 800,
+          "clue": "This room usually has a sink, a toilet and a tub",
+          "response": "What is a bathroom?"
+        },
+        {
+          "value": 1000,
+          "clue": "A device in the ceiling that beeps when it senses smoke",
+          "response": "What is a smoke detector?"
+        }
       ]
     },
     {
       "name": "Words",
       "clues": [
-        {"value": 200, "clue": "The opposite of hot", "response": "What is cold?"},
-        {"value": 400, "clue": "A word that sounds like \"knight\" but means after dark", "response": "What is night?"},
-        {"value": 600, "clue": "A word that reads the same backwards, like \"racecar\"", "response": "What is a palindrome?"},
-        {"value": 800, "clue": "The plural of \"mouse\"", "response": "What is mice?"},
-        {"value": 1000, "clue": "The longest word you can type using only the top row of a keyboard, by some counts", "response": "What is typewriter?"}
+        {
+          "value": 200,
+          "clue": "The opposite of hot",
+          "response": "What is cold?"
+        },
+        {
+          "value": 400,
+          "clue": "A word that sounds like \"knight\" but means after dark",
+          "response": "What is night?"
+        },
+        {
+          "value": 600,
+          "clue": "A word that reads the same backwards, like \"racecar\"",
+          "response": "What is a palindrome?"
+        },
+        {
+          "value": 800,
+          "clue": "The plural of \"mouse\"",
+          "response": "What is mice?"
+        },
+        {
+          "value": 1000,
+          "clue": "The longest word you can type using only the top row of a keyboard, by some counts",
+          "response": "What is typewriter?"
+        }
       ]
     }
-  ]
+  ],
+  "final": {
+    "category": "Holidays",
+    "clue": "This reindeer is famous for his very shiny red nose",
+    "response": "Who is Rudolph?"
+  }
 }

@@ -1,0 +1,42 @@
+// Original sound effects, synthesized with the Web Audio API (no audio files, no licensing).
+let ctx = null;
+export function enableSound() {
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx.state === "running";
+}
+export const soundReady = () => !!ctx && ctx.state === "running";
+
+function tone(freq, start, dur, { type = "sine", gain = 0.25, slideTo = null } = {}) {
+  if (!ctx) return;
+  const t = ctx.currentTime + start;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+const PITCH = { R: 659, G: 784, B: 880, Y: 988 };
+
+export const SOUNDS = {
+  open: () => tone(1320, 0, 0.08, { type: "triangle", gain: 0.12 }),
+  buzz: (p) => { const f = PITCH[p] || 784; tone(f, 0, 0.12, { type: "square", gain: 0.12 }); tone(f * 1.5, 0.1, 0.25, { type: "triangle", gain: 0.2 }); },
+  correct: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.3, { type: "triangle" })),
+  wrong: () => { tone(220, 0, 0.25, { type: "sawtooth", gain: 0.12 }); tone(165, 0.22, 0.45, { type: "sawtooth", gain: 0.12 }); },
+  timeout: () => [880, 740, 587].forEach((f, i) => tone(f, i * 0.18, 0.14, { type: "square", gain: 0.1 })),
+  early: () => tone(180, 0, 0.12, { type: "square", gain: 0.1 }),
+  daily_double: () => { tone(300, 0, 0.6, { type: "sawtooth", gain: 0.08, slideTo: 1200 }); [1568, 2093, 2637].forEach((f, i) => tone(f, 0.55 + i * 0.07, 0.25)); },
+  final: () => [392, 523, 659].forEach((f, i) => tone(f, i * 0.35, 0.6, { type: "triangle", gain: 0.2 })),
+  done: () => [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, i === 5 ? 0.8 : 0.2, { type: "triangle" })),
+};
+
+export function play(event) {
+  if (!soundReady() || !event || !SOUNDS[event.type]) return;
+  SOUNDS[event.type](event.player);
+}

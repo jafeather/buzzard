@@ -1,4 +1,4 @@
-"""The running hub: current game, connected screens, and every action.
+"""The running hub: current game, connected screens, timers, and every action.
 
 Both the web API (server.py) and the AI interface (mcp_server.py) go through
 `do()` and `handle_press()`, so a feature added here is available to both.
@@ -9,13 +9,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import secrets
 import time
 
-from . import storage
-from .engine import COLOR_NAMES, HOST, PLAYERS
-from .jeopardy import Game
+from . import history, storage
+from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
+from .jeopardy import DEFAULT_SETTINGS, Game
+
+log = logging.getLogger("buzzard")
 
 SIM = os.environ.get("BUZZARD_SIM", "1") == "1"
 # New 6-digit PIN every start (decided). BUZZARD_PIN pins it for development.
@@ -25,43 +28,75 @@ PIN = os.environ.get("BUZZARD_PIN") or f"{secrets.randbelow(1_000_000):06d}"
 ACTIONS = {
     "select": "Show a clue: needs category (0-based column) and clue (0-based row). Only from the board.",
     "open": "Open buzzing after reading the clue (same as the physical host button).",
-    "correct": "Mark the buzzed-in player right: adds the clue value.",
-    "wrong": "Mark the buzzed-in player wrong: subtracts the value, reopens buzzing for the others.",
-    "reveal": "Stop buzzing and show the correct response.",
-    "board": "Return to the board after a clue (marks it used).",
+    "correct": "Mark the answering player right: adds the clue value (or Daily Double wager).",
+    "wrong": "Mark the answering player wrong: subtracts it; on a normal clue buzzing reopens for the others.",
+    "reveal": "Stop and show the correct response.",
+    "board": "Return to the board after a clue. After the last clue: Final Jeopardy (if any) or game over.",
+    "dd_wager": "Daily Double: needs player and amount (5 up to max(score, top clue value)).",
+    "final_wager": "Final Jeopardy: record a wager, needs player and amount (0 up to their score).",
+    "final_clue": "Final Jeopardy: show the final clue (missing wagers count as 0).",
+    "final_judge": "Final Jeopardy: needs player and correct (true/false). Game ends when all are judged.",
     "adjust": "Change a player's score: needs player and delta (e.g. -200).",
-    "name": "Set a player's display name: needs player and name.",
-    "load": "Load a saved game by game_id (scores reset, names kept).",
+    "name": "Set a player's display name: needs player and name. Loads their saved handicap.",
+    "handicap": "Slow a player's buzzer to level the field: needs player and ms (0-500).",
+    "settings": "Change settings: buzz_timeout_s (seconds to buzz in after opening, 0 = no limit).",
+    "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
 }
 
-PLAYER_ALIASES = {**{p: p for p in PLAYERS},
+PLAYER_ALIASES = {**{p.lower(): p for p in PLAYERS},
                   **{COLOR_NAMES[p].lower(): p for p in PLAYERS}}
 
 
-def player_id(value: str) -> str:
+def player_id(value) -> str:
     try:
-        return PLAYER_ALIASES[str(value).strip().lower() if len(str(value)) > 1 else str(value).upper()]
+        return PLAYER_ALIASES[str(value).strip().lower()]
     except KeyError:
         raise ValueError(f"unknown player {value!r}: use red, green, blue, yellow (or R G B Y)")
 
 
 class Hub:
     def __init__(self) -> None:
+        self.settings = {**DEFAULT_SETTINGS, **storage.load_settings()}
         first = storage.list_all()[0]["id"]
-        self.game = Game(storage.load(first), first)
+        self.game = Game(storage.load(first), first, self.settings)
         self.clients: set = set()
+        self._timer_key = None
+        self._recorded = None
 
     # --- views ---------------------------------------------------------------
     def state(self) -> dict:
-        return {"game": self.game.snapshot(), "games": storage.list_all(), "sim": SIM}
+        return {"game": self.game.snapshot(), "games": storage.list_all(), "sim": SIM,
+                "leaderboard": history.leaderboard(self.game.game_type)}
 
     async def broadcast(self) -> None:
+        self._after_change()
         msg = json.dumps(self.state())
         for ws in list(self.clients):
             try:
                 await ws.send_text(msg)
             except Exception:
                 self.clients.discard(ws)
+
+    def _after_change(self) -> None:
+        """Start the buzz-in timer when buzzing opens; save results when a game ends."""
+        g = self.game
+        limit = float(self.settings.get("buzz_timeout_s") or 0)
+        if g.phase == "open" and limit > 0 and self._timer_key != (id(g), g.open_seq):
+            self._timer_key = (id(g), g.open_seq)
+            g.deadline = time.time() + limit
+            asyncio.get_running_loop().create_task(self._expire(g, g.open_seq, limit))
+        if g.phase == "done" and self._recorded is not g:
+            self._recorded = g
+            lead = set(g.leaders())
+            n = history.record(g.game_type, g.game_id, g.data["title"],
+                               [(g.names[p], COLOR_NAMES[p], g.scores[p], p in lead) for p in PLAYERS])
+            log.info("game over: %s, saved %d player results", g.data["title"], n)
+
+    async def _expire(self, game: Game, seq: int, limit: float) -> None:
+        await asyncio.sleep(limit)
+        if game is self.game and game.phase == "open" and game.open_seq == seq:
+            game.timeout()
+            await self.broadcast()
 
     # --- buttons -------------------------------------------------------------
     async def handle_press(self, button: str, ts: int) -> None:
@@ -78,14 +113,20 @@ class Hub:
 
     # --- actions -------------------------------------------------------------
     async def do(self, action: str, category: int | None = None, clue: int | None = None,
-                 player: str | None = None, name: str | None = None,
-                 delta: int | None = None, game_id: str | None = None) -> None:
+                 player: str | None = None, name: str | None = None, delta: int | None = None,
+                 amount: int | None = None, correct: bool | None = None, ms: int | None = None,
+                 buzz_timeout_s: float | None = None, game_id: str | None = None) -> None:
         g = self.game
+
+        def need(**kw):
+            missing = [k for k, v in kw.items() if v is None]
+            if missing:
+                raise ValueError(f"{action} needs {' and '.join(missing)}")
+
         if action not in ACTIONS:
             raise ValueError(f"unknown action {action!r}; valid: {', '.join(ACTIONS)}")
         if action == "select":
-            if category is None or clue is None:
-                raise ValueError("select needs category and clue")
+            need(category=category, clue=clue)
             g.select(int(category), int(clue))
         elif action == "open":
             g.open_buzzers()
@@ -95,15 +136,51 @@ class Hub:
             g.reveal()
         elif action == "board":
             g.back_to_board()
+        elif action == "dd_wager":
+            need(player=player, amount=amount)
+            g.daily_double_wager(player_id(player), amount)
+        elif action == "final_wager":
+            need(player=player, amount=amount)
+            g.final_wager(player_id(player), amount)
+        elif action == "final_clue":
+            g.final_clue()
+        elif action == "final_judge":
+            need(player=player, correct=correct)
+            g.final_judge(player_id(player), bool(correct))
         elif action == "adjust":
-            g.adjust(player_id(player), int(delta or 0))
+            need(player=player, delta=delta)
+            g.adjust(player_id(player), int(delta))
         elif action == "name":
-            g.set_name(player_id(player), name or "")
+            need(player=player)
+            p = player_id(player)
+            g.set_name(p, name or "")
+            saved = history.get_player(g.names[p])
+            if saved:
+                g.buzzer.set_handicap(p, saved["handicap_ms"])
+            history.save_player(g.names[p], color=COLOR_NAMES[p])
+        elif action == "handicap":
+            need(player=player, ms=ms)
+            p, ms = player_id(player), int(ms)
+            if not 0 <= ms <= 500:
+                raise ValueError("handicap must be 0 to 500 ms")
+            g.buzzer.set_handicap(p, ms)
+            history.save_player(g.names[p], handicap_ms=ms)
+        elif action == "settings":
+            need(buzz_timeout_s=buzz_timeout_s)
+            t = float(buzz_timeout_s)
+            if not 0 <= t <= 60:
+                raise ValueError("buzz_timeout_s must be 0 to 60 (0 = no limit)")
+            self.settings["buzz_timeout_s"] = t
+            g.settings = self.settings
+            storage.save_settings(self.settings)
         elif action == "load":
-            names = g.names
-            self.game = Game(storage.load(game_id), game_id)
-            self.game.names = names
+            need(game_id=game_id)
+            new = Game(storage.load(game_id), game_id, self.settings)
+            new.names = g.names
+            new.buzzer.handicap_ns = g.buzzer.handicap_ns
+            self.game = new
         await self.broadcast()
 
 
 hub = Hub()
+__all__ = ["hub", "Hub", "ACTIONS", "PIN", "SIM", "player_id", "COLORS"]

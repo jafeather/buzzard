@@ -7,6 +7,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import logging.handlers
 import time
 from pathlib import Path
 
@@ -20,12 +21,26 @@ from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
 
 STATIC = Path(__file__).parent / "static"
-log = logging.getLogger("uvicorn.error")
+log = logging.getLogger("buzzard")
+
+
+def setup_file_log() -> None:
+    """Also write logs to $BUZZARD_DATA/logs/buzzard.log (rotated) for troubleshooting."""
+    d = storage.data_dir() / "logs"
+    d.mkdir(exist_ok=True)
+    fh = logging.handlers.RotatingFileHandler(d / "buzzard.log", maxBytes=1_000_000, backupCount=3)
+    fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    for name in ("buzzard", "uvicorn.error", "uvicorn.access"):
+        lg = logging.getLogger(name)
+        lg.addHandler(fh)
+        lg.setLevel(logging.INFO)
 
 
 @contextlib.asynccontextmanager
 async def lifespan(app):
-    log.info("Buzzard AI PIN: %s  (MCP endpoint: /mcp)", PIN)
+    setup_file_log()
+    log.info("Buzzard AI PIN: %s  (MCP endpoint: /mcp, log: %s)", PIN,
+             storage.data_dir() / "logs" / "buzzard.log")
     async with mcp.session_manager.run():
         yield
 
@@ -72,6 +87,10 @@ class Action(BaseModel):
     player: str | None = None
     name: str | None = None
     delta: int | None = None
+    amount: int | None = None
+    correct: bool | None = None
+    ms: int | None = None
+    buzz_timeout_s: float | None = None
     game_id: str | None = None
 
 
@@ -90,6 +109,25 @@ def get_game(game_id: str):
         return storage.load(game_id)
     except (ValueError, FileNotFoundError) as e:
         raise HTTPException(404, str(e))
+
+
+class Import(BaseModel):
+    game: dict
+    load: bool = False
+
+
+@app.post("/api/games")
+async def import_game(body: Import):
+    """The host page's import box (paste JSON written by any AI assistant)."""
+    try:
+        gid = storage.save(body.game)
+        if body.load:
+            await hub.do("load", game_id=gid)
+        else:
+            await hub.broadcast()
+    except (TypeError, ValueError, AttributeError) as e:
+        raise HTTPException(400, str(e))
+    return {"game_id": gid}
 
 
 @app.websocket("/ws")

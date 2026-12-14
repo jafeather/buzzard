@@ -13,13 +13,20 @@ python -m buzzard
 - **AI assistants:** MCP endpoint at http://localhost:8000/mcp, PIN shown at the bottom of the TV and in the log (set `BUZZARD_PIN=123456` to fix it while developing). See [../docs/mcp.md](../docs/mcp.md).
 - **Host view:** http://localhost:8000/host (open on a phone on the same network with your computer's IP). Pick clues, mark answers right or wrong, rename players, adjust scores, switch games.
 
+Logs: `$BUZZARD_DATA/logs/buzzard.log` (default `~/.buzzard/logs/buzzard.log`). Saved games, players, results and
+settings live in the same `~/.buzzard` folder.
+
 ### How a clue plays
 
 1. Host taps a value: the clue shows on the TV, the ring glows dim. Buzzing now is **early** and locks that player out for 0.25 s.
 2. Host presses **H** (or "Open buzzing"): the ring pulses white.
 3. First press wins (by timestamp): the ring and the TV show that player's color.
 4. Host marks **Correct** (+value) or **Wrong** (−value, that player is out for this clue, buzzing reopens for the rest).
-5. **Reveal answer** / **Back to board**.
+5. **Reveal answer** / **Back to board**. The player who answered right last picks next (shown on the TV).
+
+If nobody buzzes before the timer (host page → Settings, default 5 s), time runs out. Each game hides one Daily Double
+(wager entered on the host phone), and games with a `final` end with Final Jeopardy. Finished games with named players
+go into the all-time leaderboard. Sound: click the TV page once to enable it (browsers block audio until you do).
 
 ## Tests
 

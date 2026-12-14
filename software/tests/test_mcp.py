@@ -12,6 +12,13 @@ from buzzard.server import app
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
 
 
+@pytest.fixture(scope="module")
+def client():
+    # The MCP session manager can only start once per process, so share one client.
+    with TestClient(app) as c:
+        yield c
+
+
 def tool_names():
     return {t.name for t in asyncio.run(mcp.list_tools())}
 
@@ -55,12 +62,32 @@ def test_bad_game_is_rejected_with_reason():
         call("save_game", game={"title": "Bad", "categories": [{"name": "X", "clues": [{"value": 100}]}]})
 
 
-def test_http_requires_pin():
+def test_http_requires_pin(client):
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-06-18", "capabilities": {},
         "clientInfo": {"name": "test", "version": "1"}}}
-    with TestClient(app) as c:
+    c = client
+    if True:
         assert c.post("/mcp", json=init, headers=HEADERS).status_code == 401
         r = c.post("/mcp", json=init, headers={**HEADERS, "Authorization": "Bearer 123456"})
         assert r.status_code == 200, r.text
         assert "Buzzard" in json.dumps(r.json())
+
+
+def test_pin_formats_and_no_oauth_challenge(client):
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": "2025-06-18", "capabilities": {},
+        "clientInfo": {"name": "test", "version": "1"}}}
+    c = client
+    if True:
+        for extra, url in [({"Authorization": "bearer 123456"}, "/mcp"),
+                           ({"Authorization": "123456"}, "/mcp"),
+                           ({"X-Buzzard-Pin": "123456"}, "/mcp"),
+                           ({}, "/mcp?pin=123456"),
+                           ({"Authorization": "Bearer 123456"}, "/mcp/")]:
+            assert c.post(url, json=init, headers={**HEADERS, **extra}).status_code == 200, (extra, url)
+        r = c.post("/mcp", json=init, headers={**HEADERS, "Authorization": "Bearer 000000"})
+        assert r.status_code == 401 and "www-authenticate" not in r.headers
+        # OAuth discovery probes must not look like an auth challenge
+        assert c.get("/.well-known/oauth-protected-resource").status_code == 404
+        assert c.get("/.well-known/oauth-authorization-server").status_code == 404
