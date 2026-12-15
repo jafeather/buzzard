@@ -5,10 +5,11 @@
 // powered through the Pi's own USB-C port (opening in the front wall), 12 mm safe-shutdown button,
 // 16-LED WS2812 "winner" ring under a light lens in the lid.
 //
-// Render one part at a time:  part = "base" | "lid" | "lens" | "all"
+// Render one part at a time:  part = "base" | "lid" | "lens" | "fit" | "all"
 // All dimensions in mm. Measure your parts and adjust the PARAMETERS block.
 
 part = "all";
+fit_h = 30;      // height of the fit-test print (mm)
 
 /* ---------------- PARAMETERS ---------------- */
 wall   = 2.4;     // side wall thickness
@@ -200,6 +201,9 @@ module lens() {
 
 /* ---------------- OUTPUT ---------------- */
 if (part == "base") base();
+// Quick fit test: the bottom of the base only (floor, standoffs, every port and socket opening).
+// Set the Pi on its standoffs and check each port lines up before printing the whole case.
+else if (part == "fit") intersection() { base(); translate([-1,-1,-1]) cube([out_w+2, out_d+2, fit_h+1]); }
 else if (part == "lid")  translate([0,0,lid_t]) mirror([0,0,1]) lid();          // print plate-down
 else if (part == "lens") translate([0,0,lid_t+lens_flange_t]) mirror([0,0,1]) lens(); // print flange-down
 else {
