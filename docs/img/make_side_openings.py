@@ -14,7 +14,7 @@ for e in m.section(plane_origin=[X, 0, 0], plane_normal=[1, 0, 0]).discrete:
         holes.append((y0, y1, z0, z1))
 holes.sort()
 D, Hc = m.bounds[1, 1], m.bounds[1, 2]
-OLD = [(5.4, 19.4, 8.3, 25.3), (23.4, 37.4, 8.3, 25.3), (40.9, 57.4, 8.3, 22.8)]
+OLD = [(4.9, 19.9, 8.05, 25.55), (22.9, 37.9, 8.05, 25.55), (40.4, 57.9, 8.05, 23.05)]  # previous print (rev 2)
 NAMES = ["USB pair 1", "USB pair 2", "Ethernet"]
 
 S = 11            # px per mm
@@ -59,7 +59,7 @@ o.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{Hpx}" vi
 o.append(f'<rect width="{W}" height="{Hpx}" fill="#ffffff"/>')
 t(40, 42, "Case right wall: Pi USB + Ethernet openings (outside view)", 24, INK, "start", 900)
 t(40, 68, "All sizes in mm, measured from the exported STL. Solid blue = new openings. Dashed red = previous size.", 14, MUTED, "start", 400)
-t(40, 90, "Change: each opening 0.5 mm wider on both sides (+1.0 mm) and 0.5 mm taller (+0.25 top, +0.25 bottom).", 14, INK, "start", 700)
+t(40, 90, "Change since the last print: both USB openings 0.25 mm wider on each side (+0.5 mm). Ethernet and all heights unchanged.", 14, INK, "start", 700)
 
 # wall outline + floor + top
 o.append(f'<rect x="{px(0)}" y="{pz(Hc)}" width="{D*S:.1f}" height="{Hc*S:.1f}" fill="#f6efe2" stroke="{INK}" stroke-width="2.5"/>')
@@ -90,7 +90,7 @@ for i, (y0, y1, z0, z1) in enumerate(holes):
     ln(px(0), zz - 5, px(0), zz + 5, BLUE, 1.2)
     ln(px(y0), zz - 5, px(y0), zz + 5, BLUE, 1.2)
     ln(px(y0), pz(z0), px(y0), zz, BLUE, 0.8, 'stroke-dasharray="2 3"')
-    t(px(y0) + 8, zz + 5, f"{y0:.1f} from front edge to {NAMES[i]}", 13, BLUE, "start")
+    t(px(y0) + 8, zz + 5, f"{y0:.2f} from front edge to {NAMES[i]}", 13, BLUE, "start")
 
 # table
 ty = base + 3 * 30 + 30
