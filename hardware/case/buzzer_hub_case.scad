@@ -37,6 +37,8 @@ pi_standoff_d = 6;
 pi_screw_hole = 2.2;   // M2.5 self-tapping into plastic
 pi_gap_right  = 1.5;   // board end (USB/Ethernet) to inner right wall
 pi_gap_front  = 1.0;   // board edge (HDMI/audio) to inner front wall
+io_grow_side  = 0.5;   // USB/Ethernet openings: extra width on EACH side (fit test, Dec 2026)
+io_grow_h     = 0.5;   // USB/Ethernet openings: extra height in total (half at top, half at bottom)
 
 // Driver perfboard (4 x 6 cm protoboard, long side front-to-back)
 pb_w = 40; pb_d = 60;
@@ -134,10 +136,11 @@ module base() {
     translate([pi_x0+11.2-6, -1, hdmi_zc-5]) cube([(39.5+8) - (11.2-6), wall+2, 10]);
     translate([pi_x0+53.5, -1, pi_pcb_top+3]) rotate([-90,0,0]) cylinder(d=8, h=wall+2);
 
-    // ---- RIGHT wall: Pi USB x2 + Ethernet
+    // ---- RIGHT wall: Pi USB x2 + Ethernet  [centre along the board, width, height]
+    // Widened by io_grow_side on each side and io_grow_h taller (split top/bottom) after the fit test.
     for (u = [[9,14,17], [27,14,17], [45.75,16.5,14.5]])
-      translate([wall+in_w-1, pi_y0+u[0]-u[1]/2, pi_pcb_top-0.5])
-        cube([wall+2, u[1], u[2]]);
+      translate([wall+in_w-1, pi_y0+u[0]-u[1]/2-io_grow_side, pi_pcb_top-0.5-io_grow_h/2])
+        cube([wall+2, u[1]+2*io_grow_side, u[2]+io_grow_h]);
 
     // ---- FRONT wall: safe-shutdown button
     translate([wall+sd_btn_x, -1, ft+sd_btn_zc]) rotate([-90,0,0]) cylinder(d=sd_btn_d, h=wall+2);
