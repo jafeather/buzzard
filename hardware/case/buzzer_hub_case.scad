@@ -1,5 +1,5 @@
 // Buzzer Hub case: Raspberry Pi 4 only (buttons + lights straight off the GPIO)
-// 4x6 cm perfboard for the 74AHCT125 (ring data) and button input protection (1k + 100nF each).
+// 5x7 cm perfboard for the 74AHCT125 (ring data) and button input protection (1k + 100nF each).
 // 5x GX12 2-pin button sockets, labeled H R G B Y left-to-right seen from the back
 // (H = host, R/G/B/Y = red/green/blue/yellow player remotes),
 // powered through the Pi's own USB-C port (opening in the front wall), 16 mm safe-shutdown button,
@@ -41,9 +41,9 @@ io_grow_side  = 0.5;   // Ethernet opening: extra width on EACH side (fit test, 
 usb_grow_side = 0.75;  // USB openings: extra width on EACH side (2nd fit test: +0.25 more)
 io_grow_h     = 0.5;   // USB/Ethernet openings: extra height in total (half at top, half at bottom)
 
-// Driver perfboard (4 x 6 cm protoboard, long side front-to-back)
-pb_w = 40; pb_d = 60;
-pb_hole_inset = 2.0;   // hole centre from board edge, measure yours
+// Driver perfboard (5 x 7 cm protoboard, 2.54 mm pitch, long side front-to-back)
+pb_w = 50; pb_d = 70;
+pb_hole_inset = 2.0;   // mounting-hole centre from board edge (generic 5x7 boards; measure yours)
 pb_hole_d = 2.0;       // self-tap M2
 pb_standoff_h = 5;
 pb_x0 = 1.0;           // gap from inner left wall

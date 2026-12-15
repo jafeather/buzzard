@@ -73,6 +73,6 @@ run fine on 4.2V, just slightly dimmer. One part, inline, heat-shrunk; nothing e
 - If you fit the 74AHCT125, power it from the same 5V pin.
 - No separate supply, fuse or distribution block needed.
 
-## Perfboard (4×6 cm)
+## Perfboard (5×7 cm)
 
 5× 1k, 5× 100 nF, 330 Ω, ring capacitor, header to the Pi. Leave room for a DIP-14 socket in case the level shifter is needed.
