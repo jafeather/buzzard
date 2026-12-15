@@ -2,7 +2,7 @@
 // 4x6 cm perfboard for the 74AHCT125 (ring data) and button input protection (1k + 100nF each).
 // 5x GX12 2-pin button sockets, labeled H R G B Y left-to-right seen from the back
 // (H = host, R/G/B/Y = red/green/blue/yellow player remotes),
-// powered through the Pi's own USB-C port (opening in the front wall), 12 mm safe-shutdown button,
+// powered through the Pi's own USB-C port (opening in the front wall), 16 mm safe-shutdown button,
 // 16-LED WS2812 "winner" ring under a light lens in the lid.
 //
 // Render one part at a time:  part = "base" | "lid" | "lens" | "fit" | "all"
@@ -49,9 +49,9 @@ pb_standoff_h = 5;
 pb_x0 = 1.0;           // gap from inner left wall
 pb_y0 = 12;            // gap from inner front wall
 // Safe-shutdown momentary button (front wall, sits above the perfboard parts)
-sd_btn_d = 12.2;       // 12 mm panel pushbutton
+sd_btn_d = 16.2;       // 16 mm panel pushbutton (same type as the buzzer handles)
 sd_btn_x = 26;         // inner X position
-sd_btn_zc = 30;        // centre height above floor top
+sd_btn_zc = 28;        // centre height above floor top (keeps a ~22 mm nut clear of the lid lip)
 
 // Button jacks (back wall)
 btn_jack_d = 12.2;     // GX12 (M12 thread). 3.5 mm panel jack = 6.2

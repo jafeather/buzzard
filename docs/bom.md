@@ -15,7 +15,7 @@
 | 330 Ω resistor | 1 | Ring data line |
 | 470–1000 µF 6.3V+ electrolytic | 1 | Across ring power |
 | 4×6 cm perfboard | 1 | |
-| 12 mm momentary panel pushbutton | 1 | Safe shutdown |
+| 16 mm momentary panel pushbutton | 1 | Safe shutdown (spare from the buzzer handles) |
 | M3 heat-set inserts + M3×10 button head | 4 each | Lid |
 | M2.5×6 screws | 4 | Pi standoffs (self-tap) |
 | M2×5 screws | 4 | Perfboard standoffs |
