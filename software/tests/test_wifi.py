@@ -94,7 +94,7 @@ def test_add_and_join_from_hotspot_falls_back_on_failure():
         assert mgr.job.state == "failed" and mgr.job.error == "wrong password?"
     asyncio.run(run())
     add = next(c for c in fake.calls if c[:2] == ("connection", "add"))
-    assert "cookies123" in add and "5" in add                 # saved with low priority
+    assert "cookies123" in add and str(wifi.NEW_PRIORITY) in add
     # after the failure the hotspot is brought back
     assert fake.calls[-1] == ("--wait", "30", "connection", "up", "BuzzardSetup")
 

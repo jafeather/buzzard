@@ -18,7 +18,7 @@ import time
 log = logging.getLogger("buzzard.wifi")
 
 HOTSPOT = "BuzzardSetup"
-NEW_PRIORITY = 5        # added networks are tried after the ones set up at install (30, 20)
+NEW_PRIORITY = 0        # same as the network set up in Raspberry Pi Imager; NetworkManager prefers the last one used
 
 
 def split_terse(line: str) -> list[str]:
@@ -172,8 +172,8 @@ class Pretend:
     name = "simulator"
 
     def __init__(self) -> None:
-        self.nets = [{"name": "Home WiFi", "ssid": "Home WiFi", "priority": 30, "active": True},
-                     {"name": "Upstairs", "ssid": "Upstairs", "priority": 20, "active": False}]
+        self.nets = [{"name": "preconfigured", "ssid": "Home WiFi", "priority": 0, "active": True},
+                     {"name": "Upstairs", "ssid": "Upstairs", "priority": 0, "active": False}]
         self.passwords: dict[str, str] = {}
         self.air = [("Home WiFi", 82, True), ("Upstairs", 74, True), ("Garage", 61, True),
                     ("Neighbors-5G", 38, True), ("CoffeeShop Guest", 20, False)]

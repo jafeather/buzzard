@@ -3,8 +3,10 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/jafeather/buzzard/main/provision/bootstrap.sh | sudo bash
 #
-# Asks for the Wi-Fi passwords once, saves them to /etc/buzzard/secrets.json
-# (root only, never in git), clones the repo to /opt/buzzard/app, runs the Ansible
+# Wi-Fi comes from Raspberry Pi Imager (the first network) and the host page (any others), so no
+# network names or passwords live here. Saves an optional GitHub token and a generated hotspot
+# password to /etc/buzzard/secrets.json (root only, never in git), clones the repo to
+# /opt/buzzard/app, runs the Ansible
 # playbook, logs in to Tailscale (QR code / link, no key to type), and reboots.
 # Safe to run again: it keeps existing secrets unless you replace them.
 set -euo pipefail
@@ -39,43 +41,18 @@ mkdir -p "$ETC"
 chmod 755 "$ETC"
 keep=n
 if [ -s "$SECRETS" ]; then
-  ask keep "Secrets already saved in $SECRETS. Keep them? [Y/n]"
+  ask keep "Settings already saved in $SECRETS. Keep them? [Y/n]"
   case "${keep:-y}" in [Nn]*) keep=n ;; *) keep=y ;; esac
 fi
 
-ask_wifi() {    # ask_wifi NAMEVAR PSKVAR DEFAULT_SSID : network name (Enter keeps the default) + password twice
-  local ssid p1 p2
-  ask ssid "Network name [$3]"
-  ssid=${ssid:-$3}
-  while :; do
-    ask p1 "Password for $ssid" secret
-    if [ ${#p1} -lt 8 ]; then echo "  Wi-Fi passwords are at least 8 characters; try again."; continue; fi
-    ask p2 "Same password again" secret
-    [ "$p1" = "$p2" ] && break
-    echo "  They didn't match; try again."
-  done
-  printf -v "$1" '%s' "$ssid"
-  printf -v "$2" '%s' "$p1"
-}
-
 if [ "$keep" != y ]; then
-  say "Wi-Fi"
-  echo "The hub tries these in order, then starts its own setup hotspot. Names are case-sensitive."
-  echo "More networks can be added later from the host page (Wi-Fi section)."
-  ask_wifi SSID1 WIFI1 Home WiFi
-  ask_wifi SSID2 WIFI2 Upstairs
   say "GitHub deploy reports (optional)"
   echo "Fine-grained token, repo jafeather/buzzard, permission 'Commit statuses: read and write'."
   ask GHTOKEN "GitHub token (Enter to skip)" secret
   HOTSPOT=$(tr -dc 'a-km-np-z2-9' </dev/urandom | head -c 10 || true)
 
   umask 077
-  jq -n --arg s1 "$SSID1" --arg w1 "$WIFI1" --arg s2 "$SSID2" --arg w2 "$WIFI2" \
-        --arg gh "$GHTOKEN" --arg hp "$HOTSPOT" '{
-    wifi: [
-      {ssid: $s1, psk: $w1, priority: 30},
-      {ssid: $s2, psk: $w2, priority: 20}
-    ],
+  jq -n --arg gh "$GHTOKEN" --arg hp "$HOTSPOT" '{
     github_token: $gh,
     hotspot_password: $hp
   }' >"$SECRETS.new"
@@ -98,9 +75,7 @@ git -C "$APP" checkout -q --detach "origin/$BRANCH"
 echo "Using $BRANCH at $(git -C "$APP" log -1 --format='%h %s')"
 
 say "Setting up the Pi (Ansible; takes a few minutes the first time)"
-# New passwords typed just now replace saved ones; otherwise saved profiles keep theirs.
-SETPW=false; [ "$keep" = y ] || SETPW=true
-ansible-playbook -i localhost, -c local "$APP/provision/site.yml" -e "buzzard_branch=$BRANCH" -e "wifi_set_passwords=$SETPW"
+ansible-playbook -i localhost, -c local "$APP/provision/site.yml" -e "buzzard_branch=$BRANCH"
 
 say "Tailscale (remote access)"
 if tailscale status --json 2>/dev/null | jq -e '.BackendState == "Running"' >/dev/null; then

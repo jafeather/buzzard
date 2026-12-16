@@ -24,7 +24,7 @@ Pin-by-pin details, parts and notes: [wiring.md](wiring.md). Diagram source: `im
 
 ```
 Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
-├─ NetworkManager    Wi-Fi: Home WiFi → Upstairs → networks added on the host page → own hotspot "BuzzardSetup"
+├─ NetworkManager    Wi-Fi: the network set in Pi Imager + any added on the host page → own hotspot "BuzzardSetup"
 ├─ tailscaled        remote SSH + admin over the tailnet (hostname: buzzard)
 ├─ buzzard.service   the app: web pages, MCP, GPIO buttons, light ring   (port 80)
 ├─ buzzard-kiosk     Chromium full-screen on the TV (HDMI), sound over HDMI
@@ -48,7 +48,7 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
 1. **Flash the SD card** with Raspberry Pi Imager:
    - Device: Raspberry Pi 4. OS: **Raspberry Pi OS Lite (64-bit)**.
    - Edit settings: hostname `buzzard`, your username and password, **SSH with your public key**,
-     Wi-Fi `Home WiFi` + password, time zone `America/New_York`.
+     your home Wi-Fi + password, time zone `America/New_York`.
 2. **Boot it** connected to the TV and network. Wait about a minute.
 3. **SSH in**: `ssh <you>@buzzard.local`
 4. **Run the bootstrap**:
@@ -57,11 +57,9 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
    curl -fsSL https://raw.githubusercontent.com/jafeather/buzzard/main/provision/bootstrap.sh | sudo bash
    ```
 
-   It asks once for:
-   - **Home WiFi** and **Upstairs** passwords (both required, typed twice; press Enter at
-     the network-name prompt to keep the name, or type a correction. Names are case-sensitive),
-   - optional: a GitHub fine-grained token with *commit statuses: write* on this repo, so the Pi can
-     report deploy results (lets Claude see whether a release worked).
+   It asks only for an optional GitHub fine-grained token with *commit statuses: write* on this repo,
+   so the Pi can report deploy results (lets Claude see whether a release worked). No Wi-Fi
+   details: the first network comes from Imager, more are added on the host page.
 
    Then it writes `/etc/buzzard/secrets.json`, installs `git` and `ansible-core`, clones the repo to
    `/opt/buzzard/app` (the `deploy` branch, or `main` until CI has created it) and runs the playbook
@@ -99,10 +97,9 @@ Runs on first install and on every update; it only changes what's different, so 
 - **Users:** `buzzard` (runs the app; groups `gpio`, `spi`) and `kiosk` (runs the browser; groups
   `video`, `render`, `audio`, `input`).
 - **Sound:** `/etc/asound.conf` points the default output at HDMI 0 (the port next to USB-C).
-- **Wi-Fi** (`files/wifi-setup.sh`): NetworkManager priorities 30 / 20 for Home WiFi and
-  Upstairs (passwords from `secrets.json`). A network that already has a profile (the one
-  Raspberry Pi Imager made) is kept and only re-prioritized, so your SSH session doesn't drop.
-  Networks added later on the host page get priority 5. Ethernet always wins when plugged in.
+- **Wi-Fi:** the playbook doesn't add networks. The first is the one set in Raspberry Pi Imager;
+  more are added on the host page (same priority, so NetworkManager prefers whichever was used
+  last). No network names or passwords are in this repo. Ethernet always wins when plugged in.
 - **Wi-Fi from the host page:** a polkit rule (`files/buzzard-network.rules`) lets the app's user add,
   join and forget Wi-Fi networks through NetworkManager, and nothing else.
 - **Hotspot fallback** (`files/hotspot.sh`): `buzzard-hotspot.service` waits 2 minutes after boot; if

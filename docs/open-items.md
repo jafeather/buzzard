@@ -23,7 +23,7 @@ See `v1-spec.md` for the full v1 feature list.
 
 ## Decided (2026-12-13)
 - Name: **Buzzard** (repo `buzzard`, hostname `buzzard`)
-- Wi-Fi order: Home WiFi → Upstairs → networks added on the host page → own hotspot (ad hoc setup). Install asks for the first two only (2026-12-16)
+- Wi-Fi: first network set in Raspberry Pi Imager; others added on the host page (incl. from the hotspot); no network names in the repo (2026-12-16)
 - Tailscale: interactive login by QR code / link during install, no auth key (2026-12-16)
 - AI PIN: new every boot
 - Tailscale Funnel: off for now

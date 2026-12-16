@@ -5,7 +5,7 @@ From a blank microSD card to the game on the TV. About 30 minutes, most of it wa
 **You need**
 - Raspberry Pi 4 in the case, its USB-C power supply (5.1 V 3 A), a micro-HDMI to HDMI cable
 - A microSD card, 16 GB or larger, and a way to plug it into your computer
-- The Home WiFi and Upstairs passwords
+- Your home Wi-Fi name and password
 - A computer with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) and a terminal
 - Your phone, logged in to Tailscale (for the QR code step)
 
@@ -26,7 +26,7 @@ The buttons and the light ring can be plugged in now or later; setup works witho
    |---|---|
    | Hostname | `buzzard` |
    | Username / password | your choice (this is your SSH login) |
-   | Wi-Fi | network `Home WiFi` + its password, country **US** |
+   | Wi-Fi | your home network name + password, country **US** (names are case-sensitive) |
    | Time zone / keyboard | `America/New_York`, `us` |
    | SSH | **On**, *public-key authentication*. Paste your computer's public key (on a Mac: `cat ~/.ssh/id_ed25519.pub`; no key yet? `ssh-keygen -t ed25519`) |
    | Raspberry Pi Connect | off |
@@ -63,12 +63,9 @@ Paste this on the Pi:
 curl -fsSL https://raw.githubusercontent.com/jafeather/buzzard/main/provision/bootstrap.sh | sudo bash
 ```
 
-It installs a few packages, then asks:
+It installs a few packages, then asks one thing:
 
-1. **Network name [Home WiFi]:** press **Enter** to keep it (or type the exact name if it
-   differs; names are case-sensitive). Then the **password, twice**.
-2. **Network name [Upstairs]:** same again.
-3. **GitHub token:** press **Enter** to skip. (Optional: a fine-grained token with *Commit statuses:
+- **GitHub token:** press **Enter** to skip. (Optional: a fine-grained token with *Commit statuses:
    read and write* on `jafeather/buzzard` lets the Pi report on GitHub whether each update worked.)
 
 Then it sets up the Pi. **This takes 5–15 minutes** (Chromium and the other packages are large).
@@ -108,7 +105,13 @@ On your phone (same Wi-Fi), open **`http://buzzard.local/diag`**:
 5. **Shutdown button:** press the front button. The Pi shuts down within a few seconds. Press it
    again and it boots back up.
 
-## 8. Play
+## 8. Add your other Wi-Fi networks
+
+Imager only set up one network. For any others (another network at home, family's houses):
+host page → **Wi-Fi** → **Find networks nearby** → **Use** → password → **Save**. The hub then
+joins whichever known network is in range.
+
+## 9. Play
 
 - **Host page:** `http://buzzard.local/host` on the host's phone (add it to the home screen).
 - **AI assistants** (Claude etc.): see `docs/mcp.md`; the PIN is on the TV and changes every boot.
@@ -125,8 +128,8 @@ On your phone (same Wi-Fi), open **`http://buzzard.local/diag`**:
 | Get updates | Nothing: the Pi checks every 5 minutes and updates itself between games |
 | Update right now | `ssh <you>@buzzard` (Tailscale) → `sudo systemctl start buzzard-update` |
 | Pause updates | `sudo touch /etc/buzzard/hold` (resume: `sudo rm /etc/buzzard/hold`) |
-| Add a Wi-Fi network | Host page → **Wi-Fi** |
-| Change the saved home Wi-Fi passwords | Host page → **Wi-Fi** → enter the same network name with the new password → **Save** |
+| Add another Wi-Fi network (e.g. a second one at home) | Host page → **Wi-Fi** → pick it, enter the password → **Save** |
+| Change a saved network's password | Host page → **Wi-Fi** → enter the same network name with the new password → **Save** |
 | See what the app is doing | `journalctl -u buzzard -f` |
 | Restart the app / TV screen | `sudo systemctl restart buzzard` / `sudo systemctl restart buzzard-kiosk` |
 | Shut down | Front button, or `sudo poweroff` |
@@ -136,7 +139,7 @@ On your phone (same Wi-Fi), open **`http://buzzard.local/diag`**:
 
 | Problem | Try |
 |---|---|
-| `ssh: Could not resolve hostname buzzard.local` | Wait another minute; use the IP from your router; check the Pi joined Home WiFi (TV shows its IP at the login prompt) |
+| `ssh: Could not resolve hostname buzzard.local` | Wait another minute; use the IP from your router; check the Pi joined your Wi-Fi (TV shows its IP at the login prompt) |
 | `Permission denied (publickey)` | The key pasted into Imager doesn't match this computer; re-flash with the right key |
 | Setup stopped with red `fatal` | Read the message just above it. Network hiccup: run the step 4 command again. Otherwise copy the error to Claude |
 | TV blank after reboot | Right TV input? Cable in the port **next to USB-C**? `systemctl status buzzard-kiosk` |

@@ -1,6 +1,7 @@
 # Sets up (and keeps set up) the Buzzard hub on Raspberry Pi OS Lite 64-bit (Trixie).
 # Run by bootstrap.sh the first time and by update.sh on every update. Only changes
 # what differs, so re-running is safe. Secrets come from /etc/buzzard/secrets.json.
+# Wi-Fi isn't set here: the first network comes from Raspberry Pi Imager, others from the host page.
 #
 #   sudo ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
 - name: Buzzard hub
@@ -170,16 +171,6 @@
         virtualenv: "{{ venv }}"
 
     # ----------------------------------------------------------------- network
-    - name: Wi-Fi networks in order (existing profiles kept, priorities set)
-      ansible.builtin.script:
-        cmd: "{{ playbook_dir }}/files/wifi-setup.sh"
-      environment:
-        WIFI_JSON: "{{ secrets.wifi | to_json }}"
-        WIFI_SET_PASSWORDS: "{{ '1' if wifi_set_passwords | default(false) | bool else '0' }}"
-      register: wifi
-      changed_when: "'changed' in wifi.stdout"
-      no_log: true
-
     - name: Let the app manage Wi-Fi (host page's Wi-Fi section) and nothing else
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/files/buzzard-network.rules"
