@@ -26,7 +26,7 @@
 <line x1="708" y1="205" x2="732" y2="205" stroke="#2b142a" stroke-width="3"/><line x1="713" y1="210" x2="727" y2="210" stroke="#2b142a" stroke-width="3"/><line x1="717" y1="215" x2="723" y2="215" stroke="#2b142a" stroke-width="3"/>
 <text x="800" y="181" font-size="15" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Host</text>
 <rect x="70" y="250" width="170" height="40" rx="8" fill="#2b142a"/>
-<text x="155.0" y="276" font-size="16" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GPIO5 [29]</text>
+<text x="155.0" y="276" font-size="16" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GPIO19 [35]</text>
 <polyline points="240,270 400,270" fill="none" stroke="#e53935" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="400" cy="270" r="5" fill="#2b142a"/>
 <polyline points="400,270 400,284" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
@@ -47,7 +47,7 @@
 <line x1="708" y1="300" x2="732" y2="300" stroke="#2b142a" stroke-width="3"/><line x1="713" y1="305" x2="727" y2="305" stroke="#2b142a" stroke-width="3"/><line x1="717" y1="310" x2="723" y2="310" stroke="#2b142a" stroke-width="3"/>
 <text x="800" y="276" font-size="15" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Red</text>
 <rect x="70" y="345" width="170" height="40" rx="8" fill="#2b142a"/>
-<text x="155.0" y="371" font-size="16" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GPIO6 [31]</text>
+<text x="155.0" y="371" font-size="16" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GPIO13 [33]</text>
 <polyline points="240,365 400,365" fill="none" stroke="#43a047" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="400" cy="365" r="5" fill="#2b142a"/>
 <polyline points="400,365 400,379" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
@@ -68,7 +68,7 @@
 <line x1="708" y1="395" x2="732" y2="395" stroke="#2b142a" stroke-width="3"/><line x1="713" y1="400" x2="727" y2="400" stroke="#2b142a" stroke-width="3"/><line x1="717" y1="405" x2="723" y2="405" stroke="#2b142a" stroke-width="3"/>
 <text x="800" y="371" font-size="15" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Green</text>
 <rect x="70" y="440" width="170" height="40" rx="8" fill="#2b142a"/>
-<text x="155.0" y="466" font-size="16" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GPIO13 [33]</text>
+<text x="155.0" y="466" font-size="16" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GPIO6 [31]</text>
 <polyline points="240,460 400,460" fill="none" stroke="#1e88e5" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="400" cy="460" r="5" fill="#2b142a"/>
 <polyline points="400,460 400,474" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
@@ -89,7 +89,7 @@
 <line x1="708" y1="490" x2="732" y2="490" stroke="#2b142a" stroke-width="3"/><line x1="713" y1="495" x2="727" y2="495" stroke="#2b142a" stroke-width="3"/><line x1="717" y1="500" x2="723" y2="500" stroke="#2b142a" stroke-width="3"/>
 <text x="800" y="466" font-size="15" fill="#6b4a6b" text-anchor="start" font-weight="700" style="font-family:Nunito,Helvetica,Arial,sans-serif">Blue</text>
 <rect x="70" y="535" width="170" height="40" rx="8" fill="#2b142a"/>
-<text x="155.0" y="561" font-size="16" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GPIO19 [35]</text>
+<text x="155.0" y="561" font-size="16" fill="#fcecc0" text-anchor="middle" font-weight="900" style="font-family:Nunito,Helvetica,Arial,sans-serif">GPIO5 [29]</text>
 <polyline points="240,555 400,555" fill="none" stroke="#f2c200" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="400" cy="555" r="5" fill="#2b142a"/>
 <polyline points="400,555 400,569" fill="none" stroke="#2b142a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>

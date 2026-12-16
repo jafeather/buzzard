@@ -159,10 +159,10 @@ def install_fake_gpiod(script):
 def test_button_reader_passes_kernel_timestamps(monkeypatch):
     t0 = time.monotonic_ns() - 50 * MS
     install_fake_gpiod([
-        (5, True, t0 + 2 * MS),       # red presses...
-        (5, False, t0 + 3 * MS),      # ...bounces
-        (5, True, t0 + 4 * MS),
-        (6, True, t0 + 2 * MS + 300),  # green, 0.3 us after red
+        (19, True, t0 + 2 * MS),      # red (GPIO19) presses...
+        (19, False, t0 + 3 * MS),     # ...bounces
+        (19, True, t0 + 4 * MS),
+        (13, True, t0 + 2 * MS + 300),  # green (GPIO13), 0.3 us after red
         (26, True, t0),               # host (delivered last, but earliest timestamp)
     ])
     try:

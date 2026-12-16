@@ -29,13 +29,13 @@ HOLES = [(3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5)]
 HDR_X0, HDR_Y = 8.37, 3.5          # pin 1 column; header centreline (same line as the holes)
 
 # Raspberry Pi 40-pin header: pin -> net (unused pins left unconnected)
-PI_PINS = {2: "+5V", 4: "+5V", 5: "SHUTDOWN", 12: "FAN_PWM", 19: "RING_DIN", 29: "GPIO_R", 31: "GPIO_G",
-           33: "GPIO_B", 35: "GPIO_Y", 37: "GPIO_H",
+PI_PINS = {2: "+5V", 4: "+5V", 5: "SHUTDOWN", 12: "FAN_PWM", 19: "RING_DIN", 35: "GPIO_R", 33: "GPIO_G",
+           31: "GPIO_B", 29: "GPIO_Y", 37: "GPIO_H",
            **{p: "GND" for p in (6, 9, 14, 20, 25, 30, 34, 39)}}
 
 BUTTONS = [("H", "GPIO_H"), ("R", "GPIO_R"), ("G", "GPIO_G"), ("B", "GPIO_B"), ("Y", "GPIO_Y")]
 POWER_NETS = ("GND", "+5V", "+5V_RING")
-FILTER_ORDER = ["R", "G", "B", "Y", "H"]     # header pins 29 31 33 35 37
+FILTER_ORDER = ["Y", "B", "G", "R", "H"]     # header pins 29 31 33 35 37 (GPIO 5 6 13 19 26)
 
 
 def mm(x, y):
@@ -255,7 +255,7 @@ def place():
                   9.7, y, rot=270, pads={1: f"BTN_{label}", 2: "GND"})
         j.Reference().SetVisible(False)        # the big H R G B Y label says which is which
         b.text(label, 2.0, y + 1.25, 1.4, bold=True)
-        # filters ordered like their header pins (R G B Y H, left to right) so the traces don't cross
+        # filters ordered like their header pins (Y B G R H, left to right) so the traces don't cross
         x = 15.2 + FILTER_ORDER.index(label) * 6.2
         r = b.add("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", f"R{1 + i}", "1k",
                   x, 10.0, pads={1: gpio, 2: f"BTN_{label}"})

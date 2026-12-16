@@ -116,10 +116,10 @@
       (place R8 57800.000000 -37600.000000 front 0.000000 (PN 10k))
       (place R7 52600.000000 -37600.000000 front 0.000000 (PN 470))
       (place R6 59200.000000 -25000.000000 front -90.000000 (PN 330))
-      (place R5 33800.000000 -10000.000000 front 0.000000 (PN 1k))
-      (place R4 27600.000000 -10000.000000 front 0.000000 (PN 1k))
-      (place R3 21400.000000 -10000.000000 front 0.000000 (PN 1k))
-      (place R2 15200.000000 -10000.000000 front 0.000000 (PN 1k))
+      (place R5 15200.000000 -10000.000000 front 0.000000 (PN 1k))
+      (place R4 21400.000000 -10000.000000 front 0.000000 (PN 1k))
+      (place R3 27600.000000 -10000.000000 front 0.000000 (PN 1k))
+      (place R2 33800.000000 -10000.000000 front 0.000000 (PN 1k))
       (place R1 40000.000000 -10000.000000 front 0.000000 (PN 1k))
     )
     (component "Package_TO_SOT_THT:TO-92_Inline"
@@ -139,10 +139,10 @@
     )
     (component Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm
       (place C6 59200.000000 -17400.000000 front -90.000000 (PN 100n))
-      (place C5 33800.000000 -14000.000000 front 0.000000 (PN 100n))
-      (place C4 27600.000000 -14000.000000 front 0.000000 (PN 100n))
-      (place C3 21400.000000 -14000.000000 front 0.000000 (PN 100n))
-      (place C2 15200.000000 -14000.000000 front 0.000000 (PN 100n))
+      (place C5 15200.000000 -14000.000000 front 0.000000 (PN 100n))
+      (place C4 21400.000000 -14000.000000 front 0.000000 (PN 100n))
+      (place C3 27600.000000 -14000.000000 front 0.000000 (PN 100n))
+      (place C2 33800.000000 -14000.000000 front 0.000000 (PN 100n))
       (place C1 40000.000000 -14000.000000 front 0.000000 (PN 100n))
     )
     (component "Package_DIP:DIP-14_W7.62mm_Socket"
@@ -1110,16 +1110,16 @@
       (pins U1-2 J1-19)
     )
     (net GPIO_R
-      (pins C2-1 R2-1 J1-29)
+      (pins C2-1 R2-1 J1-35)
     )
     (net GPIO_G
-      (pins C3-1 R3-1 J1-31)
+      (pins C3-1 R3-1 J1-33)
     )
     (net GPIO_B
-      (pins C4-1 R4-1 J1-33)
+      (pins C4-1 R4-1 J1-31)
     )
     (net GPIO_Y
-      (pins C5-1 R5-1 J1-35)
+      (pins C5-1 R5-1 J1-29)
     )
     (net GPIO_H
       (pins C1-1 R1-1 J1-37)

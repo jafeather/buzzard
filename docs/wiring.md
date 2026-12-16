@@ -8,11 +8,11 @@ Install, boot and updates: [deploy.md](deploy.md).
 
 | Function | GPIO | Header pin | Notes |
 |---|---|---|---|
-| Red remote (R) | 5 | 29 | Internal pull-up, active low |
-| Green remote (G) | 6 | 31 | |
-| Blue remote (B) | 13 | 33 | |
-| Yellow remote (Y) | 19 | 35 | |
-| Host button (H) | 26 | 37 | |
+| Host button (H) | 26 | 37 | Internal pull-up, active low (all five) |
+| Red remote (R) | 19 | 35 | |
+| Green remote (G) | 13 | 33 | |
+| Blue remote (B) | 6 | 31 | |
+| Yellow remote (Y) | 5 | 29 | |
 | Lid ring data | 10 (SPI0 MOSI) | 19 | 330 Ω straight to the ring's DIN (fallbacks below if it flickers) |
 | Safe shutdown button | 3 | 5 | `dtoverlay=gpio-shutdown`; same press wakes the Pi from halt. GPIO3 has a built-in pull-up; keep I2C off |
 | 5V out | — | 2 | To the ring's 5V (through the 1N4001 if fitted). The Pi itself is powered by its USB-C port |

@@ -77,8 +77,8 @@ text(40, 80, "Raspberry Pi 4 · BCM GPIO numbers · physical header pin numbers 
 
 # --- Buttons -------------------------------------------------------------------
 section(40, 100, 860, 560, "Buttons: 5 GX12 sockets (each remote is a plain 2-wire switch)")
-rows = [("H", "Host", 26, 37, "#9e9e9e"), ("R", "Red", 5, 29, "#e53935"), ("G", "Green", 6, 31, "#43a047"),
-        ("B", "Blue", 13, 33, "#1e88e5"), ("Y", "Yellow", 19, 35, "#f2c200")]
+rows = [("H", "Host", 26, 37, "#9e9e9e"), ("R", "Red", 19, 35, "#e53935"), ("G", "Green", 13, 33, "#43a047"),
+        ("B", "Blue", 6, 31, "#1e88e5"), ("Y", "Yellow", 5, 29, "#f2c200")]
 for i, (k, name, g, pin, c) in enumerate(rows):
     y = 175 + i * 95
     pinbox(70, y, f"GPIO{g} [{pin}]")

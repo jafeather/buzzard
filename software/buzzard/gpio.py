@@ -22,8 +22,8 @@ from datetime import timedelta
 
 log = logging.getLogger("buzzard.gpio")
 
-# BCM GPIO number -> button. Header pins 37, 29, 31, 33, 35.
-PINS = {26: "H", 5: "R", 6: "G", 13: "B", 19: "Y"}
+# BCM GPIO number -> button. Header pins: H 37, R 35, G 33, B 31, Y 29 (docs/wiring.md).
+PINS = {26: "H", 19: "R", 13: "G", 6: "B", 5: "Y"}
 STABLE_NS = 20_000_000    # a press counts only after the line sat released this long
 
 

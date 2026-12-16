@@ -14,7 +14,7 @@ case's panel sockets. **Not for the current build. It hasn't been ordered or tes
 
 | | |
 |---|---|
-| **Buttons H R G B Y** (J2–J6) | Side-entry JST-XH on the board's **left edge**, openings facing the open middle of the case (towards the GX12 sockets), not the front wall. 1 kΩ in series + 100 nF to ground per input, same as the perfboard design. GPIO 26, 5, 6, 13, 19 |
+| **Buttons H R G B Y** (J2–J6) | Side-entry JST-XH on the board's **left edge**, openings facing the open middle of the case (towards the GX12 sockets), not the front wall. 1 kΩ in series + 100 nF to ground per input, same as the perfboard design. GPIO 26, 19, 13, 6, 5 (header pins 37, 35, 33, 31, 29) |
 | **Power button** (J7) | Top-entry JST-XH. Straight to GPIO3 for `dtoverlay=gpio-shutdown` (no resistor: GPIO3's 1.8k pull-up needs a hard short) |
 | **LED ring** (J8: 5V, DIN, GND) | Top-entry JST-XH. GPIO10 → 74AHCT125 (DIP-14 in a socket, one of its 4 gates; the spare 3 are switched off) → 330 Ω → ring. The shifter is built in, so the flicker fallbacks in `docs/wiring.md` aren't needed. 5 V through a ~0.7 A resettable fuse, 470 µF bulk cap |
 | **CPU fan** (J9: +5V, −) | A 30 × 30 mm 5 V fan (3007 or 3010) screws on top, over a 27 mm hole, and blows straight down onto the Pi's CPU, the way the official PoE HAT's fan does. GPIO18 (pin 12) switches it through a PN2222A transistor (470 Ω base, 10 kΩ pull-down so it's off at boot), with a 1N5819 across the fan and 10 µF on 5 V. Put a jumper cap on **JP1** and it simply runs whenever the Pi is on (then Q1, R7, R8 can be left off) |

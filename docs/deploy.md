@@ -14,7 +14,7 @@ Pin-by-pin details, parts and notes: [wiring.md](wiring.md). Diagram source: `im
 
 | Function | GPIO (BCM) | Header pin |
 |---|---|---|
-| Host / Red / Green / Blue / Yellow buttons | 26 / 5 / 6 / 13 / 19 | 37 / 29 / 31 / 33 / 35 |
+| Host / Red / Green / Blue / Yellow buttons | 26 / 19 / 13 / 6 / 5 | 37 / 35 / 33 / 31 / 29 |
 | Ring data (SPI MOSI, 330 Ω straight to DIN) | 10 | 19 |
 | Shutdown / wake button | 3 | 5 |
 | 5V out to the ring | | 2 |

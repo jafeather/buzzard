@@ -80,8 +80,8 @@ t(40, 72, "Raspberry Pi 4 add-on: 5 button inputs, power button, LED ring driver
 
 # --- J1: the Pi header (left), joined to the rest by net names --------------------------------
 hx, hy = 60, 150
-pins = [("2, 4", "5V", "+5V", RED), ("37", "GPIO26", "GPIO_H", BLUE), ("29", "GPIO5", "GPIO_R", BLUE),
-        ("31", "GPIO6", "GPIO_G", BLUE), ("33", "GPIO13", "GPIO_B", BLUE), ("35", "GPIO19", "GPIO_Y", BLUE),
+pins = [("2, 4", "5V", "+5V", RED), ("37", "GPIO26", "GPIO_H", BLUE), ("35", "GPIO19", "GPIO_R", BLUE),
+        ("33", "GPIO13", "GPIO_G", BLUE), ("31", "GPIO6", "GPIO_B", BLUE), ("29", "GPIO5", "GPIO_Y", BLUE),
         ("5", "GPIO3 (SCL)", "PWR_BTN", BLUE), ("19", "GPIO10 (MOSI)", "RING_IN", BLUE),
         ("12", "GPIO18", "FAN_PWM", BLUE),
         ("6 9 14 20 25 30 34 39", "GND", None, INK)]
@@ -100,7 +100,7 @@ for i, (num, name, net, col) in enumerate(pins):
 # --- button channels (one row each) ----------------------------------------------------------------
 bx, by0, step = 480, 150, 92
 t(bx - 20, 118, "Button inputs ×5   (Pi internal pull-ups on; pressed = low)", 16, INK, weight=700)
-for i, (key, gp) in enumerate([("H", "GPIO26"), ("R", "GPIO5"), ("G", "GPIO6"), ("B", "GPIO13"), ("Y", "GPIO19")]):
+for i, (key, gp) in enumerate([("H", "GPIO26"), ("R", "GPIO19"), ("G", "GPIO13"), ("B", "GPIO6"), ("Y", "GPIO5")]):
     y = by0 + i * step
     label(bx - 20, y + 5, f"GPIO_{key}", BLUE, "end")
     ln((bx - 14, y), (bx + 80, y)); dot(bx + 40, y)
