@@ -1,0 +1,12 @@
+Ref,Qty,Part,Footprint,Notes
+J1,1,"2×20 female socket, 2.54 mm, 8.5 mm tall (stacking or standard)",Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical,Underside; plugs onto the Pi
+J2–J7,6,JST-XH 2-pin vertical header (B2B-XH-A),Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,Buttons H R G B Y + power button; or solder wires
+J8,1,JST-XH 3-pin vertical header (B3B-XH-A),Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,LED ring
+R1–R5,5,1 kΩ 0805,Resistor_SMD:R_0805_2012Metric (hand-solder pads),Button series
+R6,1,330 Ω 0805,Resistor_SMD:R_0805_2012Metric (hand-solder pads),Ring data
+C1–C6,6,100 nF 0805 X7R,Capacitor_SMD:C_0805_2012Metric (hand-solder pads),Button filters + U1 decoupling
+C7,1,"470 µF 6.3 V+ electrolytic, 8 mm dia, 3.5 mm pitch",Capacitor_THT:CP_Radial_D8.0mm_P3.50mm,Ring bulk cap
+U1,1,"74AHCT1G125 (SOT-23-5), e.g. SN74AHCT1G125DBVR",Package_TO_SOT_SMD:SOT-23-5,3.3→5 V buffer
+F1,1,"PTC resettable fuse 1206, 0.75 A hold, e.g. Bourns MF-NSMF075",Fuse:Fuse_1206_3216Metric,Ring 5 V
+–,4,M2.5 × 11 mm standoffs (Pi ↔ HAT) + M2.5 screws,–,With a standard 8.5 mm socket
+–,1 set,JST-XH 2-pin and 3-pin housings + crimps,–,Cable side

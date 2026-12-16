@@ -1,0 +1,67 @@
+# Buzzard HAT (concept, v0.1)
+
+A board that plugs onto the Pi's 40-pin header and replaces the hand-wired perfboard: the five button
+inputs, the power button, and the LED ring driver, with a connector for each wire to the case's panel
+sockets. **Not for the current build. It hasn't been ordered or tested.**
+
+![Top](render-top.png)
+
+| | |
+|---|---|
+| ![Bottom](render-bottom.png) | ![Schematic](schematic.png) |
+
+## What's on it
+
+| | |
+|---|---|
+| **Buttons H R G B Y** (J2–J6) | 1 kΩ in series + 100 nF to ground per input, same as the perfboard design. GPIO 26, 5, 6, 13, 19 |
+| **Power button** (J7) | straight to GPIO3 for `dtoverlay=gpio-shutdown` (no resistor: GPIO3's 1.8k pull-up needs a hard short) |
+| **LED ring** (J8: 5V, DIN, GND) | GPIO10 → 74AHCT1G125 level shifter → 330 Ω → ring. The shifter is built in, so the flicker fallbacks in `docs/wiring.md` aren't needed. 5 V through a 0.75 A resettable fuse, 470 µF bulk cap |
+| **Connectors** | JST-XH 2.5 mm, or solder the wires from the panel sockets straight into the holes |
+| **Board** | 65 × 56.5 mm Raspberry Pi HAT outline, 4 × M2.5 holes, 2 layers, ground pour on both, all parts on top except the 2×20 socket underneath. 0805 parts with hand-solder pads |
+
+Not a certified HAT: no ID EEPROM (pins 27/28 unused).
+
+## Files
+
+| File | What |
+|---|---|
+| `buzzard-hat.kicad_pcb` / `.kicad_pro` | The board. Opens in KiCad 7, 8 or 9 |
+| `buzzard-hat-gerbers.zip` | Gerbers + drill files, ready to upload to JLCPCB, PCBWay, OSH Park… |
+| `fit-check-1to1.pdf` | Print at **100 % (actual size)** and lay it on the Pi: the 40 header holes and 4 mounting holes should line up |
+| `schematic.svg` / `.png` | The circuit (drawn by `make_schematic.py`; there's no KiCad schematic file) |
+| `bom.csv` | Parts list |
+| `drc-report.txt` | KiCad design-rule check: 0 violations, 0 unconnected pads |
+| `make_hat.py` | Builds the whole board from code: places parts, sets nets, autoroutes (Freerouting), pours ground, runs DRC |
+| `render_hat.py` | The preview images |
+
+## Fit in the case
+
+- Stacks on the Pi with **M2.5 × 11 mm standoffs** and a standard 8.5 mm 2×20 female socket.
+  The HAT's top sits about 21 mm above the case floor; the tallest part (the 470 µF cap, ~12 mm) stays
+  well under the lid (about 43 mm inside).
+- It stops at 65 mm, so it doesn't cover the Pi's USB/Ethernet stack.
+- The perfboard standoffs in the case would just go unused.
+
+## Before ordering
+
+1. Print `fit-check-1to1.pdf` at 100 % and check it against a real Pi 4: header holes and mounting holes.
+2. Check `bom.csv` footprints against the actual parts you buy (especially the fuse and the cap's
+   diameter and pin spacing).
+3. Open it in KiCad and look it over. The routing is the autorouter's; it's valid (DRC clean) but not
+   hand-tuned.
+
+Ordering: upload `buzzard-hat-gerbers.zip`; 2 layers, 1.6 mm, any colour (renders show purple),
+HASL or ENIG. Five boards are typically a few dollars plus shipping.
+
+## Rebuilding
+
+```bash
+sudo apt install kicad kicad-footprints        # KiCad 7+, with its Python module
+python3 make_hat.py place
+java -jar freerouting-1.9.0.jar -de build/buzzard-hat.dsn -do build/buzzard-hat.ses -mp 40
+KICAD7_FOOTPRINT_DIR=/usr/share/kicad/footprints python3 make_hat.py finish
+python3 render_hat.py && python3 make_schematic.py
+kicad-cli pcb export gerbers --output gerbers/ buzzard-hat.kicad_pcb
+kicad-cli pcb export drill --output gerbers/ buzzard-hat.kicad_pcb
+```

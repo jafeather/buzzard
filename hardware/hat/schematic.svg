@@ -1,0 +1,292 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1000" viewBox="0 0 1620 1000">
+<rect width="1620" height="1000" fill="white"/>
+<text x="40" y="46" font-size="26" fill="#1d1a22" text-anchor="start" font-weight="800" style="font-family:Helvetica,Arial,sans-serif">Buzzard HAT v0.1 – schematic</text>
+<text x="40" y="72" font-size="14" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">Raspberry Pi 4 add-on: 5 button inputs, power button, LED ring driver. Concept, not built or tested. Same circuit as buzzard-hat.kicad_pcb (made by make_hat.py).</text>
+<rect x="60" y="150" width="230" height="484" rx="8" fill="#eef4fb" stroke="#1565c0" stroke-width="2"/>
+<text x="175" y="126" font-size="14" fill="#1565c0" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J1 – Raspberry Pi 40-pin header</text>
+<text x="175" y="142" font-size="12" fill="#6b6470" text-anchor="middle" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2×20 socket on the HAT's underside</text>
+<text x="72" y="182" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 2, 4</text>
+<text x="72" y="199" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">5V</text>
+<polyline points="290,188 330,188" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="187" font-size="13" fill="#c62828" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+5V</text>
+<text x="72" y="234" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 37</text>
+<text x="72" y="251" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO26</text>
+<polyline points="290,240 330,240" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="239" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_H</text>
+<text x="72" y="286" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 29</text>
+<text x="72" y="303" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO5</text>
+<polyline points="290,292 330,292" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="291" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_R</text>
+<text x="72" y="338" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 31</text>
+<text x="72" y="355" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO6</text>
+<polyline points="290,344 330,344" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="343" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_G</text>
+<text x="72" y="390" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 33</text>
+<text x="72" y="407" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO13</text>
+<polyline points="290,396 330,396" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="395" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_B</text>
+<text x="72" y="442" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 35</text>
+<text x="72" y="459" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO19</text>
+<polyline points="290,448 330,448" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="447" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_Y</text>
+<text x="72" y="494" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 5</text>
+<text x="72" y="511" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO3 (SCL)</text>
+<polyline points="290,500 330,500" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="499" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">PWR_BTN</text>
+<text x="72" y="546" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 19</text>
+<text x="72" y="563" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO10 (MOSI)</text>
+<polyline points="290,552 330,552" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="551" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">RING_IN</text>
+<text x="72" y="598" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 6 9 14 20 25 30 34 39</text>
+<text x="72" y="615" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="290,604 330,604" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="318,604 342,604" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="323,609 337,609" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="327,614 333,614" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="460" y="118" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Button inputs ×5   (Pi internal pull-ups on; pressed = low)</text>
+<text x="460" y="149" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_H</text>
+<polyline points="466,150 560,150" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="520" cy="150" r="4" fill="#1d1a22"/>
+<polyline points="520,150 520,168" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="506,168 534,168" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="506,176 534,176" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="520,176 520,194" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="508,194 532,194" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="513,199 527,199" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="517,204 523,204" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="538" y="168" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">C1</text>
+<text x="538" y="183" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">100n</text>
+<polyline points="560,150 575,150" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="605,150 620,150" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="575" y="142" width="30" height="16" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="590" y="136" font-size="12" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">R1 1k</text>
+<polyline points="620,150 680,150" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="698" y="130" width="92" height="66" rx="6" fill="#f6f1fb" stroke="#5b2a86" stroke-width="2"/>
+<text x="802" y="150" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J2</text>
+<text x="802" y="166" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">button H</text>
+<polyline points="680,150 698,150" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="155" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">1</text>
+<text x="724" y="155" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SIG</text>
+<polyline points="680,176 698,176" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="181" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2</text>
+<text x="724" y="181" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="680,176 666,176 666,184" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="654,184 678,184" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="659,189 673,189" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="663,194 669,194" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="900" y="155" font-size="13" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">→ GX12 H → remote</text>
+<text x="460" y="241" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_R</text>
+<polyline points="466,242 560,242" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="520" cy="242" r="4" fill="#1d1a22"/>
+<polyline points="520,242 520,260" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="506,260 534,260" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="506,268 534,268" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="520,268 520,286" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="508,286 532,286" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="513,291 527,291" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="517,296 523,296" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="538" y="260" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">C2</text>
+<text x="538" y="275" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">100n</text>
+<polyline points="560,242 575,242" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="605,242 620,242" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="575" y="234" width="30" height="16" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="590" y="228" font-size="12" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">R2 1k</text>
+<polyline points="620,242 680,242" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="698" y="222" width="92" height="66" rx="6" fill="#f6f1fb" stroke="#5b2a86" stroke-width="2"/>
+<text x="802" y="242" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J3</text>
+<text x="802" y="258" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">button R</text>
+<polyline points="680,242 698,242" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="247" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">1</text>
+<text x="724" y="247" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SIG</text>
+<polyline points="680,268 698,268" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="273" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2</text>
+<text x="724" y="273" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="680,268 666,268 666,276" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="654,276 678,276" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="659,281 673,281" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="663,286 669,286" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="900" y="247" font-size="13" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">→ GX12 R → remote</text>
+<text x="460" y="333" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_G</text>
+<polyline points="466,334 560,334" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="520" cy="334" r="4" fill="#1d1a22"/>
+<polyline points="520,334 520,352" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="506,352 534,352" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="506,360 534,360" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="520,360 520,378" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="508,378 532,378" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="513,383 527,383" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="517,388 523,388" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="538" y="352" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">C3</text>
+<text x="538" y="367" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">100n</text>
+<polyline points="560,334 575,334" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="605,334 620,334" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="575" y="326" width="30" height="16" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="590" y="320" font-size="12" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">R3 1k</text>
+<polyline points="620,334 680,334" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="698" y="314" width="92" height="66" rx="6" fill="#f6f1fb" stroke="#5b2a86" stroke-width="2"/>
+<text x="802" y="334" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J4</text>
+<text x="802" y="350" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">button G</text>
+<polyline points="680,334 698,334" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="339" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">1</text>
+<text x="724" y="339" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SIG</text>
+<polyline points="680,360 698,360" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="365" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2</text>
+<text x="724" y="365" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="680,360 666,360 666,368" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="654,368 678,368" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="659,373 673,373" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="663,378 669,378" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="900" y="339" font-size="13" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">→ GX12 G → remote</text>
+<text x="460" y="425" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_B</text>
+<polyline points="466,426 560,426" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="520" cy="426" r="4" fill="#1d1a22"/>
+<polyline points="520,426 520,444" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="506,444 534,444" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="506,452 534,452" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="520,452 520,470" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="508,470 532,470" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="513,475 527,475" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="517,480 523,480" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="538" y="444" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">C4</text>
+<text x="538" y="459" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">100n</text>
+<polyline points="560,426 575,426" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="605,426 620,426" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="575" y="418" width="30" height="16" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="590" y="412" font-size="12" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">R4 1k</text>
+<polyline points="620,426 680,426" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="698" y="406" width="92" height="66" rx="6" fill="#f6f1fb" stroke="#5b2a86" stroke-width="2"/>
+<text x="802" y="426" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J5</text>
+<text x="802" y="442" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">button B</text>
+<polyline points="680,426 698,426" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="431" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">1</text>
+<text x="724" y="431" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SIG</text>
+<polyline points="680,452 698,452" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="457" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2</text>
+<text x="724" y="457" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="680,452 666,452 666,460" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="654,460 678,460" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="659,465 673,465" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="663,470 669,470" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="900" y="431" font-size="13" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">→ GX12 B → remote</text>
+<text x="460" y="517" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_Y</text>
+<polyline points="466,518 560,518" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="520" cy="518" r="4" fill="#1d1a22"/>
+<polyline points="520,518 520,536" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="506,536 534,536" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="506,544 534,544" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="520,544 520,562" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="508,562 532,562" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="513,567 527,567" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="517,572 523,572" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="538" y="536" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">C5</text>
+<text x="538" y="551" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">100n</text>
+<polyline points="560,518 575,518" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="605,518 620,518" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="575" y="510" width="30" height="16" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="590" y="504" font-size="12" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">R5 1k</text>
+<polyline points="620,518 680,518" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="698" y="498" width="92" height="66" rx="6" fill="#f6f1fb" stroke="#5b2a86" stroke-width="2"/>
+<text x="802" y="518" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J6</text>
+<text x="802" y="534" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">button Y</text>
+<polyline points="680,518 698,518" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="523" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">1</text>
+<text x="724" y="523" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SIG</text>
+<polyline points="680,544 698,544" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="549" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2</text>
+<text x="724" y="549" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="680,544 666,544 666,552" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="654,552 678,552" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="659,557 673,557" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="663,562 669,562" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="900" y="523" font-size="13" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">→ GX12 Y → remote</text>
+<text x="460" y="604" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">1k + 100 nF filter and protect each long remote cable; software debounces too.</text>
+<text x="460" y="626" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Power button</text>
+<text x="460" y="659" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">PWR_BTN</text>
+<polyline points="466,660 680,660" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="698" y="640" width="92" height="66" rx="6" fill="#f6f1fb" stroke="#5b2a86" stroke-width="2"/>
+<text x="802" y="660" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J7</text>
+<text x="802" y="676" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">power button</text>
+<polyline points="680,660 698,660" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="665" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">1</text>
+<text x="724" y="665" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SW</text>
+<polyline points="680,686 698,686" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="706" y="691" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2</text>
+<text x="724" y="691" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="680,686 666,686 666,694" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="654,694 678,694" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="659,699 673,699" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="663,704 669,704" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="900" y="665" font-size="13" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">→ front 16 mm button</text>
+<text x="900" y="682" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">(shutdown / wake)</text>
+<text x="460" y="722" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">No series resistor here: GPIO3 has a 1.8k pull-up, so a press must short it firmly.</text>
+<text x="1080" y="118" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">LED ring (16× WS2812 in the lid)</text>
+<text x="1074" y="379" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">RING_IN</text>
+<polyline points="1080,380 1140,380" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1140,350 1140,410 1200,380" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="1170" y="454" font-size="13" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">U1 74AHCT1G125</text>
+<text x="1145" y="384" font-size="10" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">A</text>
+<text x="1180" y="372" font-size="10" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">Y</text>
+<polyline points="1160,402 1160,424" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1148,424 1172,424" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1153,429 1167,429" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1157,434 1163,434" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1090" y="420" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">OE̅, GND</text>
+<text x="1170" y="472" font-size="12" fill="#6b6470" text-anchor="middle" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">lifts 3.3 V logic to 5 V for the LEDs</text>
+<polyline points="1170,365 1170,290 1080,290" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1074" y="289" font-size="13" fill="#c62828" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+5V</text>
+<circle cx="1120" cy="290" r="4" fill="#1d1a22"/>
+<polyline points="1120,290 1120,308" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1106,308 1134,308" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1106,316 1134,316" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1120,316 1120,334" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1108,334 1132,334" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1113,339 1127,339" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1117,344 1123,344" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1138" y="308" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">C6</text>
+<text x="1138" y="323" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">100n</text>
+<text x="1176" y="320" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">VCC</text>
+<polyline points="1200,380 1215,380" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1245,380 1260,380" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="1215" y="372" width="30" height="16" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="1230" y="366" font-size="12" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">R6 330</text>
+<polyline points="1260,380 1340,380" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="1358" y="334" width="92" height="92" rx="6" fill="#f6f1fb" stroke="#5b2a86" stroke-width="2"/>
+<text x="1462" y="354" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J8</text>
+<text x="1462" y="370" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">LED ring</text>
+<polyline points="1340,354 1358,354" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1366" y="359" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">1</text>
+<text x="1384" y="359" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">5V</text>
+<polyline points="1340,380 1358,380" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1366" y="385" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2</text>
+<text x="1384" y="385" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">DIN</text>
+<polyline points="1340,406 1358,406" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1366" y="411" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">3</text>
+<text x="1384" y="411" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="1340,380 1340,380" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1340,406 1326,406 1326,432" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1314,432 1338,432" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1319,437 1333,437" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1323,442 1329,442" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1074" y="219" font-size="13" fill="#c62828" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+5V</text>
+<polyline points="1080,220 1160,220" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="1160" y="212" width="44" height="16" rx="8" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="1182" y="204" font-size="12" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">F1 PTC 0.75 A</text>
+<polyline points="1204,220 1310,220 1310,354 1340,354" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="1260" cy="220" r="4" fill="#1d1a22"/>
+<polyline points="1260,220 1260,238" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1246,238 1274,238" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<path d="M1246,250 Q1260,242 1274,250" fill="none" stroke="#1d1a22" stroke-width="3"/>
+<text x="1238" y="236" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">+</text>
+<polyline points="1260,248 1260,264" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1248,264 1272,264" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1253,269 1267,269" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1257,274 1263,274" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1278" y="238" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">C7</text>
+<text x="1278" y="253" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">470µ</text>
+<text x="1316" y="212" font-size="13" fill="#c62828" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+5V_RING</text>
+<text x="40" y="840" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Notes</text>
+<text x="40" y="868" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Power: everything runs from the Pi's own 5 V (USB-C supply). F1 protects the Pi's 5 V rail if the ring cable shorts; app caps ring brightness at ~50 % (~0.45 A).</text>
+<text x="40" y="890" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Ring data: the 74AHCT1G125 lifts GPIO10's 3.3 V signal to 5 V (the 'fallback 2' level shifter in docs/wiring.md, built in). R6 damps the cable; C7 is the ring's bulk cap.</text>
+<text x="40" y="912" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Not a certified HAT: no ID EEPROM (pins 27/28 unused). Header pins 1/17 (3.3 V) unused.</text>
+<text x="40" y="934" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Connectors: JST-XH (2.5 mm). Wires from the panel sockets can also be soldered straight into the holes.</text>
+</svg>

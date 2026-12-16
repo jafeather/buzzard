@@ -36,6 +36,7 @@ docs/
   open-items.md        decisions still to make, next steps
 hardware/case/
   README.md            print settings, screws and heat-set inserts, assembly order
+hardware/hat/          concept PCB: Pi HAT for the buttons + ring (KiCad, Gerbers, renders); not for this build
   buzzer_hub_case.scad editable OpenSCAD source (all dimensions are parameters at top)
   case_base.stl        print as-is
   case_lid.stl         print plate-down
