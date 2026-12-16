@@ -5,7 +5,7 @@ import os
 import cairosvg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-W, H = 1620, 1000
+W, H = 1620, 1100
 INK, MUTED, RED, BLUE, PURPLE = "#1d1a22", "#6b6470", "#c62828", "#1565c0", "#5b2a86"
 F = "font-family:Helvetica,Arial,sans-serif"
 o = []
@@ -74,8 +74,8 @@ def label(x, y, s, color=BLUE, anchor="start"):
 
 o.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">')
 o.append(f'<rect width="{W}" height="{H}" fill="white"/>')
-t(40, 46, "Buzzard HAT v0.1 – schematic", 26, INK, weight=800)
-t(40, 72, "Raspberry Pi 4 add-on: 5 button inputs, power button, LED ring driver. Concept, not built or tested. "
+t(40, 46, "Buzzard HAT v0.2 – schematic", 26, INK, weight=800)
+t(40, 72, "Raspberry Pi 4 add-on: 5 button inputs, power button, LED ring driver, CPU fan. Concept, not built or tested. "
           "Same circuit as buzzard-hat.kicad_pcb (made by make_hat.py).", 14, MUTED)
 
 # --- J1: the Pi header (left), joined to the rest by net names --------------------------------
@@ -83,6 +83,7 @@ hx, hy = 60, 150
 pins = [("2, 4", "5V", "+5V", RED), ("37", "GPIO26", "GPIO_H", BLUE), ("29", "GPIO5", "GPIO_R", BLUE),
         ("31", "GPIO6", "GPIO_G", BLUE), ("33", "GPIO13", "GPIO_B", BLUE), ("35", "GPIO19", "GPIO_Y", BLUE),
         ("5", "GPIO3 (SCL)", "PWR_BTN", BLUE), ("19", "GPIO10 (MOSI)", "RING_IN", BLUE),
+        ("12", "GPIO18", "FAN_PWM", BLUE),
         ("6 9 14 20 25 30 34 39", "GND", None, INK)]
 o.append(f'<rect x="{hx}" y="{hy}" width="230" height="{len(pins)*52+16}" rx="8" fill="#eef4fb" stroke="{BLUE}" stroke-width="2"/>')
 t(hx + 115, hy - 24, "J1 – Raspberry Pi 40-pin header", 14, BLUE, "middle", 700)
@@ -146,17 +147,50 @@ ln((rx - 60, fy), (rx + 20, fy))
 o.append(f'<rect x="{rx+20}" y="{fy-8}" width="44" height="16" rx="8" fill="white" stroke="{INK}" stroke-width="2"/>')
 t(rx + 42, fy - 16, "F1 PTC 0.75 A", 12, INK, "middle", 700)
 ln((rx + 64, fy), (rx + 170, fy), (rx + 170, ys[0]), (rx + 200, ys[0]))
-dot(rx + 120, fy); cap(rx + 120, fy, "C7", "470µ", polar=True)
+dot(rx + 120, fy); cap(rx + 120, fy, "C7", "100µ")
 t(rx + 176, fy - 8, "+5V_RING", 13, RED, weight=700)
 
+# --- fan switch ---------------------------------------------------------------------------------
+t(1060, 560, "CPU fan (30 mm, 5 V)", 16, INK, weight=700)
+gy = 780                                  # gate line
+label(1054, gy + 5, "FAN_PWM", BLUE, "end")
+res(1060, gy, "R7", "100")
+ln((1120, gy), (1180, gy)); dot(1140, gy)
+res(1140, gy, "R8", "100k", vertical=True); gnd(1140, gy + 60)
+o.append(f'<rect x="1180" y="{gy-30}" width="64" height="60" rx="6" fill="white" stroke="{INK}" stroke-width="2"/>')
+t(1212, gy - 2, "Q1", 13, INK, "middle", 700); t(1212, gy + 14, "AO3400A", 11, MUTED, "middle")
+t(1184, gy + 4, "G", 10, MUTED); t(1216, gy - 20, "D", 10, MUTED); t(1216, gy + 27, "S", 10, MUTED)
+ln((1212, gy + 30), (1212, gy + 56)); gnd(1212, gy + 56)
+low = gy - 70                             # fan's low side
+ln((1212, gy - 30), (1212, low), (1420, low))
+t(1260, low - 8, "FAN−", 11, MUTED)
+ys = conn(1438, low - 100, "J9", "fan", [(1, "+5V"), (2, "−")])
+ln((1420, low), (1420, ys[1]))
+ln((1420, ys[0]), (1340, ys[0])); label(1300, ys[0] + 5, "+5V", RED, "end"); ln((1306, ys[0]), (1340, ys[0]))
+# D1: anode on the fan's low side, cathode on +5V
+dx = 1370
+o.append(f'<polygon points="{dx-8},{low-16} {dx+8},{low-16} {dx},{low-30}" fill="white" stroke="{INK}" stroke-width="2"/>')
+ln((dx - 10, low - 31), (dx + 10, low - 31), w=3)
+ln((dx, low), (dx, low - 16)); ln((dx, low - 31), (dx, ys[0])); dot(dx, low); dot(dx, ys[0])
+t(dx - 12, low - 20, "D1 B5819W", 11, INK, "end", 700)
+# JP1 to ground = always on
+jx = 1290
+dot(jx, low); ln((jx, low), (jx, low + 18))
+ln((jx - 8, low + 18), (jx + 8, low + 18), w=3); ln((jx - 8, low + 24), (jx + 8, low + 24), w=3)
+ln((jx, low + 24), (jx, low + 40)); gnd(jx, low + 40)
+t(jx + 12, low + 26, "JP1: bridge = always on", 11, MUTED)
+t(1060, gy + 100, "Off at boot (R8 pulls the gate low). C8 10 µF on +5V next to J9.", 12, MUTED)
+t(1060, gy + 118, "Pi OS: dtoverlay=gpio-fan,gpiopin=18,temp=60000  (on above 60 °C)", 12, MUTED)
+
 # --- notes ----------------------------------------------------------------------------------------
-ny = 840
+ny = 940
 t(40, ny, "Notes", 16, INK, weight=700)
 notes = [
-    "• Power: everything runs from the Pi's own 5 V (USB-C supply). F1 protects the Pi's 5 V rail if the ring cable shorts; app caps ring brightness at ~50 % (~0.45 A).",
+    "• Power: everything runs from the Pi's own 5 V (USB-C supply). F1 protects the Pi's 5 V rail if the ring cable shorts; app caps ring brightness at ~50 % (~0.45 A). A 30 mm fan adds ~0.1–0.2 A.",
     "• Ring data: the 74AHCT1G125 lifts GPIO10's 3.3 V signal to 5 V (the 'fallback 2' level shifter in docs/wiring.md, built in). R6 damps the cable; C7 is the ring's bulk cap.",
     "• Not a certified HAT: no ID EEPROM (pins 27/28 unused). Header pins 1/17 (3.3 V) unused.",
     "• Connectors: JST-XH (2.5 mm). Wires from the panel sockets can also be soldered straight into the holes.",
+    "• Fan: GPIO18 (pin 12) switches a 30 mm 5 V fan through Q1; a 27 mm hole under it lets the air reach the CPU.",
 ]
 for i, n in enumerate(notes):
     t(40, ny + 28 + 22 * i, n, 13, INK)
@@ -172,7 +206,15 @@ BOM = [
     ("R1–R5", 5, "1 kΩ 0805", "Resistor_SMD:R_0805_2012Metric (hand-solder pads)", "Button series"),
     ("R6", 1, "330 Ω 0805", "Resistor_SMD:R_0805_2012Metric (hand-solder pads)", "Ring data"),
     ("C1–C6", 6, "100 nF 0805 X7R", "Capacitor_SMD:C_0805_2012Metric (hand-solder pads)", "Button filters + U1 decoupling"),
-    ("C7", 1, "470 µF 6.3 V+ electrolytic, 8 mm dia, 3.5 mm pitch", "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm", "Ring bulk cap"),
+    ("C7", 1, "100 µF 10 V X5R ceramic 1210", "Capacitor_SMD:C_1210_3225Metric (hand-solder pads)", "Ring bulk cap"),
+    ("C8", 1, "10 µF 10 V X5R 0805", "Capacitor_SMD:C_0805_2012Metric (hand-solder pads)", "Fan supply"),
+    ("Q1", 1, "AO3400A N-MOSFET (SOT-23), logic-level", "Package_TO_SOT_SMD:SOT-23", "Fan switch"),
+    ("R7, R8", "1 + 1", "100 Ω and 100 kΩ 0805", "Resistor_SMD:R_0805_2012Metric (hand-solder pads)", "Gate resistor, gate pull-down"),
+    ("D1", 1, "B5819W Schottky (SOD-123)", "Diode_SMD:D_SOD-123", "Fan flyback"),
+    ("JP1", 1, "solder jumper (bridge = fan always on)", "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm", "Skip Q1/R7/R8 if bridged"),
+    ("J9", 1, "1×2 pin header 2.54 mm", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", "Fan plug (Dupont); or solder the wires"),
+    ("FAN1", 1, "30 × 30 mm 5 V fan, 7 or 10 mm thick (3007 / 3010), ≤ 0.2 A", "buzzard:Fan_30mm_Mount_CPU", "Mounted on top, label side up, blowing down"),
+    ("–", 4, "M3 × 12 (3007) or × 16 (3010) screws + nuts, or M2.5", "–", "Fan mounting, 24 mm hole square"),
     ("U1", 1, "74AHCT1G125 (SOT-23-5), e.g. SN74AHCT1G125DBVR", "Package_TO_SOT_SMD:SOT-23-5", "3.3→5 V buffer"),
     ("F1", 1, "PTC resettable fuse 1206, 0.75 A hold, e.g. Bourns MF-NSMF075", "Fuse:Fuse_1206_3216Metric", "Ring 5 V"),
     ("–", 4, "M2.5 × 11 mm standoffs (Pi ↔ HAT) + M2.5 screws", "–", "With a standard 8.5 mm socket"),

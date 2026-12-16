@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "buzzard")(type "KiCad")(uri "${KIPRJMOD}/buzzard.pretty")(options "")(descr "Buzzard HAT parts"))
+)

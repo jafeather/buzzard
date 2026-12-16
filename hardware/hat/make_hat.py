@@ -6,7 +6,7 @@ pours ground on both layers, runs DRC and exports Gerbers.
     KICAD7_FOOTPRINT_DIR=/usr/share/kicad/footprints python3 make_hat.py finish
                                     # buzzard-hat.kicad_pcb: routes, ground pours, drc-report.txt
 
-Board: 65 x 56.5 mm, the Raspberry Pi HAT outline and mounting holes. Coordinates below are mm
+Board: 65 x 56.5 mm, the Raspberry Pi HAT outline and mounting holes, with a 30 mm fan over the CPU. Coordinates below are mm
 from the top-left corner, top view, 40-pin header along the top edge (the Pi's GPIO edge).
 """
 from __future__ import annotations
@@ -29,7 +29,7 @@ HOLES = [(3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5)]
 HDR_X0, HDR_Y = 8.37, 3.5          # pin 1 column; header centreline (same line as the holes)
 
 # Raspberry Pi 40-pin header: pin -> net (unused pins left unconnected)
-PI_PINS = {2: "+5V", 4: "+5V", 5: "SHUTDOWN", 19: "RING_DIN", 29: "GPIO_R", 31: "GPIO_G",
+PI_PINS = {2: "+5V", 4: "+5V", 5: "SHUTDOWN", 12: "FAN_PWM", 19: "RING_DIN", 29: "GPIO_R", 31: "GPIO_G",
            33: "GPIO_B", 35: "GPIO_Y", 37: "GPIO_H",
            **{p: "GND" for p in (6, 9, 14, 20, 25, 30, 34, 39)}}
 
@@ -134,6 +134,92 @@ def header(b: Builder):
     raise SystemExit("couldn't orient the 40-pin header")
 
 
+FAN_C = (29.5, 31.0)     # over the Pi 4's CPU (BCM2711); check with fit-check-1to1.pdf
+FAN_SIZE, FAN_HOLES, FAN_HOLE_D, FAN_CUTOUT_D = 30.0, 24.0, 3.2, 27.0
+
+
+def fan(b: Builder):
+    """30 mm fan on top: 4 mounting holes (24 mm square), a 27 mm air hole cut through the board,
+    a keep-out so no copper goes near the hole, and its outline + courtyard so parts stay clear."""
+    cx, cy = FAN_C
+    fp = pcbnew.FOOTPRINT(b.board)
+    fp.SetReference("FAN1")
+    fp.SetValue("30x30 5V fan (3007/3010)")
+    fp.SetPosition(mm(cx, cy))
+    b.board.Add(fp)
+    fp.Reference().SetPosition(mm(cx - 10.5, cy - FAN_SIZE / 2 + 0.75))
+    fp.Reference().SetTextSize(mm(0.8, 0.8))
+    fp.Reference().SetTextThickness(pcbnew.FromMM(0.12))
+    fp.Value().SetVisible(False)
+    h = FAN_HOLES / 2
+    for i, (dx, dy) in enumerate(((-h, -h), (h, -h), (h, h), (-h, h)), 1):
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber("")
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_NPTH)
+        pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
+        pad.SetSize(mm(FAN_HOLE_D, FAN_HOLE_D))
+        pad.SetDrillSize(mm(FAN_HOLE_D, FAN_HOLE_D))
+        pad.SetLayerSet(pad.UnplatedHoleMask())
+        pad.SetPos0(mm(dx, dy))          # relative to the footprint (KiCad 7)
+        fp.Add(pad)
+        pad.SetDrawCoord()
+    hs = FAN_SIZE / 2
+    for layer, grow, w in ((pcbnew.F_SilkS, 0, 0.15), (pcbnew.F_CrtYd, 0.25, 0.05)):
+        sh = pcbnew.FP_SHAPE(fp)
+        sh.SetShape(pcbnew.SHAPE_T_RECT)
+        sh.SetStart0(mm(-hs - grow, -hs - grow))
+        sh.SetEnd0(mm(hs + grow, hs + grow))
+        sh.SetLayer(layer)
+        sh.SetWidth(pcbnew.FromMM(w))
+        fp.Add(sh)
+        sh.SetDrawCoord()
+    # air hole through the board (board-level Edge.Cuts circle = a cut-out)
+    c = pcbnew.PCB_SHAPE(b.board)
+    c.SetShape(pcbnew.SHAPE_T_CIRCLE)
+    c.SetStart(mm(cx, cy))
+    c.SetEnd(mm(cx + FAN_CUTOUT_D / 2, cy))
+    c.SetLayer(pcbnew.Edge_Cuts)
+    c.SetWidth(pcbnew.FromMM(0.1))
+    b.board.Add(c)
+    # keep tracks/vias/pour 1 mm clear of the hole (also tells the autorouter)
+    z = pcbnew.ZONE(b.board)
+    z.SetIsRuleArea(True)
+    z.SetDoNotAllowTracks(True)
+    z.SetDoNotAllowVias(True)
+    z.SetDoNotAllowCopperPour(True)
+    z.SetDoNotAllowPads(False)
+    z.SetDoNotAllowFootprints(False)
+    ls = pcbnew.LSET()
+    ls.AddLayer(pcbnew.F_Cu)
+    ls.AddLayer(pcbnew.B_Cu)
+    z.SetLayerSet(ls)
+    o = z.Outline()
+    o.NewOutline()
+    import math
+    r = FAN_CUTOUT_D / 2 + 1.0
+    for k in range(48):
+        a = 2 * math.pi * k / 48
+        o.Append(pcbnew.FromMM(cx + r * math.cos(a)), pcbnew.FromMM(cy + r * math.sin(a)))
+    b.board.Add(z)
+    b.text("AIRFLOW DOWN TO CPU", cx + 7.0, cy - FAN_SIZE / 2 + 0.75, 0.8)
+    # Keep the fan mount in a small project library so KiCad can find it (and it's reusable).
+    lib = os.path.join(HERE, "buzzard.pretty")
+    os.makedirs(lib, exist_ok=True)
+    fp.SetFPID(pcbnew.LIB_ID("buzzard", "Fan_30mm_Mount_CPU"))
+    pcbnew.FootprintSave(lib, fp)
+    table = '(fp_lib_table\n  (version 7)\n  (lib (name "buzzard")(type "KiCad")(uri "${KIPRJMOD}/buzzard.pretty")(options "")(descr "Buzzard HAT parts"))\n)\n'
+    open(os.path.join(HERE, "fp-lib-table"), "w").write(table)
+    open(os.path.join(os.path.dirname(UNROUTED), "fp-lib-table"), "w").write(table.replace("${KIPRJMOD}", "${KIPRJMOD}/.."))
+
+
+def small_ref(fp, x, y):
+    r = fp.Reference()
+    r.SetPosition(mm(x, y))
+    r.SetTextSize(mm(0.8, 0.8))
+    r.SetTextThickness(pcbnew.FromMM(0.12))
+    r.SetTextAngleDegrees(0)
+
+
 def pin_labels(b, fp, labels, dx):
     """Silkscreen label beside each pad (to its right), taken from the real pad positions."""
     for num, txt in labels.items():
@@ -149,47 +235,81 @@ def place():
         h = b.add("MountingHole", "MountingHole_2.7mm_M2.5", f"H{i}", "M2.5", x, y)
         h.Reference().SetVisible(False)
 
+    # --- fan: 30 x 30 mm 5 V fan on top, blowing down through a hole onto the Pi's CPU ------------
+    fan(b)
+
     # --- five button inputs: connector -> 1k series -> GPIO, 100 nF from GPIO to GND --------
-    # (the Pi's internal pull-ups do the rest; 1k + 100 nF = clean edges, ESD protection)
+    # (the Pi's internal pull-ups do the rest; 1k + 100 nF = clean edges, ESD protection).
+    # Connectors along the bottom edge; the R/C pairs in a column right of the fan.
     for i, (label, gpio) in enumerate(BUTTONS):
         x = 11 + i * 10
         b.add("Connector_JST", "JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", f"J{2 + i}", f"Button {label}",
               x, 50.5, pads={1: f"BTN_{label}", 2: "GND"})
-        b.add("Resistor_SMD", "R_0805_2012Metric_Pad1.20x1.40mm_HandSolder", f"R{1 + i}", "1k",
-              x + 1.25, 42, rot=90, pads={1: gpio, 2: f"BTN_{label}"})
-        b.add("Capacitor_SMD", "C_0805_2012Metric_Pad1.18x1.45mm_HandSolder", f"C{1 + i}", "100n",
-              x + 1.25, 35.5, rot=90, pads={1: gpio, 2: "GND"})
         b.text(label, x + 1.25, 55.1, 1.4, bold=True)
-    b.text("BUTTONS: pin 1 signal, pin 2 GND", 33, 44, 0.8, layer=pcbnew.B_SilkS)
+        y = 10.5 + i * 5.2
+        b.add("Resistor_SMD", "R_0805_2012Metric_Pad1.20x1.40mm_HandSolder", f"R{1 + i}", "1k",
+              50, y, pads={1: gpio, 2: f"BTN_{label}"})
+        b.add("Capacitor_SMD", "C_0805_2012Metric_Pad1.18x1.45mm_HandSolder", f"C{1 + i}", "100n",
+              56.2, y, pads={1: gpio, 2: "GND"})
+        b.text(label, 46.9, y, 0.8)
 
     # --- shutdown / wake button: straight to GPIO3 (it has the Pi's 1.8k pull-up; a series
     #     resistor would stop a press from pulling it low enough) ----------------------------
     j7 = b.add("Connector_JST", "JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J7", "Power button",
-               3.4, 28, rot=90, pads={1: "SHUTDOWN", 2: "GND"})
-    j7.Reference().SetPosition(mm(9.0, 32.2))
-    pin_labels(b, j7, {1: "SW", 2: "G"}, dx=4.6)
-    b.text("PWR", 10.4, 26.7, 0.9, rot=90)
+               3.4, 38, rot=90, pads={1: "SHUTDOWN", 2: "GND"})
+    j7.Reference().SetPosition(mm(3.6, 44.6))
+    pin_labels(b, j7, {1: "SW", 2: "G"}, dx=4.7)
+    b.text("PWR", 3.6, 31.8, 0.8)
 
     # --- LED ring: GPIO10 -> 74AHCT1G125 (3.3 V -> 5 V) -> 330R -> DIN; fused 5 V + bulk cap ---
-    b.add("Package_TO_SOT_SMD", "SOT-23-5_HandSoldering", "U1", "74AHCT1G125", 20, 13, rot=0,
-          pads={1: "GND", 2: "RING_DIN", 3: "GND", 4: "RING_BUF", 5: "+5V"})
-    b.add("Capacitor_SMD", "C_0805_2012Metric_Pad1.18x1.45mm_HandSolder", "C6", "100n", 25, 13,
-          rot=90, pads={1: "+5V", 2: "GND"})
-    b.add("Resistor_SMD", "R_0805_2012Metric_Pad1.20x1.40mm_HandSolder", "R6", "330", 14.5, 13,
-          rot=0, pads={1: "RING_BUF", 2: "RING_DATA"})
-    b.add("Fuse", "Fuse_1206_3216Metric_Pad1.42x1.75mm_HandSolder", "F1", "PTC 0.75A hold",
-          30, 18, rot=0, pads={1: "+5V", 2: "+5V_RING"})
-    b.add("Capacitor_THT", "CP_Radial_D8.0mm_P3.50mm", "C7", "470u 6.3V", 18.5, 22.5, rot=0,
-          pads={1: "+5V_RING", 2: "GND"})
+    # A strip left of the fan, next to the ring connector.
     j8 = b.add("Connector_JST", "JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "J8", "LED ring",
                4.3, 11, rot=270, pads={1: "+5V_RING", 2: "RING_DATA", 3: "GND"})
-    j8.Reference().SetPosition(mm(10.6, 7.6))
-    pin_labels(b, j8, {1: "5V", 2: "D", 3: "G"}, dx=4.4)
-    b.text("RING", 11.6, 13.6, 0.9, rot=90)
+    j8.Reference().SetPosition(mm(3.6, 21.0))
+    pin_labels(b, j8, {1: "5V", 2: "D", 3: "G"}, dx=3.9)
+    strip = [
+        ("Capacitor_SMD", "C_0805_2012Metric_Pad1.18x1.45mm_HandSolder", "C6", "100n", 9.0, 0,
+         {1: "+5V", 2: "GND"}, 7.3),
+        ("Package_TO_SOT_SMD", "SOT-23-5_HandSoldering", "U1", "74AHCT1G125", 13.5, 90,
+         {1: "GND", 2: "RING_DIN", 3: "GND", 4: "RING_BUF", 5: "+5V"}, 10.95),
+        ("Resistor_SMD", "R_0805_2012Metric_Pad1.20x1.40mm_HandSolder", "R6", "330", 18.8, 90,
+         {1: "RING_BUF", 2: "RING_DATA"}, 16.4),
+        ("Fuse", "Fuse_1206_3216Metric_Pad1.42x1.75mm_HandSolder", "F1", "PTC 0.75A hold", 24.6, 90,
+         {1: "+5V", 2: "+5V_RING"}, 21.35),
+        ("Capacitor_SMD", "C_1210_3225Metric_Pad1.33x2.70mm_HandSolder", "C7", "100u 10V", 31.0, 90,
+         {1: "+5V_RING", 2: "GND"}, 27.9),
+    ]
+    for lib, name, ref, val, y, rot, pads, ref_y in strip:
+        f = b.add(lib, name, ref, val, 11.4, y, rot=rot, pads=pads)
+        small_ref(f, 11.4, ref_y)
 
-    b.text("BUZZARD HAT", 46, 22, 2.0, bold=True)
-    b.text("v0.1  github.com/jafeather/buzzard", 46, 25.2, 0.8)
-    b.text("concept - untested", 46, 27.4, 0.8)
+    # --- fan switch: GPIO18 -> 100R -> N-MOSFET (low side), 100k pull-down keeps it off at boot,
+    #     Schottky across the fan, solder jumper JP1 = always on (no MOSFET needed) -------------
+    cluster = [
+        ("Package_TO_SOT_SMD", "SOT-23", "Q1", "AO3400A", 50.0, 39.6, 0, {1: "FAN_GATE", 2: "GND", 3: "FAN_LOW"}, (50.0, 37.2)),
+        ("Resistor_SMD", "R_0805_2012Metric_Pad1.20x1.40mm_HandSolder", "R7", "100", 50.0, 44.0, 0,
+         {1: "FAN_PWM", 2: "FAN_GATE"}, (50.0, 45.9)),
+        ("Resistor_SMD", "R_0805_2012Metric_Pad1.20x1.40mm_HandSolder", "R8", "100k", 46.9, 40.6, 90,
+         {1: "FAN_GATE", 2: "GND"}, (46.9, 37.9)),
+        ("Diode_SMD", "D_SOD-123", "D1", "B5819W", 56.0, 38.4, 0, {1: "+5V", 2: "FAN_LOW"}, (56.0, 36.6)),  # pad 1 = cathode
+        ("Jumper", "SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm", "JP1", "Fan always on", 55.4, 42.4, 0,
+         {1: "FAN_LOW", 2: "GND"}, (55.4, 40.6)),
+        ("Capacitor_SMD", "C_0805_2012Metric_Pad1.18x1.45mm_HandSolder", "C8", "10u", 56.0, 45.6, 0,
+         {1: "+5V", 2: "GND"}, (59.4, 45.6)),
+    ]
+    for lib, name, ref, val, x, y, rot, pads, rp in cluster:
+        f = b.add(lib, name, ref, val, x, y, rot=rot, pads=pads)
+        small_ref(f, *rp)
+    j9 = b.add("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", "J9", "Fan 5V",
+               62.2, 36.2, rot=0, pads={1: "+5V", 2: "FAN_LOW"})
+    small_ref(j9, 62.2, 34.0)
+    b.text("+", 60.4, 36.2, 0.9); b.text("-", 59.9, 38.74, 0.9)
+    b.text("FAN", 62.2, 40.9, 0.8)
+
+    # --- titles on the back (the front is busy) --------------------------------------------------
+    for txt, x, size in (("BUZZARD HAT", 53.0, 2.2), ("v0.2  github.com/jafeather/buzzard", 57.0, 0.8),
+                         ("concept - untested", 59.0, 0.8)):
+        b.text(txt, x, 24.5, size, layer=pcbnew.B_SilkS, rot=90, bold=size > 2)
 
     ds = b.board.GetDesignSettings()
     ds.SetCopperLayerCount(2)

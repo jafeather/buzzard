@@ -56,11 +56,17 @@ def mask_png(svg_path, page_w_mm, page_h_mm):
     return im.crop((int(-m), int(-m), int(W_MM * PX + m), int(H_MM * PX + m)))
 
 
-def board_shape():
+def board_shape(mirror=False):
+    """Board outline with the fan's air hole cut out."""
+    from make_hat import FAN_C, FAN_CUTOUT_D
     size = (int((W_MM + 2 * MARGIN) * PX), int((H_MM + 2 * MARGIN) * PX))
     m = Image.new("L", size, 0)
     o = MARGIN * PX
-    ImageDraw.Draw(m).rounded_rectangle((o, o, o + W_MM * PX, o + H_MM * PX), radius=3 * PX, fill=255)
+    d = ImageDraw.Draw(m)
+    d.rounded_rectangle((o, o, o + W_MM * PX, o + H_MM * PX), radius=3 * PX, fill=255)
+    cx = (W_MM - FAN_C[0]) if mirror else FAN_C[0]
+    cx, cy, r = (cx + MARGIN) * PX, (FAN_C[1] + MARGIN) * PX, FAN_CUTOUT_D / 2 * PX
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=0)
     return m
 
 
@@ -95,7 +101,7 @@ def render(board, side, files, page):
     if mirror:
         cu_m, mask_open, silk_m = (im.transpose(Image.FLIP_LEFT_RIGHT) for im in (cu_m, mask_open, silk_m))
         # the margin is symmetric, so flipping the cropped image mirrors about the board centre
-    shape = board_shape()
+    shape = board_shape(mirror)
     img = Image.new("RGB", shape.size, BG)
     # soft shadow
     shadow = shape.filter(ImageFilter.GaussianBlur(PX * 0.6))
@@ -104,7 +110,7 @@ def render(board, side, files, page):
     img.paste(MASK_CU, (0, 0), ImageChops.multiply(cu_m, shape))
     img.paste(PAD, (0, 0), ImageChops.multiply(mask_open, shape))
     img.paste(SILK, (0, 0), ImageChops.multiply(ImageChops.subtract(silk_m, mask_open), shape))
-    img.paste(HOLE, (0, 0), holes(board, mirror))
+    img.paste(HOLE, (0, 0), ImageChops.multiply(holes(board, mirror), shape))
     return img
 
 

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1000" viewBox="0 0 1620 1000">
-<rect width="1620" height="1000" fill="white"/>
-<text x="40" y="46" font-size="26" fill="#1d1a22" text-anchor="start" font-weight="800" style="font-family:Helvetica,Arial,sans-serif">Buzzard HAT v0.1 – schematic</text>
-<text x="40" y="72" font-size="14" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">Raspberry Pi 4 add-on: 5 button inputs, power button, LED ring driver. Concept, not built or tested. Same circuit as buzzard-hat.kicad_pcb (made by make_hat.py).</text>
-<rect x="60" y="150" width="230" height="484" rx="8" fill="#eef4fb" stroke="#1565c0" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1100" viewBox="0 0 1620 1100">
+<rect width="1620" height="1100" fill="white"/>
+<text x="40" y="46" font-size="26" fill="#1d1a22" text-anchor="start" font-weight="800" style="font-family:Helvetica,Arial,sans-serif">Buzzard HAT v0.2 – schematic</text>
+<text x="40" y="72" font-size="14" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">Raspberry Pi 4 add-on: 5 button inputs, power button, LED ring driver, CPU fan. Concept, not built or tested. Same circuit as buzzard-hat.kicad_pcb (made by make_hat.py).</text>
+<rect x="60" y="150" width="230" height="536" rx="8" fill="#eef4fb" stroke="#1565c0" stroke-width="2"/>
 <text x="175" y="126" font-size="14" fill="#1565c0" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J1 – Raspberry Pi 40-pin header</text>
 <text x="175" y="142" font-size="12" fill="#6b6470" text-anchor="middle" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2×20 socket on the HAT's underside</text>
 <text x="72" y="182" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 2, 4</text>
@@ -37,12 +37,16 @@
 <text x="72" y="563" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO10 (MOSI)</text>
 <polyline points="290,552 330,552" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <text x="336" y="551" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">RING_IN</text>
-<text x="72" y="598" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 6 9 14 20 25 30 34 39</text>
-<text x="72" y="615" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<text x="72" y="598" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 12</text>
+<text x="72" y="615" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO18</text>
 <polyline points="290,604 330,604" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
-<polyline points="318,604 342,604" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
-<polyline points="323,609 337,609" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
-<polyline points="327,614 333,614" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="603" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">FAN_PWM</text>
+<text x="72" y="650" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 6 9 14 20 25 30 34 39</text>
+<text x="72" y="667" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="290,656 330,656" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="318,656 342,656" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="323,661 337,661" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="327,666 333,666" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <text x="460" y="118" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Button inputs ×5   (Pi internal pull-ups on; pressed = low)</text>
 <text x="460" y="149" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO_H</text>
 <polyline points="466,150 560,150" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
@@ -275,18 +279,77 @@
 <circle cx="1260" cy="220" r="4" fill="#1d1a22"/>
 <polyline points="1260,220 1260,238" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <polyline points="1246,238 1274,238" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
-<path d="M1246,250 Q1260,242 1274,250" fill="none" stroke="#1d1a22" stroke-width="3"/>
-<text x="1238" y="236" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">+</text>
-<polyline points="1260,248 1260,264" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1246,246 1274,246" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1260,246 1260,264" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <polyline points="1248,264 1272,264" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <polyline points="1253,269 1267,269" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <polyline points="1257,274 1263,274" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <text x="1278" y="238" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">C7</text>
-<text x="1278" y="253" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">470µ</text>
+<text x="1278" y="253" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">100µ</text>
 <text x="1316" y="212" font-size="13" fill="#c62828" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+5V_RING</text>
-<text x="40" y="840" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Notes</text>
-<text x="40" y="868" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Power: everything runs from the Pi's own 5 V (USB-C supply). F1 protects the Pi's 5 V rail if the ring cable shorts; app caps ring brightness at ~50 % (~0.45 A).</text>
-<text x="40" y="890" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Ring data: the 74AHCT1G125 lifts GPIO10's 3.3 V signal to 5 V (the 'fallback 2' level shifter in docs/wiring.md, built in). R6 damps the cable; C7 is the ring's bulk cap.</text>
-<text x="40" y="912" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Not a certified HAT: no ID EEPROM (pins 27/28 unused). Header pins 1/17 (3.3 V) unused.</text>
-<text x="40" y="934" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Connectors: JST-XH (2.5 mm). Wires from the panel sockets can also be soldered straight into the holes.</text>
+<text x="1060" y="560" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">CPU fan (30 mm, 5 V)</text>
+<text x="1054" y="779" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">FAN_PWM</text>
+<polyline points="1060,780 1075,780" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1105,780 1120,780" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="1075" y="772" width="30" height="16" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="1090" y="766" font-size="12" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">R7 100</text>
+<polyline points="1120,780 1180,780" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="1140" cy="780" r="4" fill="#1d1a22"/>
+<polyline points="1140,780 1140,795" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1140,825 1140,840" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="1132" y="795" width="16" height="30" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="1154" y="808" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">R8</text>
+<text x="1154" y="823" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">100k</text>
+<polyline points="1128,840 1152,840" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1133,845 1147,845" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1137,850 1143,850" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<rect x="1180" y="750" width="64" height="60" rx="6" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<text x="1212" y="778" font-size="13" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Q1</text>
+<text x="1212" y="794" font-size="11" fill="#6b6470" text-anchor="middle" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">AO3400A</text>
+<text x="1184" y="784" font-size="10" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">G</text>
+<text x="1216" y="760" font-size="10" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">D</text>
+<text x="1216" y="807" font-size="10" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">S</text>
+<polyline points="1212,810 1212,836" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1200,836 1224,836" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1205,841 1219,841" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1209,846 1215,846" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1212,750 1212,710 1420,710" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1260" y="702" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">FAN−</text>
+<rect x="1438" y="610" width="92" height="66" rx="6" fill="#f6f1fb" stroke="#5b2a86" stroke-width="2"/>
+<text x="1542" y="630" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J9</text>
+<text x="1542" y="646" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">fan</text>
+<polyline points="1420,630 1438,630" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1446" y="635" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">1</text>
+<text x="1464" y="635" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+5V</text>
+<polyline points="1420,656 1438,656" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1446" y="661" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2</text>
+<text x="1464" y="661" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">−</text>
+<polyline points="1420,710 1420,656" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1420,630 1340,630" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1300" y="629" font-size="13" fill="#c62828" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+5V</text>
+<polyline points="1306,630 1340,630" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="1362,694 1378,694 1370,680" fill="white" stroke="#1d1a22" stroke-width="2"/>
+<polyline points="1360,679 1380,679" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1370,710 1370,694" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1370,679 1370,630" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="1370" cy="710" r="4" fill="#1d1a22"/>
+<circle cx="1370" cy="630" r="4" fill="#1d1a22"/>
+<text x="1358" y="690" font-size="11" fill="#1d1a22" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">D1 B5819W</text>
+<circle cx="1290" cy="710" r="4" fill="#1d1a22"/>
+<polyline points="1290,710 1290,728" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1282,728 1298,728" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1282,734 1298,734" fill="none" stroke="#1d1a22" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1290,734 1290,750" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1278,750 1302,750" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1283,755 1297,755" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1287,760 1293,760" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="1302" y="736" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">JP1: bridge = always on</text>
+<text x="1060" y="880" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">Off at boot (R8 pulls the gate low). C8 10 µF on +5V next to J9.</text>
+<text x="1060" y="898" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">Pi OS: dtoverlay=gpio-fan,gpiopin=18,temp=60000  (on above 60 °C)</text>
+<text x="40" y="940" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Notes</text>
+<text x="40" y="968" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Power: everything runs from the Pi's own 5 V (USB-C supply). F1 protects the Pi's 5 V rail if the ring cable shorts; app caps ring brightness at ~50 % (~0.45 A). A 30 mm fan adds ~0.1–0.2 A.</text>
+<text x="40" y="990" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Ring data: the 74AHCT1G125 lifts GPIO10's 3.3 V signal to 5 V (the 'fallback 2' level shifter in docs/wiring.md, built in). R6 damps the cable; C7 is the ring's bulk cap.</text>
+<text x="40" y="1012" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Not a certified HAT: no ID EEPROM (pins 27/28 unused). Header pins 1/17 (3.3 V) unused.</text>
+<text x="40" y="1034" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Connectors: JST-XH (2.5 mm). Wires from the panel sockets can also be soldered straight into the holes.</text>
+<text x="40" y="1056" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Fan: GPIO18 (pin 12) switches a 30 mm 5 V fan through Q1; a 27 mm hole under it lets the air reach the CPU.</text>
 </svg>
