@@ -27,11 +27,12 @@ main() {
   # Don't retry a commit that already failed; the next push gets a fresh try.
   if [ "$(cat "$FAILED" 2>/dev/null)" = "$new" ]; then return 0; fi
 
-  # Never mid-game: a game is in progress once it left the title screen and isn't finished.
+  # Never mid-game: a game is in progress once it left the title screen and isn't finished,
+  # unless nobody has touched it for 30 minutes (a game left on the TV shouldn't block updates forever).
   local state
   if state=$(curl -sf --max-time 5 "$STATE_URL"); then
-    if jq -e '.game.started and .game.phase != "done"' >/dev/null <<<"$state"; then
-      echo "game in progress; will update ${new:0:7} later"
+    if jq -e '.game.started and .game.phase != "done" and ((.idle_s // 0) < 1800)' >/dev/null <<<"$state"; then
+      echo "game in progress; will update ${new:0:7} later (or after 30 idle minutes)"
       return 0
     fi
   fi

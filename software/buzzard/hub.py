@@ -65,6 +65,7 @@ class Hub:
         self._timer_key = None
         self._recorded = None
         self.press_log: deque = deque(maxlen=40)   # every press and what the game did with it (/diag)
+        self.last_activity = time.monotonic()      # any press or host action (updates wait for idle games)
         self.buttons = None                        # gpio.ButtonReader when running on the Pi
         self.ring = None                           # ring.RingDriver (NullStrip in the simulator)
         self.wifi = wifi.make(SIM, on_change=self._wifi_changed)
@@ -73,6 +74,7 @@ class Hub:
     def state(self) -> dict:
         return {"game": self.game.snapshot(), "games": storage.list_all(), "sim": SIM,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
+                "idle_s": int(time.monotonic() - self.last_activity),
                 "leaderboard": history.leaderboard(self.game.game_type)}
 
     async def _wifi_changed(self) -> None:
@@ -116,6 +118,7 @@ class Hub:
         ts: when the press happened, monotonic ns (the kernel's edge timestamp on the Pi).
         """
         button = button.upper()
+        self.last_activity = time.monotonic()
         entry = {"button": button, "source": source, "ts": ts, "at": time.time(),
                  "phase": self.game.phase, "lag_ms": round((time.monotonic_ns() - ts) / 1e6, 2)}
         self.press_log.append(entry)
@@ -142,6 +145,7 @@ class Hub:
                  player: str | None = None, name: str | None = None, delta: int | None = None,
                  amount: int | None = None, correct: bool | None = None, ms: int | None = None,
                  buzz_timeout_s: float | None = None, game_id: str | None = None) -> None:
+        self.last_activity = time.monotonic()
         g = self.game
 
         def need(**kw):

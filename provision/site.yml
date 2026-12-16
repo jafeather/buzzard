@@ -167,6 +167,13 @@
           BUZZARD_BRANCH={{ buzzard_branch }}
           BUZZARD_RING_BRIGHTNESS=0.5
 
+    - name: Mark the app checkout safe for git, system-wide (so `git log` works without sudo)
+      ansible.builtin.shell: |
+        if git config --system --get-all safe.directory | grep -qxF '{{ app_dir }}'; then echo ok
+        else git config --system --add safe.directory '{{ app_dir }}'; echo changed; fi
+      register: git_safe
+      changed_when: "'changed' in git_safe.stdout"
+
     - name: Python virtualenv (sees the apt gpiod and spidev modules)
       ansible.builtin.command:
         cmd: python3 -m venv --system-site-packages {{ venv }}
