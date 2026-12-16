@@ -41,7 +41,7 @@ hardware/case/
   case_lens.stl        print flange-down in white/natural filament
   *.png                renders
 software/              the app: game engine, web pages (TV, host, /diag), MCP server, buttons, LED ring
-provision/             Raspberry Pi setup: bootstrap.sh, Ansible site.yml, systemd units, update.sh
+provision/             Raspberry Pi setup: README.md (step-by-step from Pi Imager), bootstrap.sh, site.yml, systemd units, update.sh
 .github/workflows/     CI: tests, then promote main to the deploy branch the Pi pulls
 ```
 

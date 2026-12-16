@@ -175,6 +175,7 @@
         cmd: "{{ playbook_dir }}/files/wifi-setup.sh"
       environment:
         WIFI_JSON: "{{ secrets.wifi | to_json }}"
+        WIFI_SET_PASSWORDS: "{{ '1' if wifi_set_passwords | default(false) | bool else '0' }}"
       register: wifi
       changed_when: "'changed' in wifi.stdout"
       no_log: true

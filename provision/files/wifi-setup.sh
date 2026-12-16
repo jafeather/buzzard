@@ -4,7 +4,9 @@
 # WIFI_JSON='[{"ssid":..,"psk":..,"priority":..}, ...]'.
 #
 # A network that already has a profile (e.g. the one Raspberry Pi Imager made) is kept and only
-# its priority (and password, if one was given) is updated, so the current connection isn't dropped.
+# its priority is updated, so the current connection isn't dropped. Its password is replaced only
+# when WIFI_SET_PASSWORDS=1 (bootstrap.sh, after you typed new ones), so a password changed later
+# on the host page isn't undone by the next update.
 # Prints "changed" if anything changed.
 set -euo pipefail
 changed=0
@@ -32,7 +34,7 @@ for ((i = 0; i < count; i++)); do
       nmcli connection modify "$name" connection.autoconnect-priority "$prio" connection.autoconnect yes
       changed=1
     fi
-    if [ -n "$psk" ]; then
+    if [ -n "$psk" ] && [ "${WIFI_SET_PASSWORDS:-0}" = 1 ]; then
       oldpsk=$(nmcli -s -g 802-11-wireless-security.psk connection show "$name" 2>/dev/null || true)
       if [ "$oldpsk" != "$psk" ]; then
         nmcli connection modify "$name" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$psk"

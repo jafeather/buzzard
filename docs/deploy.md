@@ -42,6 +42,8 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
 
 ## 3. First-time install
 
+> **Step-by-step version (start here):** [`provision/README.md`](../provision/README.md). This section explains what each step does.
+
 0. Power: the Pi's own USB-C supply (5.1 V 3 A), plugged in through the front of the case.
 1. **Flash the SD card** with Raspberry Pi Imager:
    - Device: Raspberry Pi 4. OS: **Raspberry Pi OS Lite (64-bit)**.

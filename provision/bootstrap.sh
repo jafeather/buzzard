@@ -98,7 +98,9 @@ git -C "$APP" checkout -q --detach "origin/$BRANCH"
 echo "Using $BRANCH at $(git -C "$APP" log -1 --format='%h %s')"
 
 say "Setting up the Pi (Ansible; takes a few minutes the first time)"
-ansible-playbook -i localhost, -c local "$APP/provision/site.yml" -e "buzzard_branch=$BRANCH"
+# New passwords typed just now replace saved ones; otherwise saved profiles keep theirs.
+SETPW=false; [ "$keep" = y ] || SETPW=true
+ansible-playbook -i localhost, -c local "$APP/provision/site.yml" -e "buzzard_branch=$BRANCH" -e "wifi_set_passwords=$SETPW"
 
 say "Tailscale (remote access)"
 if tailscale status --json 2>/dev/null | jq -e '.BackendState == "Running"' >/dev/null; then
