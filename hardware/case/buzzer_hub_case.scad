@@ -209,7 +209,7 @@ if (part == "base") base();
 // Quick fit test: the bottom of the base only (floor, standoffs, every port and socket opening).
 // Set the Pi on its standoffs and check each port lines up before printing the whole case.
 else if (part == "fit") intersection() { base(); translate([-1,-1,-1]) cube([out_w+2, out_d+2, fit_h+1]); }
-else if (part == "lid")  translate([0,0,lid_t]) mirror([0,0,1]) lid();          // print plate-down
+else if (part == "lid")  translate([0,out_d,lid_t]) rotate([180,0,0]) lid();  // print plate-down (a true flip, NOT a mirror)
 else if (part == "lens") translate([0,0,lid_t+lens_flange_t]) mirror([0,0,1]) lens(); // print flange-down
 else {
   color("SteelBlue") base();
