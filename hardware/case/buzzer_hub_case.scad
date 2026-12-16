@@ -25,7 +25,7 @@ lip_h    = 4;
 lip_t    = 1.6;
 lip_gap  = 0.3;
 
-// Lid screw posts (M3 heat-set inserts)
+// Lid screw posts (M3 heat-set inserts, then M3x6 button-head screws: longer ones bottom out in the 6 mm hole)
 post_d      = 9;
 insert_d    = 4.0;   // hole for M3 heat-set insert (check your insert's spec)
 insert_depth= 6;

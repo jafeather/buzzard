@@ -16,9 +16,9 @@
 | 470–1000 µF 6.3V+ electrolytic | 1 | Across ring power |
 | 5×7 cm perfboard | 1 | |
 | 16 mm momentary panel pushbutton | 1 | Safe shutdown (spare from the buzzer handles) |
-| M3 heat-set inserts + M3×10 button head | 4 each | Lid |
-| M2.5×6 screws | 4 | Pi standoffs (self-tap) |
-| M2×5 screws | 4 | Perfboard standoffs |
+| M3 heat-set inserts (≤ 5.7 mm long, ~4.6 mm OD) + M3×6 button head | 4 each | Lid. Not longer than 6 mm: the insert holes are 6 mm deep. See `hardware/case/README.md` |
+| M2.5×6 screws | 4 | Pi standoffs (self-tap; ×8 is too long) |
+| M2×5 (or ×6) screws | 4 | Perfboard standoffs (self-tap) |
 | 18 AWG + 22–24 AWG hookup wire | — | |
 | Rubber feet, 10 mm | 4 | Recesses printed in the base |
 
