@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#23033a">
+<title>Buzzard – Diagnostics</title>
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="stylesheet" href="/static/theme.css">
+<style>
+  :root { --card: #23033a; --line: #3d1f5e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--body); background: var(--night); color: var(--cream); }
+  .top { position: sticky; top: 0; z-index: 5; background: #150528f5; padding: 10px 12px; border-bottom: 2px solid var(--ink);
+         display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .top img { height: 32px; }
+  .top a { color: var(--soft); font-weight: 700; }
+  #mode { font-family: var(--display); letter-spacing: .08em; text-transform: uppercase; font-size: 13px; color: var(--zap); }
+  .wrap { padding: 0 12px 40px; max-width: 900px; margin: 0 auto; }
+  h2 { font-family: var(--display); font-weight: 400; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--zap); margin: 22px 0 8px; }
+  .card { background: var(--card); border-radius: 14px; padding: 12px; border: 2px solid var(--ink); }
+  .err { background: var(--coral); color: var(--ink); font-weight: 900; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+  .err:empty { display: none; }
+  #pads { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .pad { aspect-ratio: 1; border-radius: 50%; border: 4px solid var(--ink); display: grid; place-items: center;
+         font-family: var(--display); font-size: 26px; color: var(--ink); opacity: .35; transition: opacity .05s, transform .05s;
+         box-shadow: 0 5px 0 var(--ink); cursor: default; user-select: none; }
+  .pad.down { opacity: 1; transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .pad.flash { opacity: 1; }
+  .pad.sim { cursor: pointer; opacity: .8; }
+  .pad small { display: block; font-family: var(--body); font-size: 11px; font-weight: 700; text-align: center; }
+  .note { color: var(--soft); font-size: 13px; margin-top: 8px; }
+  .ringrow { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  #ring { width: 150px; height: 150px; position: relative; flex: none; }
+  #ring i { position: absolute; width: 20px; height: 20px; border-radius: 50%; left: 65px; top: 65px; border: 2px solid #0006; }
+  #tests { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
+  button { font: inherit; font-family: var(--display); font-size: 15px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 12px;
+           background: var(--wing); color: var(--cream); box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+  button:active { transform: translateY(2px); box-shadow: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--soft); font-weight: 700; padding: 4px 6px; border-bottom: 2px solid var(--line); }
+  td { padding: 5px 6px; border-bottom: 1px solid var(--line); }
+  .b { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--ink); }
+  .won { color: #5fe08b; font-weight: 900; } .early, .lost { color: var(--coral); font-weight: 700; } .ignored { color: var(--soft); }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; }
+  dt { color: var(--soft); } dd { margin: 0; font-weight: 700; }
+  .warn { color: var(--coral); }
+</style>
+</head>
+<body>
+<div class="top">
+  <img src="/static/img/logo.webp" alt="Buzzard">
+  <span id="mode">…</span>
+  <a href="/host">Host page</a>
+</div>
+<div class="wrap">
+  <h2>Buttons</h2>
+  <div class="card">
+    <div class="err" id="btnErr"></div>
+    <div id="pads"></div>
+    <div class="note" id="btnNote"></div>
+  </div>
+
+  <h2>Lid ring</h2>
+  <div class="card">
+    <div class="err" id="ringErr"></div>
+    <div class="ringrow">
+      <div id="ring" title="What the LEDs are showing"></div>
+      <div id="tests"></div>
+    </div>
+    <div class="note" id="ringNote"></div>
+  </div>
+
+  <h2>Recent presses</h2>
+  <div class="card">
+    <table><thead><tr><th>Button</th><th>Ago</th><th>Game phase</th><th>Result</th><th>Lag</th><th>From</th></tr></thead>
+      <tbody id="presses"></tbody></table>
+    <div class="note">Lag = time from the physical press to the app handling it. Order is decided by the press time itself, so lag doesn't change who wins.</div>
+  </div>
+
+  <h2>System</h2>
+  <div class="card"><dl id="sys"></dl></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const BTN = [["H", "Host", "#f3e9d2"], ["R", "Red", "#e53935"], ["G", "Green", "#43a047"], ["B", "Blue", "#1e88e5"], ["Y", "Yellow", "#fdd835"]];
+const COLOR = Object.fromEntries(BTN.map(([k, , c]) => [k, c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let sim = false, lastTop = null;
+
+for (const [k, name, c] of BTN) {
+  const d = document.createElement("div");
+  d.className = "pad"; d.id = "pad" + k; d.style.background = c;
+  d.innerHTML = `<div>${k}<small>${name}</small></div>`;
+  d.onclick = () => sim && fetch("/api/press/" + k, { method: "POST" });
+  $("pads").appendChild(d);
+}
+for (let i = 0; i < 16; i++) {
+  const a = (i / 16) * 2 * Math.PI - Math.PI / 2, d = document.createElement("i");
+  d.style.transform = `translate(${Math.cos(a) * 62}px, ${Math.sin(a) * 62}px)`;
+  $("ring").appendChild(d);
+}
+for (const p of ["red", "green", "blue", "yellow", "white", "rainbow", "chase", "off", "auto"]) {
+  const b = document.createElement("button");
+  b.textContent = p === "auto" ? "Back to game" : p[0].toUpperCase() + p.slice(1);
+  b.onclick = () => fetch("/api/diag/ring", { method: "POST", headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify({ pattern: p, seconds: 8 }) });
+  $("tests").appendChild(b);
+}
+const ago = (s) => s < 60 ? s.toFixed(1) + " s" : Math.round(s / 60) + " min";
+const dur = (s) => s == null ? "–" : s < 3600 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h";
+
+async function tick() {
+  let d;
+  try { d = await (await fetch("/api/diag")).json(); } catch { $("mode").textContent = "offline"; return; }
+  sim = d.mode === "simulator";
+  $("mode").textContent = d.mode + " · " + d.phase;
+
+  // buttons: live level on hardware; flash on recent presses everywhere
+  $("btnErr").textContent = d.buttons.error || "";
+  const recent = new Set(d.presses.filter((p) => p.ago_s < 0.4).map((p) => p.button));
+  for (const [k] of BTN) {
+    const pad = $("pad" + k), live = d.buttons.buttons?.[k];
+    pad.classList.toggle("down", !!live?.pressed);
+    pad.classList.toggle("flash", recent.has(k));
+    pad.classList.toggle("sim", sim);
+    pad.title = live ? `GPIO${live.gpio}` : "";
+  }
+  $("btnNote").textContent = sim
+    ? "Simulator: tap a button to press it. On the Pi each one lights while it's held down."
+    : `Each button lights while it's held down (${d.buttons.chip || "no GPIO"}, ${d.buttons.edges ?? 0} edges seen). Press each remote and check the right one lights.`;
+
+  // ring
+  $("ringErr").textContent = d.ring.error || "";
+  (d.ring.pixels || []).forEach((c, i) => {
+    const dot = $("ring").children[i];
+    dot.style.background = c; dot.style.boxShadow = c === "#000000" ? "none" : `0 0 10px ${c}`;
+  });
+  $("ringNote").textContent = `Driver: ${d.ring.driver}` + (d.ring.brightness != null ? ` · brightness cap ${Math.round(d.ring.brightness * 100)}%` : "")
+    + (d.ring.test_pattern ? ` · testing "${d.ring.test_pattern}"` : " · following the game")
+    + (d.ring.driver === "none" && sim ? " · simulator: no LEDs, this is what they would show" : "");
+
+  // presses
+  const top = d.presses[0] && d.presses[0].ts;
+  if (top !== lastTop || d.presses.length) {
+    lastTop = top;
+    $("presses").innerHTML = d.presses.slice(0, 15).map((p) => `<tr>
+      <td><span class="b" style="background:${COLOR[p.button] || "#888"}"></span>${esc(p.button)}</td>
+      <td>${ago(p.ago_s)}</td><td>${esc(p.phase)}</td>
+      <td class="${esc(p.result?.split(" ")[0])}">${esc(p.result)}</td>
+      <td>${p.lag_ms} ms</td><td>${esc(p.source)}</td></tr>`).join("") ||
+      `<tr><td colspan="6" class="ignored">No presses yet.</td></tr>`;
+  }
+
+  // system
+  const s = d.system, th = s.throttled;
+  const rows = [
+    ["Hostname", s.hostname], ["Addresses", (s.addresses || []).join(", ") || "–"],
+    ["CPU temperature", s.cpu_temp_c == null ? "–" : s.cpu_temp_c + " °C"],
+    ["Power / throttling", th == null ? "–" : th.ok ? "OK" : `<span class="warn">${esc(th.flags.join(", "))} (${th.raw})</span>`],
+    ["Up", `system ${dur(s.system_uptime_s)}, app ${dur(s.app_uptime_s)}`],
+    ["Version", s.version.commit], ["Data", s.data_dir],
+  ];
+  $("sys").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${k === "Power / throttling" ? v : esc(v)}</dd>`).join("");
+}
+tick(); setInterval(tick, 250);
+</script>
+</body>
+</html>

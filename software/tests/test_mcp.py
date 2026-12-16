@@ -12,13 +12,6 @@ from buzzard.server import app
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
 
 
-@pytest.fixture(scope="module")
-def client():
-    # The MCP session manager can only start once per process, so share one client.
-    with TestClient(app) as c:
-        yield c
-
-
 def tool_names():
     return {t.name for t in asyncio.run(mcp.list_tools())}
 

@@ -22,7 +22,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 import logging
 from urllib.parse import parse_qs
 
-from . import history, storage
+from . import diag, history, storage
 from .engine import COLOR_NAMES, PLAYERS
 from .hub import ACTIONS, PIN, SIM, hub, player_id
 
@@ -38,6 +38,7 @@ Typical requests and how to handle them:
 - Running the game yourself: host_action select -> open -> (players buzz) -> correct/wrong -> board.
   Daily Double (phase dd_wager): daily_double_wager. After the last clue: final_jeopardy wager/show_clue/judge.
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
+- "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
 Never reveal a clue's response to players unless the user asks; the host sees it on their phone.
 """
 
@@ -215,8 +216,32 @@ async def press_button(button: Literal["host", "red", "green", "blue", "yellow"]
     if not SIM:
         raise ValueError("press_button only works in simulator mode")
     code = "H" if button == "host" else player_id(button)
-    await hub.handle_press(code, time.monotonic_ns())
+    await hub.handle_press(code, time.monotonic_ns(), source="ai")
     return hub.game.snapshot()
+
+
+@tool
+def get_diagnostics() -> dict:
+    """Hardware and system health, for troubleshooting or bench-testing the hub.
+
+    Returns: mode (simulator/hardware); buttons (driver, errors, which are held down right now);
+    ring (driver, errors, the 16 LED colors being shown); presses (recent button presses, newest
+    first, with what the game did: accepted/won/lost/early/ignored/host, and lag_ms from the
+    physical press to the app); system (hostname, IPs, CPU temperature, under-voltage/throttling
+    flags, uptime, app version).
+    """
+    return diag.report(hub, SIM)
+
+
+@tool
+def test_ring(pattern: Literal["red", "green", "blue", "yellow", "white", "rainbow", "chase", "off", "auto"],
+              seconds: float = 5) -> dict:
+    """Show a test pattern on the lid's LED ring for a few seconds (0.5-60), then it goes back
+    to following the game. 'auto' ends a test right away. Use to check the ring's wiring and colors."""
+    if not hub.ring:
+        raise ValueError("the ring driver is not running")
+    hub.ring.test(pattern, seconds)
+    return hub.ring.status()
 
 
 @tool

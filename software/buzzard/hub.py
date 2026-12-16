@@ -13,6 +13,7 @@ import logging
 import os
 import secrets
 import time
+from collections import deque
 
 from . import history, storage
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
@@ -63,6 +64,9 @@ class Hub:
         self.clients: set = set()
         self._timer_key = None
         self._recorded = None
+        self.press_log: deque = deque(maxlen=40)   # every press and what the game did with it (/diag)
+        self.buttons = None                        # gpio.ButtonReader when running on the Pi
+        self.ring = None                           # ring.RingDriver (NullStrip in the simulator)
 
     # --- views ---------------------------------------------------------------
     def state(self) -> dict:
@@ -100,16 +104,31 @@ class Hub:
             await self.broadcast()
 
     # --- buttons -------------------------------------------------------------
-    async def handle_press(self, button: str, ts: int) -> None:
-        """Single entry point for every button press (simulated or GPIO)."""
+    async def handle_press(self, button: str, ts: int, source: str = "sim") -> None:
+        """Single entry point for every button press (simulated or GPIO).
+
+        ts: when the press happened, monotonic ns (the kernel's edge timestamp on the Pi).
+        """
         button = button.upper()
+        entry = {"button": button, "source": source, "ts": ts, "at": time.time(),
+                 "phase": self.game.phase, "lag_ms": round((time.monotonic_ns() - ts) / 1e6, 2)}
+        self.press_log.append(entry)
         if button == HOST:
+            before = (self.game.phase, self.game.started)
             self.game.host_button()
-        elif self.game.press(button, ts) == "accepted":
-            wait_ns = self.game.buzzer.arbitration_ns()
-            if wait_ns:
-                await asyncio.sleep(wait_ns / 1e9)
-            self.game.resolve(time.monotonic_ns())
+            changed = (self.game.phase, self.game.started) != before
+            entry["result"] = "host" if changed else "host (no effect)"
+        else:
+            result = self.game.press(button, ts)
+            entry["result"] = result
+            if result == "accepted":
+                wait_ns = self.game.buzzer.arbitration_ns()
+                if wait_ns:
+                    await asyncio.sleep(wait_ns / 1e9)
+                self.game.resolve(time.monotonic_ns())
+                winner = self.game.buzzer.winner
+                if winner:
+                    entry["result"] = "won" if winner == button else "lost"
         await self.broadcast()
 
     # --- actions -------------------------------------------------------------

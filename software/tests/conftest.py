@@ -5,3 +5,15 @@ import tempfile
 os.environ.setdefault("BUZZARD_DATA", tempfile.mkdtemp(prefix="buzzard-test-"))
 os.environ.setdefault("BUZZARD_PIN", "123456")
 os.environ.setdefault("BUZZARD_SIM", "1")
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(scope="session")
+def client():
+    # The MCP session manager can only start once per process, so every test shares one client.
+    from fastapi.testclient import TestClient
+    from buzzard.server import app
+    with TestClient(app) as c:
+        yield c

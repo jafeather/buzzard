@@ -7,6 +7,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import os
 import logging.handlers
 import time
 from pathlib import Path
@@ -16,7 +17,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import storage
+import asyncio
+
+from . import diag, storage
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
 
@@ -41,8 +44,34 @@ async def lifespan(app):
     setup_file_log()
     log.info("Buzzard AI PIN: %s  (MCP endpoint: /mcp, log: %s)", PIN,
              storage.data_dir() / "logs" / "buzzard.log")
-    async with mcp.session_manager.run():
-        yield
+    await start_hardware()
+    try:
+        async with mcp.session_manager.run():
+            yield
+    finally:
+        await stop_hardware()
+
+
+async def start_hardware() -> None:
+    """Buttons (GPIO) on the Pi; the ring runs everywhere (no LEDs in the simulator, but
+    /diag still shows its frames). BUZZARD_RING=0 turns the ring off entirely."""
+    from .ring import RingDriver, open_strip
+    if os.environ.get("BUZZARD_RING", "1") != "0":
+        strip, err = open_strip(want_hardware=not SIM)
+        hub.ring = RingDriver(hub, strip)
+        hub.ring.error = err
+        hub.ring.start()
+    if not SIM:
+        from .gpio import ButtonReader
+        hub.buttons = ButtonReader(hub, asyncio.get_running_loop())
+        hub.buttons.start()
+
+
+async def stop_hardware() -> None:
+    if hub.buttons:
+        hub.buttons.stop()
+    if hub.ring:
+        await hub.ring.stop()
 
 
 app = FastAPI(title="Buzzard", lifespan=lifespan)
@@ -58,6 +87,11 @@ def tv_page():
 @app.get("/host")
 def host_page():
     return FileResponse(STATIC / "host.html")
+
+
+@app.get("/diag")
+def diag_page():
+    return FileResponse(STATIC / "diag.html")
 
 
 # --- REST API (used by the web pages) -------------------------------------
@@ -77,6 +111,27 @@ async def press(button: str):
     if not SIM:
         raise HTTPException(403, "simulated buttons are off")
     await hub.handle_press(button, time.monotonic_ns())
+    return {"ok": True}
+
+
+@app.get("/api/diag")
+def get_diag():
+    return diag.report(hub, SIM)
+
+
+class RingTest(BaseModel):
+    pattern: str
+    seconds: float = 5
+
+
+@app.post("/api/diag/ring")
+def ring_test(t: RingTest):
+    if not hub.ring:
+        raise HTTPException(409, "the ring driver is not running")
+    try:
+        hub.ring.test(t.pattern, t.seconds)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     return {"ok": True}
 
 
