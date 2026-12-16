@@ -94,6 +94,9 @@ Tailscale Funnel (currently off) to give the hub a public HTTPS address.
 | `get_history` | All-time leaderboard (games, wins, best score), saved players, recent results |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
 | `get_diagnostics` | Hardware health: buttons held down right now, recent presses (accepted/won/lost/early/ignored, lag), the ring's 16 live colors, CPU temperature, under-voltage/throttling, addresses, version. Same data as the `/diag` page |
+| `wifi_status` | The hub's network: current Wi-Fi and signal, Ethernet, hotspot on/off, saved networks, last join attempt; `scan=true` adds networks in range |
+| `add_wifi` | Save a network (`ssid`, `password`, `connect_now`). Joining runs in the background; on failure the hub returns to its previous network or hotspot. Only when the user asks |
+| `forget_wifi` | Delete a saved network (not the one in use). Ask the user first |
 | `test_ring` | Show `red`/`green`/`blue`/`yellow`/`white`/`rainbow`/`chase`/`off` on the lid ring for 0.5–60 s; `auto` returns it to the game |
 
 A newly loaded game opens on the TV's title screen (`started: false` in `get_status`); `start`, the host button or

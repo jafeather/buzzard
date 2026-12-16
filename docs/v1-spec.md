@@ -11,7 +11,7 @@ Games are either typed into a web editor or created by anyone's AI assistant
 | # | Feature | v1 | Notes |
 |---|---|---|---|
 | 1 | Tailscale remote management | ✅ | Tailscale SSH + admin pages over the tailnet |
-| 2 | Pre-set Wi-Fi: Home WiFi → Upstairs → Garage → own hotspot | ✅ | NetworkManager profiles with priorities, plus Ethernet |
+| 2 | Pre-set Wi-Fi: Home WiFi → Upstairs → own hotspot; more networks added from the host page | ✅ | NetworkManager profiles with priorities, plus Ethernet |
 | 3 | AI agent interface, protected | ✅ | MCP server + REST/OpenAPI, new PIN shown on the TV every boot |
 | 4 | Web editor for categories and clues | ✅ | Create, edit, import/export JSON |
 | 5 | Local library, starred sets, offline play | ✅ | SQLite on the Pi |
@@ -24,14 +24,14 @@ Games are either typed into a web editor or created by anyone's AI assistant
 
 ## 1. Tailscale
 
-- Installed during setup; joins the tailnet with a pre-auth key (tagged, e.g. `tag:buzzard`), hostname `buzzard`.
+- Installed during setup; logs in by QR code / link shown by the bootstrap (no key to type), hostname `buzzard`.
 - `tailscale up --ssh` gives SSH from anywhere on the tailnet with no open ports.
 - The admin pages (editor, settings, logs, update button) are reachable at `http://buzzard` over the tailnet.
 - **Tailscale Funnel: off** (decided 2026-12-13). Can be turned on later to publish only the AI endpoint over public HTTPS for claude.ai / phone apps.
 
 ## 2. Wi-Fi
 
-- Three NetworkManager connection profiles, priority order **Home WiFi > Upstairs > Garage** (decided). Ethernet always preferred when plugged in.
+- NetworkManager profiles, priority order **Home WiFi > Upstairs > networks added on the host page** (decided). Ethernet always preferred when plugged in.
 - Passwords live only in `secrets.json` on the Pi / your Mac, never in the repo (`.gitignore`d).
 - Last resort: if no known network is found for 2 minutes, the Pi starts its own hotspot `BuzzerGame` (ad hoc setup mode) so you can still play and add a Wi-Fi network from a phone.
 

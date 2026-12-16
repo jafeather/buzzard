@@ -15,7 +15,7 @@ import secrets
 import time
 from collections import deque
 
-from . import diag, history, storage
+from . import diag, history, storage, wifi
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
 from .jeopardy import DEFAULT_SETTINGS, Game
 
@@ -67,12 +67,17 @@ class Hub:
         self.press_log: deque = deque(maxlen=40)   # every press and what the game did with it (/diag)
         self.buttons = None                        # gpio.ButtonReader when running on the Pi
         self.ring = None                           # ring.RingDriver (NullStrip in the simulator)
+        self.wifi = wifi.make(SIM, on_change=self._wifi_changed)
 
     # --- views ---------------------------------------------------------------
     def state(self) -> dict:
         return {"game": self.game.snapshot(), "games": storage.list_all(), "sim": SIM,
-                "network": diag.network(),
+                "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "leaderboard": history.leaderboard(self.game.game_type)}
+
+    async def _wifi_changed(self) -> None:
+        diag.forget_network_cache()
+        await self.broadcast()
 
     async def broadcast(self) -> None:
         self._after_change()

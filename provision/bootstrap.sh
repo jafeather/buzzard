@@ -3,9 +3,10 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/jafeather/buzzard/main/provision/bootstrap.sh | sudo bash
 #
-# Asks for the Wi-Fi passwords and keys once, saves them to /etc/buzzard/secrets.json
+# Asks for the Wi-Fi passwords once, saves them to /etc/buzzard/secrets.json
 # (root only, never in git), clones the repo to /opt/buzzard/app, runs the Ansible
-# playbook, and reboots. Safe to run again: it keeps existing secrets unless you replace them.
+# playbook, logs in to Tailscale (QR code / link, no key to type), and reboots.
+# Safe to run again: it keeps existing secrets unless you replace them.
 set -euo pipefail
 
 REPO="${BUZZARD_REPO:-https://github.com/jafeather/buzzard.git}"
@@ -42,30 +43,39 @@ if [ -s "$SECRETS" ]; then
   case "${keep:-y}" in [Nn]*) keep=n ;; *) keep=y ;; esac
 fi
 
+ask_wifi() {    # ask_wifi NAMEVAR PSKVAR DEFAULT_SSID : network name (Enter keeps the default) + password twice
+  local ssid p1 p2
+  ask ssid "Network name [$3]"
+  ssid=${ssid:-$3}
+  while :; do
+    ask p1 "Password for $ssid" secret
+    if [ ${#p1} -lt 8 ]; then echo "  Wi-Fi passwords are at least 8 characters; try again."; continue; fi
+    ask p2 "Same password again" secret
+    [ "$p1" = "$p2" ] && break
+    echo "  They didn't match; try again."
+  done
+  printf -v "$1" '%s' "$ssid"
+  printf -v "$2" '%s' "$p1"
+}
+
 if [ "$keep" != y ]; then
-  say "Wi-Fi passwords (leave blank to skip a network)"
-  echo "Order the hub tries: Home WiFi, then Upstairs, then Garage, then its own hotspot."
-  echo "If you set Home WiFi in Raspberry Pi Imager you can leave it blank."
-  ask WIFI1 "Home WiFi password" secret
-  ask WIFI2 "Upstairs password" secret
-  ask WIFI3 "Garage password" secret
-  say "Tailscale"
-  echo "Admin console -> Settings -> Keys -> Generate auth key: reusable off, pre-approved on, tag tag:buzzard."
-  ask TSKEY "Tailscale auth key (blank to skip)" secret
+  say "Wi-Fi"
+  echo "The hub tries these in order, then starts its own setup hotspot. Names are case-sensitive."
+  echo "More networks can be added later from the host page (Wi-Fi section)."
+  ask_wifi SSID1 WIFI1 Home WiFi
+  ask_wifi SSID2 WIFI2 Upstairs
   say "GitHub deploy reports (optional)"
   echo "Fine-grained token, repo jafeather/buzzard, permission 'Commit statuses: read and write'."
-  ask GHTOKEN "GitHub token (blank to skip)" secret
+  ask GHTOKEN "GitHub token (Enter to skip)" secret
   HOTSPOT=$(tr -dc 'a-km-np-z2-9' </dev/urandom | head -c 10 || true)
 
   umask 077
-  jq -n --arg w1 "$WIFI1" --arg w2 "$WIFI2" --arg w3 "$WIFI3" --arg ts "$TSKEY" \
+  jq -n --arg s1 "$SSID1" --arg w1 "$WIFI1" --arg s2 "$SSID2" --arg w2 "$WIFI2" \
         --arg gh "$GHTOKEN" --arg hp "$HOTSPOT" '{
     wifi: [
-      {ssid: "Home WiFi", psk: $w1, priority: 30},
-      {ssid: "Upstairs",        psk: $w2, priority: 20},
-      {ssid: "Garage",        psk: $w3, priority: 10}
+      {ssid: $s1, psk: $w1, priority: 30},
+      {ssid: $s2, psk: $w2, priority: 20}
     ],
-    tailscale_authkey: $ts,
     github_token: $gh,
     hotspot_password: $hp
   }' >"$SECRETS.new"
@@ -89,6 +99,24 @@ echo "Using $BRANCH at $(git -C "$APP" log -1 --format='%h %s')"
 
 say "Setting up the Pi (Ansible; takes a few minutes the first time)"
 ansible-playbook -i localhost, -c local "$APP/provision/site.yml" -e "buzzard_branch=$BRANCH"
+
+say "Tailscale (remote access)"
+if tailscale status --json 2>/dev/null | jq -e '.BackendState == "Running"' >/dev/null; then
+  echo "Already connected as $(tailscale status --json | jq -r '.Self.DNSName')"
+else
+  ask TSNOW "Log this hub in to Tailscale now? You'll scan a QR code or open a link. [Y/n]"
+  case "${TSNOW:-y}" in
+    [Nn]*) echo "Skipped. Later, over SSH: sudo tailscale up --ssh --hostname=buzzard --qr" ;;
+    *)
+      echo "Scan the QR code with your phone, or open the link, and log in to approve the hub."
+      echo "(Waits up to 10 minutes.)"
+      if tailscale up --ssh --hostname=buzzard --qr --timeout=10m; then
+        echo "Connected. In the Tailscale admin console you may want to turn off key expiry for 'buzzard'."
+      else
+        echo "Not connected. Later, over SSH: sudo tailscale up --ssh --hostname=buzzard --qr"
+      fi ;;
+  esac
+fi
 
 say "Done. Rebooting into Buzzard in 5 seconds (Ctrl-C to stay)."
 sleep 5

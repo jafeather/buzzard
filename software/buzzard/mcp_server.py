@@ -39,6 +39,7 @@ Typical requests and how to handle them:
   Daily Double (phase dd_wager): daily_double_wager. After the last clue: final_jeopardy wager/show_clue/judge.
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
 - "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
+- "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
 Never reveal a clue's response to players unless the user asks; the host sees it on their phone.
 """
 
@@ -231,6 +232,38 @@ def get_diagnostics() -> dict:
     flags, uptime, app version).
     """
     return diag.report(hub, SIM)
+
+
+@tool
+async def wifi_status(scan: bool = False) -> dict:
+    """The hub's Wi-Fi: current network and signal, Ethernet, whether its BuzzardSetup hotspot is on,
+    saved networks (highest priority first) and the last join attempt. scan=true also lists
+    networks in range (takes a few seconds; may be empty while the hotspot is on)."""
+    try:
+        return await hub.wifi.overview(scan=scan)
+    except RuntimeError as e:
+        raise ValueError(f"Wi-Fi control unavailable: {e}")
+
+
+@tool
+async def add_wifi(ssid: str, password: str = "", connect_now: bool = True) -> dict:
+    """Save a Wi-Fi network on the hub (password empty for an open network). It's tried after the
+    networks set up at install. connect_now=true joins it right away in the background (check
+    wifi_status for the result); if that fails the hub goes back to its previous network or hotspot.
+    Only do this when the user asks, and never repeat the password back to them."""
+    try:
+        return await hub.wifi.add(ssid, password, connect_now)
+    except RuntimeError as e:
+        raise ValueError(f"couldn't save the network: {e}")
+
+
+@tool
+async def forget_wifi(ssid: str) -> dict:
+    """Delete a saved Wi-Fi network from the hub (not the one it's using right now). Ask the user first."""
+    try:
+        return await hub.wifi.forget(ssid)
+    except RuntimeError as e:
+        raise ValueError(str(e))
 
 
 @tool

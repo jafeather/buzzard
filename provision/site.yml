@@ -27,6 +27,7 @@
       - curl
       - jq
       - network-manager
+      - polkitd
       - avahi-daemon
 
   tasks:
@@ -178,7 +179,13 @@
       changed_when: "'changed' in wifi.stdout"
       no_log: true
 
-    - name: Tailscale up (SSH over the tailnet; Funnel stays off)
+    - name: Let the app manage Wi-Fi (host page's Wi-Fi section) and nothing else
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/buzzard-network.rules"
+        dest: /etc/polkit-1/rules.d/50-buzzard-network.rules
+        mode: "0644"
+
+    - name: Tailscale up with a saved auth key (optional; bootstrap normally logs in by QR code)
       ansible.builtin.shell:
         cmd: |
           set -e
@@ -189,7 +196,7 @@
             echo changed
           fi
       environment:
-        TS_KEY: "{{ secrets.tailscale_authkey }}"
+        TS_KEY: "{{ secrets.tailscale_authkey | default('') }}"
       register: ts
       changed_when: "'changed' in ts.stdout"
       when: secrets.tailscale_authkey | default('') | length > 0

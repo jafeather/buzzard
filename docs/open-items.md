@@ -13,7 +13,7 @@ See `v1-spec.md` for the full v1 feature list.
 - [x] Buzzer service: timestamped edges, host lockout, early-buzz penalty, handicap field
 - [x] Lid ring driver (SPI), player colors
 - [ ] First install on the real Pi: check HDMI sound, kiosk, ring colors, button order (`deploy.md` checklist)
-- [ ] Add a Wi-Fi network from the host page (needs a polkit rule so the app may call NetworkManager)
+- [x] Add a Wi-Fi network from the host page (polkit rule lets the app use NetworkManager) + MCP tools
 - [ ] SQLite schema: games, clues, players, results
 - [ ] TV board + 10-foot menus (CEC remote), host phone page, web editor
 - [x] MCP server with TV-shown PIN (`docs/mcp.md`); REST/OpenAPI for non-MCP clients still to do
@@ -23,7 +23,8 @@ See `v1-spec.md` for the full v1 feature list.
 
 ## Decided (2026-12-13)
 - Name: **Buzzard** (repo `buzzard`, hostname `buzzard`)
-- Wi-Fi order: Home WiFi → Upstairs → Garage → own hotspot (ad hoc setup)
+- Wi-Fi order: Home WiFi → Upstairs → networks added on the host page → own hotspot (ad hoc setup). Install asks for the first two only (2026-12-16)
+- Tailscale: interactive login by QR code / link during install, no auth key (2026-12-16)
 - AI PIN: new every boot
 - Tailscale Funnel: off for now
 - Player names and colors: assigned at game start via the phone web app ("press your button" check-in)

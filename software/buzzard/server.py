@@ -135,6 +135,41 @@ def ring_test(t: RingTest):
     return {"ok": True}
 
 
+# --- Wi-Fi (host page) --------------------------------------------------------
+@app.get("/api/wifi")
+async def wifi_overview(scan: bool = False):
+    try:
+        return await hub.wifi.overview(scan=scan)
+    except RuntimeError as e:
+        raise HTTPException(503, f"Wi-Fi control unavailable: {e}")
+
+
+class WifiAdd(BaseModel):
+    ssid: str
+    password: str | None = None
+    connect: bool = True
+
+
+@app.post("/api/wifi")
+async def wifi_add(w: WifiAdd):
+    try:
+        return await hub.wifi.add(w.ssid, w.password, w.connect)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(503, f"couldn't save the network: {e}")
+
+
+@app.delete("/api/wifi/{ssid}")
+async def wifi_forget(ssid: str):
+    try:
+        return await hub.wifi.forget(ssid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+
+
 class Action(BaseModel):
     action: str
     category: int | None = None

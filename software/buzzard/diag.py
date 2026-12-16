@@ -78,12 +78,28 @@ def network() -> dict:
         try:
             import json
             hotspot = json.loads(HOTSPOT_INFO.read_text())
+            if not hotspot_active():         # the file stays after the hub joins a network
+                hotspot = None
         except (OSError, ValueError):
             pass
         ips = [a for a in addresses() if ":" not in a and not a.startswith("100.")]  # skip IPv6 + Tailscale
         _net_cache.update(at=now, value={"host": f"{socket.gethostname()}.local",
                                          "ip": ips[0] if ips else None, "hotspot": hotspot})
     return _net_cache["value"]
+
+
+def hotspot_active() -> bool:
+    """Is NetworkManager running the BuzzardSetup hotspot? (True if nmcli can't tell us.)"""
+    try:
+        out = subprocess.run(["nmcli", "-t", "-f", "NAME", "connection", "show", "--active"],
+                             capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return out.returncode != 0 or "BuzzardSetup" in out.stdout.splitlines()
+
+
+def forget_network_cache() -> None:
+    _net_cache["value"] = None
 
 
 def system() -> dict:

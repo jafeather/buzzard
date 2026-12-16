@@ -47,6 +47,16 @@
   table { width: 100%; border-collapse: collapse; font-size: 15px; font-weight: 700; }
   td, th { padding: 6px 4px; text-align: left; } th { color: var(--muted); font-weight: 700; font-size: 12px; }
   .hide { display: none !important; }
+  .row input[type=password] { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; padding: 9px; background: var(--night);
+    color: var(--cream); border: 2px solid var(--line); border-radius: 10px; }
+  .net { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .net:last-child { border-bottom: none; }
+  .net .n { flex: 1; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+  .net button { font-size: 13px; padding: 6px 10px; }
+  .pill { font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 99px; background: var(--zap); color: var(--ink); }
+  .bars { font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+  #wifi-job.ok { color: #5fe08b; } #wifi-job.bad, #wifi-err { color: var(--coral); }
+  #wifi-job, #wifi-err { font-weight: 700; font-size: 14px; margin-top: 6px; }
   #err { color: var(--coral); font-size: 13px; margin-top: 6px; font-weight: 700; }
 </style>
 </head>
@@ -104,6 +114,21 @@
 
   <h2>All-time</h2>
   <div class="card" id="lb"></div>
+  <h2>Wi-Fi <span class="sub" id="wifi-now"></span></h2>
+  <div class="card">
+    <div id="wifi-note" class="sub"></div>
+    <div id="wifi-job"></div>
+    <div id="wifi-saved"></div>
+    <p class="sub" style="margin:12px 0 4px">Add a network (it's tried after the ones above):</p>
+    <div class="row"><input type="text" id="wifi-ssid" placeholder="Network name" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="row"><input type="password" id="wifi-pw" placeholder="Password (empty if open)" autocomplete="new-password">
+      <button id="wifi-show" style="font-size:13px;padding:9px 10px">Show</button></div>
+    <div class="btns"><button id="wifi-save">Save</button><button class="gold" id="wifi-join">Save &amp; join</button></div>
+    <div id="wifi-err"></div>
+    <button id="wifi-scan" style="width:100%;margin-top:12px">Find networks nearby</button>
+    <div id="wifi-nearby"></div>
+  </div>
+
   <p style="text-align:center;margin-top:22px"><a href="/diag" style="color:var(--soft);font-weight:700">Diagnostics: buttons, light ring, system</a></p>
 </div>
 
@@ -137,7 +162,79 @@ $("imp-save").onclick = () => importGame(false);
 $("imp-play").onclick = () => importGame(true);
 
 let S, editing = false;
-connect((s) => { S = s; render(); });
+let lastWifiJob = "";
+connect((s) => {
+  S = s; render();
+  const j = JSON.stringify(s.wifi_job);
+  if (j !== lastWifiJob) { lastWifiJob = j; loadWifi(); }
+});
+
+// --- Wi-Fi --------------------------------------------------------------------
+const bars = (sig) => sig == null ? "" : `<span class="bars">${sig}%</span>`;
+let W = null, NEAR = null;
+async function loadWifi(scan = false) {
+  $("wifi-err").textContent = "";
+  if (scan) { $("wifi-scan").disabled = true; $("wifi-scan").textContent = "Looking…"; }
+  try {
+    const r = await fetch("/api/wifi" + (scan ? "?scan=true" : ""));
+    const j = await r.json();
+    if (!r.ok) { $("wifi-err").textContent = j.detail; return; }
+    W = j;
+    if (scan) NEAR = { nearby: j.nearby, scan_error: j.scan_error };
+    renderWifi();
+  } catch { /* phone switching networks */ }
+  finally { $("wifi-scan").disabled = false; $("wifi-scan").textContent = "Find networks nearby"; }
+}
+function renderWifi() {
+  const w = W;
+  $("wifi-now").textContent = w.hotspot ? "(hotspot BuzzardSetup is on)"
+    : w.ssid ? `(on ${w.ssid})` : w.ethernet ? "(on Ethernet)" : "(not connected)";
+  $("wifi-note").textContent = w.backend === "simulator" ? "Simulator: these are pretend networks; your computer's Wi-Fi isn't touched. Password 'wrongpassword' fails on purpose." : "";
+  const job = w.job;
+  $("wifi-job").className = job ? (job.state === "connected" ? "ok" : job.state === "failed" ? "bad" : "") : "";
+  $("wifi-job").textContent = !job ? "" : job.state === "connecting" ? `Joining ${job.ssid}…`
+    : job.state === "connected" ? `Joined ${job.ssid}.` : `Couldn't join ${job.ssid}: ${job.error.replace(/[.?!]?$/, (m) => m || ".")} ${w.hotspot ? "Still on the hotspot." : "Back on the previous network."}`;
+  $("wifi-saved").innerHTML = w.saved.map((n) => `<div class="net">
+      <span class="n">${esc(n.ssid)}</span>${n.active ? `<span class="pill">in use</span>` : ""}
+      <button data-forget="${esc(n.ssid)}" ${n.active && !w.ethernet ? "disabled" : ""}>Forget</button></div>`).join("")
+    || `<p class="sub">No saved networks.</p>`;
+  $("wifi-saved").querySelectorAll("[data-forget]").forEach((b) => b.onclick = async () => {
+    if (!confirm(`Forget ${b.dataset.forget}? The hub won't join it again.`)) return;
+    const r = await fetch("/api/wifi/" + encodeURIComponent(b.dataset.forget), { method: "DELETE" });
+    if (!r.ok) $("wifi-err").textContent = (await r.json()).detail;
+    loadWifi();
+  });
+  if (NEAR) {
+    const saved = new Set(w.saved.map((n) => n.ssid));
+    $("wifi-nearby").innerHTML = (NEAR.scan_error ? `<p class="sub">${esc(NEAR.scan_error)}</p>` : "") +
+      (NEAR.nearby.map((n) => `<div class="net"><span class="n">${esc(n.ssid)} ${n.secure ? "🔒" : ""}</span>${bars(n.signal)}
+        ${saved.has(n.ssid) ? `<span class="sub">saved</span>` : `<button data-pick="${esc(n.ssid)}">Use</button>`}</div>`).join("")
+       || `<p class="sub">${w.hotspot ? "Can't scan while the hotspot is on; type the network name above." : "Nothing found."}</p>`);
+    $("wifi-nearby").querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
+      $("wifi-ssid").value = b.dataset.pick; $("wifi-pw").focus(); scrollTo({ top: $("wifi-ssid").offsetTop - 120, behavior: "smooth" });
+    });
+  }
+}
+async function addWifi(connect) {
+  $("wifi-err").textContent = "";
+  const ssid = $("wifi-ssid").value.trim(), password = $("wifi-pw").value;
+  if (!ssid) { $("wifi-err").textContent = "Type or pick a network name."; return; }
+  if (connect && W && W.hotspot && !confirm(`Your phone is on the hub's hotspot. When the hub joins ${ssid} the hotspot turns off: ` +
+      `connect your phone to ${ssid} and open buzzard.local/host. If the hub can't join, the hotspot comes back.`)) return;
+  const r = await fetch("/api/wifi", { method: "POST", headers: { "Content-Type": "application/json" },
+                                       body: JSON.stringify({ ssid, password, connect }) });
+  const j = await r.json();
+  if (!r.ok) { $("wifi-err").textContent = j.detail; return; }
+  $("wifi-pw").value = ""; $("wifi-ssid").value = "";
+  loadWifi();
+}
+$("wifi-save").onclick = () => addWifi(false);
+$("wifi-join").onclick = () => addWifi(true);
+$("wifi-scan").onclick = () => loadWifi(true);
+$("wifi-show").onclick = () => {
+  const pw = $("wifi-pw"); pw.type = pw.type === "password" ? "text" : "password";
+  $("wifi-show").textContent = pw.type === "password" ? "Show" : "Hide";
+};
 
 function render() {
   const g = S.game;

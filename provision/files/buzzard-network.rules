@@ -1,0 +1,12 @@
+// Lets the Buzzard app (user "buzzard") add, join and forget Wi-Fi networks through
+// NetworkManager, for the host page's Wi-Fi section. Nothing else is granted.
+// Installed by provision/site.yml to /etc/polkit-1/rules.d/50-buzzard-network.rules
+polkit.addRule(function (action, subject) {
+  if (subject.user !== "buzzard") return polkit.Result.NOT_HANDLED;
+  var allowed = [
+    "org.freedesktop.NetworkManager.settings.modify.system",
+    "org.freedesktop.NetworkManager.network-control",
+    "org.freedesktop.NetworkManager.wifi.scan",
+  ];
+  return allowed.indexOf(action.id) >= 0 ? polkit.Result.YES : polkit.Result.NOT_HANDLED;
+});
