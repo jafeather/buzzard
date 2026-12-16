@@ -13,6 +13,7 @@
     data_dir: /var/lib/buzzard
     buzzard_branch: deploy
     hostname: buzzard
+    ansible_python_interpreter: /usr/bin/python3
     boot_dir: /boot/firmware
     reboot_flag: /run/buzzard-reboot-required
     packages:
@@ -56,6 +57,12 @@
         dest: /etc/apt/sources.list.d/tailscale.list
         content: "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main\n"
         mode: "0644"
+      register: tailscale_repo
+
+    - name: Refresh the package list after adding Tailscale's repo
+      ansible.builtin.apt:
+        update_cache: true
+      when: tailscale_repo is changed
 
     - name: Packages
       ansible.builtin.apt:
