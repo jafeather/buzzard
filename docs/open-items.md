@@ -47,7 +47,7 @@ See `v1-spec.md` for the full v1 feature list.
 - Frontend: plain HTML/JS, polished
 
 ## Future
-- Pi HAT PCB to replace the perfboard: concept v0.1 in `hardware/hat/` (DRC clean, not ordered or tested)
+- Pi HAT PCB to replace the perfboard: concept v0.3 in `hardware/hat/` (all through-hole, 30 mm CPU fan, DRC clean; not ordered or tested)
 - Optional AI voice that reads clues aloud (local text-to-speech on the Pi, or a cloud voice); Whisper-style speech recognition to check spoken answers
 
 ## Decisions pending

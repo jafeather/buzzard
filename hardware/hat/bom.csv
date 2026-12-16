@@ -1,20 +1,21 @@
 Ref,Qty,Part,Footprint,Notes
-J1,1,"2×20 female socket, 2.54 mm, 8.5 mm tall (stacking or standard)",Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical,Underside; plugs onto the Pi
-J2–J7,6,JST-XH 2-pin vertical header (B2B-XH-A),Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,Buttons H R G B Y + power button; or solder wires
-J8,1,JST-XH 3-pin vertical header (B3B-XH-A),Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,LED ring
-R1–R5,5,1 kΩ 0805,Resistor_SMD:R_0805_2012Metric (hand-solder pads),Button series
-R6,1,330 Ω 0805,Resistor_SMD:R_0805_2012Metric (hand-solder pads),Ring data
-C1–C6,6,100 nF 0805 X7R,Capacitor_SMD:C_0805_2012Metric (hand-solder pads),Button filters + U1 decoupling
-C7,1,100 µF 10 V X5R ceramic 1210,Capacitor_SMD:C_1210_3225Metric (hand-solder pads),Ring bulk cap
-C8,1,10 µF 10 V X5R 0805,Capacitor_SMD:C_0805_2012Metric (hand-solder pads),Fan supply
-Q1,1,"AO3400A N-MOSFET (SOT-23), logic-level",Package_TO_SOT_SMD:SOT-23,Fan switch
-"R7, R8",1 + 1,100 Ω and 100 kΩ 0805,Resistor_SMD:R_0805_2012Metric (hand-solder pads),"Gate resistor, gate pull-down"
-D1,1,B5819W Schottky (SOD-123),Diode_SMD:D_SOD-123,Fan flyback
-JP1,1,solder jumper (bridge = fan always on),Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm,Skip Q1/R7/R8 if bridged
-J9,1,1×2 pin header 2.54 mm,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Fan plug (Dupont); or solder the wires
+J1,1,"2×20 female socket, 2.54 mm, 8.5 mm tall",Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical,Underside; plugs onto the Pi
+J2–J6,5,JST-XH 2-pin side entry (S2B-XH-A),Connector_JST:JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal,"Buttons H R G B Y, left edge"
+J7,1,JST-XH 2-pin top entry (B2B-XH-A),Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,Power button
+J8,1,JST-XH 3-pin top entry (B3B-XH-A),Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,LED ring
+"J9, JP1",2,1×2 pin header 2.54 mm (+ 1 jumper cap for JP1),Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Fan plug; fan always-on jumper
+R1–R5,5,1 kΩ ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Button series
+R6,1,330 Ω ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Ring data
+R7,1,470 Ω ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Fan transistor base
+R8,1,10 kΩ ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Base pull-down (fan off at boot)
+C1–C6,6,"100 nF ceramic, 2.5 mm lead spacing",Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm,Button filters + U1 decoupling
+C7,1,"470 µF 6.3 V+ electrolytic, 8 mm dia, 3.5 mm spacing",Capacitor_THT:CP_Radial_D8.0mm_P3.50mm,Ring bulk cap
+C8,1,"10 µF 10 V+ electrolytic, 5 mm dia, 2 mm spacing",Capacitor_THT:CP_Radial_D5.0mm_P2.00mm,Fan supply
+U1,1,74AHCT125N (DIP-14) + 14-pin socket,Package_DIP:DIP-14_W7.62mm_Socket,3.3→5 V buffer for the ring
+Q1,1,"PN2222A NPN (TO-92, pins E-B-C)",Package_TO_SOT_THT:TO-92_Inline,Fan switch
+D1,1,"1N5819 Schottky (DO-41), standing",Diode_THT:D_DO-41_SOD81_P2.54mm_Vertical_AnodeUp,Fan flyback
+F1,1,"PTC resettable fuse, radial, ~0.7 A hold (e.g. Bourns MF-R075 / MF-RHT070)",Fuse:Fuse_Bourns_MF-RHT070,Ring 5 V
 FAN1,1,"30 × 30 mm 5 V fan, 7 or 10 mm thick (3007 / 3010), ≤ 0.2 A",buzzard:Fan_30mm_Mount_CPU,"Mounted on top, label side up, blowing down"
 –,4,"M3 × 12 (3007) or × 16 (3010) screws + nuts, or M2.5",–,"Fan mounting, 24 mm hole square"
-U1,1,"74AHCT1G125 (SOT-23-5), e.g. SN74AHCT1G125DBVR",Package_TO_SOT_SMD:SOT-23-5,3.3→5 V buffer
-F1,1,"PTC resettable fuse 1206, 0.75 A hold, e.g. Bourns MF-NSMF075",Fuse:Fuse_1206_3216Metric,Ring 5 V
 –,4,M2.5 × 11 mm standoffs (Pi ↔ HAT) + M2.5 screws,–,With a standard 8.5 mm socket
 –,1 set,JST-XH 2-pin and 3-pin housings + crimps,–,Cable side

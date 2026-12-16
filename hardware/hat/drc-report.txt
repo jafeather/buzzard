@@ -1,5 +1,5 @@
 ** Drc report for /home/claude/buzzard/hardware/hat/build/buzzard-hat-unrouted.kicad_pcb **
-** Created on 2026-12-16 13:16:22 **
+** Created on 2026-12-16 13:28:36 **
 
 ** Found 0 DRC violations **
 

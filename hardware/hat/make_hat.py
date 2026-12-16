@@ -35,6 +35,7 @@ PI_PINS = {2: "+5V", 4: "+5V", 5: "SHUTDOWN", 12: "FAN_PWM", 19: "RING_DIN", 29:
 
 BUTTONS = [("H", "GPIO_H"), ("R", "GPIO_R"), ("G", "GPIO_G"), ("B", "GPIO_B"), ("Y", "GPIO_Y")]
 POWER_NETS = ("GND", "+5V", "+5V_RING")
+FILTER_ORDER = ["R", "G", "B", "Y", "H"]     # header pins 29 31 33 35 37
 
 
 def mm(x, y):
@@ -129,7 +130,9 @@ def header(b: Builder):
                 pad.SetNet(b.net(netname))
                 if netname == "GND":     # edge-row pins have no room for thermal spokes
                     pad.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
-            fp.Reference().SetPosition(mm(32.5, 8.6))
+            fp.Reference().SetPosition(mm(4.0, 9.2))
+            fp.Reference().SetTextSize(mm(0.8, 0.8))
+            fp.Reference().SetTextThickness(pcbnew.FromMM(0.12))
             return fp
     raise SystemExit("couldn't orient the 40-pin header")
 
@@ -238,78 +241,93 @@ def place():
     # --- fan: 30 x 30 mm 5 V fan on top, blowing down through a hole onto the Pi's CPU ------------
     fan(b)
 
+    # Everything is through-hole (hand-solderable). Layout, top view, header along the top edge:
+    #   left edge   : 5 side-entry button connectors, openings facing the case's open middle
+    #   top band    : the 5 button filters (1k + 100 nF), between the header and the fan
+    #   right column: level shifter (DIP-14 socket) and the fan switch
+    #   bottom band : power-button and ring connectors (top entry), ring fuse and bulk cap
+
     # --- five button inputs: connector -> 1k series -> GPIO, 100 nF from GPIO to GND --------
-    # (the Pi's internal pull-ups do the rest; 1k + 100 nF = clean edges, ESD protection).
-    # Connectors along the bottom edge; the R/C pairs in a column right of the fan.
+    # (the Pi's internal pull-ups do the rest; 1k + 100 nF = clean edges, ESD protection)
     for i, (label, gpio) in enumerate(BUTTONS):
-        x = 11 + i * 10
-        b.add("Connector_JST", "JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", f"J{2 + i}", f"Button {label}",
-              x, 50.5, pads={1: f"BTN_{label}", 2: "GND"})
-        b.text(label, x + 1.25, 55.1, 1.4, bold=True)
-        y = 10.5 + i * 5.2
-        b.add("Resistor_SMD", "R_0805_2012Metric_Pad1.20x1.40mm_HandSolder", f"R{1 + i}", "1k",
-              50, y, pads={1: gpio, 2: f"BTN_{label}"})
-        b.add("Capacitor_SMD", "C_0805_2012Metric_Pad1.18x1.45mm_HandSolder", f"C{1 + i}", "100n",
-              56.2, y, pads={1: gpio, 2: "GND"})
-        b.text(label, 46.9, y, 0.8)
+        y = 9.9 + i * 8.45
+        j = b.add("Connector_JST", "JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal", f"J{2 + i}", f"Button {label}",
+                  9.7, y, rot=270, pads={1: f"BTN_{label}", 2: "GND"})
+        j.Reference().SetVisible(False)        # the big H R G B Y label says which is which
+        b.text(label, 2.0, y + 1.25, 1.4, bold=True)
+        # filters ordered like their header pins (R G B Y H, left to right) so the traces don't cross
+        x = 15.2 + FILTER_ORDER.index(label) * 6.2
+        r = b.add("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", f"R{1 + i}", "1k",
+                  x, 10.0, pads={1: gpio, 2: f"BTN_{label}"})
+        small_ref(r, x + 1.27, 12.0)
+        c = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", f"C{1 + i}", "100n",
+                  x, 14.0, pads={1: gpio, 2: "GND"})
+        c.Reference().SetVisible(False)
+        b.text(label, x - 1.9, 14.0, 0.8)
+    b.text("BUTTONS: 1 = SIG, 2 = GND", 13.6, 28.0, 0.8, layer=pcbnew.B_SilkS, rot=90)
+
+    # --- LED ring: GPIO10 -> 74AHCT125 gate 1 (3.3 V -> 5 V) -> 330R -> DIN; spare gates
+    #     disabled (OE high, inputs grounded); fused 5 V + bulk cap ----------------------------
+    u1 = b.add("Package_DIP", "DIP-14_W7.62mm_Socket", "U1", "74AHCT125N", 47.6, 17.4,
+               pads={1: "GND", 2: "RING_DIN", 3: "RING_BUF", 4: "+5V", 5: "GND", 7: "GND",
+                     9: "GND", 10: "+5V", 12: "GND", 13: "+5V", 14: "+5V"})
+    small_ref(u1, 51.4, 25.0)
+    c6 = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", "C6", "100n", 59.2, 17.4, rot=270,
+               pads={1: "+5V", 2: "GND"})
+    small_ref(c6, 61.6, 18.6)
+    r6 = b.add("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", "R6", "330",
+               59.2, 25.0, rot=270, pads={1: "RING_BUF", 2: "RING_DATA"})
+    small_ref(r6, 62.2, 26.3)
+    j8 = b.add("Connector_JST", "JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "J8", "LED ring",
+               24.0, 52.2, pads={1: "+5V_RING", 2: "RING_DATA", 3: "GND"})
+    j8.Reference().SetVisible(False)
+    for k, txt in enumerate(("5V", "D", "G")):
+        b.text(txt, 24.0 + 2.5 * k, 48.4, 0.8)
+    f1 = b.add("Fuse", "Fuse_Bourns_MF-RHT070", "F1", "PTC 0.7A hold", 44.0, 51.0,
+               pads={1: "+5V", 2: "+5V_RING"})
+    small_ref(f1, 46.6, 55.0)
+    c7 = b.add("Capacitor_THT", "CP_Radial_D8.0mm_P3.50mm", "C7", "470u 6.3V", 35.2, 51.4,
+               pads={1: "+5V_RING", 2: "GND"})
+    c7.Reference().SetVisible(False)              # the only big electrolytic: "+" marks the long leg
 
     # --- shutdown / wake button: straight to GPIO3 (it has the Pi's 1.8k pull-up; a series
     #     resistor would stop a press from pulling it low enough) ----------------------------
     j7 = b.add("Connector_JST", "JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J7", "Power button",
-               3.4, 38, rot=90, pads={1: "SHUTDOWN", 2: "GND"})
-    j7.Reference().SetPosition(mm(3.6, 44.6))
-    pin_labels(b, j7, {1: "SW", 2: "G"}, dx=4.7)
-    b.text("PWR", 3.6, 31.8, 0.8)
+               15.2, 52.2, pads={1: "SHUTDOWN", 2: "GND"})
+    j7.Reference().SetVisible(False)
+    b.text("PWR", 16.4, 48.4, 0.8)
 
-    # --- LED ring: GPIO10 -> 74AHCT1G125 (3.3 V -> 5 V) -> 330R -> DIN; fused 5 V + bulk cap ---
-    # A strip left of the fan, next to the ring connector.
-    j8 = b.add("Connector_JST", "JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "J8", "LED ring",
-               4.3, 11, rot=270, pads={1: "+5V_RING", 2: "RING_DATA", 3: "GND"})
-    j8.Reference().SetPosition(mm(3.6, 21.0))
-    pin_labels(b, j8, {1: "5V", 2: "D", 3: "G"}, dx=3.9)
-    strip = [
-        ("Capacitor_SMD", "C_0805_2012Metric_Pad1.18x1.45mm_HandSolder", "C6", "100n", 9.0, 0,
-         {1: "+5V", 2: "GND"}, 7.3),
-        ("Package_TO_SOT_SMD", "SOT-23-5_HandSoldering", "U1", "74AHCT1G125", 13.5, 90,
-         {1: "GND", 2: "RING_DIN", 3: "GND", 4: "RING_BUF", 5: "+5V"}, 10.95),
-        ("Resistor_SMD", "R_0805_2012Metric_Pad1.20x1.40mm_HandSolder", "R6", "330", 18.8, 90,
-         {1: "RING_BUF", 2: "RING_DATA"}, 16.4),
-        ("Fuse", "Fuse_1206_3216Metric_Pad1.42x1.75mm_HandSolder", "F1", "PTC 0.75A hold", 24.6, 90,
-         {1: "+5V", 2: "+5V_RING"}, 21.35),
-        ("Capacitor_SMD", "C_1210_3225Metric_Pad1.33x2.70mm_HandSolder", "C7", "100u 10V", 31.0, 90,
-         {1: "+5V_RING", 2: "GND"}, 27.9),
+    # --- fan switch: GPIO18 -> 470R -> PN2222A (low side), 10k pull-down keeps it off at boot,
+    #     1N5819 across the fan, jumper JP1 = always on -----------------------------------------
+    parts = [
+        ("Package_TO_SOT_THT", "TO-92_Inline", "Q1", "PN2222A", 46.8, 38.4, 0,
+         {1: "GND", 2: "FAN_BASE", 3: "FAN_LOW"}, (48.1, 35.0)),                 # E B C
+        ("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", "R7", "470", 52.6, 37.6, 0,
+         {1: "FAN_PWM", 2: "FAN_BASE"}, (53.9, 35.4)),
+        ("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", "R8", "10k", 57.8, 37.6, 0,
+         {1: "FAN_BASE", 2: "GND"}, (59.1, 35.4)),
+        ("Diode_THT", "D_DO-41_SOD81_P2.54mm_Vertical_AnodeUp", "D1", "1N5819", 46.6, 43.4, 0,
+         {1: "+5V", 2: "FAN_LOW"}, (47.9, 46.3)),                                 # pad 1 = cathode
+        ("Capacitor_THT", "CP_Radial_D5.0mm_P2.00mm", "C8", "10u", 53.8, 43.4, 0,
+         {1: "+5V", 2: "GND"}, (54.8, 47.1)),
     ]
-    for lib, name, ref, val, y, rot, pads, ref_y in strip:
-        f = b.add(lib, name, ref, val, 11.4, y, rot=rot, pads=pads)
-        small_ref(f, 11.4, ref_y)
-
-    # --- fan switch: GPIO18 -> 100R -> N-MOSFET (low side), 100k pull-down keeps it off at boot,
-    #     Schottky across the fan, solder jumper JP1 = always on (no MOSFET needed) -------------
-    cluster = [
-        ("Package_TO_SOT_SMD", "SOT-23", "Q1", "AO3400A", 50.0, 39.6, 0, {1: "FAN_GATE", 2: "GND", 3: "FAN_LOW"}, (50.0, 37.2)),
-        ("Resistor_SMD", "R_0805_2012Metric_Pad1.20x1.40mm_HandSolder", "R7", "100", 50.0, 44.0, 0,
-         {1: "FAN_PWM", 2: "FAN_GATE"}, (50.0, 45.9)),
-        ("Resistor_SMD", "R_0805_2012Metric_Pad1.20x1.40mm_HandSolder", "R8", "100k", 46.9, 40.6, 90,
-         {1: "FAN_GATE", 2: "GND"}, (46.9, 37.9)),
-        ("Diode_SMD", "D_SOD-123", "D1", "B5819W", 56.0, 38.4, 0, {1: "+5V", 2: "FAN_LOW"}, (56.0, 36.6)),  # pad 1 = cathode
-        ("Jumper", "SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm", "JP1", "Fan always on", 55.4, 42.4, 0,
-         {1: "FAN_LOW", 2: "GND"}, (55.4, 40.6)),
-        ("Capacitor_SMD", "C_0805_2012Metric_Pad1.18x1.45mm_HandSolder", "C8", "10u", 56.0, 45.6, 0,
-         {1: "+5V", 2: "GND"}, (59.4, 45.6)),
-    ]
-    for lib, name, ref, val, x, y, rot, pads, rp in cluster:
+    for lib, name, ref, val, x, y, rot, pads, rp in parts:
         f = b.add(lib, name, ref, val, x, y, rot=rot, pads=pads)
         small_ref(f, *rp)
+    jp1 = b.add("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", "JP1", "Fan always on",
+                59.7, 42.0, rot=0, pads={1: "FAN_LOW", 2: "GND"})
+    small_ref(jp1, 59.7, 39.3)
+    b.text("ON", 59.7, 47.4, 0.8)
     j9 = b.add("Connector_PinHeader_2.54mm", "PinHeader_1x02_P2.54mm_Vertical", "J9", "Fan 5V",
-               62.2, 36.2, rot=0, pads={1: "+5V", 2: "FAN_LOW"})
-    small_ref(j9, 62.2, 34.0)
-    b.text("+", 60.4, 36.2, 0.9); b.text("-", 59.9, 38.74, 0.9)
-    b.text("FAN", 62.2, 40.9, 0.8)
+               62.4, 31.6, rot=0, pads={1: "+5V", 2: "FAN_LOW"})
+    small_ref(j9, 62.4, 29.4)
+    b.text("+", 59.6, 31.6, 0.9); b.text("-", 59.6, 34.14, 0.9)
+    b.text("FAN", 62.4, 36.3, 0.8)
 
     # --- titles on the back (the front is busy) --------------------------------------------------
-    for txt, x, size in (("BUZZARD HAT", 53.0, 2.2), ("v0.2  github.com/jafeather/buzzard", 57.0, 0.8),
-                         ("concept - untested", 59.0, 0.8)):
-        b.text(txt, x, 24.5, size, layer=pcbnew.B_SilkS, rot=90, bold=size > 2)
+    for txt, y, size in (("BUZZARD HAT", 9.0, 2.0), ("v0.3 THT - untested", 11.8, 0.8),
+                         ("jafeather/buzzard", 13.6, 0.8)):
+        b.text(txt, 54.0, y, size, layer=pcbnew.B_SilkS, bold=size > 1.5)
 
     ds = b.board.GetDesignSettings()
     ds.SetCopperLayerCount(2)
