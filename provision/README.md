@@ -126,6 +126,7 @@ joins whichever known network is in range.
 | To… | Do this |
 |---|---|
 | Get updates | Nothing: the Pi checks every 5 minutes and updates itself between games |
+| See whether the hub took an update | On GitHub, the commit shows a **deploy/buzzard-hub** check: *Running on the hub* or *Rolled back* (only if you saved a GitHub token at setup) |
 | Update right now | `ssh <you>@buzzard` (Tailscale) → `sudo systemctl start buzzard-update` |
 | Pause updates | `sudo touch /etc/buzzard/hold` (resume: `sudo rm /etc/buzzard/hold`) |
 | Add another Wi-Fi network (e.g. a second one at home) | Host page → **Wi-Fi** → pick it, enter the password → **Save** |
