@@ -15,7 +15,7 @@ import secrets
 import time
 from collections import deque
 
-from . import history, storage
+from . import diag, history, storage
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
 from .jeopardy import DEFAULT_SETTINGS, Game
 
@@ -71,6 +71,7 @@ class Hub:
     # --- views ---------------------------------------------------------------
     def state(self) -> dict:
         return {"game": self.game.snapshot(), "games": storage.list_all(), "sim": SIM,
+                "network": diag.network(),
                 "leaderboard": history.leaderboard(self.game.game_type)}
 
     async def broadcast(self) -> None:

@@ -25,7 +25,7 @@ def _read(path: str) -> str | None:
 
 def _version() -> dict:
     try:
-        out = subprocess.run(["git", "-C", str(APP_DIR), "log", "-1", "--format=%h (%cs)"],
+        out = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(APP_DIR), "log", "-1", "--format=%h (%cs)"],
                              capture_output=True, text=True, timeout=2).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         out = ""
@@ -62,6 +62,30 @@ def addresses() -> list[str]:
         return []
 
 
+HOTSPOT_INFO = Path("/run/buzzard/hotspot.json")
+_net_cache: dict = {"at": 0.0, "value": None}
+
+
+def network() -> dict:
+    """How phones reach the hub, for the TV (which itself loads http://localhost).
+
+    {"host": "buzzard.local", "ip": "192.168.1.23", "hotspot": {ssid, password, url} or None}
+    Cached for 15 s because the state is sent on every change.
+    """
+    now = time.monotonic()
+    if _net_cache["value"] is None or now - _net_cache["at"] > 15:
+        hotspot = None
+        try:
+            import json
+            hotspot = json.loads(HOTSPOT_INFO.read_text())
+        except (OSError, ValueError):
+            pass
+        ips = [a for a in addresses() if ":" not in a and not a.startswith("100.")]  # skip IPv6 + Tailscale
+        _net_cache.update(at=now, value={"host": f"{socket.gethostname()}.local",
+                                         "ip": ips[0] if ips else None, "hotspot": hotspot})
+    return _net_cache["value"]
+
+
 def system() -> dict:
     temp = _read("/sys/class/thermal/thermal_zone0/temp")
     up = _read("/proc/uptime")
@@ -86,4 +110,4 @@ def report(hub, sim: bool) -> dict:
         "buttons": {}}
     ring = hub.ring.status() if hub.ring else {"driver": "none", "error": "ring driver not started"}
     return {"mode": "simulator" if sim else "hardware", "buttons": buttons, "ring": ring,
-            "presses": presses, "system": system(), "phase": hub.game.phase}
+            "presses": presses, "system": system(), "network": network(), "phase": hub.game.phase}

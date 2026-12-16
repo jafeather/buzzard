@@ -1,0 +1,60 @@
+# Tests every push and pull request. When main passes, the `deploy` branch is fast-forwarded
+# to it, and the hub's updater (provision/update.sh) picks it up within ~5 minutes.
+# Nothing here reaches the Pi: it pulls; GitHub never connects to the home network.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"     # same as Raspberry Pi OS Trixie
+          cache: pip
+          cache-dependency-path: software/requirements*.txt
+
+      - name: App tests
+        working-directory: software
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest -q
+
+      - name: Shell scripts
+        run: shellcheck provision/*.sh provision/files/*.sh
+
+      - name: Playbook syntax
+        run: |
+          pip install ansible-core
+          ansible-playbook --syntax-check -i localhost, provision/site.yml
+
+      - name: systemd units
+        run: |
+          for f in provision/systemd/*; do
+            systemd-analyze verify --man=no "$f" 2>&1 | grep -Ev 'No such file|not executable|Failed to' || true
+          done
+
+  promote:
+    # Only tested commits on main become releases for the hub.
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: promote
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fast-forward deploy to this commit
+        run: git push origin "${GITHUB_SHA}:refs/heads/deploy"

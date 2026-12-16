@@ -13,5 +13,5 @@ TV board, phone host page). Start with `README.md`, `docs/v1-spec.md` and `softw
    with a monotonic-nanosecond timestamp. Never decide the winner by arrival order.
 3. **Game rules are pure.** `engine.py` and game modules do no I/O, so they can be unit-tested.
 4. **No secrets in this public repo.** Wi-Fi passwords, Tailscale keys and tokens live in
-   `secrets.env` on the Pi only.
+   `secrets.json` on the Pi only.
 5. Run `pytest` in `software/` before pushing. Keep `docs/` in step with behavior.

@@ -152,7 +152,7 @@ function render() {
   document.querySelector("main").style.visibility = g.started ? "" : "hidden";
   $("sim").style.display = S.sim ? "flex" : "none";
   $("hint").innerHTML = [S.sim ? "Simulator: keys <b>H R G B Y</b>" : "",
-    `Host: <b>${location.host}/host</b>`, PIN ? `AI: <b>${location.host}/mcp</b> · PIN <b>${PIN}</b>` : ""]
+    `Host: <b>${hubAddr()}/host</b>`, PIN ? `AI: <b>${hubAddr()}/mcp</b> · PIN <b>${PIN}</b>` : ""]
     .filter(Boolean).join("   ·   ");
 
   // sound effects (only for new events)
@@ -197,6 +197,16 @@ function render() {
     </div>`).join("");
 }
 
+// The TV itself loads http://localhost, so tell phones the hub's real address.
+function hubAddr() {
+  const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const n = S && S.network;
+  if (!local || !n) return location.host;
+  const port = location.port ? ":" + location.port : "";
+  if (n.hotspot) return "10.42.0.1" + port;
+  return (n.host || n.ip) ? (n.host || n.ip) + port : location.host;
+}
+
 function renderOverlay(g) {
   const ov = $("ov");
   let html = "", show = true, cls = "";
@@ -207,7 +217,9 @@ function renderOverlay(g) {
       <div class="ov-text" style="font-size:5vh;color:var(--gold)">${esc(g.title)}</div>
       <div class="lights">${g.players.map((p) => `<i style="background:${p.color};box-shadow:0 0 3vh ${p.color}"></i>`).join("")}</div>
       <div class="start">Press the <b>host button</b> to start</div>
-      <div class="sub">Host: ${location.host}/host</div>
+      <div class="sub">${S.network && S.network.hotspot
+        ? `No Wi-Fi found. On your phone join <b>${esc(S.network.hotspot.ssid)}</b> (password <b>${esc(S.network.hotspot.password)}</b>), then open <b>10.42.0.1/host</b>`
+        : `Host: ${hubAddr()}/host${S.network && S.network.ip && !hubAddr().startsWith(S.network.ip) ? ` &nbsp;or&nbsp; ${S.network.ip}${location.port ? ":" + location.port : ""}/host` : ""}`}</div>
       <img class="side-mascot" src="/static/img/mascot.webp" alt="">`;
   } else if (g.phase === "dd_wager") {
     const pk = g.picker && P(g, g.picker);

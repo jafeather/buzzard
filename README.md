@@ -40,14 +40,18 @@ hardware/case/
   case_lid.stl         print plate-down
   case_lens.stl        print flange-down in white/natural filament
   *.png                renders
-software/              (to come) Pi app, GPIO service, game format, MCP server
+software/              the app: game engine, web pages (TV, host, /diag), MCP server, buttons, LED ring
+provision/             Raspberry Pi setup: bootstrap.sh, Ansible site.yml, systemd units, update.sh
+.github/workflows/     CI: tests, then promote main to the deploy branch the Pi pulls
 ```
 
 ## Status
 
-- Case v4 designed (Pi 4, 5x GX12, 16-LED ring). Not yet test-printed.
-- GX12-2 connectors ordered.
-- v1 software spec written (`docs/v1-spec.md`); code not started.
+- Case printed; Pi and perfboard fit. Lid fixed for reprint (screw holes were mirrored).
+- Software: Jeopardy with Daily Doubles and Final, TV + host phone pages, MCP for AI assistants,
+  simulator mode (`python -m buzzard`).
+- Hardware drivers (buttons, LED ring), `/diag` page and Pi provisioning written; first install on
+  the real Pi still to do (`docs/deploy.md`).
 
 ## License
 

@@ -1,0 +1,255 @@
+# Sets up (and keeps set up) the Buzzard hub on Raspberry Pi OS Lite 64-bit (Trixie).
+# Run by bootstrap.sh the first time and by update.sh on every update. Only changes
+# what differs, so re-running is safe. Secrets come from /etc/buzzard/secrets.json.
+#
+#   sudo ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
+- name: Buzzard hub
+  hosts: localhost
+  become: true
+  vars:
+    app_dir: /opt/buzzard/app
+    venv: /opt/buzzard/venv
+    data_dir: /var/lib/buzzard
+    buzzard_branch: deploy
+    hostname: buzzard
+    boot_dir: /boot/firmware
+    reboot_flag: /run/buzzard-reboot-required
+    packages:
+      - chromium
+      - cage
+      - python3-venv
+      - python3-libgpiod
+      - python3-spidev
+      - cec-utils
+      - alsa-utils
+      - fonts-noto-color-emoji
+      - git
+      - curl
+      - jq
+      - network-manager
+      - avahi-daemon
+
+  tasks:
+    # ---------------------------------------------------------------- secrets
+    - name: Read secrets
+      ansible.builtin.slurp:
+        src: /etc/buzzard/secrets.json
+      register: secrets_raw
+      no_log: true
+
+    - name: Parse secrets
+      ansible.builtin.set_fact:
+        secrets: "{{ secrets_raw.content | b64decode | from_json }}"
+      no_log: true
+
+    # --------------------------------------------------------------- packages
+    - name: Tailscale apt key
+      ansible.builtin.get_url:
+        url: https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg
+        dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+        mode: "0644"
+
+    - name: Tailscale apt repo
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/tailscale.list
+        content: "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main\n"
+        mode: "0644"
+
+    - name: Packages
+      ansible.builtin.apt:
+        name: "{{ packages + ['tailscale'] }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    # ------------------------------------------------------------ boot config
+    - name: Hostname
+      ansible.builtin.hostname:
+        name: "{{ hostname }}"
+
+    - name: config.txt (SPI for the ring, fixed core clock, shutdown button, HDMI audio)
+      ansible.builtin.blockinfile:
+        path: "{{ boot_dir }}/config.txt"
+        marker: "# {mark} BUZZARD (managed by provision/site.yml)"
+        insertafter: EOF
+        block: |
+          [all]
+          dtparam=spi=on
+          core_freq=500
+          core_freq_min=500
+          dtoverlay=gpio-shutdown
+          dtparam=audio=off
+          disable_splash=1
+      notify: Reboot needed
+
+    - name: Read cmdline.txt
+      ansible.builtin.slurp:
+        src: "{{ boot_dir }}/cmdline.txt"
+      register: cmdline_raw
+
+    - name: cmdline.txt (quiet boot; force 1080p HDMI even if the TV was off at boot)
+      vars:
+        current: "{{ (cmdline_raw.content | b64decode).strip() }}"
+        wanted_args: ["quiet", "video=HDMI-A-1:1920x1080@60D"]
+        kept: "{{ current.split() | reject('match', '^(quiet|video=HDMI-A-1:.*)$') | list }}"
+        updated: "{{ (kept + wanted_args) | join(' ') }}"
+      ansible.builtin.copy:
+        dest: "{{ boot_dir }}/cmdline.txt"
+        content: "{{ updated }}\n"
+        mode: "0755"
+      when: current != updated
+      notify: Reboot needed
+
+    - name: Sound goes to the TV (HDMI 0, the port next to USB-C)
+      ansible.builtin.copy:
+        dest: /etc/asound.conf
+        mode: "0644"
+        content: |
+          # Managed by Buzzard: default sound output is the TV over HDMI.
+          pcm.!default { type plug slave.pcm "hdmi:CARD=vc4hdmi0,DEV=0" }
+          ctl.!default { type hw card vc4hdmi0 }
+
+    # ------------------------------------------------------------------ users
+    - name: App user (buttons and ring)
+      ansible.builtin.user:
+        name: buzzard
+        system: true
+        shell: /usr/sbin/nologin
+        home: "{{ data_dir }}"
+        create_home: false
+        groups: [gpio, spi]
+        append: true
+
+    - name: Kiosk user (the TV browser)
+      ansible.builtin.user:
+        name: kiosk
+        shell: /usr/sbin/nologin
+        groups: [video, render, audio, input]
+        append: true
+
+    - name: Directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ data_dir }}", owner: buzzard, mode: "0750"}
+        - {path: "{{ data_dir }}/backups", owner: buzzard, mode: "0750"}
+        - {path: /etc/buzzard, owner: root, mode: "0755"}
+        - {path: /run/buzzard, owner: root, mode: "0755"}
+
+    - name: Run dir survives reboots (hotspot info for the app)
+      ansible.builtin.copy:
+        dest: /etc/tmpfiles.d/buzzard.conf
+        content: "d /run/buzzard 0755 root root -\n"
+        mode: "0644"
+
+    # -------------------------------------------------------------------- app
+    - name: App settings (not secret)
+      ansible.builtin.copy:
+        dest: /etc/buzzard/buzzard.env
+        mode: "0644"
+        content: |
+          # Managed by provision/site.yml
+          BUZZARD_SIM=0
+          BUZZARD_PORT=80
+          BUZZARD_DATA={{ data_dir }}
+          BUZZARD_BRANCH={{ buzzard_branch }}
+          BUZZARD_RING_BRIGHTNESS=0.5
+
+    - name: Python virtualenv (sees the apt gpiod and spidev modules)
+      ansible.builtin.command:
+        cmd: python3 -m venv --system-site-packages {{ venv }}
+        creates: "{{ venv }}/bin/python"
+
+    - name: Python packages
+      ansible.builtin.pip:
+        requirements: "{{ app_dir }}/software/requirements.txt"
+        virtualenv: "{{ venv }}"
+
+    # ----------------------------------------------------------------- network
+    - name: Wi-Fi networks in order (existing profiles kept, priorities set)
+      ansible.builtin.script:
+        cmd: "{{ playbook_dir }}/files/wifi-setup.sh"
+      environment:
+        WIFI_JSON: "{{ secrets.wifi | to_json }}"
+      register: wifi
+      changed_when: "'changed' in wifi.stdout"
+      no_log: true
+
+    - name: Tailscale up (SSH over the tailnet; Funnel stays off)
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          if tailscale status --json | jq -e '.BackendState == "Running"' >/dev/null; then
+            echo up
+          else
+            tailscale up --ssh --hostname={{ hostname }} --advertise-tags=tag:buzzard --auth-key="$TS_KEY"
+            echo changed
+          fi
+      environment:
+        TS_KEY: "{{ secrets.tailscale_authkey }}"
+      register: ts
+      changed_when: "'changed' in ts.stdout"
+      when: secrets.tailscale_authkey | default('') | length > 0
+      no_log: true
+
+    # ---------------------------------------------------------------- services
+    - name: Helper script folder
+      ansible.builtin.file:
+        path: /usr/local/lib/buzzard
+        state: directory
+        mode: "0755"
+
+    - name: Helper scripts
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/{{ item }}"
+        dest: "/usr/local/lib/buzzard/{{ item }}"
+        mode: "0755"
+      loop: [hotspot.sh, backup.sh]
+
+    - name: systemd units
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/systemd/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop:
+        - buzzard.service
+        - buzzard-kiosk.service
+        - buzzard-hotspot.service
+        - buzzard-update.service
+        - buzzard-update.timer
+        - buzzard-backup.service
+        - buzzard-backup.timer
+      notify: Reload systemd
+
+    - name: The kiosk owns the TV's console
+      ansible.builtin.systemd:
+        name: getty@tty1.service
+        enabled: false
+
+    - name: Enable services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        daemon_reload: true
+      loop:
+        - buzzard.service
+        - buzzard-kiosk.service
+        - buzzard-hotspot.service
+        - buzzard-update.timer
+        - buzzard-backup.timer
+        - avahi-daemon.service
+        - NetworkManager.service
+
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Reboot needed
+      ansible.builtin.file:
+        path: "{{ reboot_flag }}"
+        state: touch
+        mode: "0644"

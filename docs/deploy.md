@@ -2,9 +2,9 @@
 
 How the hub is wired, installed the first time, started on every boot, and updated afterwards.
 
-> **Status:** the plan below is final, but the pieces marked *(to build)* don't exist yet:
-> `provision/` (bootstrap script, Ansible playbook, systemd units), the GPIO and ring drivers,
-> and the GitHub Actions workflow. Everything else (the app, MCP, simulator) runs today.
+> **Status:** everything below is built: `provision/` (bootstrap, playbook, systemd units, updater),
+> the GPIO and ring drivers, the `/diag` page and the CI workflow. Not yet tried on a real Pi, so
+> expect a fix or two on the first install (sound over HDMI and the kiosk are the likeliest).
 
 ## 1. Wiring
 
@@ -36,8 +36,9 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
 | `/opt/buzzard/app` | git checkout of this repo (the `deploy` branch) |
 | `/opt/buzzard/venv` | Python virtualenv for the app |
 | `/var/lib/buzzard` | `BUZZARD_DATA`: saved games, players, scores, settings, logs. Never touched by updates |
-| `/etc/buzzard/buzzard.env` | non-secret settings (`BUZZARD_SIM=0`, port) |
-| `/etc/buzzard/secrets.env` | Wi-Fi passwords, Tailscale key, GitHub status token (root only, mode 600). Never in git |
+| `/etc/buzzard/buzzard.env` | non-secret settings (`BUZZARD_SIM=0`, port, branch, ring brightness) |
+| `/etc/buzzard/secrets.json` | Wi-Fi passwords, Tailscale key, GitHub status token, hotspot password (root only, mode 600). Never in git |
+| `/etc/buzzard/hold` | if present, automatic updates pause |
 
 ## 3. First-time install
 
@@ -48,7 +49,7 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
      Wi-Fi `Home WiFi` + password, time zone `America/New_York`.
 2. **Boot it** connected to the TV and network. Wait about a minute.
 3. **SSH in**: `ssh <you>@buzzard.local`
-4. **Run the bootstrap** *(to build)*:
+4. **Run the bootstrap**:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/jafeather/buzzard/main/provision/bootstrap.sh | sudo bash
@@ -60,16 +61,18 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
    - optional: a GitHub fine-grained token with *commit statuses: write* on this repo, so the Pi can
      report deploy results (lets Claude see whether a release worked).
 
-   Then it writes `/etc/buzzard/secrets.env`, installs `git` and `ansible-core`, clones the repo,
-   runs the playbook (below) once, and reboots.
+   Then it writes `/etc/buzzard/secrets.json`, installs `git` and `ansible-core`, clones the repo to
+   `/opt/buzzard/app` (the `deploy` branch, or `main` until CI has created it), runs the playbook
+   (below) once, and reboots. Running it again keeps your saved secrets unless you say otherwise.
 5. **After the reboot** the TV shows the Buzzard title screen. Done.
 
-### What the playbook sets up *(to build: `provision/site.yml`)*
+### What the playbook sets up (`provision/site.yml`)
 
 Runs on first install and on every update; it only changes what's different, so re-running is safe.
 
 - **Packages:** `chromium`, `cage` (minimal kiosk compositor), `python3-venv`, `python3-libgpiod`,
-  `cec-utils`, `fonts-noto-color-emoji`, `tailscale` (from Tailscale's apt repo).
+  `python3-spidev`, `cec-utils`, `alsa-utils`, `fonts-noto-color-emoji`, `jq`, `avahi-daemon`,
+  `tailscale` (from Tailscale's apt repo).
 - **`/boot/firmware/config.txt`:**
 
   ```ini
@@ -77,6 +80,7 @@ Runs on first install and on every update; it only changes what's different, so 
   core_freq=500               # Pi 4: fixed core clock keeps SPI (ring) timing steady
   core_freq_min=500
   dtoverlay=gpio-shutdown     # GPIO3 button: shutdown / wake
+  dtparam=audio=off           # no headphone jack, so HDMI is the only sound card
   disable_splash=1
   ```
 
@@ -84,16 +88,23 @@ Runs on first install and on every update; it only changes what's different, so 
   the TV was off when it booted.
 - **Users:** `buzzard` (runs the app; groups `gpio`, `spi`) and `kiosk` (runs the browser; groups
   `video`, `render`, `audio`, `input`).
-- **Wi-Fi:** NetworkManager profiles with autoconnect priorities 30 / 20 / 10 for Home WiFi,
-  Upstairs, Garage (passwords from `secrets.env`). Ethernet always wins when plugged in.
-- **Hotspot fallback:** `buzzard-hotspot.service` waits 2 minutes after boot; if no network is up, it
-  starts an access point `BuzzardSetup` (password on the TV) so phones can still host, and you can add
-  a network from the host page.
+- **Sound:** `/etc/asound.conf` points the default output at HDMI 0 (the port next to USB-C).
+- **Wi-Fi** (`files/wifi-setup.sh`): NetworkManager priorities 30 / 20 / 10 for Home WiFi,
+  Upstairs, Garage (passwords from `secrets.json`). A network that already has a profile (the
+  one Raspberry Pi Imager made) is kept and only re-prioritized, so your SSH session doesn't drop.
+  A network with no saved password is skipped. Ethernet always wins when plugged in.
+- **Hotspot fallback** (`files/hotspot.sh`): `buzzard-hotspot.service` waits 2 minutes after boot; if
+  there's no network, it starts the access point `BuzzardSetup`. The TV title screen shows its name and
+  password and says to open `10.42.0.1/host`. It stays up until the next reboot. *(Adding a network
+  from the host page isn't built yet; for now, SSH in or plug in Ethernet.)*
 - **Tailscale:** `tailscale up --ssh --hostname=buzzard --advertise-tags=tag:buzzard --authkey=…`
   (Funnel stays off).
-- **App:** clone/checkout `/opt/buzzard/app`, build the venv
-  (`--system-site-packages` so it sees `python3-libgpiod`), `pip install -r software/requirements.txt`.
-- **Services and timers** below.
+- **App:** build the venv at `/opt/buzzard/venv` (`--system-site-packages` so it sees
+  `python3-libgpiod` and `python3-spidev`), `pip install -r software/requirements.txt`.
+- **Services and timers** (`provision/systemd/`): below, plus `buzzard-backup.timer` (nightly copy of
+  `/var/lib/buzzard`, last 14 kept in `/var/lib/buzzard/backups`).
+- If `config.txt` or `cmdline.txt` changed it leaves `/run/buzzard-reboot-required`; the updater
+  reboots (never mid-game).
 
 ## 4. What happens at boot
 
@@ -106,7 +117,9 @@ Runs on first install and on every update; it only changes what's different, so 
 | ~25–35 s | TV shows the title screen. Phones can open `http://buzzard.local/host`. |
 | +2 min | If no Wi-Fi joined: hotspot `BuzzardSetup` starts. |
 
-### `buzzard.service` *(to build)*
+### `buzzard.service`
+
+Abridged; the real units are in `provision/systemd/` (the app's also has systemd sandboxing).
 
 ```ini
 [Unit]
@@ -120,7 +133,7 @@ EnvironmentFile=/etc/buzzard/buzzard.env
 Environment=BUZZARD_DATA=/var/lib/buzzard BUZZARD_PORT=80 BUZZARD_SIM=0
 WorkingDirectory=/opt/buzzard/app/software
 ExecStart=/opt/buzzard/venv/bin/python -m buzzard
-ExecStopPost=/opt/buzzard/venv/bin/python -m buzzard.ring off   # ring keeps its last color while powered
+ExecStopPost=-/opt/buzzard/venv/bin/python -m buzzard.ring off   # ring keeps its last color while powered
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 Restart=always
 RestartSec=2
@@ -129,7 +142,9 @@ RestartSec=2
 WantedBy=multi-user.target
 ```
 
-### `buzzard-kiosk.service` *(to build)*
+### `buzzard-kiosk.service`
+
+Abridged; see `provision/systemd/buzzard-kiosk.service`.
 
 ```ini
 [Unit]
@@ -165,8 +180,8 @@ WantedBy=graphical.target
 Claude/you push to main ──▶ GitHub Actions: tests ──pass──▶ fast-forward `deploy` branch
                                                                   │
 Pi: buzzard-update.timer (every 5 min) ─── git fetch deploy ◀─────┘
-    new commit? AND no game in progress?
-      ├─ yes ▶ ansible-pull site.yml ▶ restart buzzard ▶ health check (/api/state within 30 s)
+    new commit? AND no game in progress? AND not on hold? AND not a commit that already failed?
+      ├─ yes ▶ checkout + ansible-playbook site.yml ▶ restart buzzard ▶ health check (/api/state within 30 s)
       │          ├─ healthy  ▶ report "deployed ✓" to GitHub (commit status)
       │          └─ unhealthy ▶ roll back to previous commit, re-run, report "failed ✗" + log tail
       └─ no  ▶ try again next time
@@ -177,28 +192,52 @@ Pi: buzzard-update.timer (every 5 min) ─── git fetch deploy ◀───�
 - **Pin a version:** `sudo touch /etc/buzzard/hold` stops automatic updates until removed.
 - **Why pull-based:** nothing on the home network is exposed, and no GitHub runner executes code
   on the Pi (unsafe for a public repo).
-- **Secrets** stay in `/etc/buzzard/secrets.env`; a deploy never needs them in GitHub.
+- **Secrets** stay in `/etc/buzzard/secrets.json`; a deploy never needs them in GitHub.
 
-*(to build)* `provision/update.sh`, `buzzard-update.service` + `.timer`, `.github/workflows/ci.yml`.
+- **A failed commit isn't retried:** it's recorded in `/var/lib/buzzard-update/failed`; the next push gets a fresh try.
+- **CI** (`.github/workflows/ci.yml`): app tests, shellcheck, playbook syntax check, systemd unit check;
+  on `main` it then fast-forwards `deploy`.
 
-## 6. App changes needed for hardware *(to build)*
+Files: `provision/update.sh`, `provision/systemd/buzzard-update.{service,timer}`, `.github/workflows/ci.yml`.
 
-- `buzzard/gpio.py`: open the 5 button lines with **libgpiod**, bias pull-up, falling edge,
-  ~5 ms debounce; pass each event's **kernel timestamp** (`CLOCK_MONOTONIC`, same clock as
-  `time.monotonic_ns()`) to `Hub.handle_press()`. Started by the app when `BUZZARD_SIM=0`.
-- `buzzard/ring.py`: drive the 16 LEDs over SPI (`/dev/spidev0.0`) with Adafruit's
-  `neopixel_spi`; follow `Game.ring()` (off / dim / pulse / solid color), brightness capped
-  at about 50%; `python -m buzzard.ring off` for shutdown.
-- `/diag` page: live button presses with timestamps and ring test patterns for bench testing.
+## 6. Hardware in the app
+
+- `software/buzzard/gpio.py`: opens the 5 button lines with **libgpiod** (pull-ups, both edges) and
+  passes each press's **kernel timestamp** (`CLOCK_MONOTONIC`, the same clock as
+  `time.monotonic_ns()`) to `Hub.handle_press()`, so the order of presses is exact no matter how
+  busy Python is. Contact bounce is filtered in software (a press needs the line released for
+  20 ms first), keeping the first edge's time. A button held down when the app starts is ignored
+  until released. Started when `BUZZARD_SIM=0`.
+- `software/buzzard/ring.py`: the 16 LEDs over SPI (`/dev/spidev0.0`) with `spidev` directly (one SPI
+  byte per LED bit at 6.4 MHz, the same trick as Adafruit's `neopixel_spi`, without its dependencies).
+  Brightness capped at 50% (`BUZZARD_RING_BRIGHTNESS`). `python -m buzzard.ring test` cycles the
+  colors; `python -m buzzard.ring off` blanks it.
+- `software/buzzard/lights.py`: what the ring shows. Title screen: slow rainbow. Host reading: dim
+  white. Buzzing open: pulsing white, and with the buzz-in timer the LEDs go out one by one as time
+  runs down. Someone buzzes: a fast fill in their color, then solid. Early buzz: two blinks in that
+  player's color. Wrong: red flashes. Daily Double: fast rainbow. Game over: the winner's color pulses.
+  Boot: a white chase.
+- **`/diag` page** (`http://buzzard.local/diag`, linked at the bottom of the host page): each button
+  lights while held down, recent presses with what the game did and the lag, the ring's live colors
+  with test patterns, and CPU temperature, under-voltage/throttling, addresses, version. The same
+  data is in the `get_diagnostics` MCP tool, and `test_ring` runs the patterns.
+
+### First power-up checklist
+
+1. Open `/diag` on your phone. Press each remote: the matching circle lights while held.
+2. Tap **Red**, **Green**, **Blue**, **Yellow** under *Lid ring*: the lid matches. Wrong colors or
+   flicker: see Troubleshooting.
+3. *Power / throttling* says **OK** with the ring on white.
+4. Press the front button: the Pi shuts down. Press again: it boots.
 
 ## 7. Troubleshooting
 
 | Symptom | Check |
 |---|---|
 | TV blank | `systemctl status buzzard-kiosk`; TV on the right HDMI input (use the port next to USB-C) |
-| No sound | TV volume; HDMI audio is the default output under `cage` |
+| No sound | TV volume; over SSH `speaker-test -c2 -t wav`; `aplay -l` should list `vc4hdmi0` |
 | A button does nothing | `/diag` page; GX12 plug seated; `journalctl -u buzzard` |
 | Ring wrong colors / flicker | `core_freq` lines in `config.txt`; common ground; then the 1N4001 diode, then the 74AHCT125 (see wiring.md) |
 | Can't reach `buzzard.local` | Phone on the same Wi-Fi; or use the Tailscale name `buzzard`; or join `BuzzardSetup` |
 | Lightning bolt / under-voltage | Use a 5.1 V 3 A USB-C supply (official one is ideal); keep ring brightness capped |
-| Update didn't apply | Game in progress? `/etc/buzzard/hold`? `journalctl -u buzzard-update` |
+| Update didn't apply | Game in progress? `/etc/buzzard/hold`? Failed before (`/var/lib/buzzard-update/failed`)? `journalctl -u buzzard-update` |

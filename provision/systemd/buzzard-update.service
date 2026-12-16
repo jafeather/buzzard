@@ -1,0 +1,10 @@
+[Unit]
+Description=Buzzard update (pull the approved release from GitHub; never mid-game)
+After=network-online.target buzzard.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/buzzard/buzzard.env
+ExecStart=/opt/buzzard/app/provision/update.sh
+TimeoutStartSec=20min

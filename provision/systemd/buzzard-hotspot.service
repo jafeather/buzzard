@@ -1,0 +1,13 @@
+[Unit]
+Description=Buzzard fallback Wi-Fi hotspot (only if no network 2 minutes after boot)
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/buzzard/hotspot.sh
+RemainAfterExit=yes
+TimeoutStartSec=5min
+
+[Install]
+WantedBy=multi-user.target

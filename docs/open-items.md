@@ -1,17 +1,19 @@
 # Open items / next steps
 
 ## Hardware
-- [ ] Measure the 16-LED ring (OD / ID) and the perfboard hole spacing; update `buzzer_hub_case.scad`, re-export.
-- [ ] Test-print the base back wall section to check the GX12 fit (12.2 mm hole, 2.4 mm wall).
-- [ ] Choose the 5V supply and the shutdown pushbutton.
+- [ ] Measure the 16-LED ring (OD / ID); confirm the 5×7 perfboard hole spacing (assumed 46 × 66 mm).
+- [x] Base and lid printed; Pi and perfboard fit (lid reprint pending for the mirrored screw holes).
+- [x] Power: the Pi's own USB-C 5.1 V 3 A supply. Shutdown button: a spare 16 mm buzzer-handle button.
 - [ ] Decide remote cable length; add an inline GX12 pair mid-cable as a breakaway?
 
 ## Software (Pi)
 See `v1-spec.md` for the full v1 feature list.
-- [ ] Provisioning per `deploy.md`: `bootstrap.sh`, Ansible `site.yml`, systemd units (app, kiosk, hotspot, updater), CI workflow
-- [ ] Hardware drivers: `gpio.py` (libgpiod, kernel timestamps), `ring.py` (SPI), `/diag` page
-- [ ] Buzzer service: timestamped edges, host lockout, early-buzz penalty, handicap field
-- [ ] Lid ring driver (SPI), player colors
+- [x] Provisioning per `deploy.md`: `bootstrap.sh`, Ansible `site.yml`, systemd units (app, kiosk, hotspot, updater, backup), CI workflow
+- [x] Hardware drivers: `gpio.py` (libgpiod, kernel timestamps), `ring.py` (SPI), `lights.py` effects, `/diag` page + MCP tools
+- [x] Buzzer service: timestamped edges, host lockout, early-buzz penalty, handicap field
+- [x] Lid ring driver (SPI), player colors
+- [ ] First install on the real Pi: check HDMI sound, kiosk, ring colors, button order (`deploy.md` checklist)
+- [ ] Add a Wi-Fi network from the host page (needs a polkit rule so the app may call NetworkManager)
 - [ ] SQLite schema: games, clues, players, results
 - [ ] TV board + 10-foot menus (CEC remote), host phone page, web editor
 - [x] MCP server with TV-shown PIN (`docs/mcp.md`); REST/OpenAPI for non-MCP clients still to do

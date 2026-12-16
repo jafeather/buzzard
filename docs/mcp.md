@@ -93,6 +93,8 @@ Tailscale Funnel (currently off) to give the hub a public HTTPS address.
 | `update_settings` | `buzz_timeout_s`: seconds to buzz in after opening (0 = no limit) |
 | `get_history` | All-time leaderboard (games, wins, best score), saved players, recent results |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
+| `get_diagnostics` | Hardware health: buttons held down right now, recent presses (accepted/won/lost/early/ignored, lag), the ring's 16 live colors, CPU temperature, under-voltage/throttling, addresses, version. Same data as the `/diag` page |
+| `test_ring` | Show `red`/`green`/`blue`/`yellow`/`white`/`rainbow`/`chase`/`off` on the lid ring for 0.5–60 s; `auto` returns it to the game |
 
 A newly loaded game opens on the TV's title screen (`started: false` in `get_status`); `start`, the host button or
 selecting a clue leaves it. Phases reported by `get_status`: `board` → `reading` (buzzing closed) → `open` → `answering` → `reveal` → `board`.

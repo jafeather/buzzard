@@ -1,0 +1,9 @@
+[Unit]
+Description=Buzzard nightly backup of saved games and scores
+
+[Service]
+Type=oneshot
+User=buzzard
+EnvironmentFile=-/etc/buzzard/buzzard.env
+ExecStart=/usr/local/lib/buzzard/backup.sh
+Nice=10
