@@ -28,6 +28,7 @@ README.md              this file
 docs/
   v1-spec.md           v1 features, AI interface, 10-foot UI, buzzing rules, stack
   mcp.md               connect an AI assistant (Claude, Copilot, ChatGPT): setup, tools, game format
+  game-writing.md      how to write a good game (ages, difficulty, sources) + a prompt for any AI
   cloud.md             cloud assistants (claude.ai, Claude app, ChatGPT) through the relay: setup, linking
   cloud-relay.md       how the relay works: architecture, security, decisions
   deploy.md            Raspberry Pi: wiring diagram, first install, what runs at boot, updates
@@ -45,6 +46,7 @@ hardware/hat/          concept PCB: Pi HAT for the buttons + ring (KiCad, Gerber
   case_lens.stl        print flange-down in white/natural filament
   *.png                renders
 software/              the app: game engine, web pages (TV, host, /diag), MCP server, buttons, LED ring
+skills/                Claude skill: buzzard-game-writer (writes and saves games)
 cloud/relay/           Cloudflare Worker that lets cloud AI assistants reach hubs (OAuth, hub connections)
 provision/             Raspberry Pi setup: README.md (step-by-step from Pi Imager), bootstrap.sh, site.yml, systemd units, update.sh
 .github/workflows/     CI: tests, then promote main to the deploy branch the Pi pulls

@@ -1,0 +1,103 @@
+# Writing Buzzard games (for people and AI assistants)
+
+A Buzzard game is a Jeopardy-style board: categories across the top, clues worth more as they get
+harder, optional Daily Doubles and an optional Final round. This guide covers how to write one
+that plays well in a living room. An AI assistant connected to the hub gets the same guidance
+three ways:
+
+- the MCP prompt **`write_game`**, which clients that support prompts show as a ready-made command;
+- the tool **`get_game_format`**, which returns the exact format;
+- the Claude skill in [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).
+
+## The format (short)
+
+```json
+{
+  "title": "Science Night",
+  "audience": "ages 8-12",
+  "difficulty": "easy",
+  "categories": [
+    { "name": "Space",
+      "clues": [
+        { "value": 200, "clue": "This planet is called the Red Planet",
+          "response": "What is Mars?",
+          "sources": [{ "url": "https://en.wikipedia.org/wiki/Mars", "title": "Mars (Wikipedia)" }],
+          "note": "Red from iron oxide (rust) dust. Accept 'Mars'." }
+      ] }
+  ],
+  "final": { "category": "Oceans", "clue": "The deepest point in any ocean lies in this trench",
+             "response": "What is the Mariana Trench?" }
+}
+```
+
+- 1–6 categories and 1–10 clues each. The standard board is 6 × 5, worth 200–1000.
+- `difficulty`: `easy`, `medium`, `hard` or `mixed`. `audience` is free text.
+- `daily_double: true` marks a clue. If none are marked, the hub hides one at random.
+- `sources`, `image` and `note` are for the **host only**, so they can fact-check answers during the game.
+- Full schema: the `get_game_format` tool, or [mcp.md](mcp.md#game-format).
+
+## What makes a good game
+
+**Pitch it to the room.**
+
+| Audience | Clues | Example 200 → 1000 |
+|---|---|---|
+| Ages 5–7 | Picture-book facts, colors, animals, sounds. One idea per clue | "This animal says moo" → "Baby frogs are called these" |
+| Ages 8–12 | School-level facts, popular books and movies, sports basics | "Our planet's natural satellite" → "The gas plants take in" |
+| Teens | Middle and high school topics, pop culture, wordplay | "Number of sides on a hexagon" → "Author of *The Hobbit*" |
+| Adults / mixed | A range in each category: a 200 most people know, a 1000 for the buff | |
+
+For a mixed-age family, make each category's 200 and 400 kid-friendly and its 800 and 1000 for
+grown-ups. Mixed-age families do best with `mixed`, plus handicaps on the host page.
+
+**Climb the value ladder.** Each row is clearly harder than the one above. Same topic, harder detail
+beats a different topic.
+
+**Categories.** Make names fun but clear ("Sounds Like Breakfast", "Planet Pop Quiz"). Keep each
+category to one theme. Put a variety across the board: facts, wordplay, "before & after", pictures in words.
+
+**Clues.**
+- Write the clue as a statement and the answer as a question ("What is Mars?"). That's Jeopardy
+  style, though the hub accepts any phrasing.
+- One correct answer. If two answers fit, add a detail that rules one out.
+- Never put the answer, or its obvious root word, in the clue or category name.
+- Short: the host reads it aloud. Under about 25 words.
+- Keep it fair: no trick questions, and nothing that dates fast ("this year's champion…").
+
+**Fact-check material** (strongly recommended for AI-written games):
+- `sources`: 1–3 links that confirm the answer: an encyclopedia page, an official site, a
+  reputable reference. **Use only links you're sure exist; never invent a URL.**
+- `note`: one line on why it's right, plus answers to accept or reject ("Accept 'the Pacific'.
+  Not 'Atlantic'.").
+- `image`: optional, a picture that settles it (a map, an animal).
+
+**Final round.** One hard but gettable clue, and a category that sounds intriguing before the clue is shown.
+
+## Checklist before saving
+
+- [ ] Every clue has exactly one right answer, and it isn't given away in the clue or category
+- [ ] Values climb by difficulty in every category
+- [ ] Difficulty matches `audience` (read three random clues as if you were that age)
+- [ ] No two clues share an answer, in this game or in games already saved (the hub warns you)
+- [ ] Sources are real and actually confirm the answer
+- [ ] Spelling of names and places is checked
+
+## A prompt for any AI assistant
+
+Paste this into ChatGPT, Gemini, Claude or another assistant without the Buzzard connection, then
+paste the result into the host page (**Choose a game → Import a game**). A custom GPT or project can
+use it as its instructions.
+
+```text
+You write games for Buzzard, a family Jeopardy-style buzzer game. Ask me for the topics, the ages of
+the players and how hard to make it (easy, medium, hard or mixed) if I haven't said.
+Then reply with ONLY a JSON object:
+{"title", "audience", "difficulty", "categories": [{"name", "clues": [{"value", "clue", "response",
+"sources": [{"url", "title"}], "note"}]}], "final": {"category", "clue", "response", "sources", "note"}}
+Rules: 6 categories x 5 clues worth 200, 400, 600, 800, 1000 unless I ask otherwise; each row clearly
+harder than the one above; clues are statements under 25 words, responses are questions ("What is
+Mars?"); exactly one right answer; never give the answer away in the clue or category; pitch every
+clue to the ages I gave (for mixed ages: 200-400 for kids, 800-1000 for adults); add 1-3 real
+sources per clue (only URLs you are certain exist, never invented) and a one-line note for the host
+with answers to accept. No two clues with the same answer.
+```

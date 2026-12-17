@@ -104,9 +104,53 @@ def _validate_refs(q: dict, where: str) -> None:
         raise ValueError(f"{where}: 'note' must be text under 600 characters")
 
 
+DIFFICULTIES = ("easy", "medium", "hard", "mixed")
+
+
+def _norm(text: str) -> str:
+    t = re.sub(r"^(what|who|where|when|which)\s+(is|are|was|were)\s+(an?|the)?\s*", "", str(text).lower())
+    return re.sub(r"[^a-z0-9 ]+", "", t).strip()
+
+
+def duplicates(data: dict, game_id: str | None = None) -> list[str]:
+    """Warnings (not errors) for clues that repeat: inside the game, or a clue already in another
+    saved game (same clue, or same answer with a very similar clue). Archived games count too."""
+    from difflib import SequenceMatcher
+    out, seen = [], {}
+    clues = [(c["name"], q) for c in data["categories"] for q in c["clues"]]
+    if data.get("final"):
+        clues.append(("Final", data["final"]))
+    for cat, q in clues:
+        r = _norm(q["response"])
+        if r and r in seen:
+            out.append(f"{cat} {q.get('value', '')}: same answer as {seen[r]} in this game ({q['response']})")
+        seen.setdefault(r, f"{cat} {q.get('value', '')}".strip())
+    others = []
+    for item in list_all(include_archived=True):
+        if item["id"] == game_id:
+            continue
+        try:
+            g = load(item["id"])
+        except (ValueError, FileNotFoundError):
+            continue
+        for c in g["categories"]:
+            others += [(item["title"], _norm(q["clue"]), _norm(q["response"])) for q in c["clues"]]
+        if g.get("final"):
+            others.append((item["title"], _norm(g["final"]["clue"]), _norm(g["final"]["response"])))
+    for cat, q in clues:
+        cl, r = _norm(q["clue"]), _norm(q["response"])
+        for title, ocl, orr in others:
+            if cl == ocl or (r == orr and SequenceMatcher(None, cl, ocl).ratio() > 0.75):
+                out.append(f"{cat} {q.get('value', '')}: \"{q['clue'][:60]}\" is already in \"{title}\"")
+                break
+    return out
+
+
 def validate(data: dict) -> None:
     if not isinstance(data, dict) or not str(data.get("title", "")).strip():
         raise ValueError("game needs a title")
+    if data.get("difficulty") is not None and data["difficulty"] not in DIFFICULTIES:
+        raise ValueError(f"'difficulty' must be one of {', '.join(DIFFICULTIES)}")
     cats = data.get("categories")
     if not isinstance(cats, list) or not 1 <= len(cats) <= 6:
         raise ValueError("game needs 1 to 6 categories")
@@ -175,6 +219,7 @@ def list_all(include_archived: bool = False) -> list[dict]:
                 "categories": [c["name"] for c in data["categories"]],
                 "audience": data.get("audience", ""),
                 "made_by": data.get("made_by", ""),
+                "difficulty": data.get("difficulty", ""),
                 "archived": f.stem in hidden,
                 "clues": sum(len(c["clues"]) for c in data["categories"]) + (1 if data.get("final") else 0),
                 "has_sources": any(q.get("sources") for c in data["categories"] for q in c["clues"]),

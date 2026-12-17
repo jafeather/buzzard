@@ -453,7 +453,7 @@ async def import_game(body: Import):
             await hub.broadcast()
     except (TypeError, ValueError, AttributeError) as e:
         raise HTTPException(400, str(e))
-    return {"game_id": gid}
+    return {"game_id": gid, "warnings": storage.duplicates(storage.load(gid), gid)[:20]}
 
 
 @app.websocket("/ws")

@@ -229,7 +229,7 @@ $("reveal").onclick = () => act("reveal");
 $("board-btn").onclick = () => act("board");
 // --- game library: list, preview, archive -------------------------------------------------
 let showArchived = false;
-const gameMeta = (x) => [x.audience, `${x.categories.length} categories · ${x.clues} clues`,
+const gameMeta = (x) => [x.audience, x.difficulty, `${x.categories.length} categories · ${x.clues} clues`,
   x.made_by ? "by " + x.made_by : "", x.builtin ? "built-in" : ""].filter(Boolean).map(esc).join(" · ");
 function gameItem(x, current) {
   return `<div class="gitem ${x.id === current ? "on" : ""}">
@@ -358,7 +358,12 @@ async function importGame(load) {
     body: JSON.stringify({ game, load }) });
   const j = await r.json();
   if (!r.ok) $("err").textContent = j.detail;
-  else { $("import").value = ""; $("err").textContent = `Saved as ${j.game_id}`; if (load) showGames(false); }
+  else {
+    $("import").value = "";
+    $("err").textContent = `Saved as ${j.game_id}` + (j.warnings && j.warnings.length
+      ? `. Heads up, repeated clues: ${j.warnings.slice(0, 4).join("; ")}${j.warnings.length > 4 ? "…" : ""}` : "");
+    if (load && !(j.warnings && j.warnings.length)) showGames(false);
+  }
 }
 $("imp-save").onclick = () => importGame(false);
 $("imp-play").onclick = () => importGame(true);

@@ -1,0 +1,62 @@
+---
+name: buzzard-game-writer
+description: Write Jeopardy-style games for a Buzzard family game-show hub and save them to it. Use when the user asks for a Buzzard game, trivia board, or quiz night for their family buzzer, or to fix up a saved one.
+---
+
+# Buzzard game writer
+
+Buzzard is a family Jeopardy-style buzzer system: a hub on the TV, four colored player buttons, a
+host on their phone. You write the game board; the hub plays it.
+
+## 1. Ask only what's missing
+
+- **Topics:** what the categories should be about. Offer to pick if they don't care.
+- **Who's playing:** ages (e.g. "kids 7 and 10 plus grandparents").
+- **How hard:** easy, medium, hard or mixed.
+- **Size:** the standard is 6 categories × 5 clues. Smaller is fine for little kids.
+
+If they gave enough to go on, don't ask; start writing.
+
+## 2. Write the game
+
+Format, if the Buzzard tools are connected: call `get_game_format` first, which is authoritative.
+Otherwise use:
+
+```json
+{"title": "...", "audience": "ages 8-12", "difficulty": "easy|medium|hard|mixed",
+ "categories": [{"name": "...", "clues": [{"value": 200, "clue": "...", "response": "What is ...?",
+   "sources": [{"url": "https://...", "title": "..."}], "note": "..."}]}],
+ "final": {"category": "...", "clue": "...", "response": "...", "sources": [...], "note": "..."}}
+```
+
+Rules that make it play well:
+- **Values climb by difficulty** (200 → 1000): same topic, harder detail.
+- **Pitch to the ages.** Mixed family: 200–400 for the youngest, 800–1000 for adults.
+- **Clues** are statements under about 25 words (the host reads them aloud). **Responses** are
+  questions ("What is Mars?").
+- **Exactly one right answer.** Never give it away in the clue or the category name.
+- **No repeated answers** across the board.
+- **Fact-check material for the host** on every clue:
+  - `sources`: 1–3 real links (an encyclopedia page, an official or reputable site). Only use
+    URLs you are confident exist. Never invent one; leave `sources` out rather than guess.
+  - `note`: one line on why it's right, plus answers to accept or reject.
+- **Final round:** one harder clue whose category sounds intriguing on its own.
+- Avoid things that date fast ("this year's…"), trick questions, and anything unkind about real
+  people.
+
+## 3. Save it
+
+- **With the Buzzard tools** (`save_game`): save with `load: true` if they want to play now.
+  - If the result has `warnings` (repeated clues), replace those clues and save again with
+    `overwrite: true`.
+  - Tell them the title and that it's in the host page's game list. Don't reveal answers in chat
+    unless asked; players might be looking.
+- **Without the tools:** give the JSON in one code block, and say to paste it on the host page
+  under **Choose a game → Import a game**.
+
+## Extras the hub supports
+
+- Player pictures: `set_player_avatar` with an SVG you draw. Square viewBox, bold, centred, no
+  text, no external images.
+- Favorites and clean-up: `star_game`, `archive_game` (reversible).
+- See what's already there before writing, to avoid repeats: `list_games`, `get_game`.

@@ -120,3 +120,18 @@ def test_leaderboard_shows_pictures():
     avatars.save("Lea", avatars.process_image(png()))
     row = next(r for r in history.leaderboard() if r["name"] == "Lea")
     assert row["avatar"].startswith("/avatars/")
+
+
+def test_repeated_clues_are_flagged(client):
+    first = {"title": "Dup A", "categories": [{"name": "Sky", "clues": [
+        {"value": 200, "clue": "The red planet", "response": "What is Mars?"}]}]}
+    storage.save(first, "dup-a", overwrite=True)
+    second = {"title": "Dup B", "difficulty": "easy", "categories": [{"name": "Space", "clues": [
+        {"value": 200, "clue": "the RED planet!", "response": "What is Mars?"},
+        {"value": 400, "clue": "Fourth planet from the Sun", "response": "Mars"}]}]}
+    r = client.post("/api/games", json={"game": second})
+    w = r.json()["warnings"]
+    assert any("Dup A" in x for x in w) and any("same answer" in x for x in w), w
+    assert next(g for g in storage.list_all() if g["id"] == r.json()["game_id"])["difficulty"] == "easy"
+    with pytest.raises(ValueError):
+        storage.validate({**second, "difficulty": "brutal"})

@@ -113,6 +113,7 @@ GAME_FORMAT = {
     "schema": {
         "title": "string, shown on the TV",
         "audience": "optional string, e.g. 'ages 8-12' or 'middle school'",
+        "difficulty": "optional: easy, medium, hard or mixed (shown on the host page)",
         "categories": [{
             "name": "string, short (it's shown in caps on a small tile)",
             "clues": [{
@@ -165,6 +166,28 @@ def get_status() -> dict:
     return hub.game.snapshot()
 
 
+@mcp.prompt(name="write_game", title="Write a Buzzard game",
+            description="Write a Jeopardy-style board for your family and save it to the hub")
+def write_game_prompt(topics: str = "", players: str = "", difficulty: str = "") -> str:
+    """The game-writing guide as a ready-made prompt (docs/game-writing.md)."""
+    return f"""Write a Buzzard game and save it to the hub.
+Topics: {topics or "ask me, or suggest six fun ones"}
+Players / ages: {players or "ask me"}
+Difficulty: {difficulty or "ask me (easy, medium, hard or mixed)"}
+
+Steps: call get_game_format, call list_games to avoid repeating saved games, write the board, then
+save_game (load=true if I want to play now). If save_game returns warnings about repeated clues,
+replace those clues and save again with overwrite=true.
+
+Rules: values climb by difficulty (200 -> 1000, same topic, harder detail); pitch every clue to the
+ages (mixed ages: 200-400 for the youngest, 800-1000 for adults); clues are statements under 25
+words read aloud by the host, responses are questions ("What is Mars?"); exactly one right answer,
+never given away in the clue or category; no repeated answers; for every clue add 1-3 real sources
+(only URLs you are certain exist, never invented) and a one-line note for the host with answers to
+accept; a Final round with one harder clue. Don't show me the answers unless I ask (players may be
+watching)."""
+
+
 @tool
 def get_game_format() -> dict:
     """The JSON format for games, limits, writing tips and an example. Read before save_game."""
@@ -211,7 +234,13 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
         await hub.do("load", game_id=gid)
     else:
         await hub.broadcast()
-    return {"game_id": gid, "loaded": load}
+    warnings = storage.duplicates(storage.load(gid), gid)
+    out = {"game_id": gid, "loaded": load}
+    if warnings:
+        out["warnings"] = warnings[:20]
+        out["about_warnings"] = ("Saved anyway. These clues repeat (in this game or other saved games); "
+                                 "consider replacing them and saving again with overwrite=true.")
+    return out
 
 
 @tool
