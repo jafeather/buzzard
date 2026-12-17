@@ -112,6 +112,11 @@ See `v1-spec.md` for the full v1 feature list.
   relay offline queue for `save_game`; one assistant across several hubs (`choose_hub`, hub names);
   one-click Claude Desktop extension (`buzzard.mcpb` from the Connect page).
 
+## Done 2026-12-17 (evening)
+- **Themes** (`themes.md`): `classic` + `christmas` (Dec 1–26, picked by date, or chosen on the host page /
+  MCP). A theme is a folder with `theme.json` (date windows, CSS, effects module, pictures, ring idle).
+  Ideas for more: Halloween, Valentine's, Fourth of July, birthdays (a one-day window).
+
 ## Longer term
 - **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to
   the TV; a TV app draws the hub's live game state and plays the sounds. First step for any app: a

@@ -19,7 +19,7 @@ export function setSound(on, volume) {
 function applyLevel() { if (master) master.gain.setTargetAtTime(muted ? 0 : level * level, ctx.currentTime, 0.02); }
 export const soundReady = () => !!ctx && ctx.state === "running";
 
-function tone(freq, start, dur, { type = "sine", gain = 0.25, slideTo = null } = {}) {
+export function tone(freq, start, dur, { type = "sine", gain = 0.25, slideTo = null } = {}) {
   if (!ctx) return;
   const t = ctx.currentTime + start;
   const o = ctx.createOscillator(), g = ctx.createGain();
@@ -49,7 +49,20 @@ export const SOUNDS = {
   done: () => [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, i === 5 ? 0.8 : 0.2, { type: "triangle" })),
 };
 
-export function play(event) {
-  if (muted || !soundReady() || !event || !SOUNDS[event.type]) return;
-  SOUNDS[event.type](event.player);
+// A bell: a few inharmonic partials with a long ring (for themes, e.g. sleigh bells).
+export function bell(freq, start = 0, dur = 0.9, gain = 0.12) {
+  [[1, 1], [2.76, 0.5], [5.4, 0.25], [8.9, 0.12]].forEach(([m, g]) => {
+    if (freq * m < 16000) tone(freq * m, start, dur / (1 + m * 0.25), { type: "sine", gain: gain * g });
+  });
 }
+
+// A theme can replace any of the sounds above (its effects module exports `sounds`).
+let themeSounds = {};
+export function setThemeSounds(s) { themeSounds = s || {}; }
+
+export function play(event) {
+  if (muted || !soundReady() || !event) return;
+  const f = themeSounds[event.type] || SOUNDS[event.type];
+  if (f) f(event.player);
+}
+export { PITCH };

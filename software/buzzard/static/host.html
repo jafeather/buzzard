@@ -97,9 +97,9 @@
   #err { color: var(--coral); font-size: 13px; margin-top: 6px; font-weight: 700; }
 </style>
 </head>
-<body>
+<body data-page="host">
 <div class="top">
-  <div class="brand"><img src="/static/img/logo.webp" alt="Buzzard">
+  <div class="brand"><img id="brand-logo" data-asset="logo" src="/static/img/logo.webp" alt="Buzzard">
     <button class="tb gold hide" id="choose-game">Choose a game</button>
     <button class="tb hide" id="end-game">End game</button></div>
   <div id="phase"></div>
@@ -161,6 +161,8 @@
     <div class="row">Volume
       <input type="range" id="volume" min="0" max="100" step="5"><span id="volume-v" class="s"></span></div>
     <p class="sub" style="margin:0">The TV plays a chime when you change the volume.</p>
+    <div class="row">Theme <select id="theme" style="flex:1;margin-left:auto"></select></div>
+    <p class="sub" style="margin:0" id="theme-note"></p>
   </div>
 
   <h2>All-time</h2>
@@ -221,7 +223,7 @@
 <input type="file" id="avatar-file" accept="image/*" class="hide">
 
 <script type="module">
-import { connect, act, esc } from "/static/shared.js";
+import { connect, act, esc, asset } from "/static/shared.js";
 const $ = (id) => document.getElementById(id);
 const money = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString();
 
@@ -349,6 +351,12 @@ $("dd-go").onclick = () => act("dd_wager", { player: $("dd-player").value, amoun
 $("dd-player").onchange = () => render();
 $("timeout").oninput = (e) => ($("timeout-v").textContent = +e.target.value ? `${e.target.value}s` : "no limit");
 $("timeout").onchange = (e) => act("settings", { buzz_timeout_s: +e.target.value });
+let THEMES = [];
+fetch("/api/themes").then((r) => r.json()).then((j) => { THEMES = j.themes; if (S) render(); });
+$("theme").onchange = (e) => act("settings", { theme: e.target.value });
+const fmtDates = (t) => (t.dates || []).map((w) => {
+  const d = (md) => new Date(`2000-${md}T12:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `${d(w.from)}–${d(w.to)}`; }).join(", ");
 $("snd-on").onclick = () => act("settings", { sound_on: true });
 $("snd-off").onclick = () => act("settings", { sound_on: false });
 $("volume").oninput = (e) => ($("volume-v").textContent = e.target.value + "%");
@@ -612,6 +620,12 @@ function render() {
       el.onchange = () => act("handicap", { player: el.dataset.p, ms: +el.value });
     });
 
+    const choice = g.settings.theme || "auto";
+    const opts = `<option value="auto">Automatic (by date)</option>` + THEMES.map((t) =>
+      `<option value="${esc(t.id)}">${esc(t.label)}${t.dates.length ? " · " + fmtDates(t) : ""}</option>`).join("");
+    if ($("theme").dataset.opts !== opts) { $("theme").innerHTML = opts; $("theme").dataset.opts = opts; }
+    $("theme").value = choice;
+    $("theme-note").textContent = S.theme ? `Showing now: ${S.theme.label}` + (choice === "auto" ? " (picked by today's date)" : "") : "";
     const on = g.settings.sound_on !== false, vol = g.settings.volume ?? 80;
     $("snd-on").className = on ? "on r" : ""; $("snd-off").className = on ? "" : "on w";
     $("volume").value = vol; $("volume-v").textContent = vol + "%"; $("volume").disabled = !on;

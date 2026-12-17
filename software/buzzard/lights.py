@@ -75,9 +75,27 @@ def pattern(name: str, t: float) -> list[Pixel]:
 EVENT_FLASH_S = 0.6   # how long an event animation runs
 
 
+def twinkle(colors: list[Pixel], t: float, brightness: float = 0.5) -> list[Pixel]:
+    """Holiday string lights: each LED its own colour from the list, gently twinkling."""
+    out = []
+    for i in range(N):
+        c = colors[i % len(colors)]
+        k = brightness * (0.55 + 0.45 * math.sin(t * (1.3 + (i * 7 % 5) * 0.37) + i * 2.1))
+        out.append(tuple(int(v * k) for v in c))
+    return out
+
+
+def idle(theme_ring: dict | None, t: float) -> list[Pixel]:
+    """What the ring does on the title screen, per theme (theme.json "ring")."""
+    r = theme_ring or {}
+    if r.get("idle") == "twinkle" and r.get("colors"):
+        return twinkle([hex_rgb(c) for c in r["colors"]], t)
+    return rainbow(t, 0.35)
+
+
 def frame(ring: dict, started: bool, event: dict | None, event_age: float, t: float,
-          colors: dict[str, str], remaining: float | None = None, limit: float | None = None
-          ) -> list[Pixel]:
+          colors: dict[str, str], remaining: float | None = None, limit: float | None = None,
+          theme_ring: dict | None = None) -> list[Pixel]:
     """One frame of the ring.
 
     ring:       Game.ring(), e.g. {"mode": "pulse", "color": "#ffffff"}
@@ -105,7 +123,7 @@ def frame(ring: dict, started: bool, event: dict | None, event_age: float, t: fl
             return rainbow(t, 1.0, speed=1.5)
 
     if not started:
-        return rainbow(t, 0.35)
+        return idle(theme_ring, t)
     if mode == "solid":
         return fill(color)
     if mode == "dim":

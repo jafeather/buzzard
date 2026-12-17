@@ -1,0 +1,11 @@
+{
+  "id": "christmas",
+  "label": "Christmas",
+  "description": "Snowy night stage, Santa-hat Buzzard, string lights, falling snow, sleigh bells, red-and-green ring.",
+  "dates": [{ "from": "12-01", "to": "12-26" }],
+  "priority": 10,
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": { "stage": "stage.jpg", "mascot": "mascot.webp", "logo": "logo.webp" },
+  "ring": { "idle": "twinkle", "colors": ["#ff1a1a", "#00c853", "#ffffff", "#ffb300"] }
+}

@@ -53,9 +53,9 @@
   .calrow .sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #0006; }
 </style>
 </head>
-<body>
+<body data-page="diag">
 <div class="top">
-  <img src="/static/img/logo.webp" alt="Buzzard">
+  <img data-asset="logo" src="/static/img/logo.webp" alt="Buzzard">
   <span id="mode">…</span>
   <a href="/host">Host page</a>
 </div>
@@ -228,5 +228,6 @@ async function tick() {
 }
 tick(); setInterval(tick, 250);
 </script>
+<script type="module">import { loadTheme } from "/static/shared.js"; loadTheme();</script>
 </body>
 </html>

@@ -129,6 +129,17 @@ class RingDriver:
         self.test_pattern = "hold"
         self.test_until = time.monotonic() + max(0.5, min(120.0, float(seconds)))
 
+    def _theme_ring(self) -> dict | None:
+        from . import themes
+        now = time.monotonic()
+        if now - getattr(self, "_theme_at", -99.0) > 30:        # re-check now and then (date changes)
+            self._theme_at = now
+            try:
+                self._theme = themes.active(getattr(self.hub, "settings", {}) or {})["ring"]
+            except Exception:
+                self._theme = None
+        return self._theme
+
     def _calibration(self):
         cal = ringcal.current(getattr(self.hub, "settings", {}) or {})
         key = repr(cal)
@@ -167,7 +178,7 @@ class RingDriver:
         ring = dict(g.ring())
         ring["color"] = self._swap.get(ring.get("color", "").lower(), ring.get("color", "#000000"))
         return lights.frame(ring, g.started, ev, now - self._event_at, t, self._led,
-                            remaining, limit)
+                            remaining, limit, theme_ring=self._theme_ring())
 
     def render(self, now: float | None = None) -> None:
         now = time.monotonic() if now is None else now

@@ -1,0 +1,107 @@
+/* Christmas theme (Dec 1-26): snowy night, red and green, gold ribbons, candy canes.
+   Loaded after each page's own styles, so plain selectors win. effects.js adds the snow and the
+   string lights. */
+
+:root {
+  --night: #03101e;
+  --plum: #0e2a22;     /* panels: pine green */
+  --plum2: #14392d;
+  --wing: #1e5c46;
+  --coral: #ff5b62;
+  --gold: #ffcf4d;
+  --cream: #fff8ec;
+  --zap: #7de8b0;      /* mint */
+  --ink: #170a12;
+  --soft: #e4f1ff;
+  --muted: #a8c2d4;
+  --card: #0e2a22;     /* host page / diag panels */
+  --line: #24503f;
+  --red: #c8102e;
+  --red2: #7d0a1c;
+  --snow: #f6fbff;
+}
+
+/* ---------------------------------------------------------------- TV ------------------------- */
+body[data-page="tv"]::before {
+  background: radial-gradient(ellipse at 50% 45%, #020a18c4 0%, #020a1855 70%, transparent 100%);
+}
+body[data-page="tv"] header { padding-top: 3.6vh; }   /* room for the string lights */
+
+/* Board: gifts. Red and green boxes (alternating columns), a ribbon and a bow. */
+body[data-page="tv"] .val {
+  position: relative;
+  background:
+    linear-gradient(90deg, transparent 47%, #e9b94999 47% 53%, transparent 53%),
+    linear-gradient(180deg, #e0243a 0%, var(--red2) 100%);
+  border-color: var(--ink);
+}
+body[data-page="tv"] .val:nth-child(even) {
+  background:
+    linear-gradient(90deg, transparent 47%, #e9b94999 47% 53%, transparent 53%),
+    linear-gradient(180deg, #1f8a5c 0%, #0c4630 100%);
+}
+body[data-page="tv"] .val::after {                    /* the bow */
+  content: ""; position: absolute; top: -1.1vh; left: 50%; width: 5vh; height: 2.4vh; transform: translateX(-50%);
+  background:
+    radial-gradient(ellipse 34% 48% at 28% 50%, #ffd665 0 92%, transparent 96%),
+    radial-gradient(ellipse 34% 48% at 72% 50%, #ffd665 0 92%, transparent 96%),
+    radial-gradient(circle at 50% 52%, #c88f1d 0 22%, transparent 24%);
+  filter: drop-shadow(0 .25vh 0 var(--ink));
+}
+body[data-page="tv"] .val.used { background: #071a2c; border-color: #071a2c; }
+body[data-page="tv"] .val.used::after { display: none; }
+
+/* Categories: green boards with snow piled on top. */
+body[data-page="tv"] .cat { position: relative; background: linear-gradient(180deg, #1d6a4f, #0d3a2b); padding-top: 1.8vh; }
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; left: -.5vh; right: -.5vh; top: -.9vh; height: 2.2vh;
+  border-radius: 1.4vh 1.4vh .6vh .6vh; background: var(--snow); box-shadow: 0 .35vh 0 #b9d2ea;
+}
+body[data-page="tv"] .cat::after {                    /* little drips under the snow */
+  content: ""; position: absolute; left: 0; right: 0; top: 1.2vh; height: 1.4vh;
+  background: radial-gradient(circle at 50% 0, var(--snow) 0 .65vh, transparent .7vh) 0 0 / 3.1vh 1.4vh repeat-x;
+}
+
+/* Clue screens: deep pine glow instead of purple. */
+body[data-page="tv"] .overlay { background: radial-gradient(ellipse at center, #0f3a2cf2 0%, #020a18f5 75%); }
+body[data-page="tv"] .overlay.title { background: none; }
+body[data-page="tv"] .bar { background: repeating-linear-gradient(-45deg, #e8202f 0 1.6vh, #fff 1.6vh 3.2vh); }
+
+/* Title: a little banner under the logo. */
+body[data-page="tv"] .logo-big + .ov-text::before {
+  content: "❄  Holiday Edition  ❄"; display: block; font-size: 2.3vh; letter-spacing: .32em; color: var(--zap);
+  margin: -.6vh 0 .8vh;
+}
+
+/* Scores: a candy-cane stripe under each name card. */
+body[data-page="tv"] .score { position: relative; }
+body[data-page="tv"] .score::after {
+  content: ""; position: absolute; left: 12%; right: 12%; bottom: -.9vh; height: .9vh; border-radius: 0 0 .6vh .6vh;
+  background: repeating-linear-gradient(-45deg, #e8202f 0 .9vh, #fff .9vh 1.8vh);
+}
+
+/* String lights across the top (bulbs placed by effects.js). */
+#xmas-lights { position: fixed; left: 0; right: 0; top: 0; height: 4.6vh; z-index: 6; pointer-events: none; }
+#xmas-lights svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Only opacity animates (cheap on the Pi's GPU); the glow is drawn once. */
+#xmas-lights .bulb { position: absolute; width: 1.5vh; height: 2.3vh; border-radius: 50% 50% 46% 46% / 40% 40% 60% 60%;
+  transform: translate(-50%, 0) rotate(var(--r, 0deg)); box-shadow: 0 0 1.3vh .25vh currentColor;
+  animation: twinkle var(--d, 2.4s) ease-in-out infinite var(--delay, 0s); will-change: opacity; }
+#xmas-lights .bulb::before { content: ""; position: absolute; left: 25%; right: 25%; top: -.5vh; height: .7vh;
+  border-radius: .2vh; background: #3a4a44; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+#xmas-snow { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+
+body[data-page="tv"] .ai-card { background: #0a2219ee; }
+body[data-page="tv"] .val { background-blend-mode: normal; }
+
+/* ---------------------------------------------------------------- host page --------------------- */
+body[data-page="host"] .top { background: #04172af5; border-bottom: 3px solid #b9d2ea; }
+body[data-page="host"] #board button.done { background: #071a2c; }
+body[data-page="host"] h2 { color: var(--zap); }
+body[data-page="host"] .brand::after { content: "❄"; color: var(--snow); font-size: 18px; margin-left: 4px; opacity: .8; }
+
+@media (prefers-reduced-motion: reduce) {
+  #xmas-lights .bulb { animation: none; }
+  #xmas-snow { display: none; }
+}

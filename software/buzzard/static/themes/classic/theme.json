@@ -1,0 +1,6 @@
+{
+  "id": "classic",
+  "label": "Classic",
+  "description": "The original purple game-show stage. Used whenever no other theme's dates apply.",
+  "ring": { "idle": "rainbow" }
+}

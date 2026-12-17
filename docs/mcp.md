@@ -78,7 +78,7 @@ the code from the TV.
 | `fix_result` ☁· | Fix a judgement after the fact (host tapped the wrong button): `category` + `clue` + `results` (`{"red": false, "blue": true}`; `{}` = nobody), optional `wager` for a Daily Double; or `final_player` + `final_correct` after the game. Scores move by the difference; a finished game's leaderboard entry is re-saved |
 | `final_jeopardy` ☁· | `wager` (player, amount) per finalist → `show_clue` → `judge` (player, correct) per finalist |
 | `set_handicap` ☁· | Slow one player's buzzer by 0–500 ms; saved with their name |
-| `update_settings` | Any of: `buzz_timeout_s` (seconds to buzz in after opening, 0 = no limit), `sound_on` (TV sound effects), `volume` (TV volume 0–100; the TV plays a chime at the new level) |
+| `update_settings` | Any of: `buzz_timeout_s` (seconds to buzz in after opening, 0 = no limit), `sound_on` (TV sound effects), `volume` (TV volume 0–100; the TV plays a chime at the new level), `theme` (`auto` = by date, or `classic`, `christmas`…; see [themes.md](themes.md)) |
 | `get_history` ☁ | All-time leaderboard (games, wins, best score), saved players, recent results |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
 | `list_ai_connections` | Paired AI assistants: id, name, when paired, when last used |

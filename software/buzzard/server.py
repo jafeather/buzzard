@@ -375,6 +375,7 @@ class Action(BaseModel):
     cloud_on: bool | None = None
     cloud_can_host: bool | None = None
     hub_name: str | None = None
+    theme: str | None = None
 
 
 @app.post("/api/action")
@@ -442,6 +443,12 @@ def avatar_file(fname: str):
     # URLs carry ?v=<version>, so the picture can be cached for good.
     return FileResponse(avatars.folder() / fname, media_type="image/webp",
                         headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@app.get("/api/themes")
+def list_themes():
+    from . import themes
+    return {"themes": themes.public_list(), "active": themes.active(hub.settings)}
 
 
 class Star(BaseModel):

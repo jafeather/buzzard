@@ -10,7 +10,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body { display: flex; flex-direction: column; overflow: hidden; color: var(--cream); font-family: var(--body);
-         background: var(--night) url("/static/img/stage.jpg") center / cover no-repeat; }
+         background: var(--night) var(--stage, url("/static/img/stage.jpg")) center / cover no-repeat; }
   body::before { content: ""; position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 45%, #07001fcc 0%, #07001f66 70%, transparent 100%); pointer-events: none; }
   header, #scores, #sim, #hint { position: relative; z-index: 3; }
   main { position: relative; z-index: 1; }
@@ -130,7 +130,7 @@
            font-family: var(--display); font-size: 1.9vh; background: var(--gold); color: var(--ink); cursor: pointer; box-shadow: 0 .4vh 0 var(--ink); }
 </style>
 </head>
-<body>
+<body data-page="tv">
 <header>
   <div id="title"></div>
   <div id="msg"></div>
@@ -144,8 +144,8 @@
 <button id="sound">Click for sound</button>
 
 <script type="module">
-import { connect, esc, BUTTONS } from "/static/shared.js";
-import { enableSound, soundReady, play, setSound, SOUNDS } from "/static/sounds.js";
+import { connect, esc, BUTTONS, asset, themeReady } from "/static/shared.js";
+import { enableSound, soundReady, play, setSound, SOUNDS, setThemeSounds } from "/static/sounds.js";
 
 const $ = (id) => document.getElementById(id);
 const ring = $("ring");
@@ -162,6 +162,7 @@ let S = null, PIN = "", lastEvent = null, timerRaf = null;
 fetch("/api/pin").then((r) => (r.ok ? r.json() : {})).then((j) => { PIN = j.pin || ""; if (S) render(); })
   .catch(() => {});
 const link = connect((s) => { S = s; render(); });
+themeReady().then((m) => m && m.sounds && setThemeSounds(m.sounds));
 
 // The TV itself (the Pi's kiosk browser, on localhost) may play sound without a click, and
 // has no mouse: start sound right away and hide the pointer. Another browser showing /tv
@@ -205,7 +206,7 @@ const textOn = (hex) => (hex === "#fdd835" ? "#000" : "#fff");
 
 function render() {
   const g = S.game;
-  $("title").innerHTML = `<img src="/static/img/logo.webp" alt="Buzzard"><span>${esc(g.title)}</span>`;
+  $("title").innerHTML = `<img src="${asset("logo")}" alt="Buzzard"><span>${esc(g.title)}</span>`;
   $("msg").textContent = g.message;
   document.querySelector("header").style.opacity = g.started ? "" : "0";
   document.querySelector("main").style.opacity = g.started ? "" : "0";
@@ -310,7 +311,7 @@ function renderOverlay(g) {
   const cat = g.current ? g.categories[g.current[0]].name : "";
   if (!g.started) {
     cls = " title";
-    html = `<img class="logo-big" src="/static/img/logo.webp" alt="Buzzard">
+    html = `<img class="logo-big" src="${asset("logo")}" alt="Buzzard">
       <div class="ov-text" style="font-size:5vh;color:var(--gold)">${esc(g.title)}</div>
       <div class="joins">${g.players.map((p) => `<div class="j ${p.joined ? "in" : ""}" style="--glow:${p.color}">
         <div class="c" style="border-color:${p.color}">${p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : `<b style="background:${p.color}"></b>`}</div>
@@ -323,7 +324,7 @@ function renderOverlay(g) {
         ? `No Wi-Fi found. On your phone join <b>${esc(S.network.hotspot.ssid)}</b> (password <b>${esc(S.network.hotspot.password)}</b>), then open <b>10.42.0.1/host</b> to add a network`
           + (S.wifi_job && S.wifi_job.state === "failed" ? `<br>Couldn't join ${esc(S.wifi_job.ssid)}: ${esc(S.wifi_job.error)}` : "")
         : `Host: ${shownAddr()}/host${S.network && S.network.ip && !shownAddr().startsWith(S.network.ip) ? ` &nbsp;or&nbsp; ${S.network.ip}${location.port ? ":" + location.port : ""}/host` : ""}`}</div>
-      <img class="side-mascot" src="/static/img/mascot.webp" alt="">
+      <img class="side-mascot" src="${asset("mascot")}" alt="">
       ${S.network && S.network.hotspot ? "" : `<div class="ai-card left"><img src="${hostQr()}" alt="">
         <div><div class="t1">HOST THE GAME</div>
           <div class="t2">Scan with your phone, or open<br><b>${esc(shownAddr())}/host</b></div></div></div>`}
@@ -333,7 +334,7 @@ function renderOverlay(g) {
           ${PIN ? `<div class="code">${PIN}</div>` : `<div class="t2">Pairing code is on the TV</div>`}</div></div>`;
   } else if (g.phase === "dd_wager") {
     const pk = g.picker && P(g, g.picker);
-    html = `<div class="ov-top">${esc(cat)}</div><img class="mascot" src="/static/img/mascot.webp" alt=""><div class="dd-title">DAILY DOUBLE</div>
+    html = `<div class="ov-top">${esc(cat)}</div><img class="mascot" src="${asset("mascot")}" alt=""><div class="dd-title">DAILY DOUBLE</div>
             <div class="ov-resp">${pk ? esc(pk.name) + ", make your wager" : "Host: choose who plays"}</div>`;
   } else if (g.clue && ["reading", "open", "answering", "reveal"].includes(g.phase)) {
     const w = P(g, g.winner);
@@ -351,7 +352,7 @@ function renderOverlay(g) {
   } else if (g.phase === "done") {
     const ranked = g.players.filter((p) => p.playing).sort((a, b) => b.score - a.score);
     cls = " done";
-    html = `<img class="mascot" style="height:20vh" src="/static/img/mascot.webp" alt=""><div class="ov-top">Game over</div>
+    html = `<img class="mascot" style="height:20vh" src="${asset("mascot")}" alt=""><div class="ov-top">Game over</div>
       ${g.final ? `<div class="ov-resp" style="margin:0 0 2vh">${esc(g.final.response)}</div>` : ""}
       <div class="dd-title" style="font-size:9vh">${esc(g.message)}</div>
       <div class="podium">${ranked.map((p) =>

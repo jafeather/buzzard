@@ -1,0 +1,54 @@
+# Themes
+
+A theme changes how Buzzard looks and sounds: TV, host page and lid ring. Two ship today:
+
+| Theme | When | What changes |
+|---|---|---|
+| `classic` | Any day no other theme claims (the fallback) | The original purple stage |
+| `christmas` | Dec 1–26 | Snowy night stage, Santa-hat Buzzard, snow on the logo, string lights, falling snow, gift-box board with snow-capped categories, candy-cane timer and score cards, sleigh-bell sounds ("Jingle Bells" when someone wins), red/green/white/gold twinkle on the ring |
+
+**Choosing:** host page → Settings → **Theme**: *Automatic (by date)* (the default) or a specific
+theme. AI assistants use `update_settings(theme=...)`. Changes reach the TV and phones at once (they
+reload themselves), and at midnight on a theme's first day the TV switches on its own within about
+15 seconds.
+
+## Adding a theme
+
+Add a folder `software/buzzard/static/themes/<id>/` with a `theme.json`. That's all the hub needs.
+Every file is optional except `theme.json`.
+
+```json
+{
+  "id": "halloween",
+  "label": "Halloween",
+  "description": "One line for the host page",
+  "dates": [{ "from": "10-20", "to": "10-31" }],
+  "priority": 10,
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": { "stage": "stage.jpg", "mascot": "mascot.webp", "logo": "logo.webp" },
+  "ring": { "idle": "twinkle", "colors": ["#ff7a00", "#7a00ff", "#00ff60"] }
+}
+```
+
+- **`dates`:** month-day windows, inclusive. A window may wrap the new year (`"12-28"` to `"01-02"`).
+  Several windows are fine. If two themes' windows overlap, the higher `priority` wins.
+- **`css`:** loaded after each page's own styles. Start with the palette variables (`--night`,
+  `--plum`, `--gold`, `--zap`, `--cream`, `--ink`…; see `static/theme.css`). Then style what you
+  like per page: `body[data-page="tv"]`, `"host"`, `"diag"`, `"connect"`. Useful TV hooks: `.cell.cat`
+  (categories), `.cell.val` and `.used` (board), `.overlay` (clue screens), `.score` (scores),
+  `.bar` (buzz timer), `.ov-screen.title` (title screen).
+- **`js`:** an ES module. `export function start({ page })` runs once per page (add decorations,
+  canvases). `export const sounds = { correct: () => …, done: … }` replaces sound effects by event
+  name (`start`, `joined`, `open`, `buzz`, `correct`, `wrong`, `timeout`, `early`, `daily_double`,
+  `final`, `done`). The helpers `tone`, `bell` and `PITCH` come from `/static/sounds.js`. Keep it
+  light for the Pi 4: animate only `opacity`/`transform`, and draw canvases at 30 fps or less.
+  Respect `prefers-reduced-motion`.
+- **`assets`:** replacement pictures, with the same shapes as the classic ones (`static/img`).
+  Anything left out keeps the classic picture.
+- **`ring`:** what the lid ring does on the title screen. `idle` is `rainbow` (classic) or `twinkle`
+  with your `colors`. During the game the ring keeps the players' colours, so buzz-ins stay clear.
+
+The Christmas pictures are drawn by `themes/christmas/make_assets.py` (from the classic art), as an
+example of how to make a theme's pictures repeatably. `tests/test_themes.py` checks every theme
+folder loads and that the files it names exist.

@@ -40,8 +40,8 @@
   a { color: var(--zap); }
 </style>
 </head>
-<body>
-<div class="top"><img src="/static/img/logo.webp" alt="Buzzard"><b>Connect an AI assistant</b></div>
+<body data-page="connect">
+<div class="top"><img data-asset="logo" src="/static/img/logo.webp" alt="Buzzard"><b>Connect an AI assistant</b></div>
 <div class="wrap">
 
   <section id="step1">
@@ -187,5 +187,6 @@ $("test").onclick = async () => {
   } catch (e) { $("testres").innerHTML = `<span class="err">Couldn't reach the hub.</span>`; }
 };
 </script>
+<script type="module">import { loadTheme } from "/static/shared.js"; loadTheme();</script>
 </body>
 </html>

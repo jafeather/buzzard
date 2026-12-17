@@ -28,6 +28,7 @@ README.md              this file
 docs/
   v1-spec.md           v1 features, AI interface, 10-foot UI, buzzing rules, stack
   mcp.md               connect an AI assistant (Claude, Copilot, ChatGPT): setup, tools, game format
+  themes.md            seasonal looks (classic, christmas) and how to add one
   game-writing.md      how to write a good game (ages, difficulty, sources) + a prompt for any AI
   cloud.md             cloud assistants (claude.ai, Claude app, ChatGPT) through the relay: setup, linking
   cloud-relay.md       how the relay works: architecture, security, decisions

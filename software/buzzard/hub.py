@@ -41,7 +41,7 @@ ACTIONS = {
     "adjust": "Change a player's score: needs player and delta (e.g. -200).",
     "name": "Set a player's display name: needs player and name. Loads their saved handicap.",
     "handicap": "Slow a player's buzzer to level the field: needs player and ms (0-500).",
-    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), hub_name (this hub's name for assistants linked to several hubs).",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic or christmas).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
@@ -116,7 +116,9 @@ class Hub:
         return out
 
     def state(self) -> dict:
-        return {"cloud": self.cloud.status() if self.cloud else None, "game": self.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
+        from . import themes
+        return {"theme": themes.active(self.settings), "cloud": self.cloud.status() if self.cloud else None,
+                "game": self.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "idle_s": int(time.monotonic() - self.last_activity),
                 "leaderboard": history.leaderboard(self.game.game_type)}
@@ -129,13 +131,16 @@ class Hub:
         """Re-check the hub's address and tell the screens when it changes. At boot the app is
         up before Wi-Fi has an address, so the TV would otherwise keep showing only
         buzzard.local (no IP, no HTTPS QR) until something else happened."""
+        from . import themes
         last = diag.network()
+        last_theme = themes.active(self.settings)["id"]
         while True:
             await asyncio.sleep(every)
             diag.forget_network_cache()
             now = await asyncio.to_thread(diag.network)
-            if now != last:
-                last = now
+            theme = themes.active(self.settings)["id"]      # e.g. Dec 1st: Christmas starts by itself
+            if now != last or theme != last_theme:
+                last, last_theme = now, theme
                 await self.broadcast()
 
     def calibrate_ring(self, colors: dict | None = None, gamma: float | None = None,
@@ -218,7 +223,8 @@ class Hub:
                  buzz_timeout_s: float | None = None, game_id: str | None = None,
                  results: dict | None = None, sound_on: bool | None = None,
                  volume: int | None = None, cloud_on: bool | None = None,
-                 cloud_can_host: bool | None = None, hub_name: str | None = None) -> None:
+                 cloud_can_host: bool | None = None, hub_name: str | None = None,
+                 theme: str | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -284,8 +290,13 @@ class Hub:
             g.buzzer.set_handicap(p, ms)
             history.save_player(g.names[p], handicap_ms=ms)
         elif action == "settings":
-            if all(v is None for v in (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name)):
-                raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host or hub_name")
+            if all(v is None for v in (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme)):
+                raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name or theme")
+            if theme is not None:
+                from . import themes
+                if theme != "auto" and theme not in themes.all_themes():
+                    raise ValueError(f"unknown theme {theme!r}: use auto or one of {', '.join(themes.all_themes())}")
+                self.settings["theme"] = theme
             if hub_name is not None:
                 if len(hub_name.strip()) > 40:
                     raise ValueError("hub_name: 40 characters at most")
