@@ -178,6 +178,15 @@ async def load_game(game_id: str) -> dict:
     return hub.game.snapshot()
 
 
+@tool
+async def end_game() -> dict:
+    """End the game in progress before it's finished: the TV goes back to the title screen with
+    the same game, ready to start again. Scores and progress are lost and nothing is added to
+    the leaderboard. Confirm with the user first. Names and handicaps are kept."""
+    await hub.do("end")
+    return hub.game.snapshot()
+
+
 # --- players ----------------------------------------------------------------
 @tool
 async def set_players(names: dict[str, str]) -> list[dict]:
@@ -344,7 +353,7 @@ def get_history(game_type: str = "jeopardy") -> dict:
 ACTION_COVERAGE = {
     "start": "host_action", "select": "host_action", "open": "host_action", "correct": "host_action",
     "wrong": "host_action", "reveal": "host_action", "board": "host_action",
-    "adjust": "adjust_score", "name": "set_players", "load": "load_game",
+    "adjust": "adjust_score", "name": "set_players", "load": "load_game", "end": "end_game",
     "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",
     "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
     "handicap": "set_handicap", "settings": "update_settings",

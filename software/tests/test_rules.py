@@ -103,3 +103,27 @@ def test_hub_timer_handicap_and_history():
         assert board["Dad"]["wins"] >= 1
         await hub.do("settings", buzz_timeout_s=5)
     asyncio.run(run())
+
+
+def test_end_game_early():
+    import asyncio
+    import pytest
+    from buzzard import history, storage
+    from buzzard.hub import hub
+
+    async def run():
+        gid = storage.save(small(final=False), "small-end", overwrite=True)
+        await hub.do("load", game_id=gid)
+        with pytest.raises(ValueError):
+            await hub.do("end")                       # nothing to end on the title screen
+        await hub.do("name", player="red", name="Mom")
+        before = len(history.recent(100))
+        await hub.do("start")
+        await hub.do("adjust", player="red", delta=400)
+        await hub.do("end")
+        g = hub.game
+        assert not g.started and g.game_id == gid
+        assert all(p["score"] == 0 for p in g.snapshot()["players"])
+        assert g.names["R"] == "Mom"                 # names kept
+        assert len(history.recent(100)) == before    # nothing recorded
+    asyncio.run(run())

@@ -57,12 +57,18 @@
   .bars { font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
   #wifi-job.ok { color: #5fe08b; } #wifi-job.bad, #wifi-err { color: var(--coral); }
   #wifi-job, #wifi-err { font-weight: 700; font-size: 14px; margin-top: 6px; }
+  .brand .tb { font-size: 14px; padding: 8px 12px; }
+  #end-game { background: var(--night); color: var(--coral); border-color: var(--coral); box-shadow: none; }
+  #game-panel h2 { display: flex; justify-content: space-between; align-items: center; }
+  #game-panel h2 button { font-size: 13px; padding: 6px 10px; }
   #err { color: var(--coral); font-size: 13px; margin-top: 6px; font-weight: 700; }
 </style>
 </head>
 <body>
 <div class="top">
-  <div class="brand"><img src="/static/img/logo.webp" alt="Buzzard"><span class="sub">Host</span></div>
+  <div class="brand"><img src="/static/img/logo.webp" alt="Buzzard">
+    <button class="tb gold hide" id="choose-game">Choose a game</button>
+    <button class="tb hide" id="end-game">End game</button></div>
   <div id="phase"></div>
   <div id="msg"></div>
   <div id="clue"></div>
@@ -88,6 +94,17 @@
 </div>
 
 <div class="wrap">
+  <div id="game-panel" class="hide">
+    <h2>Choose a game <button id="close-games">Close</button></h2>
+    <div class="card">
+      <select id="games"></select>
+      <p class="sub">Import a game: paste JSON from any AI assistant (see docs/mcp.md for the format).</p>
+      <textarea id="import" placeholder='{"title": "...", "categories": [...]}'></textarea>
+      <div class="btns"><button id="imp-save">Save</button><button class="gold" id="imp-play">Save &amp; play</button></div>
+      <div id="err"></div>
+    </div>
+  </div>
+
   <h2>Board</h2>
   <div id="board"></div>
 
@@ -101,15 +118,6 @@
   <div class="card">
     <div class="row">Time to buzz in
       <input type="range" id="timeout" min="0" max="15" step="1"><span id="timeout-v" class="s"></span></div>
-  </div>
-
-  <h2>Game</h2>
-  <div class="card">
-    <select id="games"></select>
-    <p class="sub">Import a game: paste JSON from any AI assistant (see docs/mcp.md for the format).</p>
-    <textarea id="import" placeholder='{"title": "...", "categories": [...]}'></textarea>
-    <div class="btns"><button id="imp-save">Save</button><button class="gold" id="imp-play">Save &amp; play</button></div>
-    <div id="err"></div>
   </div>
 
   <h2>All-time</h2>
@@ -151,7 +159,21 @@ $("correct").onclick = () => act("correct");
 $("wrong").onclick = () => act("wrong");
 $("reveal").onclick = () => act("reveal");
 $("board-btn").onclick = () => act("board");
-$("games").onchange = (e) => confirm("Load this game? Scores reset.") ? act("load", { game_id: e.target.value }) : render();
+$("games").onchange = async (e) => {
+  if (!confirm("Load this game? Scores reset.")) return render();
+  await act("load", { game_id: e.target.value });
+  showGames(false);
+};
+// The game picker opens from the button at the top (only between games).
+function showGames(on) {
+  $("game-panel").classList.toggle("hide", !on);
+  $("choose-game").textContent = on ? "Hide games" : "Choose a game";
+  if (on) scrollTo({ top: 0, behavior: "smooth" });
+}
+$("choose-game").onclick = () => showGames($("game-panel").classList.contains("hide"));
+$("close-games").onclick = () => showGames(false);
+$("end-game").onclick = () =>
+  confirm("End this game now? Scores and progress are lost, and it won't count on the leaderboard.") && act("end");
 $("dd-go").onclick = () => act("dd_wager", { player: $("dd-player").value, amount: +$("dd-amount").value });
 $("dd-player").onchange = () => render();
 $("timeout").oninput = (e) => ($("timeout-v").textContent = +e.target.value ? `${e.target.value}s` : "no limit");
@@ -164,7 +186,8 @@ async function importGame(load) {
   const r = await fetch("/api/games", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ game, load }) });
   const j = await r.json();
-  if (!r.ok) $("err").textContent = j.detail; else { $("import").value = ""; $("err").textContent = `Saved as ${j.game_id}`; }
+  if (!r.ok) $("err").textContent = j.detail;
+  else { $("import").value = ""; $("err").textContent = `Saved as ${j.game_id}`; if (load) showGames(false); }
 }
 $("imp-save").onclick = () => importGame(false);
 $("imp-play").onclick = () => importGame(true);
@@ -272,6 +295,11 @@ function render() {
   $("resp").textContent = g.clue ? `Answer: ${g.clue.response}` : fin && g.final ? `Answer: ${g.final.response}` : "";
 
   $("play-btns").classList.toggle("hide", !!fin);
+  const playing = g.started && g.phase !== "done";
+  $("choose-game").classList.toggle("hide", playing);
+  $("end-game").classList.toggle("hide", !playing);
+  if (playing) $("game-panel").classList.add("hide");
+  $("choose-game").textContent = $("game-panel").classList.contains("hide") ? "Choose a game" : "Hide games";
   $("start").classList.toggle("hide", g.started);
   $("open").classList.toggle("hide", !g.started);
   $("open").disabled = g.phase !== "reading";

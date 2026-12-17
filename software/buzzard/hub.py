@@ -43,6 +43,7 @@ ACTIONS = {
     "handicap": "Slow a player's buzzer to level the field: needs player and ms (0-500).",
     "settings": "Change settings: buzz_timeout_s (seconds to buzz in after opening, 0 = no limit).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
+    "end": "End the game early: back to the title screen with the same game, fresh. Scores and progress are lost; nothing is added to the history.",
 }
 
 PLAYER_ALIASES = {**{p.lower(): p for p in PLAYERS},
@@ -223,7 +224,11 @@ class Hub:
             self.settings["buzz_timeout_s"] = t
             g.settings = self.settings
             storage.save_settings(self.settings)
-        elif action == "load":
+        elif action in ("load", "end"):
+            if action == "end":
+                if not g.started:
+                    raise ValueError("no game in progress (the TV is on the title screen)")
+                game_id = g.game_id
             need(game_id=game_id)
             new = Game(storage.load(game_id), game_id, self.settings)
             new.names = g.names

@@ -64,6 +64,7 @@ the code from the TV.
 | `star_game` | Favorite / unfavorite a game |
 | `delete_game` | Delete a user game (not built-ins). Ask the user first |
 | `load_game` | Put a saved game on the TV (scores reset, names kept) |
+| `end_game` | End the game in progress early: back to the title screen with the same game, fresh. Scores and progress are lost, nothing goes on the leaderboard. Ask the user first |
 | `set_players` | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
 | `adjust_score` | Add or subtract points for a player |
 | `host_action` | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board` |
