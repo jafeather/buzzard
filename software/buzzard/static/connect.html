@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#23033a">
+<title>Buzzard – Connect an AI</title>
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="stylesheet" href="/static/theme.css">
+<style>
+  :root { --card: #23033a; --line: #3d1f5e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--body); background: var(--night); color: var(--cream); }
+  .top { padding: 12px; border-bottom: 2px solid var(--ink); display: flex; align-items: center; gap: 12px; background: #150528; }
+  .top img { height: 34px; }
+  .top b { font-family: var(--display); letter-spacing: .06em; color: var(--zap); text-transform: uppercase; font-weight: 400; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 4px 14px 48px; }
+  h2 { font-family: var(--display); font-weight: 400; font-size: 18px; letter-spacing: .06em; text-transform: uppercase; color: var(--zap); margin: 24px 0 8px; }
+  p, li { line-height: 1.45; }
+  .card { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; padding: 14px; }
+  label { display: block; font-weight: 800; margin: 10px 0 4px; }
+  input { width: 100%; font: inherit; font-size: 18px; font-weight: 800; padding: 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--night); color: var(--cream); }
+  #code { letter-spacing: .3em; font-family: var(--display); font-size: 26px; max-width: 220px; }
+  button { font: inherit; font-family: var(--display); font-size: 16px; padding: 11px 16px; border: 2px solid var(--ink); border-radius: 12px;
+           background: var(--gold); color: var(--ink); box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+  button.alt { background: var(--wing); color: var(--cream); }
+  button:active { transform: translateY(2px); box-shadow: none; }
+  .err { color: var(--coral); font-weight: 800; margin-top: 8px; min-height: 1.2em; }
+  .ok { color: #5fe08b; font-weight: 800; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  .tabs button { font-size: 14px; padding: 8px 11px; background: var(--wing); color: var(--cream); }
+  .tabs button.on { background: var(--zap); color: var(--ink); }
+  pre { position: relative; background: #0d0418; border: 2px solid var(--line); border-radius: 10px; padding: 38px 12px 12px; margin: 8px 0;
+        white-space: pre-wrap; word-break: break-all; font-size: 13px; line-height: 1.4; color: #f6e9ff; }
+  pre button { position: absolute; top: 6px; right: 6px; font-size: 12px; padding: 5px 9px; }
+  .muted { color: var(--soft); font-size: 14px; }
+  .key { font-family: ui-monospace, Menlo, monospace; word-break: break-all; background: #0d0418; padding: 8px 10px; border-radius: 8px; border: 2px dashed var(--gold); }
+  .hidden { display: none; }
+  ol { padding-left: 22px; }
+  a { color: var(--zap); }
+</style>
+</head>
+<body>
+<div class="top"><img src="/static/img/logo.webp" alt="Buzzard"><b>Connect an AI assistant</b></div>
+<div class="wrap">
+
+  <section id="step1">
+    <h2>1 · Pair</h2>
+    <div class="card">
+      <p>Your AI assistant (Claude, Copilot, Cursor…) can make new games, fill in names and even host.
+         Pair it once here and it keeps working, even after the hub restarts.</p>
+      <label for="code">Code shown on the TV</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+      <label for="name">Name this connection</label>
+      <input id="name" placeholder="e.g. Dad's laptop – Claude" maxlength="60">
+      <p><button id="pair">Connect</button></p>
+      <div class="err" id="err1"></div>
+      <p class="muted">Open this page on the computer your AI runs on, so you can copy the setup straight into it.</p>
+    </div>
+  </section>
+
+  <section id="step2" class="hidden">
+    <h2>2 · Add it to your AI</h2>
+    <div class="card">
+      <p class="ok" id="paired"></p>
+      <p>This connection's key, shown <b>only now</b> (it's already in the setups below):</p>
+      <div class="key" id="key"></div>
+      <div class="tabs" id="tabs"></div>
+      <div id="howto"></div>
+      <p><button class="alt" id="test">Test the connection</button> <span id="testres"></span></p>
+    </div>
+
+    <h2>3 · Ask it something</h2>
+    <div class="card">
+      <ul>
+        <li>"Make a Jeopardy game for ages 8–12 about animals, space, sports, food and our town, then load it."</li>
+        <li>"Set the players to Mom (red), Dad (blue), Sam (green) and Ava (yellow)."</li>
+        <li>"Give Dad a 150 ms handicap."</li>
+        <li>"Who's winning overall?"</li>
+      </ul>
+      <p class="muted">To disconnect later: the host page's <b>AI assistants</b> section.</p>
+    </div>
+  </section>
+
+  <h2>Not listed?</h2>
+  <div class="card muted">
+    <p><b>ChatGPT, claude.ai, phone apps:</b> these run in the cloud and can't reach your home network.
+       Ask them for a game in Buzzard's format and paste it into the host page's import box.</p>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const URL_ = location.origin + "/mcp";
+let KEY = "";
+
+// The TV's QR code puts the code after '#', which never leaves this browser.
+const frag = new URLSearchParams(location.hash.slice(1));
+if (frag.get("code")) { $("code").value = frag.get("code"); history.replaceState(null, "", location.pathname); $("name").focus(); }
+
+$("pair").onclick = async () => {
+  $("err1").textContent = "";
+  const r = await fetch("/api/agents/pair", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: $("code").value, name: $("name").value }) });
+  const j = await r.json();
+  if (!r.ok) { $("err1").textContent = j.detail || "Couldn't pair"; return; }
+  KEY = j.key;
+  $("paired").textContent = `Paired "${j.agent.name}".`;
+  $("key").textContent = KEY;
+  $("step1").classList.add("hidden"); $("step2").classList.remove("hidden");
+  show("claude-code");
+};
+
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const block = (text) => `<pre><button onclick="copy(this)">Copy</button>${esc(text)}</pre>`;
+window.copy = (b) => {
+  const t = b.parentElement.textContent.replace(/^Copy|Copied$/, "");
+  navigator.clipboard?.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1500); },
+    () => { const r = document.createRange(); r.selectNodeContents(b.parentElement); getSelection().removeAllRanges(); getSelection().addRange(r); });
+};
+
+const CLIENTS = {
+  "claude-code": ["Claude Code", () => `
+    <p>In a terminal (not inside a Claude session):</p>
+    ${block(`claude mcp add-json buzzard '${JSON.stringify({ type: "http", url: URL_, headers: { Authorization: "Bearer " + KEY } })}' --scope user`)}
+    <p class="muted">Then start <code>claude</code> and type <code>/mcp</code> to see "buzzard" connected.</p>`],
+  "claude-desktop": ["Claude Desktop", () => `
+    <ol><li>Claude Desktop → <b>Settings</b> → <b>Developer</b> → <b>Edit Config</b>.</li>
+        <li>Put this in the file (merge into <code>mcpServers</code> if it already has some), save, and restart Claude.</li></ol>
+    ${block(JSON.stringify({ mcpServers: { buzzard: { command: "npx", args: ["-y", "mcp-remote", URL_, "--allow-http", "--header", "Authorization:" + KEY] } } }, null, 2))}
+    <p class="muted">Needs <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a> installed. Claude's "Add custom connector" button won't work here:
+       those connect from the cloud, which can't reach your home network.</p>`],
+  "vscode": ["VS Code (Copilot)", () => {
+    const cfg = { name: "buzzard", type: "http", url: URL_, headers: { Authorization: "Bearer " + KEY } };
+    return `<p>In a terminal:</p>${block(`code --add-mcp '${JSON.stringify(cfg)}'`)}
+      <p class="muted">Or add it to <code>.vscode/mcp.json</code> / your user <code>mcp.json</code>:</p>
+      ${block(JSON.stringify({ servers: { buzzard: { type: "http", url: URL_, headers: { Authorization: "Bearer " + KEY } } } }, null, 2))}
+      <p class="muted">Use Copilot Chat in <b>Agent</b> mode.</p>`; }],
+  "cursor": ["Cursor", () => {
+    const cfg = { url: URL_, headers: { Authorization: "Bearer " + KEY } };
+    const link = "cursor://anysphere.cursor-deeplink/mcp/install?name=buzzard&config=" + encodeURIComponent(btoa(JSON.stringify(cfg)));
+    return `<p><a href="${link}"><button>Add to Cursor</button></a></p>
+      <p class="muted">Or put this in <code>~/.cursor/mcp.json</code>:</p>
+      ${block(JSON.stringify({ mcpServers: { buzzard: cfg } }, null, 2))}`; }],
+  "other": ["Other agents", () => `
+    <p>Any MCP client that can reach your home network:</p>
+    ${block(`URL:       ${URL_}\nTransport: Streamable HTTP\nHeader:    Authorization: Bearer ${KEY}`)}
+    <p class="muted">Clients that can't set headers: use <code>${esc(URL_)}?key=${esc(KEY)}</code>. Or paste this to an agent that can set it up itself:</p>
+    ${block(`Connect to my Buzzard game hub. It's an MCP server (Streamable HTTP) at ${URL_} ; send the header "Authorization: Bearer ${KEY}" on every request. Then call get_status and get_game_format to see what you can do.`)}`],
+};
+const tabs = $("tabs");
+for (const [id, [label]] of Object.entries(CLIENTS)) {
+  const b = document.createElement("button"); b.textContent = label; b.dataset.id = id; b.onclick = () => show(id); tabs.appendChild(b);
+}
+function show(id) {
+  for (const b of tabs.children) b.classList.toggle("on", b.dataset.id === id);
+  $("howto").innerHTML = CLIENTS[id][1]();
+}
+
+$("test").onclick = async () => {
+  $("testres").textContent = "…";
+  try {
+    const r = await fetch(URL_, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream",
+      Authorization: "Bearer " + KEY }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "connect-page", version: "1" } } }) });
+    const ok = r.ok && (await r.text()).includes("serverInfo");
+    $("testres").innerHTML = ok ? `<span class="ok">Works.</span>` : `<span class="err">Failed (${r.status}).</span>`;
+  } catch (e) { $("testres").innerHTML = `<span class="err">Couldn't reach the hub.</span>`; }
+};
+</script>
+</body>
+</html>

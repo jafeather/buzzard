@@ -114,6 +114,14 @@
 
   <h2>All-time</h2>
   <div class="card" id="lb"></div>
+  <h2>AI assistants</h2>
+  <div class="card">
+    <div id="ai-list"></div>
+    <p class="sub" style="margin:10px 0 0">Pair Claude, Copilot, Cursor… on the computer it runs on:
+      open <b id="ai-addr"></b> there and enter the code from the TV.</p>
+    <a href="/connect"><button style="width:100%;margin-top:10px">Connect an AI here</button></a>
+  </div>
+
   <h2>Wi-Fi <span class="sub" id="wifi-now"></span></h2>
   <div class="card">
     <div id="wifi-note" class="sub"></div>
@@ -168,6 +176,24 @@ connect((s) => {
   const j = JSON.stringify(s.wifi_job);
   if (j !== lastWifiJob) { lastWifiJob = j; loadWifi(); }
 });
+
+// --- AI assistants -------------------------------------------------------------
+const ago = (t) => { if (!t) return "never used"; const m = Math.round((Date.now() / 1000 - t) / 60);
+  return m < 2 ? "used just now" : m < 120 ? `used ${m} min ago` : m < 2880 ? `used ${Math.round(m / 60)} h ago` : `used ${Math.round(m / 1440)} days ago`; };
+async function loadAgents() {
+  $("ai-addr").textContent = location.host + "/connect";
+  let list = [];
+  try { list = await (await fetch("/api/agents")).json(); } catch { return; }
+  $("ai-list").innerHTML = list.map((a) => `<div class="net"><span class="n">${esc(a.name)}</span>
+      <span class="bars">${ago(a.last_used)}</span><button data-ai="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div>`).join("")
+    || `<p class="sub">No AI assistants connected yet.</p>`;
+  $("ai-list").querySelectorAll("[data-ai]").forEach((b) => b.onclick = async () => {
+    if (!confirm(`Disconnect "${b.dataset.name}"? Its key stops working right away.`)) return;
+    await fetch("/api/agents/" + encodeURIComponent(b.dataset.ai), { method: "DELETE" });
+    loadAgents();
+  });
+}
+loadAgents();
 
 // --- Wi-Fi --------------------------------------------------------------------
 const bars = (sig) => sig == null ? "" : `<span class="bars">${sig}%</span>`;

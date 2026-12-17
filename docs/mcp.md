@@ -8,61 +8,40 @@ games, assign players and even host.
 |---|---|
 | Endpoint | `http://<hub>/mcp` (Streamable HTTP, stateless, JSON responses) |
 | Hub address | `buzzard.local` on the home network, `buzzard` on the tailnet, `localhost:8000` in the simulator |
-| Auth | PIN on every request: `Authorization: Bearer <PIN>` (preferred), or `Authorization: <PIN>`, `X-Buzzard-Pin: <PIN>`, or `?pin=<PIN>` on the URL |
-| PIN | 6 digits, **new every time the hub starts**. Shown at the bottom of the TV and in the server log. Simulator: set `BUZZARD_PIN` to fix it |
+| Auth | Each assistant gets its **own key** (`bz_…`) by pairing once. Send it as `Authorization: Bearer <key>` (also accepted: `Authorization: <key>`, `X-Buzzard-Pin: <key>`, `?key=<key>`) |
+| Pairing code | The TV's 6-digit code (its PIN), **new every time the hub starts**, used only to pair. Shown only on the TV (the hub won't give it to other devices). Simulator: set `BUZZARD_PIN` to fix it |
 
-Anyone on the home network can see the TV, so treat the PIN as "you're in the room", not as a password.
+Keys keep working after restarts. The TV's current code also still works as a credential, for quick tests.
 
-## Connecting
+## Connecting (pair once)
 
-Replace `buzzard.local` with `localhost:8000` when running the simulator, and `PIN` with the number on the TV.
+1. On the computer your AI runs on, open **`http://buzzard.local/connect`** (or scan the QR code in the
+   corner of the TV's title screen, which fills in the code for you).
+2. Enter the **code from the TV** and a name for this connection (e.g. "Dad's laptop – Claude"), then
+   **Connect**.
+3. Pick your app and copy the ready-made setup. It already contains the address and this assistant's key:
 
-**Claude Code**
+   | App | What the Connect page gives you |
+   |---|---|
+   | Claude Code | a `claude mcp add-json buzzard '…' --scope user` command |
+   | Claude Desktop | the `claude_desktop_config.json` block, bridged with `mcp-remote` (needs Node.js). Claude's "Add custom connector" can't be used: those connect from the cloud |
+   | VS Code (Copilot) | a `code --add-mcp '…'` command, or the `mcp.json` block (use Agent mode) |
+   | Cursor | an **Add to Cursor** button, or the `~/.cursor/mcp.json` block |
+   | Other agents | URL + header, a `?key=` URL for clients that can't send headers, and a paragraph to paste to an agent |
 
-```bash
-claude mcp add --transport http buzzard http://buzzard.local/mcp --header "Authorization: Bearer PIN"
-```
+4. **Test the connection** on the same page, then ask the assistant for a game.
 
-**VS Code (Copilot agent mode)**: `.vscode/mcp.json`
+The host page's **AI assistants** section lists every paired assistant with when it was last used,
+and **Remove** disconnects one at once. Assistants can do the same with `list_ai_connections` and
+`remove_ai_connection`.
 
-```json
-{
-  "inputs": [{ "id": "pin", "type": "promptString", "description": "Buzzard PIN (on the TV)", "password": true }],
-  "servers": {
-    "buzzard": {
-      "type": "http",
-      "url": "http://buzzard.local/mcp",
-      "headers": { "Authorization": "Bearer ${input:pin}" }
-    }
-  }
-}
-```
+**claude.ai in a browser, ChatGPT and the phone apps** connect from the cloud and can't reach the hub
+on your home network. Ask them for a game in Buzzard's format (see *Game format* below) and paste the
+JSON into the host page's import box.
 
-**Claude Desktop**: its config file runs local (stdio) servers, so bridge with `mcp-remote` (needs Node.js):
-
-```json
-{
-  "mcpServers": {
-    "buzzard": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "http://buzzard.local/mcp", "--allow-http",
-               "--header", "Authorization: Bearer PIN"]
-    }
-  }
-}
-```
-
-**claude.ai in a browser and the phone apps** connect from the cloud and can't reach the hub while
-Tailscale Funnel is off. Instead: ask the assistant for the game JSON (point it at the format below)
-and import it on the hub.
-
-**ChatGPT (desktop app, web, phone)**: not supported directly. ChatGPT runs its code and its MCP connectors on
-OpenAI's servers, not on your computer, so it can't reach `localhost` or `buzzard.local` (its code sandbox fails with
-"Operation not permitted"). Its connectors also require a public HTTPS address. Use the **import box**: ask ChatGPT for
-the game JSON in the format below, then paste it on the host page (`/host` → Game → Save & play). A future option is
-Tailscale Funnel (currently off) to give the hub a public HTTPS address.
-
-**Anything else**: any MCP client that supports Streamable HTTP plus a custom header works.
+**Manual setup (any client)**: URL `http://buzzard.local/mcp`, Streamable HTTP, header
+`Authorization: Bearer <key>`. Pair on the Connect page to get a key; there's no API to pair without
+the code from the TV.
 
 ## Example prompts
 
@@ -93,6 +72,8 @@ Tailscale Funnel (currently off) to give the hub a public HTTPS address.
 | `update_settings` | `buzz_timeout_s`: seconds to buzz in after opening (0 = no limit) |
 | `get_history` | All-time leaderboard (games, wins, best score), saved players, recent results |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
+| `list_ai_connections` | Paired AI assistants: id, name, when paired, when last used |
+| `remove_ai_connection` | Disconnect a paired assistant by id; its key stops working at once. Ask the user first |
 | `get_diagnostics` | Hardware health: buttons held down right now, recent presses (accepted/won/lost/early/ignored, lag), the ring's 16 live colors, CPU temperature, under-voltage/throttling, addresses, version. Same data as the `/diag` page |
 | `wifi_status` | The hub's network: current Wi-Fi and signal, Ethernet, hotspot on/off, saved networks, last join attempt; `scan=true` adds networks in range |
 | `add_wifi` | Save a network (`ssid`, `password`, `connect_now`). Joining runs in the background; on failure the hub returns to its previous network or hotspot. Only when the user asks |
@@ -131,11 +112,14 @@ full schema and tips.
 
 ## Troubleshooting
 
-- **401 / "permission denied"**: the PIN changes every time the hub starts. Check the number on the TV, and that your
-  client sends it (any of the forms in the table at the top). The hub logs every refusal with the reason
-  (`no PIN sent` or `wrong PIN via authorization`) in `$BUZZARD_DATA/logs/buzzard.log` (default `~/.buzzard/logs/buzzard.log`).
+- **401 / "not connected"**: the key was removed (host page → AI assistants) or mistyped, or the client
+  isn't sending the header. Pair again at `/connect`. The hub logs every refusal with the reason
+  (`nothing sent`, `unknown key via authorization`, `unknown PIN via query`) in `$BUZZARD_DATA/logs/buzzard.log`
+  (default `~/.buzzard/logs/buzzard.log`).
+- **"wrong code" when pairing**: use the code currently on the TV (it changes at every restart). After 5 wrong
+  codes pairing pauses for 10 minutes.
 - Clients that try an OAuth sign-in: the hub answers discovery probes (`/.well-known/...`) with a plain 404 so clients
-  fall back to the header. If a client insists on OAuth, use `mcp-remote` with `--header` as shown above.
+  fall back to the header. If a client insists on OAuth, use `mcp-remote` with `--header` (the Connect page's Claude Desktop setup).
 - Can't connect at all: the assistant must run on a computer on the same network (or tailnet) as the hub.
 
 ## Keeping the MCP complete (for contributors and agents)

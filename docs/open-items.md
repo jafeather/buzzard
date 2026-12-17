@@ -72,9 +72,10 @@ See `v1-spec.md` for the full v1 feature list.
   available as an MCP action too. Until then: the host page's score adjust fixes the totals by hand.
 - **Make AI-made games effortless for local and cloud agents.** Today: MCP on the home network with
   the TV's PIN, plus the host page's import box. To work out:
-  - *Local agents* (Claude Desktop / Code, Copilot, ChatGPT desktop): one-step connect, e.g. a QR code
-    or link on the TV that carries the MCP address and PIN, ready-made config snippets per client, a
-    packaged Claude desktop extension.
+  - *Local agents*: **done (2026-12-16)**: Connect page (`/connect`) with a QR code + code on the TV,
+    per-assistant keys that survive restarts, ready-made setup for Claude Code / Desktop, VS Code,
+    Cursor and others, connection test, and an AI assistants list on the host page. Still open: a
+    packaged Claude desktop extension (one-click install without Node.js).
   - *Cloud agents* (claude.ai, ChatGPT, phone apps) can't reach a home network. Options: a small cloud
     "inbox" each hub pairs with (code shown on the TV) that agents post games to and the Pi pulls from,
     with no inbound ports; import a game from a shared link or file; a public MCP endpoint on the relay.

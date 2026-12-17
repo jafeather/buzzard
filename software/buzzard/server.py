@@ -5,21 +5,23 @@ Run:  python -m buzzard        (simulator: on-screen + keyboard buttons)
 from __future__ import annotations
 
 import contextlib
+import hmac
 import json
 import logging
 import os
+import re
 import logging.handlers
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import asyncio
 
-from . import diag, storage
+from . import agents, diag, storage
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
 
@@ -100,10 +102,77 @@ def get_state():
     return hub.state()
 
 
+def _is_local(request: Request) -> bool:
+    """The TV runs on the hub itself; only it may read the PIN (and the QR code holding it)."""
+    host = (request.client.host if request.client else "") or ""
+    return host in ("127.0.0.1", "::1", "localhost", "testclient")
+
+
 @app.get("/api/pin")
-def get_pin():
-    # Shown on the TV so family members can connect their AI assistant.
+def get_pin(request: Request):
+    # Shown on the TV so whoever is in the room can pair an AI assistant. Not served to other devices.
+    if not _is_local(request):
+        raise HTTPException(403, "the PIN is only shown on the TV")
     return {"pin": PIN}
+
+
+_HOST_RE = re.compile(r"^[A-Za-z0-9.\-]{1,253}(:[0-9]{1,5})?$")
+
+
+@app.get("/api/connect-qr.svg")
+def connect_qr(request: Request, host: str):
+    """QR code for the TV: opens the Connect page with the pairing code already filled in
+    (in the #fragment, so it never reaches a server log)."""
+    if not _is_local(request):
+        raise HTTPException(403, "only the TV shows this")
+    if not _HOST_RE.match(host):
+        raise HTTPException(400, "bad host")
+    import io
+    import segno
+    buf = io.BytesIO()
+    segno.make(f"http://{host}/connect#code={PIN}", error="m").save(
+        buf, kind="svg", scale=8, border=2, dark="#1a0b2e", light="#fff7e6", xmldecl=False)
+    return Response(buf.getvalue(), media_type="image/svg+xml",
+                    headers={"Cache-Control": "no-store"})
+
+
+@app.get("/connect")
+def connect_page():
+    return FileResponse(STATIC / "connect.html")
+
+
+# --- paired AI assistants ------------------------------------------------------
+class Pair(BaseModel):
+    code: str
+    name: str = ""
+
+
+@app.post("/api/agents/pair")
+def pair_agent(p: Pair):
+    if agents.limiter.blocked():
+        raise HTTPException(429, "too many wrong codes; wait 10 minutes")
+    if not hmac.compare_digest(p.code.strip(), PIN):
+        agents.limiter.fail()
+        raise HTTPException(403, "wrong code: use the 6-digit code shown on the TV")
+    agents.limiter.reset()
+    rec, key = agents.pair(p.name)
+    log.info("AI assistant paired: %s (%s)", rec["name"], rec["id"])
+    return {"agent": rec, "key": key}
+
+
+@app.get("/api/agents")
+def list_agents():
+    return agents.list_all()
+
+
+@app.delete("/api/agents/{agent_id}")
+def remove_agent(agent_id: str):
+    try:
+        res = agents.remove(agent_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    log.info("AI assistant removed: %s", agent_id)
+    return res
 
 
 @app.post("/api/press/{button}")

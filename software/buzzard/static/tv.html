@@ -84,6 +84,13 @@
   #sim button { border: .3vh solid var(--ink); border-radius: 50%; width: 6.5vh; height: 6.5vh; font-family: var(--display);
                 font-size: 1.8vh; cursor: pointer; color: var(--ink); box-shadow: 0 .5vh 0 var(--ink); }
   #sim button:active { transform: translateY(.4vh); box-shadow: none; }
+  .ai-card { position: absolute; right: 2.6vw; bottom: 9vh; display: flex; align-items: center; gap: 1.4vw;
+             background: #1a0b2ee6; border: .35vh solid var(--ink); border-radius: 2vh; padding: 1.4vh 1.8vw 1.4vh 1.4vh;
+             box-shadow: 0 .8vh 0 var(--ink); text-align: left; }
+  .ai-card img { width: 15vh; height: 15vh; border-radius: 1vh; display: block; }
+  .ai-card .t1 { font-family: var(--display); font-size: 2.6vh; color: var(--zap); letter-spacing: .04em; }
+  .ai-card .t2 { font-size: 2vh; color: var(--cream); margin-top: .6vh; line-height: 1.35; }
+  .ai-card .code { font-family: var(--display); font-size: 3.4vh; color: var(--gold); letter-spacing: .25em; }
   #hint { text-align: center; font-size: 1.8vh; color: var(--muted); padding-bottom: .8vh; }
   #hint b { color: var(--cream); }
   #sound { position: fixed; right: 2vw; bottom: 2vh; z-index: 9; border: .3vh solid var(--ink); border-radius: 1.2vh; padding: 1vh 1.5vw;
@@ -152,7 +159,7 @@ function render() {
   document.querySelector("main").style.visibility = g.started ? "" : "hidden";
   $("sim").style.display = S.sim ? "flex" : "none";
   $("hint").innerHTML = [S.sim ? "Simulator: keys <b>H R G B Y</b>" : "",
-    `Host: <b>${hubAddr()}/host</b>`, PIN ? `AI: <b>${hubAddr()}/mcp</b> · PIN <b>${PIN}</b>` : ""]
+    `Host: <b>${hubAddr()}/host</b>`, PIN ? `Connect an AI: <b>${hubAddr()}/connect</b> · code <b>${PIN}</b>` : ""]
     .filter(Boolean).join("   ·   ");
 
   // sound effects (only for new events)
@@ -221,7 +228,11 @@ function renderOverlay(g) {
         ? `No Wi-Fi found. On your phone join <b>${esc(S.network.hotspot.ssid)}</b> (password <b>${esc(S.network.hotspot.password)}</b>), then open <b>10.42.0.1/host</b> to add a network`
           + (S.wifi_job && S.wifi_job.state === "failed" ? `<br>Couldn't join ${esc(S.wifi_job.ssid)}: ${esc(S.wifi_job.error)}` : "")
         : `Host: ${hubAddr()}/host${S.network && S.network.ip && !hubAddr().startsWith(S.network.ip) ? ` &nbsp;or&nbsp; ${S.network.ip}${location.port ? ":" + location.port : ""}/host` : ""}`}</div>
-      <img class="side-mascot" src="/static/img/mascot.webp" alt="">`;
+      <img class="side-mascot" src="/static/img/mascot.webp" alt="">
+      ${PIN ? `<div class="ai-card"><img src="/api/connect-qr.svg?host=${encodeURIComponent(hubAddr())}" alt="">
+        <div><div class="t1">CONNECT AN AI</div>
+          <div class="t2">Scan, or open <b>${esc(hubAddr())}/connect</b><br>on the computer your AI runs on</div>
+          <div class="code">${PIN}</div></div></div>` : ""}`;
   } else if (g.phase === "dd_wager") {
     const pk = g.picker && P(g, g.picker);
     html = `<div class="ov-top">${esc(cat)}</div><img class="mascot" src="/static/img/mascot.webp" alt=""><div class="dd-title">DAILY DOUBLE</div>

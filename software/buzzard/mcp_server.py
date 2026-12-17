@@ -22,7 +22,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 import logging
 from urllib.parse import parse_qs
 
-from . import diag, history, storage
+from . import agents, diag, history, storage
 from .engine import COLOR_NAMES, PLAYERS
 from .hub import ACTIONS, PIN, SIM, hub, player_id
 
@@ -40,6 +40,7 @@ Typical requests and how to handle them:
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
 - "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
+- "Which AIs are connected?" / "disconnect my old laptop": list_ai_connections, remove_ai_connection.
 Never reveal a clue's response to players unless the user asks; the host sees it on their phone.
 """
 
@@ -235,6 +236,20 @@ def get_diagnostics() -> dict:
 
 
 @tool
+def list_ai_connections() -> list[dict]:
+    """AI assistants paired with this hub (name, id, when paired, when last used). New ones are
+    paired on the hub's Connect page (http://<hub>/connect) with the code shown on the TV."""
+    return agents.list_all()
+
+
+@tool
+def remove_ai_connection(agent_id: str) -> dict:
+    """Disconnect a paired AI assistant by its id (from list_ai_connections); its key stops working
+    at once. Ask the user first, and never remove the connection you are using unless asked."""
+    return agents.remove(agent_id)
+
+
+@tool
 async def wifi_status(scan: bool = False) -> dict:
     """The hub's Wi-Fi: current network and signal, Ethernet, whether its BuzzardSetup hotspot is on,
     saved networks (highest priority first) and the last join attempt. scan=true also lists
@@ -347,8 +362,9 @@ log = logging.getLogger("buzzard.mcp")
 
 
 def _token(scope) -> tuple[str, str]:
-    """Accepts 'Authorization: Bearer PIN' (any case), 'Authorization: PIN',
-    'X-Buzzard-Pin: PIN' or '?pin=PIN'. Returns (token, where it came from)."""
+    """The credential: a paired assistant's key (bz_...) or the TV's PIN, sent as
+    'Authorization: Bearer X' (any case), 'Authorization: X', 'X-Buzzard-Pin: X',
+    '?key=X' or '?pin=X'. Returns (credential, where it came from)."""
     headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers") or []}
     auth = headers.get("authorization", "").strip()
     if auth:
@@ -356,7 +372,8 @@ def _token(scope) -> tuple[str, str]:
         return (parts[1] if len(parts) == 2 and parts[0].lower() == "bearer" else auth).strip(), "authorization"
     if headers.get("x-buzzard-pin"):
         return headers["x-buzzard-pin"].strip(), "x-buzzard-pin"
-    q = parse_qs(scope.get("query_string", b"").decode()).get("pin")
+    qs = parse_qs(scope.get("query_string", b"").decode())
+    q = qs.get("key") or qs.get("pin")
     return (q[0].strip(), "query") if q else ("", "none")
 
 
@@ -375,12 +392,13 @@ async def mcp_asgi(scope, receive, send):
         # when they probe /.well-known/... endpoints.
         return await _reply(send, 404, b'{"error":"not found"}')
     token, source = _token(scope)
-    if not hmac.compare_digest(token, PIN):
+    if not (token and (hmac.compare_digest(token, PIN) or agents.check(token))):
         client = (scope.get("client") or ("?",))[0]
-        reason = "no PIN sent" if source == "none" else f"wrong PIN via {source} ({len(token)} chars)"
+        kind = "key" if token.startswith(agents.PREFIX) else "PIN"
+        reason = "nothing sent" if source == "none" else f"unknown {kind} via {source} ({len(token)} chars)"
         log.warning("MCP refused from %s: %s", client, reason)
-        return await _reply(send, 401, b'{"error":"PIN required: send header '
-                            b'Authorization: Bearer <PIN shown on the TV> (or X-Buzzard-Pin, or ?pin=)"}')
+        return await _reply(send, 401, b'{"error":"not connected: pair this assistant at http://<hub>/connect '
+                            b'(code on the TV) and send its key as Authorization: Bearer <key>"}')
     if path != "/mcp":
         scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
     await _inner(scope, receive, send)

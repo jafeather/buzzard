@@ -84,3 +84,48 @@ def test_pin_formats_and_no_oauth_challenge(client):
         # OAuth discovery probes must not look like an auth challenge
         assert c.get("/.well-known/oauth-protected-resource").status_code == 404
         assert c.get("/.well-known/oauth-authorization-server").status_code == 404
+
+
+def test_pair_an_assistant_and_use_its_key(client):
+    from buzzard import agents
+    from buzzard.hub import PIN
+    agents.limiter.reset()
+    assert client.post("/api/agents/pair", json={"code": "000000" if PIN != "000000" else "111111",
+                                                  "name": "x"}).status_code == 403
+    r = client.post("/api/agents/pair", json={"code": PIN, "name": "Dad's laptop – Claude"})
+    assert r.status_code == 200
+    key, aid = r.json()["key"], r.json()["agent"]["id"]
+    assert key.startswith("bz_") and key not in (client.get("/api/agents").text)
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}
+    hdr = {"Accept": "application/json, text/event-stream"}
+    assert client.post("/mcp", json=init, headers={**hdr, "Authorization": f"Bearer {key}"}).status_code == 200
+    assert client.post(f"/mcp?key={key}", json=init, headers=hdr).status_code == 200
+    assert client.post("/mcp", json=init, headers={**hdr, "Authorization": "Bearer bz_nope"}).status_code == 401
+    call("list_ai_connections")
+    listed = {a["id"]: a for a in client.get("/api/agents").json()}
+    assert listed[aid]["name"] == "Dad's laptop – Claude" and listed[aid]["last_used"]
+    assert client.delete(f"/api/agents/{aid}").status_code == 200
+    assert client.post("/mcp", json=init, headers={**hdr, "Authorization": f"Bearer {key}"}).status_code == 401
+
+
+def test_pairing_is_rate_limited(client):
+    from buzzard import agents
+    agents.limiter.reset()
+    for _ in range(5):
+        client.post("/api/agents/pair", json={"code": "x", "name": "x"})
+    assert client.post("/api/agents/pair", json={"code": "x", "name": "x"}).status_code == 429
+    agents.limiter.reset()
+
+
+def test_pin_and_qr_only_for_the_tv(client):
+    from fastapi.testclient import TestClient
+    from buzzard.server import app
+    assert client.get("/api/pin").status_code == 200           # the TV (local)
+    svg = client.get("/api/connect-qr.svg?host=buzzard.local")
+    assert svg.status_code == 200 and svg.text.lstrip().startswith("<svg")
+    assert client.get("/api/connect-qr.svg?host=evil.com/x").status_code == 400
+    other = TestClient(app, client=("192.168.1.50", 50000))    # a phone on the network (no lifespan)
+    assert other.get("/api/pin").status_code == 403
+    assert other.get("/api/connect-qr.svg?host=buzzard.local").status_code == 403
+    assert other.get("/connect").status_code == 200
