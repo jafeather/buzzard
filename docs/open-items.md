@@ -65,6 +65,11 @@ See `v1-spec.md` for the full v1 feature list.
     covers the whole domain). Options: a domain only for hubs; delegate `buzzard.example.com` to a provider
     with subdomain-scoped tokens (e.g. deSEC); or a small update service holding the one real token.
   - Watch for routers with DNS-rebinding protection (they block public names that point at private IPs).
+- **Fix a judgement after the fact.** If the host taps the wrong button (e.g. *Wrong* instead of
+  *Correct*), they can reopen that clue's result, pick who answered and whether it was right, and the
+  scores are corrected (undo the old amount, apply the new). Should work for the last clue and any
+  earlier one on the board, Daily Doubles (with the wager) and Final; logged in the game's history and
+  available as an MCP action too. Until then: the host page's score adjust fixes the totals by hand.
 - **Make AI-made games effortless for local and cloud agents.** Today: MCP on the home network with
   the TV's PIN, plus the host page's import box. To work out:
   - *Local agents* (Claude Desktop / Code, Copilot, ChatGPT desktop): one-step connect, e.g. a QR code
