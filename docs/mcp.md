@@ -61,14 +61,16 @@ the code from the TV.
 |---|---|
 | `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores |
 | `get_game_format` ☁ | Game JSON schema, limits, writing tips, example. Call before `save_game` |
-| `list_games` ☁ | Saved games (id, title, categories, audience, starred, builtin); starred first |
+| `list_games` ☁ | Saved games (id, title, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game |
 | `list_actions` ☁ | Host actions and what each does |
 | `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV). Errors say what to fix |
 | `star_game` ☁ | Favorite / unfavorite a game |
+| `archive_game` ☁ | Archive a game (hidden from the lists, not deleted) or restore it (`archived: false`); built-ins too |
 | `delete_game` | Delete a user game (not built-ins). Ask the user first |
 | `load_game` ☁· | Put a saved game on the TV (scores reset, names kept) |
 | `end_game` ☁· | End the game in progress early: back to the title screen with the same game, fresh. Scores and progress are lost, nothing goes on the leaderboard. Ask the user first |
+| `set_player_avatar` ☁ | A player's picture (TV score row, buzz-in, leaderboard), saved with their name: `svg` (a drawing the AI writes; best for "a cartoon dog with sunglasses"), `image_base64` (PNG/JPEG/WebP/GIF) or `image_url` (public https); `remove: true`. Player = color or saved name; needs a real name |
 | `set_players` ☁· | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
 | `adjust_score` ☁· | Add or subtract points for a player |
 | `host_action` ☁· | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board` |
@@ -103,7 +105,9 @@ Daily Double: `board` → `dd_wager` → `answering` → `reveal`. After the las
   "categories": [
     { "name": "Geography",
       "clues": [
-        { "value": 200, "clue": "The largest ocean on Earth", "response": "What is the Pacific Ocean?" },
+        { "value": 200, "clue": "The largest ocean on Earth", "response": "What is the Pacific Ocean?",
+          "sources": [{ "url": "https://en.wikipedia.org/wiki/Pacific_Ocean", "title": "Pacific Ocean (Wikipedia)" }],
+          "note": "About a third of Earth's surface. Accept 'the Pacific'." },
         { "value": 400, "clue": "The only continent with no permanent residents", "response": "What is Antarctica?",
           "daily_double": true }
       ] }
@@ -115,6 +119,10 @@ Daily Double: `board` → `dd_wager` → `answering` → `reveal`. After the las
 
 - `daily_double` (optional) marks a clue. If none are marked, the hub hides `daily_doubles` (default 1, max 3) at random, never in the top row.
 - `final` (optional) adds Final Jeopardy after the board is cleared.
+- `sources`, `image`, `note` (optional, on any clue or the final) are for the **host only**: the host page's
+  *Check answer* button shows them during the clue, and the game preview lists them. `sources`: up to 6
+  links (`{url, title}` or just a URL); `image`: a picture URL; `note`: a short explainer (under 600 characters).
+  AIs should add 1–3 real sources per clue and never invent links.
 
 1–6 categories, 1–10 clues each (standard: 6 × 5 with values 200–1000). `get_game_format` returns the
 full schema and tips.

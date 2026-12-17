@@ -80,8 +80,41 @@ class Hub:
         self.wifi = wifi.make(SIM, on_change=self._wifi_changed)
 
     # --- views ---------------------------------------------------------------
+    def snapshot(self) -> dict:
+        """The game as the screens see it: the game's own snapshot plus player pictures."""
+        from . import avatars
+        snap = self.game.snapshot()
+        for p in snap["players"]:
+            p["avatar"] = avatars.url_for(p["name"])
+        return snap
+
+    async def set_avatar(self, player: str, image: bytes | None = None, svg: str | None = None,
+                         url: str | None = None, remove: bool = False) -> dict:
+        """Set (or remove) a player's picture. player: a color (red, R…) for whoever plays it now,
+        or a saved player's name. Exactly one of image / svg / url, unless remove."""
+        from . import avatars
+        try:
+            name = self.game.names[player_id(player)]
+        except ValueError:
+            name = (player or "").strip()
+        if not history.is_real_name(name):
+            raise ValueError("give this player a name first (pictures are saved with the player's name)")
+        if remove:
+            avatars.remove(name)
+            out = {"name": name, "avatar": None}
+        else:
+            if sum(x is not None for x in (image, svg, url)) != 1:
+                raise ValueError("send exactly one of: a picture, an SVG drawing, or a picture link")
+            if url is not None:
+                image = await avatars.fetch(url)
+            pic = await asyncio.to_thread(avatars.render_svg, svg) if svg is not None else \
+                await asyncio.to_thread(avatars.process_image, image)
+            out = {"name": name, "avatar": avatars.save(name, pic)}
+        await self.broadcast()
+        return out
+
     def state(self) -> dict:
-        return {"cloud": self.cloud.status() if self.cloud else None, "game": self.game.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
+        return {"cloud": self.cloud.status() if self.cloud else None, "game": self.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "idle_s": int(time.monotonic() - self.last_activity),
                 "leaderboard": history.leaderboard(self.game.game_type)}

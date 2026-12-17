@@ -90,17 +90,17 @@ See `v1-spec.md` for the full v1 feature list.
   - Review before saving: preview on the host page, validation messages an agent can fix, de-duplicate
     clues across saved games, ages and difficulty as game settings.
 
-## Future (added 2026-12-17)
-- **Game library on the host page:** archive games (hidden from the lists, not deleted; restore
-  later), and a quick read-through of every clue and answer in a game before starting it.
-- **Fact-check references for the host:** a link per clue on the host page to sources, with images
-  and explainer links, so the host can check an answer during the game. The game format gets
-  optional per-clue `sources` (URLs, image URLs, a short note) for AIs to fill in when they write a
-  game; MCP and docs updated to match.
-- **Player avatars:** upload a picture per player from the host page (saved with the player's name),
-  shown on the TV during play (scores row, buzz-in) and on the leaderboard.
-- **Avatars through MCP:** a tool to set a player's avatar from an image the agent sends (e.g. the
-  user describes it, the agent makes or finds the image). Size/type limits, resized on the hub.
+## Done 2026-12-17
+- **Game library:** host page game list with Preview (every clue, answer and source), Play, star and
+  Archive; archived games under "Show archived games" with Restore. MCP `archive_game`,
+  `list_games(include_archived)`.
+- **Fact-check references:** optional `sources` / `image` / `note` per clue and final; *Check answer*
+  on the host page during a clue (with Wikipedia / web search fallbacks); AIs are asked to add real sources.
+- **Player avatars:** tap the picture circle next to a player on the host page (camera or photo),
+  saved with the player's name; shown on the TV score cards, buzz-in banner, game-over podium and
+  leaderboard. Pictures are re-encoded on the hub (metadata such as GPS dropped).
+- **Avatars through MCP:** `set_player_avatar` takes an SVG the AI draws, a base64 picture or an https
+  link (the hub refuses links into the home network); works from cloud assistants too.
 
 ## Bugs
 - [ ] Shutdown button (GPIO3) does nothing when pressed. Overlay is loaded (`soc:shutdown_button@3`

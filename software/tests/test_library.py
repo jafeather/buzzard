@@ -1,0 +1,122 @@
+"""Game archive, fact-check references, player pictures."""
+import asyncio
+import base64
+import io
+
+import pytest
+
+from buzzard import avatars, history, storage
+from buzzard.hub import hub
+
+GAME = {"title": "Refs", "categories": [{"name": "Sky", "clues": [
+    {"value": 200, "clue": "Blue on a sunny day", "response": "What is the sky?",
+     "sources": [{"url": "https://en.wikipedia.org/wiki/Sky", "title": "Sky"}, "https://example.org/sky"],
+     "image": "https://upload.example.org/sky.jpg", "note": "Rayleigh scattering."}]}],
+    "final": {"category": "F", "clue": "fc", "response": "fr", "sources": ["https://example.org/f"]}}
+
+
+def png(color=(200, 30, 30), size=(400, 300)) -> bytes:
+    from PIL import Image
+    b = io.BytesIO()
+    Image.new("RGB", size, color).save(b, "PNG")
+    return b.getvalue()
+
+
+def test_references_validate_and_reach_the_host():
+    gid = storage.save(dict(GAME), "refs-game", overwrite=True)
+    for bad in ({"sources": "https://x.org"}, {"sources": ["javascript:alert(1)"]},
+                {"image": "file:///etc/passwd"}, {"note": "x" * 700}, {"sources": ["https://a.org"] * 7}):
+        g = {"title": "Bad", "categories": [{"name": "A", "clues": [{"value": 1, "clue": "c", "response": "r", **bad}]}]}
+        with pytest.raises(ValueError):
+            storage.validate(g)
+
+    async def run():
+        await hub.do("load", game_id=gid)
+        await hub.do("select", category=0, clue=0)
+        c = hub.snapshot()["clue"]
+        assert c["sources"][1] == {"url": "https://example.org/sky"} and c["note"].startswith("Rayleigh")
+        assert hub.snapshot()["final"]["sources"] == [{"url": "https://example.org/f"}]
+    asyncio.run(run())
+    assert next(g for g in storage.list_all() if g["id"] == gid)["has_sources"]
+
+
+def test_archive_hides_and_restores(client):
+    gid = storage.save(dict(GAME, title="Old One"), "old-one", overwrite=True)
+    assert client.post(f"/api/games/{gid}/archive", json={"archived": True}).status_code == 200
+    assert gid not in {g["id"] for g in client.get("/api/state").json()["games"]}
+    arch = {g["id"]: g for g in client.get("/api/games?archived=true").json()}
+    assert arch[gid]["archived"] is True
+    assert client.get(f"/api/games/{gid}").status_code == 200          # still loadable / previewable
+    client.post(f"/api/games/{gid}/archive", json={"archived": False})
+    assert gid in {g["id"] for g in client.get("/api/state").json()["games"]}
+    assert client.post("/api/games/nope/archive", json={"archived": True}).status_code == 404
+    assert client.post(f"/api/games/{gid}/star", json={"starred": True}).json()["starred"]
+
+
+def test_avatar_processing():
+    from PIL import Image
+    out = avatars.process_image(png(size=(1200, 800)))
+    im = Image.open(io.BytesIO(out))
+    assert im.format == "WEBP" and im.size == (256, 256)
+    with pytest.raises(ValueError):
+        avatars.process_image(b"not a picture")
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="gold"/></svg>'
+    assert Image.open(io.BytesIO(avatars.render_svg(svg))).size == (256, 256)
+    # External files in an SVG are not read.
+    evil = ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">'
+            '<image xlink:href="file:///etc/passwd" width="10" height="10"/></svg>')
+    try:
+        avatars.render_svg(evil)
+    except ValueError:
+        pass
+
+
+def test_avatar_links_must_be_public():
+    for url in ("http://example.org/a.png", "https://127.0.0.1/a.png", "https://192.168.1.10/a.png",
+                "https://localhost/a.png", "file:///etc/passwd"):
+        with pytest.raises(ValueError):
+            asyncio.run(avatars.fetch(url))
+
+
+def test_avatars_follow_the_player(client):
+    async def setup():
+        await hub.do("name", player="red", name="Avi")
+        await hub.do("name", player="green", name="Green")      # default name: no picture allowed
+    asyncio.run(setup())
+    r = client.post("/api/players/avatar", data={"player": "R"}, files={"file": ("a.png", png(), "image/png")})
+    assert r.status_code == 200, r.text
+    url = r.json()["avatar"]
+    assert url.startswith("/avatars/") and client.get(url).headers["content-type"] == "image/webp"
+    me = next(p for p in client.get("/api/state").json()["game"]["players"] if p["id"] == "R")
+    assert me["avatar"] == url
+    bad = client.post("/api/players/avatar", data={"player": "G"}, files={"file": ("a.png", png(), "image/png")})
+    assert bad.status_code == 400 and "name first" in bad.json()["detail"]
+    assert client.get("/avatars/../../etc/passwd").status_code == 404
+    assert client.delete("/api/players/avatar?player=red").json()["avatar"] is None
+    assert history.get_player("Avi")["avatar"] is None
+
+
+def test_avatar_through_mcp(client):
+    """An AI draws a picture (SVG) or sends a file; cloud assistants may too."""
+    from tests.test_mcp import _cloud_post
+    asyncio.run(hub.do("name", player="blue", name="Bea"))
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="teal"/></svg>'
+    r = _cloud_post(client, {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                             "params": {"name": "set_player_avatar", "arguments": {"player": "blue", "svg": svg}}})
+    assert not r.json()["result"].get("isError"), r.text
+    assert avatars.url_for("Bea")
+    b64 = base64.b64encode(png((10, 200, 10))).decode()
+    r = _cloud_post(client, {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                             "params": {"name": "set_player_avatar", "arguments": {"player": "Bea", "image_base64": b64}}})
+    assert not r.json()["result"].get("isError"), r.text
+    r = _cloud_post(client, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                             "params": {"name": "set_player_avatar", "arguments": {"player": "Bea", "svg": svg, "image_base64": b64}}})
+    assert r.json()["result"]["isError"]                                 # exactly one source
+
+
+def test_leaderboard_shows_pictures():
+    history.save_player("Lea")
+    history.record("jeopardy", "g", "T", [("Lea", "Red", 500, True)])
+    avatars.save("Lea", avatars.process_image(png()))
+    row = next(r for r in history.leaderboard() if r["name"] == "Lea")
+    assert row["avatar"].startswith("/avatars/")

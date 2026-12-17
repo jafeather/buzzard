@@ -15,6 +15,17 @@ from .engine import COLOR_NAMES, COLORS, PLAYERS, Buzzer
 DEFAULT_SETTINGS = {"buzz_timeout_s": 5, "sound_on": True, "volume": 80}
 
 
+def refs(q: dict) -> dict:
+    """A clue's optional fact-check material for the host (sources, image, note)."""
+    out = {}
+    if q.get("sources"):
+        out["sources"] = [s if isinstance(s, dict) else {"url": s} for s in q["sources"]]
+    for k in ("image", "note"):
+        if q.get(k):
+            out[k] = q[k]
+    return out
+
+
 class Game:
     game_type = "jeopardy"
 
@@ -381,7 +392,7 @@ class Game:
             "current": list(self.current) if self.current else None,
             "clue": clue and {"value": clue["value"], "clue": clue["clue"],
                               "response": clue["response"],
-                              "daily_double": self.current in self.daily_doubles},
+                              "daily_double": self.current in self.daily_doubles, **refs(clue)},
             "wager": self.wager,
             "picker": self.picker,
             "players": [{"id": p, "name": self.names[p], "color": COLORS[p],
@@ -393,7 +404,7 @@ class Game:
             "deadline": self.deadline if self.phase == "open" else None,
             "final": final and {
                 "category": final["category"], "clue": final["clue"],
-                "response": final["response"], "finalists": self.finalists,
+                "response": final["response"], "finalists": self.finalists, **refs(final),
                 "wagers": self.final_wagers, "results": self.final_results,
             },
             "leaders": self.leaders() if self.phase == "done" else [],

@@ -6,7 +6,7 @@ import type { Env } from "./index";
 export const PROTO = 1;
 const CALL_TIMEOUT_MS = 25_000;
 const RATE_PER_MIN = 120;              // per linked assistant
-const MAX_BODY = 512 * 1024;
+const MAX_BODY = 8 * 1024 * 1024;     // room for a player picture (base64) in set_player_avatar
 
 export type Link = { id: string; name: string };
 export type Reply = { status: number; headers: Record<string, string>; body: string };

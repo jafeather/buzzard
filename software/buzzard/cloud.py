@@ -224,7 +224,7 @@ class CloudLink:
             url = cfg["relay_url"].replace("https://", "wss://", 1).replace("http://", "ws://", 1) + "/hub/connect"
             try:
                 async with websockets.connect(url, additional_headers=self._headers("GET", "/hub/connect"),
-                                              open_timeout=20, ping_interval=None, max_size=2**20) as ws:
+                                              open_timeout=20, ping_interval=None, max_size=12 * 2**20) as ws:
                     self._ws, self.connected, self.since, self.error = ws, True, time.time(), None
                     delay = 2.0
                     log.info("cloud: connected to %s as %s", cfg["relay_url"], hub_id())

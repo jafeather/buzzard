@@ -71,6 +71,29 @@
   .seg { display: flex; gap: 4px; } .seg button { font-size: 13px; padding: 8px 10px; background: var(--night); box-shadow: none; }
   .seg button.on { background: var(--wing); color: var(--cream); border-color: var(--cream); }
   .seg button.on.r { background: #2f9e57; } .seg button.on.w { background: var(--coral); color: var(--ink); }
+  .glist { display: flex; flex-direction: column; gap: 8px; }
+  .gitem { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; padding: 10px 12px; }
+  .gitem.on { border-color: var(--zap); }
+  .gitem .t { font-family: var(--display); font-size: 17px; }
+  .gitem .m { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+  .gitem .b { display: flex; gap: 6px; } .gitem .b button { font-size: 13px; padding: 8px 10px; }
+  .gitem .b .grow { flex: 1; }
+  .tag { font-size: 11px; font-weight: 900; padding: 1px 6px; border-radius: 99px; background: var(--line); color: var(--soft); }
+  .sheet-back { position: fixed; inset: 0; z-index: 20; background: #000a; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; background: var(--card); border: 2px solid var(--ink);
+           border-radius: 18px 18px 0 0; padding: 14px 14px 22px; }
+  .sheet h3 { font-family: var(--display); font-weight: 400; color: var(--zap); margin: 0 0 4px; font-size: 18px; }
+  .sheet h4 { font-family: var(--display); font-weight: 400; color: var(--gold); margin: 14px 0 4px; font-size: 15px; letter-spacing: .04em; }
+  .pq { border-top: 1px solid var(--line); padding: 7px 0; font-size: 14px; }
+  .pq .v { color: var(--gold); font-weight: 900; margin-right: 6px; } .pq .a { color: var(--zap); font-weight: 800; }
+  .refs { margin-top: 4px; font-size: 13px; } .refs a { color: var(--soft); word-break: break-word; }
+  .refs img { max-width: 100%; max-height: 220px; border-radius: 10px; margin-top: 6px; display: block; }
+  .refs .note { color: var(--cream); margin: 3px 0; }
+  .avatar, .row button.avatar { width: 36px; height: 36px; border-radius: 50%; flex: none; border: 3px solid; background: var(--night);
+            display: flex; align-items: center; justify-content: center; font-size: 15px; padding: 0; box-shadow: none; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .avx { font-size: 12px; padding: 4px 7px; box-shadow: none; }
+  #check-btn { font-size: 13px; padding: 6px 10px; margin-top: 6px; }
   #err { color: var(--coral); font-size: 13px; margin-top: 6px; font-weight: 700; }
 </style>
 </head>
@@ -83,6 +106,7 @@
   <div id="msg"></div>
   <div id="clue"></div>
   <div id="resp"></div>
+  <button id="check-btn" class="hide">Check answer: sources ↗</button>
 
   <div class="btns" id="play-btns">
     <button class="go hide" id="start">Start the game</button>
@@ -107,13 +131,15 @@
 <div class="wrap">
   <div id="game-panel" class="hide">
     <h2>Choose a game <button id="close-games">Close</button></h2>
-    <div class="card">
-      <select id="games"></select>
-      <p class="sub">Import a game: paste JSON from any AI assistant (see docs/mcp.md for the format).</p>
+    <div class="glist" id="glist"></div>
+    <button id="show-archived" style="width:100%;margin-top:10px;font-size:14px;padding:9px">Show archived games</button>
+    <div class="glist" id="garch" style="margin-top:8px"></div>
+    <details class="card" style="margin-top:12px"><summary style="font-weight:800;cursor:pointer">Import a game (JSON)</summary>
+      <p class="sub">Paste a game from any AI assistant (format: docs/mcp.md). AIs connected to the hub can save games directly.</p>
       <textarea id="import" placeholder='{"title": "...", "categories": [...]}'></textarea>
       <div class="btns"><button id="imp-save">Save</button><button class="gold" id="imp-play">Save &amp; play</button></div>
       <div id="err"></div>
-    </div>
+    </details>
   </div>
 
   <h2>Board</h2>
@@ -186,6 +212,8 @@
 </div>
 
 <div id="fix-back" class="hide"><div id="fix"></div></div>
+<div id="sheet-back" class="sheet-back hide"><div class="sheet" id="sheet"></div></div>
+<input type="file" id="avatar-file" accept="image/*" class="hide">
 
 <script type="module">
 import { connect, act, esc } from "/static/shared.js";
@@ -198,16 +226,115 @@ $("correct").onclick = () => act("correct");
 $("wrong").onclick = () => act("wrong");
 $("reveal").onclick = () => act("reveal");
 $("board-btn").onclick = () => act("board");
-$("games").onchange = async (e) => {
-  if (!confirm("Load this game? Scores reset.")) return render();
-  await act("load", { game_id: e.target.value });
-  showGames(false);
+// --- game library: list, preview, archive -------------------------------------------------
+let showArchived = false;
+const gameMeta = (x) => [x.audience, `${x.categories.length} categories · ${x.clues} clues`,
+  x.made_by ? "by " + x.made_by : "", x.builtin ? "built-in" : ""].filter(Boolean).map(esc).join(" · ");
+function gameItem(x, current) {
+  return `<div class="gitem ${x.id === current ? "on" : ""}">
+    <div class="t">${x.starred ? "★ " : ""}${x.made_by ? "✨ " : ""}${esc(x.title)}
+      ${x.id === current ? `<span class="tag">on the TV</span>` : ""} ${x.has_sources ? `<span class="tag">sources</span>` : ""}</div>
+    <div class="m">${gameMeta(x)}</div>
+    <div class="b">${x.archived
+      ? `<button class="grow" data-pv="${esc(x.id)}">Preview</button><button data-arch="${esc(x.id)}" data-v="0">Restore</button>`
+      : `<button class="grow" data-pv="${esc(x.id)}">Preview</button>
+         <button data-star="${esc(x.id)}" data-v="${x.starred ? 0 : 1}" title="Star">${x.starred ? "★" : "☆"}</button>
+         <button data-arch="${esc(x.id)}" data-v="1" title="Archive">Archive</button>
+         <button class="gold grow" data-play="${esc(x.id)}">Play</button>`}</div></div>`;
+}
+function wireGames(box) {
+  box.querySelectorAll("[data-pv]").forEach((b) => b.onclick = () => openPreview(b.dataset.pv));
+  box.querySelectorAll("[data-play]").forEach((b) => b.onclick = () => playGame(b.dataset.play));
+  box.querySelectorAll("[data-star]").forEach((b) => b.onclick = () => starGame(b.dataset.star, b.dataset.v === "1"));
+  box.querySelectorAll("[data-arch]").forEach((b) => b.onclick = () => archiveGame(b.dataset.arch, b.dataset.v === "1"));
+}
+function renderGames() {
+  if (!S || $("game-panel").classList.contains("hide")) return;
+  const key = JSON.stringify([S.games, S.game.game_id]);
+  if ($("glist").dataset.key !== key) {
+    $("glist").dataset.key = key;
+    $("glist").innerHTML = S.games.map((x) => gameItem(x, S.game.game_id)).join("") || `<p class="sub">No games.</p>`;
+    wireGames($("glist"));
+    if (showArchived) loadArchived();
+  }
+}
+async function loadArchived() {
+  const all = await (await fetch("/api/games?archived=true")).json();
+  const arch = all.filter((x) => x.archived);
+  $("garch").innerHTML = arch.length ? arch.map((x) => gameItem(x, S.game.game_id)).join("") : `<p class="sub">No archived games.</p>`;
+  wireGames($("garch"));
+}
+$("show-archived").onclick = () => {
+  showArchived = !showArchived;
+  $("show-archived").textContent = showArchived ? "Hide archived games" : "Show archived games";
+  if (showArchived) loadArchived(); else $("garch").innerHTML = "";
+};
+async function playGame(id) {
+  if (!confirm("Put this game on the TV? Scores reset.")) return;
+  await act("load", { game_id: id });
+  closeSheet(); showGames(false);
+}
+async function starGame(id, on) {
+  await fetch("/api/games/" + encodeURIComponent(id) + "/star", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ starred: on }) });
+}
+async function archiveGame(id, on) {
+  if (on && !confirm("Archive this game? It's hidden from the list (not deleted); restore it any time from 'Show archived games'.")) return;
+  const r = await fetch("/api/games/" + encodeURIComponent(id) + "/archive", { method: "POST",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ archived: on }) });
+  if (!r.ok) return alert((await r.json()).detail);
+  closeSheet();
+  if (showArchived) loadArchived();
+}
+
+// --- sheets: game preview, and the references for the clue in play ------------------------
+function openSheet(html) { $("sheet").innerHTML = html; $("sheet-back").classList.remove("hide"); $("sheet").scrollTop = 0; }
+function closeSheet() { $("sheet-back").classList.add("hide"); }
+$("sheet-back").onclick = (e) => { if (e.target.id === "sheet-back" || e.target.dataset.close) closeSheet(); };
+const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "";
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+function refsHtml(q, withSearch) {
+  const src = (q.sources || []).map((s) => (typeof s === "string" ? { url: s } : s)).filter((s) => safeUrl(s.url));
+  let h = "";
+  if (q.note) h += `<div class="note">${esc(q.note)}</div>`;
+  if (src.length) h += src.map((s) => `<div>↗ <a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title || hostOf(s.url))}</a>
+      <span class="sub">${esc(hostOf(s.url))}</span></div>`).join("");
+  if (safeUrl(q.image)) h += `<img src="${esc(q.image)}" alt="" referrerpolicy="no-referrer" loading="lazy">`;
+  if (withSearch) {
+    const term = encodeURIComponent(`${q.clue} ${q.response}`.replace(/^(what|who|where|when) (is|are|was|were) /i, ""));
+    const ans = encodeURIComponent(String(q.response).replace(/^(what|who|where|when) (is|are|was|were) |\?$/gi, ""));
+    h += `<div style="margin-top:6px">${src.length ? "Or search:" : "No sources in this game. Search:"}
+      <a href="https://en.wikipedia.org/w/index.php?search=${ans}" target="_blank" rel="noopener noreferrer">Wikipedia</a> ·
+      <a href="https://duckduckgo.com/?q=${term}" target="_blank" rel="noopener noreferrer">the web</a></div>`;
+  }
+  return h ? `<div class="refs">${h}</div>` : "";
+}
+async function openPreview(id) {
+  const r = await fetch("/api/games/" + encodeURIComponent(id));
+  if (!r.ok) return alert("Couldn't open that game.");
+  const g = await r.json();
+  const info = [...S.games, ...(await (await fetch("/api/games?archived=true")).json())].find((x) => x.id === id) || {};
+  openSheet(`<h3>${esc(g.title)}</h3><div class="sub">${esc(g.audience || "")}${g.made_by ? " · by " + esc(g.made_by) : ""}
+      · answers shown: keep this screen from the players</div>` +
+    g.categories.map((c) => `<h4>${esc(c.name)}</h4>` + c.clues.map((q) => `<div class="pq"><span class="v">$${esc(q.value)}</span>${esc(q.clue)}
+        ${q.daily_double ? `<span class="tag">Daily Double</span>` : ""}<div class="a">${esc(q.response)}</div>${refsHtml(q, false)}</div>`).join("")).join("") +
+    (g.final ? `<h4>Final: ${esc(g.final.category)}</h4><div class="pq">${esc(g.final.clue)}<div class="a">${esc(g.final.response)}</div>${refsHtml(g.final, false)}</div>` : "") +
+    `<div class="btns" style="margin-top:14px"><button data-close="1">Close</button>${info.archived
+      ? `<button data-arch-sheet="0">Restore</button>` : `<button class="gold" data-play-sheet="1">Play this game</button>`}</div>`);
+  const p = $("sheet").querySelector("[data-play-sheet]"); if (p) p.onclick = () => playGame(id);
+  const a = $("sheet").querySelector("[data-arch-sheet]"); if (a) a.onclick = () => archiveGame(id, false);
+}
+$("check-btn").onclick = () => {
+  const g = S.game, fin = g.final && g.phase.startsWith("final") ? g.final : null, q = g.clue || fin;
+  if (!q) return;
+  openSheet(`<h3>Check the answer</h3><div class="sub">${esc(q.clue)}</div><div class="a" style="color:var(--zap);font-weight:900;margin:6px 0">${esc(q.response)}</div>
+    ${refsHtml(q, true)}<div class="btns" style="margin-top:14px"><button data-close="1">Close</button></div>`);
 };
 // The game picker opens from the button at the top (only between games).
 function showGames(on) {
   $("game-panel").classList.toggle("hide", !on);
   $("choose-game").textContent = on ? "Hide games" : "Choose a game";
-  if (on) scrollTo({ top: 0, behavior: "smooth" });
+  if (on) { $("glist").dataset.key = ""; renderGames(); scrollTo({ top: 0, behavior: "smooth" }); }
 }
 $("choose-game").onclick = () => showGames($("game-panel").classList.contains("hide"));
 $("close-games").onclick = () => showGames(false);
@@ -438,7 +565,8 @@ function render() {
   if (!editing) {
     $("players").innerHTML = g.players.map((p) => `
       <div class="row">
-        <span class="dot" style="background:${p.color}"></span>
+        <button class="avatar" style="border-color:${p.color}" data-av="${p.id}" title="Player picture">${p.avatar
+          ? `<img src="${esc(p.avatar)}" alt="">` : "📷"}</button>
         <input type="text" data-p="${p.id}" value="${esc(p.name)}">
         <span class="s">${money(p.score)}</span>
         <button data-p="${p.id}" data-d="-100">−</button><button data-p="${p.id}" data-d="100">+</button>
@@ -447,8 +575,9 @@ function render() {
       el.onfocus = () => (editing = true);
       el.onblur = () => { editing = false; act("name", { player: el.dataset.p, name: el.value }); };
     });
-    $("players").querySelectorAll("button").forEach((el) =>
+    $("players").querySelectorAll("button[data-d]").forEach((el) =>
       el.onclick = () => act("adjust", { player: el.dataset.p, delta: +el.dataset.d }));
+    $("players").querySelectorAll("[data-av]").forEach((el) => el.onclick = () => avatarMenu(el.dataset.av));
 
     $("handicaps").innerHTML = g.players.map((p) => `
       <div class="row"><span class="dot" style="background:${p.color}"></span>
@@ -468,14 +597,39 @@ function render() {
     $("timeout-v").textContent = +t ? `${t}s` : "no limit";
   }
 
-  $("games").innerHTML = S.games.map((x) =>
-    `<option value="${esc(x.id)}" ${x.id === g.game_id ? "selected" : ""}>${x.starred ? "★ " : ""}${x.made_by ? "✨ " : ""}${esc(x.title)}${x.audience ? " · " + esc(x.audience) : ""}${x.made_by ? " · by " + esc(x.made_by) : ""}</option>`).join("");
+  renderGames();
+  const live = g.clue || (g.final && g.phase.startsWith("final") && g.phase !== "final_wager");
+  $("check-btn").classList.toggle("hide", !live);
 
   $("lb").innerHTML = S.leaderboard.length
     ? `<table><tr><th>Player</th><th>Wins</th><th>Best</th><th>Games</th></tr>${S.leaderboard.map((r) =>
-        `<tr><td>${esc(r.name)}</td><td>${r.wins}</td><td>${money(r.best)}</td><td>${r.games}</td></tr>`).join("")}</table>`
+        `<tr><td>${r.avatar ? `<img src="${esc(r.avatar)}" alt="" style="width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:6px">` : ""}${esc(r.name)}</td><td>${r.wins}</td><td>${money(r.best)}</td><td>${r.games}</td></tr>`).join("")}</table>`
     : `<span class="sub">Finish a game with named players to start the leaderboard.</span>`;
 }
+
+// --- player pictures -----------------------------------------------------------------------
+let avatarFor = null;
+const DEFAULT_NAMES = ["Red", "Green", "Blue", "Yellow"];
+function avatarMenu(pid) {
+  const p = S.game.players.find((x) => x.id === pid);
+  if (DEFAULT_NAMES.includes(p.name)) return alert("Type this player's name first: pictures are saved with the name.");
+  avatarFor = pid;
+  if (!p.avatar) return $("avatar-file").click();
+  openSheet(`<h3>${esc(p.name)}'s picture</h3><img src="${esc(p.avatar)}" alt="" style="width:140px;height:140px;border-radius:50%;border:4px solid ${p.color};display:block;margin:10px auto">
+    <div class="btns"><button id="av-remove">Remove</button><button class="gold" id="av-new">New picture</button></div>
+    <p class="sub">Tip: an AI assistant connected to the hub can draw one: "give Dad a cartoon bear avatar".</p>`);
+  $("av-new").onclick = () => { closeSheet(); $("avatar-file").click(); };
+  $("av-remove").onclick = async () => {
+    await fetch("/api/players/avatar?player=" + encodeURIComponent(pid), { method: "DELETE" }); closeSheet();
+  };
+}
+$("avatar-file").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f || !avatarFor) return;
+  const fd = new FormData(); fd.append("player", avatarFor); fd.append("file", f);
+  const r = await fetch("/api/players/avatar", { method: "POST", body: fd });
+  if (!r.ok) alert((await r.json()).detail || "Couldn't use that picture");
+};
 
 // --- fixing a result after the fact -------------------------------------------------------
 // Tap a used clue on the board (or "Fix this result…" while its answer is up): set who answered

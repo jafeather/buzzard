@@ -35,6 +35,9 @@ Four players have colored buttons: red, green, blue, yellow. A host button opens
 Typical requests and how to handle them:
 - "Make a game about X, Y, Z": call get_game_format first, write the game, then save_game
   (set load=true to put it on the TV). Pitch clue difficulty to the audience the user describes.
+  Add 1-3 real sources per clue (and a short note) so the host can fact-check; never invent links.
+- "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
+- "Archive the old games": archive_game (reversible; list_games include_archived shows them).
 - "Dad is red, Emma is green...": call set_players.
 - "What's the score?": call get_status.
 - Running the game yourself: host_action select -> open -> (players buzz) -> correct/wrong -> board.
@@ -54,7 +57,7 @@ CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("caller", default=
 
 # What cloud assistants (through the relay, docs/cloud.md) may use. The hub decides, not the relay.
 CLOUD_TOOLS = {"get_status", "get_game_format", "list_games", "get_game", "save_game", "star_game",
-               "list_actions", "get_history"}
+               "archive_game", "list_actions", "get_history", "set_player_avatar"}
 # Running a game from the cloud: only when the host allows it on the host page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "set_players", "adjust_score", "fix_result", "daily_double_wager",
                     "final_jeopardy", "load_game", "end_game", "set_handicap"}
@@ -117,10 +120,15 @@ GAME_FORMAT = {
                 "clue": "the prompt shown on the TV (Jeopardy style: a statement)",
                 "response": "the answer, ideally phrased as a question ('What is Mars?')",
                 "daily_double": "optional true. If no clue is flagged, the hub hides daily_doubles at random",
+                "sources": "optional, recommended: up to 6 links that confirm the answer, each {url, title} "
+                           "(or just a URL). Shown to the host only, to fact-check during the game",
+                "image": "optional URL of a picture that helps the host check the answer (host only)",
+                "note": "optional short explainer for the host (under 600 chars): why the answer is right, "
+                        "common wrong answers to accept or reject",
             }],
         }],
         "daily_doubles": "optional 0-3, how many random Daily Doubles when none are flagged (default 1)",
-        "final": "optional {category, clue, response}: Final Jeopardy after the board is cleared",
+        "final": "optional {category, clue, response, sources?, image?, note?}: Final Jeopardy after the board",
     },
     "limits": "1-6 categories, 1-10 clues each. A standard board is 6 categories x 5 clues plus a final.",
     "tips": [
@@ -128,12 +136,16 @@ GAME_FORMAT = {
         "Keep clue text under ~120 characters so it is readable from the couch.",
         "Each clue must have one clear, checkable answer.",
         "Avoid clues whose answer appears in the category name.",
+        "Add 1-3 sources per clue (an encyclopedia page, an official or reputable site) so the host can "
+        "fact-check on their phone. Only use URLs you are confident exist; never invent links.",
     ],
     "example": {
         "title": "Family Starter",
         "audience": "ages 6 and up",
         "categories": [{"name": "Space", "clues": [
-            {"value": 200, "clue": "The planet we live on", "response": "What is Earth?"},
+            {"value": 200, "clue": "The planet we live on", "response": "What is Earth?",
+             "sources": [{"url": "https://en.wikipedia.org/wiki/Earth", "title": "Earth (Wikipedia)"}],
+             "note": "Third planet from the Sun."},
             {"value": 400, "clue": "The closest star to Earth", "response": "What is the Sun?"},
         ]}],
         "final": {"category": "Holidays", "clue": "This reindeer has a very shiny nose",
@@ -160,9 +172,11 @@ def get_game_format() -> dict:
 
 
 @tool
-def list_games() -> list[dict]:
-    """All saved games: id, title, categories, audience, starred, builtin. Starred games come first."""
-    return storage.list_all()
+def list_games(include_archived: bool = False) -> list[dict]:
+    """Saved games: id, title, categories, audience, starred, builtin, made_by, number of clues,
+    whether they have fact-check sources. Starred first. Archived games are hidden unless
+    include_archived (then marked archived: true)."""
+    return storage.list_all(include_archived=include_archived)
 
 
 @tool
@@ -198,6 +212,15 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
     else:
         await hub.broadcast()
     return {"game_id": gid, "loaded": load}
+
+
+@tool
+async def archive_game(game_id: str, archived: bool = True) -> dict:
+    """Archive a game (hidden from the game lists, not deleted) or restore it (archived=false).
+    Works for built-in games too. Use list_games(include_archived=true) to see archived ones."""
+    storage.set_archived(game_id, archived)
+    await hub.broadcast()
+    return {"game_id": game_id, "archived": archived}
 
 
 @tool
@@ -242,6 +265,33 @@ async def set_players(names: dict[str, str]) -> list[dict]:
     for color, name in names.items():
         await hub.do("name", player=color, name=name)
     return hub.game.snapshot()["players"]
+
+
+@tool
+async def set_player_avatar(player: str, image_base64: str | None = None, svg: str | None = None,
+                            image_url: str | None = None, remove: bool = False) -> dict:
+    """Give a player a picture (shown on the TV next to their score, when they buzz in, and on
+    the leaderboard). Saved with the player's name, so it follows them to the next game.
+
+    player: a color (red/green/blue/yellow) for whoever plays it now, or a saved player's name.
+      The player needs a real name first (set_players), not just "Red".
+    Send exactly ONE of:
+      svg: an SVG drawing you write (best when the user describes what they want, e.g. "a cartoon
+        dog with sunglasses"): square viewBox, bold shapes and colors, no text, no external images
+        or fonts, under 300 KB. It's shown small and round, so keep the subject centred and big.
+      image_base64: a PNG/JPEG/WebP/GIF file, base64 encoded (max ~4 MB of picture).
+      image_url: a public https link to a picture (the hub downloads it).
+    remove: true deletes the player's picture.
+    The hub crops to a square and resizes. Returns the picture's address on the hub.
+    """
+    image = None
+    if image_base64 is not None:
+        import binascii
+        try:
+            image = base64.b64decode(image_base64.split(",", 1)[-1], validate=False)
+        except (binascii.Error, ValueError) as e:
+            raise ValueError("image_base64 isn't valid base64") from e
+    return await hub.set_avatar(player, image=image, svg=svg, url=image_url, remove=remove)
 
 
 @tool

@@ -84,6 +84,13 @@
   .score.out { opacity: .35; } .score.hot { transform: translateY(-1vh) scale(1.04); }
   .neg { color: var(--coral) !important; }
 
+  .score { display: flex; align-items: center; justify-content: center; gap: 1vw; }
+  .score .av { width: 7.4vh; height: 7.4vh; border-radius: 50%; border: .45vh solid; object-fit: cover; flex: none; background: var(--ink); }
+  .score .txt { min-width: 0; }
+  .who { display: inline-flex; align-items: center; gap: 1.6vw; }
+  .who img { width: 12vh; height: 12vh; border-radius: 50%; object-fit: cover; border: .6vh solid var(--ink); margin: -1vh 0; }
+  .podium .av { width: 9vh; height: 9vh; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 1vh; border: .45vh solid var(--ink); }
+  table.lb img { width: 3.4vh; height: 3.4vh; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: .8vw; }
   .podium { display: flex; gap: 2vw; align-items: flex-end; margin: 2vh 0 1vh; }
   .podium div { padding: 1.6vh 2.6vw; border-radius: 1.4vh; background: var(--plum); font-family: var(--display); font-size: 3vh;
                 border: .35vh solid var(--ink); border-top: 1vh solid; box-shadow: 0 .6vh 0 var(--ink); color: var(--soft); }
@@ -233,8 +240,9 @@ function render() {
   $("scores").innerHTML = g.players.map((p) => `
     <div class="score ${p.excluded ? "out" : ""} ${g.winner === p.id && g.phase === "answering" ? "hot" : ""}"
          style="border-color:${p.color}">
-      <div class="n">${esc(p.name)}</div>
-      <div class="s ${p.score < 0 ? "neg" : ""}">${money(p.score)}</div>
+      ${p.avatar ? `<img class="av" src="${esc(p.avatar)}" alt="" style="border-color:${p.color}">` : ""}
+      <div class="txt"><div class="n">${esc(p.name)}</div>
+      <div class="s ${p.score < 0 ? "neg" : ""}">${money(p.score)}</div></div>
     </div>`).join("");
 }
 
@@ -315,7 +323,7 @@ function renderOverlay(g) {
     const top = g.wager ? `${esc(cat)} · Daily Double · $${g.wager}` : `${esc(cat)} · $${g.clue.value}`;
     html = `<div class="ov-top">${top}</div><div class="ov-text">${esc(g.clue.clue)}</div>`;
     if (g.phase === "answering" && w)
-      html += `<div class="who" style="background:${w.color};color:${textOn(w.color)}">${esc(w.name)}</div>`;
+      html += `<div class="who" style="background:${w.color};color:${textOn(w.color)}">${w.avatar ? `<img src="${esc(w.avatar)}" alt="">` : ""}${esc(w.name)}</div>`;
     if (g.phase === "reveal" && g.answer_shown) html += `<div class="ov-resp">${esc(g.clue.response)}</div>`;
     if (g.phase === "open" && g.deadline) html += `<div class="bar" id="bar"></div>`;
   } else if (g.phase === "final_wager" && g.final) {
@@ -330,10 +338,10 @@ function renderOverlay(g) {
       ${g.final ? `<div class="ov-resp" style="margin:0 0 2vh">${esc(g.final.response)}</div>` : ""}
       <div class="dd-title" style="font-size:9vh">${esc(g.message)}</div>
       <div class="podium">${ranked.map((p) =>
-        `<div style="border-color:${p.color}">${esc(p.name)}<b class="${p.score < 0 ? "neg" : ""}">${money(p.score)}</b></div>`).join("")}</div>
+        `<div style="border-color:${p.color}">${p.avatar ? `<img class="av" src="${esc(p.avatar)}" alt="">` : ""}${esc(p.name)}<b class="${p.score < 0 ? "neg" : ""}">${money(p.score)}</b></div>`).join("")}</div>
       ${S.leaderboard.length ? `<table class="lb"><tr><th>All-time</th><th>Wins</th><th>Best</th><th>Games</th></tr>
         ${S.leaderboard.slice(0, 5).map((r) =>
-          `<tr><td>${esc(r.name)}</td><td>${r.wins}</td><td>${money(r.best)}</td><td>${r.games}</td></tr>`).join("")}</table>` : ""}`;
+          `<tr><td>${r.avatar ? `<img src="${esc(r.avatar)}" alt="">` : ""}${esc(r.name)}</td><td>${r.wins}</td><td>${money(r.best)}</td><td>${r.games}</td></tr>`).join("")}</table>` : ""}`;
   } else show = false;
 
   // Which screen this is. Same screen: update in place (no animation). New screen: cross-fade.

@@ -14,7 +14,7 @@ import logging.handlers
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -371,6 +371,70 @@ def get_game(game_id: str):
         return storage.load(game_id)
     except (ValueError, FileNotFoundError) as e:
         raise HTTPException(404, str(e))
+
+
+@app.get("/api/games")
+def games(archived: bool = False):
+    """The game list; archived=true includes archived games (marked archived: true)."""
+    return storage.list_all(include_archived=archived)
+
+
+class Archive(BaseModel):
+    archived: bool = True
+
+
+@app.post("/api/games/{game_id}/archive")
+async def archive_game(game_id: str, body: Archive):
+    try:
+        storage.set_archived(game_id, body.archived)
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(404, str(e))
+    await hub.broadcast()
+    return {"game_id": game_id, "archived": body.archived}
+
+
+# --- player pictures -----------------------------------------------------------------
+@app.post("/api/players/avatar")
+async def upload_avatar(player: str = Form(...), file: UploadFile = File(...)):
+    """Host page: a picture for the player on this color (or a saved player's name)."""
+    from . import avatars
+    data = await file.read(avatars.MAX_BYTES + 1)
+    try:
+        return await hub.set_avatar(player, image=data)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/players/avatar")
+async def delete_avatar(player: str):
+    try:
+        return await hub.set_avatar(player, remove=True)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/avatars/{fname}")
+def avatar_file(fname: str):
+    from . import avatars
+    if not re.fullmatch(r"[0-9a-f]{16}\.webp", fname) or not (avatars.folder() / fname).exists():
+        raise HTTPException(404, "no such picture")
+    # URLs carry ?v=<version>, so the picture can be cached for good.
+    return FileResponse(avatars.folder() / fname, media_type="image/webp",
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+class Star(BaseModel):
+    starred: bool = True
+
+
+@app.post("/api/games/{game_id}/star")
+async def star_game(game_id: str, body: Star):
+    try:
+        storage.set_star(game_id, body.starred)
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(404, str(e))
+    await hub.broadcast()
+    return {"game_id": game_id, "starred": body.starred}
 
 
 class Import(BaseModel):

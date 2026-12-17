@@ -25,7 +25,16 @@ def _db() -> sqlite3.Connection:
     con = sqlite3.connect(data_dir() / "buzzard.db")
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    cols = {r["name"] for r in con.execute("PRAGMA table_info(players)")}
+    if "avatar" not in cols:                       # added 2026-12: player pictures (avatars.py)
+        con.execute("ALTER TABLE players ADD COLUMN avatar TEXT")
+        con.execute("ALTER TABLE players ADD COLUMN avatar_v INTEGER")
     return con
+
+
+def set_avatar(name: str, filename: str | None, version: int | None) -> None:
+    with _db() as con:
+        con.execute("UPDATE players SET avatar = ?, avatar_v = ? WHERE name = ?", (filename, version, name))
 
 
 def is_real_name(name: str) -> bool:
@@ -51,7 +60,8 @@ def save_player(name: str, color: str | None = None, handicap_ms: int | None = N
 
 def list_players() -> list[dict]:
     with _db() as con:
-        return [dict(r) for r in con.execute("SELECT name, color, handicap_ms FROM players ORDER BY name")]
+        return [dict(r) for r in con.execute(
+            "SELECT name, color, handicap_ms, avatar IS NOT NULL AS has_avatar FROM players ORDER BY name")]
 
 
 def record(game_type: str, game_id: str, title: str, rows: list[tuple[str, str, int, bool]],
@@ -78,10 +88,17 @@ def leaderboard(game_type: str | None = "jeopardy") -> list[dict]:
     where, args = ("WHERE game_type = ?", (game_type,)) if game_type else ("", ())
     with _db() as con:
         rows = con.execute(
-            f"SELECT name, COUNT(*) AS games, SUM(won) AS wins, MAX(score) AS best "
-            f"FROM results {where} GROUP BY name COLLATE NOCASE "
-            f"ORDER BY wins DESC, best DESC", args).fetchall()
-    return [dict(r) for r in rows]
+            f"SELECT r.name AS name, COUNT(*) AS games, SUM(r.won) AS wins, MAX(r.score) AS best, "
+            f"p.avatar AS avatar_file, p.avatar_v AS avatar_v "
+            f"FROM results r LEFT JOIN players p ON p.name = r.name COLLATE NOCASE {where.replace('game_type', 'r.game_type')} "
+            f"GROUP BY r.name COLLATE NOCASE ORDER BY wins DESC, best DESC", args).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        f, v = d.pop("avatar_file"), d.pop("avatar_v")
+        d["avatar"] = f"/avatars/{f}?v={v or 0}" if f else None
+        out.append(d)
+    return out
 
 
 def recent(limit: int = 10) -> list[dict]:

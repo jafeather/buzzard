@@ -105,6 +105,16 @@ def call(token: str, name: str, args: dict | None = None) -> dict:
     return mcp(token, "tools/call", {"name": name, "arguments": args or {}})
 
 
+def _noisy_png() -> bytes:
+    """A photo-sized PNG that doesn't compress (random noise), ~1.5 MB."""
+    import io
+    from PIL import Image
+    img = Image.frombytes("RGB", (720, 720), os.urandom(720 * 720 * 3))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
 def main() -> None:
     print("relay:", httpx.get(f"{RELAY}/health").json())
     r = httpx.post(f"{RELAY}/mcp", headers=H, json={})
@@ -137,6 +147,16 @@ def main() -> None:
         games = {g["id"]: g for g in httpx.get(f"{HUB}/api/state").json()["games"]}
         assert games["cloud-test"]["made_by"] == "Jason's Claude (cloud)", games["cloud-test"]
         ok("save_game works; game marked made by \"Jason's Claude (cloud)\"")
+
+        # A big picture through the relay (base64 ~2 MB): the size limits on both ends allow it.
+        httpx.post(f"{HUB}/api/action", json={"action": "name", "player": "red", "name": "Dad"})
+        noise = base64.b64encode(_noisy_png()).decode()
+        assert len(noise) > 1_500_000
+        res = call(token, "set_player_avatar", {"player": "red", "image_base64": noise})
+        assert not res["result"].get("isError"), json.dumps(res)[:300]
+        red = next(p for p in httpx.get(f"{HUB}/api/state").json()["game"]["players"] if p["id"] == "R")
+        assert red["avatar"] and httpx.get(HUB + red["avatar"]).headers["content-type"] == "image/webp"
+        ok(f"set_player_avatar with a {len(noise) // 1024} KB picture through the relay")
 
         blocked = call(token, "host_action", {"action": "start"})
         assert blocked["result"]["isError"] and "isn't available to cloud" in json.dumps(blocked)
