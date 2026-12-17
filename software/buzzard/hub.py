@@ -56,6 +56,11 @@ def player_id(value) -> str:
         raise ValueError(f"unknown player {value!r}: use red, green, blue, yellow (or R G B Y)")
 
 
+# Changes every time the app starts; pages reload when it does, so an update shows up
+# on the TV (and phones) without anyone touching them.
+BOOT_ID = __import__("secrets").token_hex(4)
+
+
 class Hub:
     def __init__(self) -> None:
         self.settings = {**DEFAULT_SETTINGS, **storage.load_settings()}
@@ -72,7 +77,7 @@ class Hub:
 
     # --- views ---------------------------------------------------------------
     def state(self) -> dict:
-        return {"game": self.game.snapshot(), "games": storage.list_all(), "sim": SIM,
+        return {"game": self.game.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "idle_s": int(time.monotonic() - self.last_activity),
                 "leaderboard": history.leaderboard(self.game.game_type)}

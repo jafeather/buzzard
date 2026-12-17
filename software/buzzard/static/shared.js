@@ -1,9 +1,15 @@
 // Live connection to the Buzzard server. Calls onState(state) on every change.
 export function connect(onState) {
-  let ws;
+  let ws, boot = null;
   const open = () => {
     ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-    ws.onmessage = (e) => onState(JSON.parse(e.data));
+    ws.onmessage = (e) => {
+      const s = JSON.parse(e.data);
+      // The app restarted (an update): reload so this screen runs the new page too.
+      if (boot && s.boot && s.boot !== boot) return location.reload();
+      boot = boot || s.boot;
+      onState(s);
+    };
     ws.onclose = () => setTimeout(open, 1000);
   };
   open();
