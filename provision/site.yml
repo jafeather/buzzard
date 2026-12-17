@@ -237,6 +237,30 @@
         - buzzard-backup.timer
       notify: Reload systemd
 
+    # The game screen needs the display to itself. Desktop images of Raspberry Pi OS boot into a
+    # login screen (lightdm/greetd) that holds the display, so boot to the console instead.
+    - name: Current default boot target
+      ansible.builtin.command: systemctl get-default
+      register: boot_target
+      changed_when: false
+
+    - name: Boot to the console, not a desktop
+      ansible.builtin.command: systemctl set-default multi-user.target
+      when: boot_target.stdout != "multi-user.target"
+      notify: Reboot needed
+
+    - name: Which desktop login managers are installed
+      ansible.builtin.service_facts:
+
+    - name: Turn off desktop login managers (they would hold the TV's display)
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: false
+        state: stopped
+      loop: [lightdm.service, greetd.service, gdm.service, sddm.service]
+      when: item in ansible_facts.services
+      notify: Reboot needed
+
     - name: The kiosk owns the TV's console
       ansible.builtin.systemd:
         name: getty@tty1.service

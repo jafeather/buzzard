@@ -143,6 +143,7 @@ joins whichever known network is in range.
 | `ssh: Could not resolve hostname buzzard.local` | Wait another minute; use the IP from your router; check the Pi joined your Wi-Fi (TV shows its IP at the login prompt) |
 | `Permission denied (publickey)` | The key pasted into Imager doesn't match this computer; re-flash with the right key |
 | Setup stopped with red `fatal` | Read the message just above it. Network hiccup: run the step 4 command again. Otherwise copy the error to Claude |
+| TV shows a desktop wallpaper, not the game | You flashed the desktop edition. Setup now switches it to console boot; on an older install: `sudo systemctl set-default multi-user.target && sudo systemctl disable --now lightdm && sudo reboot` |
 | TV blank after reboot | Right TV input? Cable in the port **next to USB-C**? `systemctl status buzzard-kiosk` |
 | TV shows "can't connect" | `systemctl status buzzard`, `journalctl -u buzzard -n 50` |
 | No sound | TV volume; over SSH `speaker-test -c2 -t wav` (Ctrl-C to stop) |
