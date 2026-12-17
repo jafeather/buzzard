@@ -13,6 +13,7 @@ set -euo pipefail
 main() {
   local APP=/opt/buzzard/app
   local FAILED=/var/lib/buzzard-update/failed
+  local DEPLOYED=/var/lib/buzzard-update/deployed   # last commit fully set up (not just checked out)
   local STATE_URL=http://localhost/api/state
   local branch="${BUZZARD_BRANCH:-deploy}"
 
@@ -22,7 +23,9 @@ main() {
   git -C "$APP" fetch -q origin
   git -C "$APP" rev-parse -q --verify "origin/$branch" >/dev/null || branch=main
   local cur new
-  cur=$(git -C "$APP" rev-parse HEAD)
+  # What last finished setting up. A run killed mid-setup leaves HEAD on the new commit, so HEAD
+  # alone would wrongly say "up to date".
+  cur=$(cat "$DEPLOYED" 2>/dev/null || git -C "$APP" rev-parse HEAD)
   new=$(git -C "$APP" rev-parse "origin/$branch")
   if [ "$cur" = "$new" ]; then echo "already up to date (${cur:0:7})"; return 0; fi
   # Don't retry a commit that already failed; the next push gets a fresh try.
@@ -44,6 +47,8 @@ main() {
   report "$new" pending "Deploying to the hub"
   if deploy "$new" "$branch" && healthy; then
     echo "deployed ${new:0:7}"
+    mkdir -p "$(dirname "$DEPLOYED")"
+    echo "$new" >"$DEPLOYED"
     report "$new" success "Running on the hub"
     if [ -e /run/buzzard-reboot-required ]; then
       echo "boot settings changed; rebooting"

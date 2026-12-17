@@ -22,6 +22,10 @@
       - python3-venv
       - python3-libgpiod
       - python3-spidev
+      # Prebuilt from Debian so pip doesn't compile them on the Pi (cryptography takes 20+ min).
+      - python3-cryptography
+      - python3-websockets
+      - python3-httpx
       - cec-utils
       - alsa-utils
       - fonts-noto-color-emoji
