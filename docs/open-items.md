@@ -12,14 +12,17 @@ See `v1-spec.md` for the full v1 feature list.
 - [x] Hardware drivers: `gpio.py` (libgpiod, kernel timestamps), `ring.py` (SPI), `lights.py` effects, `/diag` page + MCP tools
 - [x] Buzzer service: timestamped edges, host lockout, early-buzz penalty, handicap field
 - [x] Lid ring driver (SPI), player colors
-- [ ] First install on the real Pi: check HDMI sound, kiosk, ring colors, button order (`deploy.md` checklist)
+- [x] First install on the real Pi (2026-12-16): HDMI sound, kiosk, button order, ring colors checked
 - [x] Add a Wi-Fi network from the host page (polkit rule lets the app use NetworkManager) + MCP tools
-- [ ] SQLite schema: games, clues, players, results
-- [ ] TV board + 10-foot menus (CEC remote), host phone page, web editor
-- [x] MCP server with TV-shown PIN (`docs/mcp.md`); REST/OpenAPI for non-MCP clients still to do
-- [ ] Scoreboard history
+- [x] Storage: games as JSON files (`storage.py`), players / results / avatars in SQLite (`history.py`)
+- [x] TV board and host phone page
+- [ ] TV remote control (HDMI-CEC) for 10-foot menus; a web game editor (today: AIs or JSON import)
+- [x] MCP server (`docs/mcp.md`): local assistants by code, cloud assistants through the relay
+- [ ] REST/OpenAPI docs for non-MCP clients
+- [x] Scoreboard history (leaderboard on the TV and host page)
 - [ ] After v1: Quick Draw, Stop When It's Right, Family Feud style (see `game-ideas.md`)
-- [ ] Phone web app: player setup (names, check-in by button press), host controls
+- [x] Phone host page: player names, pictures, handicaps, host controls
+- [ ] Player check-in by pressing your button ("press to join")
 
 ## Decided (2026-12-13)
 - Name: **Buzzard** (repo `buzzard`, hostname `buzzard`)
@@ -101,6 +104,17 @@ See `v1-spec.md` for the full v1 feature list.
   leaderboard. Pictures are re-encoded on the hub (metadata such as GPS dropped).
 - **Avatars through MCP:** `set_player_avatar` takes an SVG the AI draws, a base64 picture or an https
   link (the hub refuses links into the home network); works from cloud assistants too.
+
+## Longer term
+- **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to
+  the TV; a TV app draws the hub's live game state and plays the sounds. First step for any app: a
+  display-pairing flow on the hub (the TV shows a code, the host approves it; today only the Pi's own
+  browser is "the TV") and finding the hub on the network (Bonjour, or a typed code).
+  - **Apple TV:** tvOS has no web views, so a native app (SwiftUI), or React Native tvOS if more
+    platforms follow. Own TV: install from Xcode; TestFlight / App Store need the paid developer program.
+  - **Samsung (Tizen):** the existing TV page packaged as a Tizen web app; own TV via developer mode.
+    Store listing needs Samsung review (and a partnership for apps that load pages from a server).
+  - Before building: try the Samsung's own browser at the hub's address, and AirPlay from an iPhone.
 
 ## Bugs
 - [ ] Shutdown button (GPIO3) does nothing when pressed. Overlay is loaded (`soc:shutdown_button@3`
