@@ -38,13 +38,25 @@
   .picker-tag { position: absolute; left: 2.4vw; bottom: -.4vh; font-family: var(--display); font-size: 2.2vh;
                 padding: .4vh 1.2vw; border-radius: 1vh 1vh 0 0; border: .3vh solid var(--ink); border-bottom: 0; }
 
-  .overlay { position: fixed; inset: 0; z-index: 2; display: none; flex-direction: column; align-items: center;
-             justify-content: center; text-align: center; padding: 13vh 7vw 20vh;
-             background: radial-gradient(ellipse at center, #351056f2 0%, #07001ff5 75%); }
-  .overlay.title { background: none; padding: 6vh 7vw 18vh; }
-  .overlay.done { padding: 3vh 7vw 6vh; }
-  .overlay.show { display: flex; animation: zoom .35s ease-out; }
-  @keyframes zoom { from { transform: scale(.6); opacity: 0; } }
+  /* The backdrop fades in/out as a whole; screens inside it cross-fade. A screen that only
+     changes a detail (who buzzed, the answer, the timer) updates in place, so the board
+     never flashes through between steps. */
+  .overlay { position: fixed; inset: 0; z-index: 2; opacity: 0; visibility: hidden;
+             background: radial-gradient(ellipse at center, #351056f2 0%, #07001ff5 75%);
+             transition: opacity .45s ease, visibility 0s linear .45s; }
+  .overlay.show { opacity: 1; visibility: visible; transition: opacity .35s ease, visibility 0s; }
+  .overlay.title { background: none; }
+  .ov-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+               justify-content: center; text-align: center; padding: 13vh 7vw 20vh; }
+  .ov-screen.title { padding: 6vh 7vw 18vh; }
+  .ov-screen.done { padding: 3vh 7vw 6vh; }
+  .ov-screen.enter { animation: screen-in .5s cubic-bezier(.2, .8, .2, 1) both; }
+  .ov-screen.leaving { animation: screen-out .3s ease-in forwards; pointer-events: none; }
+  @keyframes screen-in { from { opacity: 0; transform: scale(.95); } }
+  @keyframes screen-out { to { opacity: 0; transform: scale(1.02); } }
+  .who, .ov-resp { animation: pop-in .35s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes pop-in { from { opacity: 0; transform: translateY(1.5vh) scale(.96); } }
+  header, main, #scores { transition: opacity .45s ease; }
   .ov-top { font-family: var(--display); font-size: 3vh; letter-spacing: .12em; text-transform: uppercase; color: var(--zap); margin-bottom: 3vh; }
   .ov-text { font-family: var(--display); font-size: 6.4vh; line-height: 1.2; text-transform: uppercase; max-width: 82vw;
              color: var(--cream); text-shadow: .45vh .45vh 0 var(--ink); }
@@ -159,8 +171,8 @@ function render() {
   const g = S.game;
   $("title").innerHTML = `<img src="/static/img/logo.webp" alt="Buzzard"><span>${esc(g.title)}</span>`;
   $("msg").textContent = g.message;
-  document.querySelector("header").style.visibility = g.started ? "" : "hidden";
-  document.querySelector("main").style.visibility = g.started ? "" : "hidden";
+  document.querySelector("header").style.opacity = g.started ? "" : "0";
+  document.querySelector("main").style.opacity = g.started ? "" : "0";
   $("sim").style.display = S.sim ? "flex" : "none";
   $("hint").innerHTML = [S.sim ? "Simulator: keys <b>H R G B Y</b>" : "",
     `Host: <b>${shownAddr()}/host</b>`, `Connect an AI: <b>${shownAddr()}/connect</b>` + (PIN ? ` · code <b>${PIN}</b>` : "")]
@@ -199,7 +211,7 @@ function render() {
   renderOverlay(g);
 
   // scores (the game-over screen has its own podium)
-  $("scores").style.visibility = g.phase === "done" || !g.started ? "hidden" : "";
+  $("scores").style.opacity = g.phase === "done" || !g.started ? "0" : "";
   $("scores").innerHTML = g.players.map((p) => `
     <div class="score ${p.excluded ? "out" : ""} ${g.winner === p.id && g.phase === "answering" ? "hot" : ""}"
          style="border-color:${p.color}">
@@ -230,6 +242,29 @@ function qrSrc(endpoint) {
 }
 const connectQr = () => qrSrc("/api/connect-qr.svg");
 const hostQr = () => qrSrc("/api/host-qr.svg");
+
+let ovKey = null;
+function setOverlay(ov, key, cls, html) {
+  const wasShown = ov.classList.contains("show");
+  ov.classList.toggle("show", !!key);
+  if (!key) return;                       // fade the backdrop out with its content still in it
+  ov.classList.toggle("title", key === "title");
+  const cur = ov.querySelector(".ov-screen:not(.leaving)");
+  if (cur && wasShown && key === ovKey) {
+    if (cur.dataset.html !== html) { cur.innerHTML = html; cur.dataset.html = html; }
+    return;
+  }
+  ov.querySelectorAll(".ov-screen").forEach((old) => {
+    if (!wasShown) return old.remove();  // it was already faded out
+    old.classList.add("leaving");
+    setTimeout(() => old.remove(), 320);
+  });
+  const el = document.createElement("div");
+  el.className = "ov-screen enter" + cls;
+  el.innerHTML = html; el.dataset.html = html;
+  ov.appendChild(el);
+  ovKey = key;
+}
 
 function renderOverlay(g) {
   const ov = $("ov");
@@ -283,14 +318,11 @@ function renderOverlay(g) {
           `<tr><td>${esc(r.name)}</td><td>${r.wins}</td><td>${money(r.best)}</td><td>${r.games}</td></tr>`).join("")}</table>` : ""}`;
   } else show = false;
 
-  // Only rebuild (and re-animate) the overlay when its content changes.
-  if (ov.dataset.html !== html) {
-    ov.className = "overlay";
-    void ov.offsetWidth;
-    ov.innerHTML = html;
-    ov.dataset.html = html;
-    ov.className = "overlay" + cls + (show ? " show" : "");
-  }
+  // Which screen this is. Same screen: update in place (no animation). New screen: cross-fade.
+  const key = !g.started ? "title" : g.phase === "done" ? "done"
+    : g.phase.startsWith("final") ? g.phase
+    : g.phase === "dd_wager" ? "dd" + g.current : "clue" + g.current;
+  setOverlay(ov, show ? key : null, cls, html);
 
   cancelAnimationFrame(timerRaf);
   if (g.phase === "open" && g.deadline) {
