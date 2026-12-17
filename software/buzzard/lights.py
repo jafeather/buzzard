@@ -95,6 +95,8 @@ def frame(ring: dict, started: bool, event: dict | None, event_age: float, t: fl
         if kind == "early" and who in colors:      # buzzed too early: two quick blinks
             on = int(event_age / (EVENT_FLASH_S / 4)) % 2 == 0
             return fill(hex_rgb(colors[who]) if on else OFF)
+        if kind == "joined" and who in colors:     # pressed to join: their color sweeps round
+            return sweep(hex_rgb(colors[who]), event_age / 0.4)
         if kind == "buzz" and who in colors:       # someone won the buzz: fast fill
             return sweep(hex_rgb(colors[who]), event_age / 0.25)
         if kind == "wrong":

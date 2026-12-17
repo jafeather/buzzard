@@ -303,16 +303,20 @@ async def adjust_score(player: str, delta: int) -> list[dict]:
 
 # --- hosting ----------------------------------------------------------------
 @tool
-async def host_action(action: Literal["start", "select", "open", "correct", "wrong", "reveal", "board"],
-                      category: int | None = None, clue: int | None = None) -> dict:
+async def host_action(action: Literal["join", "leave", "start", "select", "open", "correct", "wrong",
+                                      "reveal", "board"],
+                      category: int | None = None, clue: int | None = None,
+                      player: str | None = None) -> dict:
     """Run the game as the host. See list_actions for details.
 
+    join / leave (title screen, needs player): check a player in or out, as if they pressed their
+    button. If anyone has checked in, only they play; if nobody has, all four play.
     start leaves the title screen (a new game opens on it). select needs category and clue
     (0-based column and row on the board).
     Typical loop: select -> open -> (a player buzzes) -> correct or wrong -> board.
     Returns the new status.
     """
-    await hub.do(action, category=category, clue=clue)
+    await hub.do(action, category=category, clue=clue, player=player)
     return hub.game.snapshot()
 
 
@@ -507,7 +511,7 @@ def get_history(game_type: str = "jeopardy") -> dict:
 
 # Tools that cover each hub action (checked by tests/test_mcp.py).
 ACTION_COVERAGE = {
-    "start": "host_action", "select": "host_action", "open": "host_action", "correct": "host_action",
+    "join": "host_action", "leave": "host_action", "start": "host_action", "select": "host_action", "open": "host_action", "correct": "host_action",
     "wrong": "host_action", "reveal": "host_action", "board": "host_action",
     "adjust": "adjust_score", "name": "set_players", "load": "load_game", "end": "end_game",
     "rejudge": "fix_result", "final_rejudge": "fix_result",

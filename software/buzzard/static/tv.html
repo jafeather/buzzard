@@ -70,8 +70,20 @@
   .mascot { height: 30vh; filter: drop-shadow(0 1vh 0 #0006); }
   .side-mascot { position: fixed; left: 3vw; bottom: 30vh; height: 31vh; z-index: 2; filter: drop-shadow(0 1vh 0 #0006); }
   .logo-big { width: 56vw; max-width: 1100px; filter: drop-shadow(0 1vh 0 #0007); }
-  .lights { display: flex; gap: 2vw; margin: 3vh 0 2vh; }
-  .lights i { width: 3.6vh; height: 3.6vh; border-radius: 50%; border: .45vh solid var(--ink); }
+  .joins { display: flex; gap: 2.4vw; margin: 2.6vh 0 1.4vh; }
+  .joins .j { display: flex; flex-direction: column; align-items: center; gap: .8vh; width: 11vw; opacity: .45;
+              transition: opacity .3s, transform .3s; }
+  .joins .j.in { opacity: 1; transform: scale(1.08); }
+  .joins .c { width: 9vh; height: 9vh; border-radius: 50%; border: .6vh solid; background: var(--ink); overflow: hidden;
+              display: flex; align-items: center; justify-content: center; }
+  .joins .j.in .c { box-shadow: 0 0 3vh var(--glow, #fff); }
+  .joins .c img { width: 100%; height: 100%; object-fit: cover; }
+  .joins .c b { width: 55%; height: 55%; border-radius: 50%; }
+  .joins .n { font-family: var(--display); font-size: 2.6vh; color: var(--cream); max-width: 100%; overflow: hidden;
+              text-overflow: ellipsis; white-space: nowrap; }
+  .joins .s { font-family: var(--display); font-size: 2vh; letter-spacing: .06em; color: var(--soft); }
+  .joins .j.in .s { color: var(--zap); }
+  .join-hint { font-size: 2.4vh; color: var(--soft); margin-bottom: 1.6vh; }
   .start { font-family: var(--display); font-size: 4.2vh; color: var(--cream); text-shadow: .3vh .3vh 0 var(--ink); }
   .start b { color: var(--zap); font-weight: 400; }
   .sub { font-size: 2.4vh; color: var(--soft); margin-top: 1.4vh; }
@@ -237,7 +249,7 @@ function render() {
 
   // scores (the game-over screen has its own podium)
   $("scores").style.opacity = g.phase === "done" || !g.started ? "0" : "";
-  $("scores").innerHTML = g.players.map((p) => `
+  $("scores").innerHTML = g.players.filter((p) => !g.started || p.playing).map((p) => `
     <div class="score ${p.excluded ? "out" : ""} ${g.winner === p.id && g.phase === "answering" ? "hot" : ""}"
          style="border-color:${p.color}">
       ${p.avatar ? `<img class="av" src="${esc(p.avatar)}" alt="" style="border-color:${p.color}">` : ""}
@@ -300,7 +312,12 @@ function renderOverlay(g) {
     cls = " title";
     html = `<img class="logo-big" src="/static/img/logo.webp" alt="Buzzard">
       <div class="ov-text" style="font-size:5vh;color:var(--gold)">${esc(g.title)}</div>
-      <div class="lights">${g.players.map((p) => `<i style="background:${p.color};box-shadow:0 0 3vh ${p.color}"></i>`).join("")}</div>
+      <div class="joins">${g.players.map((p) => `<div class="j ${p.joined ? "in" : ""}" style="--glow:${p.color}">
+        <div class="c" style="border-color:${p.color}">${p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : `<b style="background:${p.color}"></b>`}</div>
+        <div class="n">${esc(p.name)}</div><div class="s">${p.joined ? "I'M IN!" : "press to join"}</div></div>`).join("")}</div>
+      <div class="join-hint">${g.players.some((p) => p.joined)
+        ? `${g.players.filter((p) => p.joined).length} playing · the others sit out`
+        : "Players: press your button to join (nobody pressed = everyone plays)"}</div>
       <div class="start">Press the <b>host button</b> to start</div>
       <div class="sub">${S.network && S.network.hotspot
         ? `No Wi-Fi found. On your phone join <b>${esc(S.network.hotspot.ssid)}</b> (password <b>${esc(S.network.hotspot.password)}</b>), then open <b>10.42.0.1/host</b> to add a network`
@@ -332,7 +349,7 @@ function renderOverlay(g) {
   } else if (g.phase === "final_clue" && g.final) {
     html = `<div class="ov-top">Final round · ${esc(g.final.category)}</div><div class="ov-text">${esc(g.final.clue)}</div>`;
   } else if (g.phase === "done") {
-    const ranked = [...g.players].sort((a, b) => b.score - a.score);
+    const ranked = g.players.filter((p) => p.playing).sort((a, b) => b.score - a.score);
     cls = " done";
     html = `<img class="mascot" style="height:20vh" src="/static/img/mascot.webp" alt=""><div class="ov-top">Game over</div>
       ${g.final ? `<div class="ov-resp" style="margin:0 0 2vh">${esc(g.final.response)}</div>` : ""}

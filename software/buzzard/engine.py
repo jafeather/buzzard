@@ -21,6 +21,7 @@ class Buzzer:
     def __init__(self, early_penalty_ms: int = 250):
         self.early_penalty_ns = early_penalty_ms * MS
         self.handicap_ns = {p: 0 for p in PLAYERS}
+        self.sitting_out: set[str] = set()   # not playing this game (didn't press to join)
         self.new_clue()
 
     # --- setup -----------------------------------------------------------
@@ -54,7 +55,7 @@ class Buzzer:
 
     def press(self, player: str, ts: int) -> str:
         """Returns 'early', 'accepted' or 'ignored'."""
-        if player not in PLAYERS:
+        if player not in PLAYERS or player in self.sitting_out:
             return "ignored"
         if self.state == "closed":
             # Buzzing before the host opens it: locked out briefly (show rule).
@@ -95,4 +96,4 @@ class Buzzer:
         return False
 
     def eligible(self) -> list[str]:
-        return [p for p in PLAYERS if p not in self.excluded]
+        return [p for p in PLAYERS if p not in self.excluded and p not in self.sitting_out]

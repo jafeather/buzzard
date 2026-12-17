@@ -45,6 +45,8 @@ ACTIONS = {
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
+    "join": "On the title screen: check a player in (as if they pressed their button). Needs player. If anyone checks in, only checked-in players play.",
+    "leave": "On the title screen: take a player back out (they sit this game out). Needs player.",
     "end": "End the game early: back to the title screen with the same game, fresh. Scores and progress are lost; nothing is added to the history.",
 }
 
@@ -169,7 +171,7 @@ class Hub:
             self._recorded = (g, g.revision, ts)
             lead = set(g.leaders())
             n = history.record(g.game_type, g.game_id, g.data["title"],
-                               [(g.names[p], COLOR_NAMES[p], g.scores[p], p in lead) for p in PLAYERS],
+                               [(g.names[p], COLOR_NAMES[p], g.scores[p], p in lead) for p in g.active],
                                ts=ts, replace=True)
             log.info("game over: %s, saved %d player results (revision %d)",
                      g.data["title"], n, g.revision)
@@ -251,6 +253,11 @@ class Hub:
         elif action == "final_judge":
             need(player=player, correct=correct)
             g.final_judge(player_id(player), bool(correct))
+        elif action in ("join", "leave"):
+            need(player=player)
+            if g.started:
+                raise ValueError("players join on the title screen, before the game starts")
+            g.join(player_id(player), on=action == "join")
         elif action == "rejudge":
             need(category=category, clue=clue, results=results)
             g.rejudge(int(category), int(clue),
@@ -305,6 +312,8 @@ class Hub:
             new = Game(storage.load(game_id), game_id, self.settings)
             new.names = g.names
             new.buzzer.handicap_ns = g.buzzer.handicap_ns
+            # Keep who's playing: the same people usually play the next game.
+            new.joined = set(g.active if g.started and set(g.active) != set(PLAYERS) else g.joined)
             self.game = new
         await self.broadcast()
 

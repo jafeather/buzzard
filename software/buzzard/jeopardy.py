@@ -42,6 +42,10 @@ class Game:
         self.current: tuple[int, int] | None = None
         self.message = ""
         self.picker: str | None = None          # who picks next (last correct answer)
+        # Press your button to join: on the title screen players press their button to check in.
+        # If anyone checked in, only they play (the others sit out); if nobody did, everyone plays.
+        self.joined: set[str] = set()
+        self.active: tuple[str, ...] = PLAYERS
         self.wager: int | None = None           # Daily Double wager in play
         self.open_seq = 0                       # bumps every time buzzing opens (for timers)
         self.deadline: float | None = None      # set by the hub while a timer runs
@@ -90,8 +94,8 @@ class Game:
         return max(self.scores[player], self.max_clue_value())
 
     def leaders(self) -> list[str]:
-        top = max(self.scores.values())
-        return [p for p in PLAYERS if self.scores[p] == top]
+        top = max(self.scores[p] for p in self.active)
+        return [p for p in self.active if self.scores[p] == top]
 
     # --- host actions ----------------------------------------------------
     def select(self, ci: int, qi: int) -> None:
@@ -131,10 +135,26 @@ class Game:
             self.message = "Buzz in!"
             self._event("open")
 
+    def join(self, player: str, on: bool = True) -> bool:
+        """Check a player in (or out) on the title screen. Returns True if that changed anything."""
+        if self.started or player not in PLAYERS or (player in self.joined) == on:
+            return False
+        if on:
+            self.joined.add(player)
+            self.message = f"{self.names[player]} is in!"
+            self._event("joined", player)
+        else:
+            self.joined.discard(player)
+            self.message = f"{self.names[player]} is sitting out"
+        return True
+
     def start(self) -> None:
-        """Leave the title screen and show the board."""
+        """Leave the title screen and show the board. Only checked-in players play (all, if none)."""
         if not self.started:
+            self.active = tuple(p for p in PLAYERS if p in self.joined) or PLAYERS
+            self.buzzer.sitting_out = set(PLAYERS) - set(self.active)
             self.started = True
+            self.message = ""
             self._event("start")
 
     def host_button(self) -> None:
@@ -213,7 +233,7 @@ class Game:
         if not self._all_used():
             self.phase, self.message = "board", ""
         elif self.data.get("final"):
-            self.finalists = [p for p in PLAYERS if self.scores[p] > 0] or list(PLAYERS)
+            self.finalists = [p for p in self.active if self.scores[p] > 0] or list(self.active)
             self.phase = "final_wager"
             self.message = "Final round! Make your wagers"
             self._event("final")
@@ -341,6 +361,8 @@ class Game:
 
     # --- buttons -------------------------------------------------------------
     def press(self, player: str, ts: int) -> str:
+        if not self.started:
+            return "joined" if self.join(player) else "ignored"
         if self.phase not in ("reading", "open"):
             return "ignored"
         result = self.buzzer.press(player, ts)
@@ -399,6 +421,7 @@ class Game:
                          "score": self.scores[p],
                          "handicap_ms": self.buzzer.handicap_ns[p] // 1_000_000,
                          "excluded": p in self.buzzer.excluded,
+                         "joined": p in self.joined, "playing": p in self.active,
                          "max_wager": self.max_wager(p)} for p in PLAYERS],
             "winner": self.buzzer.winner,
             "deadline": self.deadline if self.phase == "open" else None,
