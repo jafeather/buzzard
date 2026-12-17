@@ -82,7 +82,7 @@ See `v1-spec.md` for the full v1 feature list.
     per-assistant keys that survive restarts, ready-made setup for Claude Code / Desktop, VS Code,
     Cursor and others, connection test, and an AI assistants list on the host page. Still open: a
     packaged Claude desktop extension (one-click install without Node.js).
-  - *Cloud agents* (claude.ai, ChatGPT, phone apps) can't reach a home network. Options: a small cloud
+  - *Cloud agents*: **design proposed (2026-12-16)** in `cloud-relay.md` (Cloudflare relay + OAuth, hub connects out; decisions pending). Earlier notes: cloud agents (claude.ai, ChatGPT, phone apps) can't reach a home network. Options: a small cloud
     "inbox" each hub pairs with (code shown on the TV) that agents post games to and the Pi pulls from,
     with no inbound ports; import a game from a shared link or file; a public MCP endpoint on the relay.
   - A published game-writing guide in the repo (format, examples, difficulty by age, a ready-made
@@ -95,4 +95,4 @@ See `v1-spec.md` for the full v1 feature list.
       exists); next: `pinctrl get 3` while held, logind journal, `systemd-inhibit --list`.
 
 ## Decisions pending
-(none)
+- Cloud AI relay: v1 scope, inbox, relay host name, enrollment (see `cloud-relay.md`).
