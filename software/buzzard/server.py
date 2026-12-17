@@ -47,10 +47,12 @@ async def lifespan(app):
     log.info("Buzzard AI PIN: %s  (MCP endpoint: /mcp, log: %s)", PIN,
              storage.data_dir() / "logs" / "buzzard.log")
     await start_hardware()
+    net_watch = asyncio.create_task(hub.watch_network())
     try:
         async with mcp.session_manager.run():
             yield
     finally:
+        net_watch.cancel()
         await stop_hardware()
 
 

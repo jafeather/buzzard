@@ -81,6 +81,19 @@ class Hub:
         diag.forget_network_cache()
         await self.broadcast()
 
+    async def watch_network(self, every: float = 15.0) -> None:
+        """Re-check the hub's address and tell the screens when it changes. At boot the app is
+        up before Wi-Fi has an address, so the TV would otherwise keep showing only
+        buzzard.local (no IP, no HTTPS QR) until something else happened."""
+        last = diag.network()
+        while True:
+            await asyncio.sleep(every)
+            diag.forget_network_cache()
+            now = await asyncio.to_thread(diag.network)
+            if now != last:
+                last = now
+                await self.broadcast()
+
     async def broadcast(self) -> None:
         self._after_change()
         msg = json.dumps(self.state())
