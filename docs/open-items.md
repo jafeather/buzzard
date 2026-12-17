@@ -49,6 +49,34 @@ See `v1-spec.md` for the full v1 feature list.
 ## Future
 - Pi HAT PCB to replace the perfboard: concept v0.3 in `hardware/hat/` (all through-hole, 30 mm CPU fan, DRC clean; not ordered or tested)
 - Optional AI voice that reads clues aloud (local text-to-speech on the Pi, or a cloud voice); Whisper-style speech recognition to check spoken answers
+- **HTTPS with a real certificate (no Tailscale dependency).** Plan, from the 2026-12-16 discussion:
+  - Each hub gets a permanent random ID at setup and the name `<id>.buzzard.example.com`; random so public
+    DNS records and certificate logs reveal nothing about where a hub is.
+  - The Pi keeps that name's public DNS record pointed at its LAN IP itself (DNS provider API), so no
+    local DNS entries are needed and it follows the hub between sites.
+  - Its own Let's Encrypt certificate per Pi through the DNS-01 challenge (no ports opened), renewed
+    automatically from 30 days before expiry; `/diag` warns if renewal fails. One certificate per Pi,
+    not a shared wildcard, so one stolen Pi can't impersonate the others.
+  - `.dev` is HTTPS-only in browsers (no plain-HTTP fallback), so keep `http://buzzard.local` and the IP
+    as backup ways in. TV shows the address as text + QR code.
+  - Announce `_buzzard._tcp` over Bonjour with the HTTPS name in the record, for future iOS / tvOS /
+    Android apps to find the hub with no typing.
+  - **To decide:** who hosts `example.com` DNS, and how far a Pi's API token reaches (a token usually
+    covers the whole domain). Options: a domain only for hubs; delegate `buzzard.example.com` to a provider
+    with subdomain-scoped tokens (e.g. deSEC); or a small update service holding the one real token.
+  - Watch for routers with DNS-rebinding protection (they block public names that point at private IPs).
+- **Make AI-made games effortless for local and cloud agents.** Today: MCP on the home network with
+  the TV's PIN, plus the host page's import box. To work out:
+  - *Local agents* (Claude Desktop / Code, Copilot, ChatGPT desktop): one-step connect, e.g. a QR code
+    or link on the TV that carries the MCP address and PIN, ready-made config snippets per client, a
+    packaged Claude desktop extension.
+  - *Cloud agents* (claude.ai, ChatGPT, phone apps) can't reach a home network. Options: a small cloud
+    "inbox" each hub pairs with (code shown on the TV) that agents post games to and the Pi pulls from,
+    with no inbound ports; import a game from a shared link or file; a public MCP endpoint on the relay.
+  - A published game-writing guide in the repo (format, examples, difficulty by age, a ready-made
+    prompt / Claude skill / custom GPT) so any agent writes valid games first time.
+  - Review before saving: preview on the host page, validation messages an agent can fix, de-duplicate
+    clues across saved games, ages and difficulty as game settings.
 
 ## Decisions pending
 (none)
