@@ -6,7 +6,7 @@
 #        healthy   -> report "success" to GitHub (if a token is saved), reboot if boot config changed
 #        unhealthy -> go back to the previous commit, re-run, restart, report "failure"
 #
-# Force one now:  sudo systemctl start buzzard-update      Logs:  journalctl -u buzzard-update
+# Force one now and watch it:  sudo buzzard-update      Logs:  journalctl -u buzzard-update
 # The whole script is one function, so bash has read all of it before git changes this file.
 set -euo pipefail
 
@@ -18,14 +18,17 @@ main() {
 
   if [ -e /etc/buzzard/hold ]; then echo "on hold (/etc/buzzard/hold); skipping"; return 0; fi
 
+  echo "checking GitHub for a new version..."
   git -C "$APP" fetch -q origin
   git -C "$APP" rev-parse -q --verify "origin/$branch" >/dev/null || branch=main
   local cur new
   cur=$(git -C "$APP" rev-parse HEAD)
   new=$(git -C "$APP" rev-parse "origin/$branch")
-  if [ "$cur" = "$new" ]; then return 0; fi
+  if [ "$cur" = "$new" ]; then echo "already up to date (${cur:0:7})"; return 0; fi
   # Don't retry a commit that already failed; the next push gets a fresh try.
-  if [ "$(cat "$FAILED" 2>/dev/null)" = "$new" ]; then return 0; fi
+  if [ "$(cat "$FAILED" 2>/dev/null)" = "$new" ]; then
+    echo "skipping ${new:0:7}: it failed before (a new push gets a fresh try)"; return 0
+  fi
 
   # Never mid-game: a game is in progress once it left the title screen and isn't finished,
   # unless nobody has touched it for 30 minutes (a game left on the TV shouldn't block updates forever).
@@ -61,12 +64,14 @@ main() {
 
 deploy() {   # deploy COMMIT BRANCH
   git -C /opt/buzzard/app checkout -q --detach "$1"
+  echo "running setup for ${1:0:7} (a minute or two; each step is listed)..."
   ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml -e "buzzard_branch=$2" \
-    && systemctl restart buzzard.service
+    && echo "restarting the app..." && systemctl restart buzzard.service
 }
 
 healthy() {  # the app answers within 30 s and stays up
   local _
+  echo "waiting for the app to answer..."
   for _ in $(seq 30); do
     sleep 1
     if curl -sf --max-time 2 http://localhost/api/state >/dev/null; then

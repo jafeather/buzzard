@@ -198,7 +198,7 @@ Pi: buzzard-update.timer (every 5 min) ─── git fetch deploy ◀───�
 ```
 
 - **Never mid-game:** the updater skips while a game is started and not finished.
-- **Force it now** (over Tailscale SSH): `sudo systemctl start buzzard-update`.
+- **Force it now** (over Tailscale SSH): `sudo buzzard-update`. It shows each step and ends with "Done" (and the version now running) or "Update failed". Ctrl-C stops watching, not the update.
 - **Pin a version:** `sudo touch /etc/buzzard/hold` stops automatic updates until removed.
 - **Why pull-based:** nothing on the home network is exposed, and no GitHub runner executes code
   on the Pi (unsafe for a public repo).

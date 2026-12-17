@@ -31,7 +31,7 @@ jobs:
           python -m pytest -q
 
       - name: Shell scripts
-        run: shellcheck provision/*.sh provision/files/*.sh
+        run: shellcheck provision/*.sh provision/files/*.sh provision/files/buzzard-update
 
       - name: Playbook syntax
         run: |

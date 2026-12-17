@@ -222,6 +222,12 @@
         mode: "0755"
       loop: [hotspot.sh, backup.sh, dns-update.py]
 
+    - name: "buzzard-update command (run the updater now and watch its progress)"
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/buzzard-update"
+        dest: /usr/local/bin/buzzard-update
+        mode: "0755"
+
     - name: systemd units
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/systemd/{{ item }}"

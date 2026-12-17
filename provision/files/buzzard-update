@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# buzzard-update: run the updater now and watch it, step by step, until it finishes.
+# Same updater as the 5-minute timer (same rules: never mid-game, rollback on failure).
+# If an update is already running, this shows that one. Ctrl-C stops watching, not the update.
+set -uo pipefail
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+
+unit=buzzard-update.service
+state() { systemctl show -p "$1" --value "$unit"; }
+
+old=$(state InvocationID)
+if [ "$(state ActiveState)" = activating ]; then
+  echo "An update is already running; following it."
+  inv=$old
+else
+  systemctl start --no-block "$unit"
+  inv=""
+  for _ in $(seq 100); do
+    inv=$(state InvocationID)
+    [ -n "$inv" ] && [ "$inv" != "$old" ] && break
+    sleep 0.1
+  done
+fi
+
+journalctl -f -n all -o cat "_SYSTEMD_INVOCATION_ID=$inv" &
+watcher=$!
+trap 'kill $watcher 2>/dev/null; echo; echo "Stopped watching; the update carries on. Logs: journalctl -u buzzard-update"; exit 0' INT
+
+start=$SECONDS
+while [ "$(state ActiveState)" = activating ]; do sleep 1; done
+sleep 1
+kill $watcher 2>/dev/null
+wait $watcher 2>/dev/null
+
+took=$((SECONDS - start))
+running=$(git -c safe.directory='*' -C /opt/buzzard/app rev-parse --short=7 HEAD 2>/dev/null)
+if [ "$(state Result)" = success ]; then
+  echo "== Done in ${took}s. The hub is running ${running}."
+else
+  echo "== Update failed after ${took}s (still running ${running}). See above, or: journalctl -u buzzard-update"
+  exit 1
+fi
