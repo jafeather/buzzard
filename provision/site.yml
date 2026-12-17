@@ -369,6 +369,13 @@
       failed_when: false
       when: https_enabled | bool
 
+    - name: Certbot hook folder (certbot only creates it on its first run)
+      ansible.builtin.file:
+        path: /etc/letsencrypt/renewal-hooks/deploy
+        state: directory
+        mode: "0755"
+      when: https_enabled | bool
+
     - name: After each new certificate, hand it to the app and reload nginx
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/files/certbot-deploy-hook.sh"
