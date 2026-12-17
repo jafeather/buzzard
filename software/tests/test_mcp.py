@@ -142,3 +142,59 @@ def test_host_qr_on_any_screen(client):
     r = other.get("/api/host-qr.svg?host=buzzard.local")
     assert r.status_code == 200 and r.text.lstrip().startswith("<svg")
     assert other.get("/api/host-qr.svg?host=evil.com/x").status_code == 400
+
+
+def _cloud_post(client, body, secret=None, name="Tester"):
+    import base64
+    from buzzard import cloud
+    return client.post("/mcp", json=body, headers={
+        "accept": "application/json, text/event-stream", "content-type": "application/json",
+        "x-buzzard-cloud": secret or cloud.INTERNAL_SECRET, "x-buzzard-link": "link-1",
+        "x-buzzard-link-name": base64.urlsafe_b64encode(name.encode()).decode()})
+
+
+def test_cloud_callers_get_a_limited_tool_set(client):
+    """Requests from the relay (cloud.py) only see and use the cloud tools."""
+    from buzzard import mcp_server
+    from buzzard.hub import hub
+    r = _cloud_post(client, {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
+    names = {t["name"] for t in r.json()["result"]["tools"]}
+    assert names == mcp_server.CLOUD_TOOLS, names ^ mcp_server.CLOUD_TOOLS
+    r = _cloud_post(client, {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                             "params": {"name": "add_wifi", "arguments": {"ssid": "x", "password": "y"}}})
+    assert r.json()["result"]["isError"] and "isn't available to cloud" in r.text
+    hub.settings["cloud_can_host"] = True
+    try:
+        r = _cloud_post(client, {"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {}})
+        assert "host_action" in {t["name"] for t in r.json()["result"]["tools"]}
+    finally:
+        hub.settings["cloud_can_host"] = False
+    assert _cloud_post(client, {"jsonrpc": "2.0", "id": 4, "method": "tools/list"}, secret="guess").status_code == 401
+    hub.settings["cloud_on"] = False
+    try:
+        assert _cloud_post(client, {"jsonrpc": "2.0", "id": 5, "method": "tools/list"}).status_code == 403
+    finally:
+        hub.settings.pop("cloud_on")
+
+
+def test_cloud_saved_games_are_marked(client):
+    from buzzard import storage
+    game = {"title": "Cloud Marked", "made_by": "spoofed", "categories": [{"name": "A", "clues": [
+        {"value": 100, "clue": "c", "response": "r"}]}]}
+    r = _cloud_post(client, {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                             "params": {"name": "save_game", "arguments": {"game": game, "overwrite": True,
+                                                                           "game_id": "cloud-marked"}}},
+                    name="Mom's ChatGPT")
+    assert not r.json()["result"].get("isError"), r.text
+    g = next(x for x in storage.list_all() if x["id"] == "cloud-marked")
+    assert g["made_by"] == "Mom's ChatGPT (cloud)"
+
+
+def test_docs_mark_the_cloud_tools():
+    """docs/mcp.md marks cloud tools (☁) and cloud-hosting tools (☁·) exactly as the hub allows them."""
+    import pathlib
+    import re
+    from buzzard import mcp_server
+    doc = (pathlib.Path(__file__).parents[2] / "docs" / "mcp.md").read_text()
+    assert set(re.findall(r"^\| `(\w+)` ☁ \|", doc, re.M)) == mcp_server.CLOUD_TOOLS
+    assert set(re.findall(r"^\| `(\w+)` ☁· \|", doc, re.M)) == mcp_server.CLOUD_HOST_TOOLS

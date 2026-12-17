@@ -1,0 +1,21 @@
+{
+  "name": "buzzard-relay",
+  "version": "1.0.0",
+  "description": "Lets cloud AI assistants reach Buzzard hubs (Cloudflare Worker)",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "check": "tsc -p .",
+    "deploy": "node deploy.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.4.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.175.0"
+  },
+  "private": true,
+  "type": "module"
+}

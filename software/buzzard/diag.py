@@ -160,4 +160,5 @@ def report(hub, sim: bool) -> dict:
     ring = hub.ring.status() if hub.ring else {"driver": "none", "error": "ring driver not started"}
     return {"mode": "simulator" if sim else "hardware", "buttons": buttons, "ring": ring,
             "presses": presses, "system": system(), "network": network(), "https": https_info(),
+            "cloud": hub.cloud.status() if getattr(hub, "cloud", None) else None,
             "phase": hub.game.phase}

@@ -1,0 +1,20 @@
+// Buzzard relay: lets cloud AI assistants (claude.ai, ChatGPT…) reach Buzzard hubs.
+// The real host name and KV id are filled in at deploy time (cloud/relay/deploy.mjs), so the
+// repo carries no domain. `npm run dev` serves http://localhost:8787 with local storage.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "buzzard-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "local-dev-oauth-kv" }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "HUB", "class_name": "HubObject" },
+      { "name": "REGISTRY", "class_name": "Registry" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HubObject", "Registry"] }],
+  "vars": { "PUBLIC_URL": "http://localhost:8787" },
+  "observability": { "enabled": true, "head_sampling_rate": 1 }
+}

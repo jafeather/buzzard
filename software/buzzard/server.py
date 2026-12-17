@@ -48,11 +48,16 @@ async def lifespan(app):
              storage.data_dir() / "logs" / "buzzard.log")
     await start_hardware()
     net_watch = asyncio.create_task(hub.watch_network())
+    from . import cloud
+    from .mcp_server import mcp_asgi
+    hub.cloud = cloud.CloudLink(mcp_asgi, on_change=hub.broadcast)
     try:
         async with mcp.session_manager.run():
+            hub.cloud.start()                  # only if a relay is set up (docs/cloud.md)
             yield
     finally:
         net_watch.cancel()
+        await hub.cloud.stop()
         await stop_hardware()
 
 
@@ -161,6 +166,39 @@ def host_qr(host: str, https: bool = False):
 @app.get("/connect")
 def connect_page():
     return FileResponse(STATIC / "connect.html")
+
+
+# --- cloud AI assistants (through the relay; docs/cloud.md) -----------------------------
+def _cloud():
+    if not hub.cloud or not hub.cloud.status()["configured"]:
+        raise HTTPException(409, "cloud assistants aren't set up on this hub (see docs/cloud.md)")
+    return hub.cloud
+
+
+@app.get("/api/cloud")
+async def cloud_overview(links: bool = True):
+    st = hub.cloud.status() if hub.cloud else {"configured": False}
+    if not st.get("configured") or not links:
+        return {"status": st}
+    try:
+        return {"status": st, **(await hub.cloud.list_links())}
+    except RuntimeError as e:
+        return {"status": st, "links": None, "error": str(e)}
+
+
+@app.post("/api/cloud/link-code")
+async def cloud_link_code():
+    try:
+        return await _cloud().link_code()
+    except RuntimeError as e:
+        raise HTTPException(502, str(e))
+
+
+@app.delete("/api/cloud/links/{link_id}")
+async def cloud_remove(link_id: str):
+    out = await _cloud().remove(link_id)
+    await hub.broadcast()
+    return out
 
 
 # --- paired AI assistants ------------------------------------------------------
@@ -314,6 +352,8 @@ class Action(BaseModel):
     results: dict[str, bool] | None = None
     sound_on: bool | None = None
     volume: int | None = None
+    cloud_on: bool | None = None
+    cloud_can_host: bool | None = None
 
 
 @app.post("/api/action")

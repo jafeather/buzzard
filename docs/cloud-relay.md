@@ -1,6 +1,8 @@
-# Cloud AI assistants: design (proposal)
+# Cloud AI assistants: design
 
-Status: **proposal, not built.** Decisions marked ❓ need an answer before building.
+Status: **built 2026-12-17** (`cloud/relay`, `software/buzzard/cloud.py`); setup and use: [cloud.md](cloud.md).
+Differences from the plan below: no offline queue yet (an assistant gets a clear "hub is offline" answer),
+and one assistant links to one hub (link it again with another hub's code for a second hub).
 
 ## The problem
 
@@ -158,13 +160,10 @@ on the relay:
    with screenshots of the link page.
 5. Later: the switch for running games from the cloud, and DNS updates through the relay.
 
-## Decisions needed
+## Decisions (2026-12-17)
 
-- ❓ **Scope of v1:** games only (write, list, save) vs. also running a game from the cloud.
-  *Recommended: games only first; running games behind a host-page switch later.*
-- ❓ **Inbox:** do cloud-made games need approval on the host page before they appear, or save
-  straight away (marked "from the cloud")? *Recommended: save straight away into an "AI-made"
-  list that the host can review, since the TV only shows a game once someone picks it.*
-- ❓ **Relay host name:** for example `relay.buzzard.<your domain>`. It must be a Workers custom
-  domain on the same Cloudflare zone.
-- ❓ **Enrollment:** one enrollment token for all your hubs (simplest), or one per hub.
+- v1 scope: write, save and list games; running a game only when the host turns it on (host page).
+- No approval step: cloud-made games are saved straight away, marked ✨ "by <name> (cloud)" on the host
+  page; nothing goes on the TV until someone picks it.
+- Relay host name: kept out of the repo (GitHub secret `RELAY_HOST`).
+- One enrollment token for all the owner's hubs (`RELAY_ENROLL_TOKEN`; `cloud_enroll_token` on each hub).

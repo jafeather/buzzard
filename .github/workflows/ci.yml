@@ -44,9 +44,85 @@ jobs:
             systemd-analyze verify --man=no "$f" 2>&1 | grep -Ev 'No such file|not executable|Failed to' || true
           done
 
+  relay:
+    # The cloud relay (cloud/relay): type check, then a real end-to-end run: the Worker under
+    # `wrangler dev`, a simulator hub connecting to it, and a scripted OAuth + MCP client.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloud/relay
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: cloud/relay/package-lock.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: software/requirements*.txt
+      - run: npm ci
+      - run: npm run check
+      - name: End-to-end (local relay + simulator hub)
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          pip install -r ../../software/requirements-dev.txt
+          cp .dev.vars.example .dev.vars
+          npx wrangler dev --port 8787 > /tmp/wrangler.log 2>&1 &
+          for _ in $(seq 90); do curl -sf localhost:8787/health >/dev/null && break; sleep 1; done
+          python3 test/e2e.py || { tail -60 /tmp/wrangler.log; exit 1; }
+
+  relay-deploy:
+    # Deploys the relay to Cloudflare when it changed on main (or on a manual run). Skipped until
+    # the repo has the secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, RELAY_HOST,
+    # RELAY_ENROLL_TOKEN (docs/cloud.md).
+    needs: [test, relay]
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: relay-deploy
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Should it deploy?
+        id: check
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$HAS_TOKEN" != true ]; then echo "No Cloudflare secrets yet: skipping."; exit 0; fi
+          if [ "$EVENT" = workflow_dispatch ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null \
+             || ! git diff --quiet "$BEFORE" HEAD -- cloud/relay; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Relay unchanged: skipping."
+          fi
+      - uses: actions/setup-node@v5
+        if: steps.check.outputs.deploy == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: cloud/relay/package-lock.json
+      - name: Deploy
+        if: steps.check.outputs.deploy == 'true'
+        working-directory: cloud/relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RELAY_HOST: ${{ secrets.RELAY_HOST }}
+          RELAY_ENROLL_TOKEN: ${{ secrets.RELAY_ENROLL_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npm ci
+          node deploy.mjs
+
   promote:
     # Only tested commits on main become releases for the hub.
-    needs: test
+    needs: [test, relay]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -1,0 +1,2 @@
+# Copy to .dev.vars for `npm run dev`. In production this is a Worker secret (deploy.mjs sets it).
+ENROLL_TOKEN=dev-enroll-token-change-me

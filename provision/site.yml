@@ -288,6 +288,27 @@
         - avahi-daemon.service
         - NetworkManager.service
 
+    # ------------------------------------------------------------------ Cloud AI (optional)
+    # On when secrets.json has cloud_relay_url (and cloud_enroll_token for the first connection).
+    # The app keeps one outbound connection to the relay (cloud/relay); see docs/cloud.md.
+    - name: Cloud AI relay settings (readable by the app only)
+      ansible.builtin.copy:
+        dest: /etc/buzzard/cloud.json
+        content: "{{ {'relay_url': secrets.cloud_relay_url, 'enroll_token': secrets.cloud_enroll_token | default('')} | to_json }}\n"
+        owner: buzzard
+        group: buzzard
+        mode: "0600"
+      when: secrets.cloud_relay_url | default('') | length > 0
+      no_log: true
+      notify: Restart app
+
+    - name: No Cloud AI relay configured
+      ansible.builtin.file:
+        path: /etc/buzzard/cloud.json
+        state: absent
+      when: secrets.cloud_relay_url | default('') | length == 0
+      notify: Restart app
+
     # ------------------------------------------------------------------ HTTPS (optional)
     # On only when secrets.json has both cloudflare_api_token and https_domain (e.g. buzzard.example.com).
     # The hub is then https://<id>.<https_domain>: its own DNS record (pointing at its LAN IP), its own
@@ -466,6 +487,12 @@
       when: https_enabled | bool or ansible_facts.services['nginx.service'] is defined
 
   handlers:
+    - name: Restart app
+      ansible.builtin.systemd:
+        name: buzzard
+        state: restarted
+      failed_when: false
+
     - name: Reload nginx
       ansible.builtin.systemd:
         name: nginx

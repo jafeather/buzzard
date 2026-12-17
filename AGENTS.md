@@ -15,3 +15,8 @@ TV board, phone host page). Start with `README.md`, `docs/v1-spec.md` and `softw
 4. **No secrets in this public repo.** Wi-Fi passwords, Tailscale keys and tokens live in
    `secrets.json` on the Pi only.
 5. Run `pytest` in `software/` before pushing. Keep `docs/` in step with behavior.
+6. **Cloud assistants get an allowlist, decided on the hub.** Calls from claude.ai/ChatGPT arrive
+   through the relay (`cloud/relay`, docs/cloud.md) and only reach the tools in `CLOUD_TOOLS`
+   (plus `CLOUD_HOST_TOOLS` when the host allows it) in `mcp_server.py`. A new tool is local-only
+   unless you add it there on purpose; never add network, Wi-Fi, admin or delete tools. The relay
+   itself stays a thin pipe with no game logic.

@@ -19,7 +19,7 @@ HDMI with the game board, and serves web pages for the host and for importing AI
 | Winner light | 16-LED WS2812 (5050) ring under a printed lens in the hub lid |
 | Power | The Pi's own USB-C supply (5.1 V 3 A); the ring runs off the Pi's 5V pin |
 | Fairness | Kernel-timestamped GPIO edge events (libgpiod), earliest timestamp wins |
-| AI question authoring | JSON game format + import page; MCP server on the Pi later |
+| AI question authoring | JSON game format + import page; MCP server on the hub (local AIs) and a Cloudflare relay for cloud AIs |
 
 ## Folder layout
 
@@ -28,6 +28,8 @@ README.md              this file
 docs/
   v1-spec.md           v1 features, AI interface, 10-foot UI, buzzing rules, stack
   mcp.md               connect an AI assistant (Claude, Copilot, ChatGPT): setup, tools, game format
+  cloud.md             cloud assistants (claude.ai, Claude app, ChatGPT) through the relay: setup, linking
+  cloud-relay.md       how the relay works: architecture, security, decisions
   deploy.md            Raspberry Pi: wiring diagram, first install, what runs at boot, updates
   game-ideas.md        other buzzer games to add after Jeopardy
   wiring.md            GPIO map, connector pinout, power, perfboard
@@ -43,6 +45,7 @@ hardware/hat/          concept PCB: Pi HAT for the buttons + ring (KiCad, Gerber
   case_lens.stl        print flange-down in white/natural filament
   *.png                renders
 software/              the app: game engine, web pages (TV, host, /diag), MCP server, buttons, LED ring
+cloud/relay/           Cloudflare Worker that lets cloud AI assistants reach hubs (OAuth, hub connections)
 provision/             Raspberry Pi setup: README.md (step-by-step from Pi Imager), bootstrap.sh, site.yml, systemd units, update.sh
 .github/workflows/     CI: tests, then promote main to the deploy branch the Pi pulls
 ```

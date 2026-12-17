@@ -55,14 +55,22 @@ if [ "$keep" != y ]; then
   ask HTTPS_DOMAIN "Domain for hubs, e.g. buzzard.example.com (Enter to skip)"
   CFTOKEN=""
   [ -n "$HTTPS_DOMAIN" ] && ask CFTOKEN "Cloudflare API token" secret
+  say "Cloud AI assistants (optional)"
+  echo "Lets claude.ai, ChatGPT and phone apps write games for this hub, through your relay (docs/cloud.md)."
+  ask RELAY "Relay address, e.g. https://relay.buzzard.example.com (Enter to skip)"
+  ENROLL=""
+  [ -n "$RELAY" ] && ask ENROLL "Relay enrollment token" secret
   HOTSPOT=$(tr -dc 'a-km-np-z2-9' </dev/urandom | head -c 10 || true)
 
   umask 077
-  jq -n --arg gh "$GHTOKEN" --arg hp "$HOTSPOT" --arg hd "$HTTPS_DOMAIN" --arg cf "$CFTOKEN" '{
+  jq -n --arg gh "$GHTOKEN" --arg hp "$HOTSPOT" --arg hd "$HTTPS_DOMAIN" --arg cf "$CFTOKEN" \
+        --arg ru "$RELAY" --arg et "$ENROLL" '{
     github_token: $gh,
     hotspot_password: $hp,
     https_domain: $hd,
-    cloudflare_api_token: $cf
+    cloudflare_api_token: $cf,
+    cloud_relay_url: $ru,
+    cloud_enroll_token: $et
   }' >"$SECRETS.new"
   mv "$SECRETS.new" "$SECRETS"
   umask 022

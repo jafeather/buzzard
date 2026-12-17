@@ -219,8 +219,11 @@ async function tick() {
       : `<a href="${esc(d.https.url)}">${esc(d.https.fqdn)}</a>, certificate ${d.https.days_left < 14 ? `<span class="warn">` : "<span>"}${d.https.days_left} days left</span>`],
     ["DNS record", !d.https || !d.https.dns ? "–" : d.https.dns.ok ? `${esc(d.https.dns.ip)} (checked ${dur(Date.now() / 1000 - d.https.dns.at)} ago)`
       : `<span class="warn">${esc(d.https.dns.error || "failed")}</span>`],
+    ["Cloud AI", !d.cloud || !d.cloud.configured ? "not set up" : d.cloud.connected
+      ? `connected to ${esc(d.cloud.relay)} as ${esc(d.cloud.hub_id)} · ${d.cloud.calls} calls since start`
+      : `<span class="warn">offline: ${esc(d.cloud.error || "connecting…")}</span>`],
   ];
-  const html = new Set(["Power / throttling", "HTTPS", "DNS record"]);
+  const html = new Set(["Power / throttling", "HTTPS", "DNS record", "Cloud AI"]);
   $("sys").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${html.has(k) ? v : esc(v)}</dd>`).join("");
 }
 tick(); setInterval(tick, 250);

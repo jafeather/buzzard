@@ -127,6 +127,7 @@ def list_all() -> list[dict]:
                 "starred": f.stem in starred,
                 "categories": [c["name"] for c in data["categories"]],
                 "audience": data.get("audience", ""),
+                "made_by": data.get("made_by", ""),
             })
     out.sort(key=lambda g: (not g["starred"], g["title"].lower()))
     return out

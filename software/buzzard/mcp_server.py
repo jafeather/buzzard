@@ -9,6 +9,8 @@ tests/test_mcp.py checks that every hub action is exposed.
 """
 from __future__ import annotations
 
+import base64
+import contextvars
 import functools
 import hmac
 import inspect
@@ -22,7 +24,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 import logging
 from urllib.parse import parse_qs
 
-from . import agents, diag, history, storage
+from . import agents, cloud, diag, history, storage
 from .engine import COLOR_NAMES, PLAYERS
 from .hub import ACTIONS, PIN, SIM, hub, player_id
 
@@ -47,12 +49,34 @@ Never reveal a clue's response to players unless the user asks; the host sees it
 mcp = MCPServer(name="Buzzard", instructions=INSTRUCTIONS)
 _EXPECTED = (ValueError, FileNotFoundError, IndexError, KeyError, TypeError)
 
+# Who is calling, set per request by mcp_asgi: {"kind": "local"|"cloud", "name": ..., "link": ...}
+CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("caller", default={"kind": "local", "name": ""})
+
+# What cloud assistants (through the relay, docs/cloud.md) may use. The hub decides, not the relay.
+CLOUD_TOOLS = {"get_status", "get_game_format", "list_games", "get_game", "save_game", "star_game",
+               "list_actions", "get_history"}
+# Running a game from the cloud: only when the host allows it on the host page (cloud_can_host).
+CLOUD_HOST_TOOLS = {"host_action", "set_players", "adjust_score", "fix_result", "daily_double_wager",
+                    "final_jeopardy", "load_game", "end_game", "set_handicap"}
+
+
+def cloud_allowed() -> set[str]:
+    return CLOUD_TOOLS | (CLOUD_HOST_TOOLS if hub.settings.get("cloud_can_host") else set())
+
+
+def _gate(name: str) -> None:
+    if CALLER.get()["kind"] == "cloud" and name not in cloud_allowed():
+        why = ("the host can allow running games from the cloud on the host page (Cloud AI)"
+               if name in CLOUD_HOST_TOOLS else "it only works from the home network")
+        raise ToolError(f"{name} isn't available to cloud assistants: {why}.")
+
 
 def tool(fn):
     """Register an MCP tool whose expected errors reach the AI as readable messages."""
     if inspect.iscoroutinefunction(fn):
         @functools.wraps(fn)
         async def wrapper(*a, **kw):
+            _gate(fn.__name__)
             try:
                 return await fn(*a, **kw)
             except _EXPECTED as e:
@@ -60,11 +84,27 @@ def tool(fn):
     else:
         @functools.wraps(fn)
         def wrapper(*a, **kw):
+            _gate(fn.__name__)
             try:
                 return fn(*a, **kw)
             except _EXPECTED as e:
                 raise ToolError(str(e)) from e
     return mcp.tool()(wrapper)
+
+
+_list_all_tools = mcp.list_tools
+
+
+async def _list_tools_for_caller():
+    """Cloud assistants only see the tools they may use."""
+    tools = await _list_all_tools()
+    if CALLER.get()["kind"] == "cloud":
+        allowed = cloud_allowed()
+        tools = [t for t in tools if t.name in allowed]
+    return tools
+
+
+mcp.list_tools = _list_tools_for_caller
 
 GAME_FORMAT = {
     "schema": {
@@ -147,6 +187,11 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
     overwrite: replace an existing user game with the same id. load: also put it on the TV now.
     Returns the saved id. Validation errors explain exactly what to fix.
     """
+    game = dict(game)
+    who = CALLER.get()
+    # Mark AI-made games (shown on the host page). Set here, never taken from the AI.
+    game["made_by"] = (f"{who['name']} (cloud)" if who["kind"] == "cloud"
+                       else who.get("name") or "AI assistant")
     gid = storage.save(game, game_id, overwrite)
     if load:
         await hub.do("load", game_id=gid)
@@ -387,14 +432,19 @@ async def set_handicap(player: str, ms: int) -> list[dict]:
 
 @tool
 async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | None = None,
-                          volume: int | None = None) -> dict:
+                          volume: int | None = None, cloud_on: bool | None = None,
+                          cloud_can_host: bool | None = None) -> dict:
     """Change hub settings (saved). Pass only what changes.
 
     buzz_timeout_s: seconds players have to buzz in after buzzing opens (0 = no limit).
     sound_on: TV sound effects on/off. volume: TV sound volume 0-100 (the TV plays a short chime
     at the new volume so people in the room can judge it).
+    cloud_on: allow cloud AI assistants linked through the relay at all (default on).
+    cloud_can_host: also let them run a game (host actions, scores); default off: they can only
+    write, save and list games. Only change these when the host asks.
     """
-    await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume)
+    await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume,
+                 cloud_on=cloud_on, cloud_can_host=cloud_can_host)
     return hub.settings
 
 
@@ -457,8 +507,28 @@ async def mcp_asgi(scope, receive, send):
         # Plain 404 (no auth challenge) so MCP clients don't start an OAuth login
         # when they probe /.well-known/... endpoints.
         return await _reply(send, 404, b'{"error":"not found"}')
+    headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers") or []}
+    if "x-buzzard-cloud" in headers:
+        # Came through the relay (cloud.py calls this app in-process with a per-start secret).
+        if not hmac.compare_digest(headers["x-buzzard-cloud"], cloud.INTERNAL_SECRET):
+            return await _reply(send, 401, b'{"error":"bad cloud credential"}')
+        if hub.settings.get("cloud_on") is False:
+            return await _reply(send, 403, b'{"error":"cloud assistants are turned off on this hub"}')
+        try:
+            name = base64.urlsafe_b64decode(headers.get("x-buzzard-link-name", "")).decode()
+        except ValueError:
+            name = ""
+        CALLER.set({"kind": "cloud", "name": name or "Cloud assistant", "link": headers.get("x-buzzard-link", "")})
+        if path != "/mcp":
+            scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
+        return await _inner(scope, receive, send)
     token, source = _token(scope)
-    if not (token and (hmac.compare_digest(token, PIN) or agents.check(token))):
+    agent = agents.check(token) if token else None
+    if agent:
+        CALLER.set({"kind": "local", "name": agent.get("name") or "AI assistant"})
+    elif token and hmac.compare_digest(token, PIN):
+        CALLER.set({"kind": "local", "name": "AI assistant"})
+    if not (token and (hmac.compare_digest(token, PIN) or agent)):
         client = (scope.get("client") or ("?",))[0]
         kind = "key" if token.startswith(agents.PREFIX) else "PIN"
         reason = "nothing sent" if source == "none" else f"unknown {kind} via {source} ({len(token)} chars)"

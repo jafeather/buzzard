@@ -41,7 +41,7 @@ ACTIONS = {
     "adjust": "Change a player's score: needs player and delta (e.g. -200).",
     "name": "Set a player's display name: needs player and name. Loads their saved handicap.",
     "handicap": "Slow a player's buzzer to level the field: needs player and ms (0-500).",
-    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100).",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
@@ -76,11 +76,12 @@ class Hub:
         self.last_activity = time.monotonic()      # any press or host action (updates wait for idle games)
         self.buttons = None                        # gpio.ButtonReader when running on the Pi
         self.ring = None                           # ring.RingDriver (NullStrip in the simulator)
+        self.cloud = None                          # cloud.CloudLink (cloud AI assistants via the relay)
         self.wifi = wifi.make(SIM, on_change=self._wifi_changed)
 
     # --- views ---------------------------------------------------------------
     def state(self) -> dict:
-        return {"game": self.game.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
+        return {"cloud": self.cloud.status() if self.cloud else None, "game": self.game.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "idle_s": int(time.monotonic() - self.last_activity),
                 "leaderboard": history.leaderboard(self.game.game_type)}
@@ -181,7 +182,8 @@ class Hub:
                  amount: int | None = None, correct: bool | None = None, ms: int | None = None,
                  buzz_timeout_s: float | None = None, game_id: str | None = None,
                  results: dict | None = None, sound_on: bool | None = None,
-                 volume: int | None = None) -> None:
+                 volume: int | None = None, cloud_on: bool | None = None,
+                 cloud_can_host: bool | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -242,8 +244,12 @@ class Hub:
             g.buzzer.set_handicap(p, ms)
             history.save_player(g.names[p], handicap_ms=ms)
         elif action == "settings":
-            if buzz_timeout_s is None and sound_on is None and volume is None:
-                raise ValueError("settings needs buzz_timeout_s, sound_on or volume")
+            if all(v is None for v in (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host)):
+                raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on or cloud_can_host")
+            if cloud_on is not None:
+                self.settings["cloud_on"] = bool(cloud_on)
+            if cloud_can_host is not None:
+                self.settings["cloud_can_host"] = bool(cloud_can_host)
             if buzz_timeout_s is not None:
                 t = float(buzz_timeout_s)
                 if not 0 <= t <= 60:

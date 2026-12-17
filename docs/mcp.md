@@ -13,6 +13,10 @@ games, assign players and even host.
 
 Keys keep working after restarts. The TV's current code also still works as a credential, for quick tests.
 
+**Cloud assistants** (claude.ai on the web and phone, ChatGPT…) can't reach the home network. They connect
+through the Buzzard relay instead, with a one-time code from the host page: see [cloud.md](cloud.md). They
+see a smaller set of tools (marked ☁ below); running a game from the cloud (☁·) needs the host's OK on the host page.
+
 ## Connecting (pair once)
 
 1. On the computer your AI runs on, open **`http://buzzard.local/connect`** (or scan the QR code in the
@@ -55,25 +59,25 @@ the code from the TV.
 
 | Tool | What it does |
 |---|---|
-| `get_status` | Current game: phase, clue in play (with response), players, names, scores |
-| `get_game_format` | Game JSON schema, limits, writing tips, example. Call before `save_game` |
-| `list_games` | Saved games (id, title, categories, audience, starred, builtin); starred first |
-| `get_game` | Full content of one game |
-| `list_actions` | Host actions and what each does |
-| `save_game` | Validate and save a game (`overwrite`, `load` to put it on the TV). Errors say what to fix |
-| `star_game` | Favorite / unfavorite a game |
+| `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores |
+| `get_game_format` ☁ | Game JSON schema, limits, writing tips, example. Call before `save_game` |
+| `list_games` ☁ | Saved games (id, title, categories, audience, starred, builtin); starred first |
+| `get_game` ☁ | Full content of one game |
+| `list_actions` ☁ | Host actions and what each does |
+| `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV). Errors say what to fix |
+| `star_game` ☁ | Favorite / unfavorite a game |
 | `delete_game` | Delete a user game (not built-ins). Ask the user first |
-| `load_game` | Put a saved game on the TV (scores reset, names kept) |
-| `end_game` | End the game in progress early: back to the title screen with the same game, fresh. Scores and progress are lost, nothing goes on the leaderboard. Ask the user first |
-| `set_players` | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
-| `adjust_score` | Add or subtract points for a player |
-| `host_action` | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board` |
-| `daily_double_wager` | Daily Double (phase `dd_wager`): player + amount, then `host_action` correct/wrong |
-| `fix_result` | Fix a judgement after the fact (host tapped the wrong button): `category` + `clue` + `results` (`{"red": false, "blue": true}`; `{}` = nobody), optional `wager` for a Daily Double; or `final_player` + `final_correct` after the game. Scores move by the difference; a finished game's leaderboard entry is re-saved |
-| `final_jeopardy` | `wager` (player, amount) per finalist → `show_clue` → `judge` (player, correct) per finalist |
-| `set_handicap` | Slow one player's buzzer by 0–500 ms; saved with their name |
+| `load_game` ☁· | Put a saved game on the TV (scores reset, names kept) |
+| `end_game` ☁· | End the game in progress early: back to the title screen with the same game, fresh. Scores and progress are lost, nothing goes on the leaderboard. Ask the user first |
+| `set_players` ☁· | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
+| `adjust_score` ☁· | Add or subtract points for a player |
+| `host_action` ☁· | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board` |
+| `daily_double_wager` ☁· | Daily Double (phase `dd_wager`): player + amount, then `host_action` correct/wrong |
+| `fix_result` ☁· | Fix a judgement after the fact (host tapped the wrong button): `category` + `clue` + `results` (`{"red": false, "blue": true}`; `{}` = nobody), optional `wager` for a Daily Double; or `final_player` + `final_correct` after the game. Scores move by the difference; a finished game's leaderboard entry is re-saved |
+| `final_jeopardy` ☁· | `wager` (player, amount) per finalist → `show_clue` → `judge` (player, correct) per finalist |
+| `set_handicap` ☁· | Slow one player's buzzer by 0–500 ms; saved with their name |
 | `update_settings` | Any of: `buzz_timeout_s` (seconds to buzz in after opening, 0 = no limit), `sound_on` (TV sound effects), `volume` (TV volume 0–100; the TV plays a chime at the new level) |
-| `get_history` | All-time leaderboard (games, wins, best score), saved players, recent results |
+| `get_history` ☁ | All-time leaderboard (games, wins, best score), saved players, recent results |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
 | `list_ai_connections` | Paired AI assistants: id, name, when paired, when last used |
 | `remove_ai_connection` | Disconnect a paired assistant by id; its key stops working at once. Ask the user first |
@@ -82,6 +86,7 @@ the code from the TV.
 | `wifi_status` | The hub's network: current Wi-Fi and signal, Ethernet, hotspot on/off, saved networks, last join attempt; `scan=true` adds networks in range |
 | `add_wifi` | Save a network (`ssid`, `password`, `connect_now`). Joining runs in the background; on failure the hub returns to its previous network or hotspot. Only when the user asks |
 | `forget_wifi` | Delete a saved network (not the one in use). Ask the user first |
+| `cloud_assistants` | Cloud AI through the relay: `status` (connection, connector address), `list` linked assistants, `link_code` (one-time code to type on the relay's sign-in page), `remove` (by `link_id`; ask first). Local only |
 | `test_ring` | Show `red`/`green`/`blue`/`yellow`/`white`/`rainbow`/`chase`/`off` on the lid ring for 0.5–60 s; `auto` returns it to the game |
 
 A newly loaded game opens on the TV's title screen (`started: false` in `get_status`); `start`, the host button or

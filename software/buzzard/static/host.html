@@ -57,6 +57,7 @@
   .bars { font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
   #wifi-job.ok { color: #5fe08b; } #wifi-job.bad, #wifi-err { color: var(--coral); }
   #wifi-job, #wifi-err { font-weight: 700; font-size: 14px; margin-top: 6px; }
+  #cloud-err { color: var(--coral); font-weight: 700; font-size: 14px; margin-top: 6px; }
   .brand .tb { font-size: 14px; padding: 8px 12px; }
   #end-game { background: var(--night); color: var(--coral); border-color: var(--coral); box-shadow: none; }
   #game-panel h2 { display: flex; justify-content: space-between; align-items: center; }
@@ -145,6 +146,27 @@
     <a href="/connect"><button style="width:100%;margin-top:10px">Connect an AI here</button></a>
   </div>
 
+  <div id="cloud-sec" class="hide">
+  <h2>Cloud AI <span class="sub" id="cloud-now"></span></h2>
+  <div class="card">
+    <p class="sub" style="margin:0 0 8px">Claude (web &amp; phone app), ChatGPT and other cloud assistants can write games for
+      this hub. In the AI app add a custom connector with this address, then enter a code from here when it asks:</p>
+    <div class="row"><code id="cloud-url" style="flex:1;overflow-wrap:anywhere;font-size:14px"></code>
+      <button id="cloud-copy" style="font-size:13px;padding:8px 10px">Copy</button></div>
+    <button class="gold" id="cloud-link" style="width:100%;margin-top:6px">Link an assistant (get a code)</button>
+    <div id="cloud-code" class="hide" style="text-align:center;margin:12px 0 4px">
+      <div style="font-family:var(--display);font-size:34px;letter-spacing:.12em;color:var(--gold)" id="cloud-code-v"></div>
+      <div class="sub" id="cloud-code-t"></div></div>
+    <div id="cloud-err"></div>
+    <div id="cloud-list" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:12px">Allow cloud assistants
+      <span class="seg" style="margin-left:auto"><button id="cl-on">On</button><button id="cl-off">Off</button></span></div>
+    <div class="row">They can also run a game
+      <span class="seg" style="margin-left:auto"><button id="ch-on">Yes</button><button id="ch-off">No</button></span></div>
+    <p class="sub" style="margin:0">No: they can only write, save and list games. Wi-Fi and settings never work from the cloud.</p>
+  </div>
+  </div>
+
   <h2>Wi-Fi <span class="sub" id="wifi-now"></span></h2>
   <div class="card">
     <div id="wifi-note" class="sub"></div>
@@ -217,6 +239,11 @@ let S, editing = false;
 let lastWifiJob = "";
 connect((s) => {
   S = s; render();
+  const ck = JSON.stringify(s.cloud && [s.cloud.connected, s.cloud.configured]);
+  if (ck !== cloudKey) { cloudKey = ck; loadCloud(); }
+  const st = s.game.settings;
+  $("cl-on").className = st.cloud_on !== false ? "on r" : ""; $("cl-off").className = st.cloud_on !== false ? "" : "on w";
+  $("ch-on").className = st.cloud_can_host ? "on r" : ""; $("ch-off").className = st.cloud_can_host ? "" : "on";
   const j = JSON.stringify(s.wifi_job);
   if (j !== lastWifiJob) { lastWifiJob = j; loadWifi(); }
 });
@@ -238,6 +265,52 @@ async function loadAgents() {
   });
 }
 loadAgents();
+
+// --- Cloud AI (relay) ---------------------------------------------------------------
+let cloudKey = "", codeTimer = null;
+async function loadCloud() {
+  let j;
+  try { j = await (await fetch("/api/cloud")).json(); } catch { return; }
+  const st = j.status || {};
+  $("cloud-sec").classList.toggle("hide", !st.configured);
+  if (!st.configured) return;
+  $("cloud-url").textContent = st.mcp_url;
+  $("cloud-now").textContent = st.connected ? "(connected)" : "(offline: " + (st.error || "connecting…") + ")";
+  $("cloud-err").textContent = j.error || "";
+  const list = j.links || [];
+  $("cloud-list").innerHTML = list.map((l) => `<div class="net"><span class="n">${esc(l.name || "Assistant")}
+      <span class="sub">${esc(l.client && l.client !== l.name ? l.client : "")}</span></span>
+      <span class="bars">${ago(l.last_used)}</span><button data-cl="${esc(l.id)}" data-name="${esc(l.name || "")}">Remove</button></div>`).join("")
+    || (j.links ? `<p class="sub">No cloud assistants linked yet.</p>` : "");
+  $("cloud-list").querySelectorAll("[data-cl]").forEach((b) => b.onclick = async () => {
+    if (!confirm(`Unlink "${b.dataset.name}"? It stops working right away.`)) return;
+    await fetch("/api/cloud/links/" + encodeURIComponent(b.dataset.cl), { method: "DELETE" });
+    loadCloud();
+  });
+}
+$("cloud-copy").onclick = () => navigator.clipboard && navigator.clipboard.writeText($("cloud-url").textContent)
+  .then(() => ($("cloud-copy").textContent = "Copied"));
+$("cloud-link").onclick = async () => {
+  $("cloud-err").textContent = "";
+  const r = await fetch("/api/cloud/link-code", { method: "POST" });
+  const j = await r.json();
+  if (!r.ok) { $("cloud-err").textContent = j.detail; return; }
+  $("cloud-code").classList.remove("hide");
+  $("cloud-code-v").textContent = j.code;
+  clearInterval(codeTimer);
+  const tick = () => {
+    const s = Math.max(0, Math.round((j.expires - Date.now()) / 1000));
+    $("cloud-code-t").textContent = s ? `Type this in your AI app's sign-in page. Works once, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left.`
+      : "Expired: get a new code.";
+    if (!s) { clearInterval(codeTimer); $("cloud-code-v").style.opacity = .3; } else $("cloud-code-v").style.opacity = 1;
+  };
+  tick(); codeTimer = setInterval(tick, 1000);
+};
+$("cl-on").onclick = () => act("settings", { cloud_on: true });
+$("cl-off").onclick = () => act("settings", { cloud_on: false });
+$("ch-on").onclick = () => act("settings", { cloud_can_host: true });
+$("ch-off").onclick = () => confirm("Only let cloud assistants write and list games?") && act("settings", { cloud_can_host: false });
+loadCloud();
 
 // --- Wi-Fi --------------------------------------------------------------------
 const bars = (sig) => sig == null ? "" : `<span class="bars">${sig}%</span>`;
@@ -396,7 +469,7 @@ function render() {
   }
 
   $("games").innerHTML = S.games.map((x) =>
-    `<option value="${esc(x.id)}" ${x.id === g.game_id ? "selected" : ""}>${x.starred ? "★ " : ""}${esc(x.title)}${x.audience ? " · " + esc(x.audience) : ""}</option>`).join("");
+    `<option value="${esc(x.id)}" ${x.id === g.game_id ? "selected" : ""}>${x.starred ? "★ " : ""}${x.made_by ? "✨ " : ""}${esc(x.title)}${x.audience ? " · " + esc(x.audience) : ""}${x.made_by ? " · by " + esc(x.made_by) : ""}</option>`).join("");
 
   $("lb").innerHTML = S.leaderboard.length
     ? `<table><tr><th>Player</th><th>Wins</th><th>Best</th><th>Games</th></tr>${S.leaderboard.map((r) =>
