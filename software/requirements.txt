@@ -1,3 +1,5 @@
+# Direct dependencies. After changing this file, refresh the lock (the Pi installs only the lock):
+#   uv pip compile requirements.txt --universal --python-version 3.13 --only-binary :all: -o requirements.lock
 fastapi>=0.110
 mcp>=2.3,<3
 uvicorn[standard]>=0.29

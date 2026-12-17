@@ -22,10 +22,6 @@
       - python3-venv
       - python3-libgpiod
       - python3-spidev
-      # Prebuilt from Debian so pip doesn't compile them on the Pi (cryptography takes 20+ min).
-      - python3-cryptography
-      - python3-websockets
-      - python3-httpx
       - cec-utils
       - alsa-utils
       - fonts-noto-color-emoji
@@ -183,10 +179,14 @@
         cmd: python3 -m venv --system-site-packages {{ venv }}
         creates: "{{ venv }}/bin/python"
 
-    - name: Python packages
+    # Exact versions from the lock file, ready-made wheels from PyPI only: pip has nothing to
+    # solve (its solver backtracked for hours on the Pi) and nothing to compile. CI checks the
+    # lock is current and that every package has a wheel for the Pi (software/README.md).
+    - name: Python packages (exact versions from requirements.lock)
       ansible.builtin.pip:
-        requirements: "{{ app_dir }}/software/requirements.txt"
+        requirements: "{{ app_dir }}/software/requirements.lock"
         virtualenv: "{{ venv }}"
+        extra_args: "--no-deps --only-binary=:all: --index-url https://pypi.org/simple"
 
     # ----------------------------------------------------------------- network
     - name: Let the app manage Wi-Fi (host page's Wi-Fi section) and nothing else
