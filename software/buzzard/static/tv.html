@@ -56,7 +56,7 @@
               -webkit-text-stroke: .5vh var(--ink); paint-order: stroke fill; text-shadow: .7vh .7vh 0 var(--ink); animation: spin .7s ease-out; }
   @keyframes spin { from { transform: rotate(-12deg) scale(.3); } }
   .mascot { height: 30vh; filter: drop-shadow(0 1vh 0 #0006); }
-  .side-mascot { position: fixed; left: 3vw; bottom: 16vh; height: 36vh; z-index: 2; filter: drop-shadow(0 1vh 0 #0006); }
+  .side-mascot { position: fixed; left: 3vw; bottom: 30vh; height: 31vh; z-index: 2; filter: drop-shadow(0 1vh 0 #0006); }
   .logo-big { width: 56vw; max-width: 1100px; filter: drop-shadow(0 1vh 0 #0007); }
   .lights { display: flex; gap: 2vw; margin: 3vh 0 2vh; }
   .lights i { width: 3.6vh; height: 3.6vh; border-radius: 50%; border: .45vh solid var(--ink); }
@@ -84,9 +84,10 @@
   #sim button { border: .3vh solid var(--ink); border-radius: 50%; width: 6.5vh; height: 6.5vh; font-family: var(--display);
                 font-size: 1.8vh; cursor: pointer; color: var(--ink); box-shadow: 0 .5vh 0 var(--ink); }
   #sim button:active { transform: translateY(.4vh); box-shadow: none; }
-  .ai-card { position: absolute; right: 2.6vw; bottom: 9vh; display: flex; align-items: center; gap: 1.4vw;
+  .ai-card { position: absolute; bottom: 9vh; display: flex; align-items: center; gap: 1.4vw;
              background: #1a0b2ee6; border: .35vh solid var(--ink); border-radius: 2vh; padding: 1.4vh 1.8vw 1.4vh 1.4vh;
              box-shadow: 0 .8vh 0 var(--ink); text-align: left; }
+  .ai-card.right { right: 2.6vw; } .ai-card.left { left: 2.6vw; }
   .ai-card img { width: 15vh; height: 15vh; border-radius: 1vh; display: block; }
   .ai-card .t1 { font-family: var(--display); font-size: 2.6vh; color: var(--zap); letter-spacing: .04em; }
   .ai-card .t2 { font-size: 2vh; color: var(--cream); margin-top: .6vh; line-height: 1.35; }
@@ -217,12 +218,14 @@ function hubAddr() {
   return (n.host || n.ip) ? (n.host || n.ip) + port : location.host;
 }
 
-// QR for the Connect page: the hub's HTTPS address when it has one (not on its own hotspot).
-function connectQr() {
+// QR codes for the title screen: the hub's HTTPS address when it has one (not on its own hotspot).
+function qrSrc(endpoint) {
   const n = S && S.network, https = n && n.https && !n.hotspot;
   const host = https ? new URL(n.https).host : hubAddr();
-  return `/api/connect-qr.svg?host=${encodeURIComponent(host)}${https ? "&https=true" : ""}`;
+  return `${endpoint}?host=${encodeURIComponent(host)}${https ? "&https=true" : ""}`;
 }
+const connectQr = () => qrSrc("/api/connect-qr.svg");
+const hostQr = () => qrSrc("/api/host-qr.svg");
 
 function renderOverlay(g) {
   const ov = $("ov");
@@ -239,7 +242,10 @@ function renderOverlay(g) {
           + (S.wifi_job && S.wifi_job.state === "failed" ? `<br>Couldn't join ${esc(S.wifi_job.ssid)}: ${esc(S.wifi_job.error)}` : "")
         : `Host: ${hubAddr()}/host${S.network && S.network.ip && !hubAddr().startsWith(S.network.ip) ? ` &nbsp;or&nbsp; ${S.network.ip}${location.port ? ":" + location.port : ""}/host` : ""}`}</div>
       <img class="side-mascot" src="/static/img/mascot.webp" alt="">
-      <div class="ai-card"><img src="${connectQr()}" alt="">
+      ${S.network && S.network.hotspot ? "" : `<div class="ai-card left"><img src="${hostQr()}" alt="">
+        <div><div class="t1">HOST THE GAME</div>
+          <div class="t2">Scan with your phone, or open<br><b>${esc(hubAddr())}/host</b></div></div></div>`}
+      <div class="ai-card right"><img src="${connectQr()}" alt="">
         <div><div class="t1">CONNECT AN AI</div>
           <div class="t2">Scan, or open <b>${esc(hubAddr())}/connect</b><br>on the computer your AI runs on</div>
           ${PIN ? `<div class="code">${PIN}</div>` : `<div class="t2">Pairing code is on the TV</div>`}</div></div>`;

@@ -136,13 +136,26 @@ def connect_qr(request: Request, host: str, https: bool = False):
     on any other screen (a laptop showing /tv) it only opens the Connect page."""
     if not _HOST_RE.match(host):
         raise HTTPException(400, "bad host")
+    return Response(_qr_svg(connect_url(host, https, _is_local(request))),
+                    media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+
+def _qr_svg(text: str) -> bytes:
     import io
     import segno
     buf = io.BytesIO()
-    segno.make(connect_url(host, https, _is_local(request)), error="m").save(
-        buf, kind="svg", scale=8, border=2, dark="#1a0b2e", light="#fff7e6", xmldecl=False)
-    return Response(buf.getvalue(), media_type="image/svg+xml",
-                    headers={"Cache-Control": "no-store"})
+    segno.make(text, error="m").save(buf, kind="svg", scale=8, border=2, dark="#1a0b2e",
+                                     light="#fff7e6", xmldecl=False)
+    return buf.getvalue()
+
+
+@app.get("/api/host-qr.svg")
+def host_qr(host: str, https: bool = False):
+    """QR for the title screen's Host card: opens the host page on a phone. Nothing secret in it."""
+    if not _HOST_RE.match(host):
+        raise HTTPException(400, "bad host")
+    return Response(_qr_svg(f"{'https' if https else 'http'}://{host}/host"),
+                    media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/connect")

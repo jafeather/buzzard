@@ -133,3 +133,12 @@ def test_pin_and_qr_only_for_the_tv(client):
     assert server.connect_url("h.example.com", True, False) == "https://h.example.com/connect"
     assert server.connect_url("buzzard.local", False, True).endswith(f"/connect#code={server.PIN}")
     assert other.get("/connect").status_code == 200
+
+
+def test_host_qr_on_any_screen(client):
+    from fastapi.testclient import TestClient
+    from buzzard.server import app
+    other = TestClient(app, client=("192.168.1.50", 50000))
+    r = other.get("/api/host-qr.svg?host=buzzard.local")
+    assert r.status_code == 200 and r.text.lstrip().startswith("<svg")
+    assert other.get("/api/host-qr.svg?host=evil.com/x").status_code == 400
