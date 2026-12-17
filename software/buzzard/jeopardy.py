@@ -12,7 +12,7 @@ import random
 
 from .engine import COLOR_NAMES, COLORS, PLAYERS, Buzzer
 
-DEFAULT_SETTINGS = {"buzz_timeout_s": 5}
+DEFAULT_SETTINGS = {"buzz_timeout_s": 5, "sound_on": True, "volume": 80}
 
 
 class Game:
@@ -41,6 +41,11 @@ class Game:
         self.started = False                    # False = TV shows the title screen
         self.answer_shown = False               # response visible on the TV during reveal
         self.daily_doubles = self._pick_daily_doubles(seed)
+        # What happened on each clue, so a mis-tap can be fixed later:
+        # (ci, qi) -> {"value": points at stake, "dd": bool, "results": {player: correct}}
+        self.outcomes: dict[tuple[int, int], dict] = {}
+        self.corrections: list[dict] = []      # log of fixes, newest last
+        self.revision = 0                       # bumps on every fix (the hub re-saves results)
 
     # --- helpers ---------------------------------------------------------
     def _pick_daily_doubles(self, seed) -> set[tuple[int, int]]:
@@ -128,11 +133,18 @@ class Game:
         else:
             self.open_buzzers()
 
+    def _outcome(self) -> dict:
+        """The record for the clue in play (created on first use)."""
+        return self.outcomes.setdefault(self.current, {
+            "value": self.wager if self.wager is not None else int(self.clue()["value"]),
+            "dd": self.current in self.daily_doubles, "results": {}})
+
     def judge(self, correct: bool) -> None:
         if self.phase != "answering":
             return
         p = self.buzzer.winner
         value = self.wager if self.wager is not None else int(self.clue()["value"])
+        self._outcome()["results"][p] = bool(correct)
         if correct:
             self.scores[p] += value
             self.picker = p
@@ -182,6 +194,7 @@ class Game:
     def back_to_board(self) -> None:
         if self.phase != "reveal":
             return
+        self._outcome()                         # nobody answered: still recorded (results empty)
         self.used.add(self.current)
         self.current = None
         self.wager = None
@@ -225,11 +238,86 @@ class Game:
                 self.scores[p] += self.final_wagers[p] if ok else -self.final_wagers[p]
             self._finish()
 
-    def _finish(self) -> None:
+    # --- fixing a result after the fact --------------------------------------
+    def rejudge(self, ci: int, qi: int, results: dict[str, bool], wager: int | None = None) -> None:
+        """Replace what happened on a clue: results = {player: correct} for everyone who answered
+        (at most one right; empty = nobody answered). Scores move by the difference. Works on the
+        clue just played (while its answer is up) and on any clue already used, also after the game.
+        Daily Double: exactly one player, and the wager can be changed too."""
+        key = (int(ci), int(qi))
+        cats = self.data["categories"]
+        if not (0 <= key[0] < len(cats) and 0 <= key[1] < len(cats[key[0]]["clues"])):
+            raise ValueError("no such clue")
+        live = self.current == key and self.phase == "reveal"
+        if key not in self.used and not live:
+            raise ValueError("that clue hasn't been played yet" if self.current != key
+                             else "finish judging this clue first (or reveal the answer)")
+        results = {p: bool(c) for p, c in results.items()}
+        for p in results:
+            if p not in PLAYERS:
+                raise ValueError(f"unknown player {p!r}")
+        if sum(results.values()) > 1:
+            raise ValueError("only one player can be right")
+        base = int(cats[key[0]]["clues"][key[1]]["value"])
+        old = self.outcomes.get(key) or {"value": base, "dd": key in self.daily_doubles, "results": {}}
+        value = old["value"]
+        if old["dd"]:
+            if len(results) > 1:
+                raise ValueError("a Daily Double has only one player")
+            if wager is not None:
+                p = next(iter(results), None)
+                top = self.max_clue_value() if p is None else max(
+                    self.scores[p] - self._delta(old, p), self.max_clue_value())
+                if not 5 <= int(wager) <= top:
+                    raise ValueError(f"wager must be between 5 and {top}")
+                value = int(wager)
+        new = {"value": value, "dd": old["dd"], "results": results}
+        for p in PLAYERS:
+            self.scores[p] += self._delta(new, p) - self._delta(old, p)
+        self.outcomes[key] = new
+        right = next((p for p, c in results.items() if c), None)
+        if right and self._latest() == key:     # the next pick goes to whoever really got it
+            self.picker = right
+        clue = cats[key[0]]["clues"][key[1]]
+        self.corrections.append({"category": cats[key[0]]["name"], "value": clue["value"],
+                                 "before": old["results"], "after": results})
+        self.revision += 1
+        who = self.names[right] if right else "nobody"
+        self.message = f"Fixed: {cats[key[0]]['name']} ${clue['value']} → {who} right"
+        self._event("fixed", right)
+        if self.phase == "done":
+            self._finish(event=False)
+
+    def final_rejudge(self, player: str, correct: bool) -> None:
+        """Fix one Final Jeopardy result after the game ended."""
+        if self.phase != "done" or player not in self.final_results:
+            raise ValueError("the final round hasn't been judged for that player")
+        old = self.final_results[player]
+        if old != bool(correct):
+            w = self.final_wagers.get(player, 0)
+            self.scores[player] += 2 * w if correct else -2 * w
+            self.final_results[player] = bool(correct)
+            self.corrections.append({"category": "Final", "player": player,
+                                     "before": old, "after": bool(correct)})
+            self.revision += 1
+        self._finish(event=False)
+
+    def _delta(self, outcome: dict, player: str) -> int:
+        c = outcome["results"].get(player)
+        return 0 if c is None else (outcome["value"] if c else -outcome["value"])
+
+    def _latest(self) -> tuple[int, int] | None:
+        """The most recently played clue (the one whose winner picks next)."""
+        if self.current and self.phase == "reveal":
+            return self.current
+        return next(reversed(self.outcomes), None)
+
+    def _finish(self, event: bool = True) -> None:
         self.phase = "done"
         lead = self.leaders()
         self.message = " & ".join(self.names[p] for p in lead) + (" wins!" if len(lead) == 1 else " win!")
-        self._event("done", lead[0])
+        if event:
+            self._event("done", lead[0])
 
     # --- players -------------------------------------------------------------
     def set_name(self, player: str, name: str) -> None:
@@ -285,7 +373,8 @@ class Game:
             "settings": self.settings,
             "categories": [
                 {"name": c["name"],
-                 "clues": [{"value": q["value"], "used": (ci, qi) in self.used}
+                 "clues": [{"value": q["value"], "used": (ci, qi) in self.used,
+                            **({"outcome": self.outcomes[(ci, qi)]} if (ci, qi) in self.outcomes else {})}
                            for qi, q in enumerate(c["clues"])]}
                 for ci, c in enumerate(self.data["categories"])
             ],
@@ -309,5 +398,6 @@ class Game:
             },
             "leaders": self.leaders() if self.phase == "done" else [],
             "event": self.event,
+            "corrections": self.corrections[-10:],
             "ring": self.ring(),
         }

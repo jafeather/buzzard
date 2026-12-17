@@ -54,11 +54,16 @@ def list_players() -> list[dict]:
         return [dict(r) for r in con.execute("SELECT name, color, handicap_ms FROM players ORDER BY name")]
 
 
-def record(game_type: str, game_id: str, title: str, rows: list[tuple[str, str, int, bool]]) -> int:
-    """rows: (name, color, score, won). Returns how many rows were saved."""
+def record(game_type: str, game_id: str, title: str, rows: list[tuple[str, str, int, bool]],
+           ts: float | None = None, replace: bool = False) -> int:
+    """rows: (name, color, score, won). Returns how many rows were saved.
+    ts identifies the game's results; replace=True swaps out an earlier save with the same ts and
+    game (used when the host fixes a result after the game ended)."""
     rows = [r for r in rows if is_real_name(r[0])]
-    now = time.time()
+    now = ts if ts is not None else time.time()
     with _db() as con:
+        if replace:
+            con.execute("DELETE FROM results WHERE ts = ? AND game_id = ?", (now, game_id))
         con.executemany(
             "INSERT INTO results (ts, game_type, game_id, title, name, color, score, won) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

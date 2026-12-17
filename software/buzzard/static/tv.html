@@ -106,6 +106,7 @@
   .ai-card .code { font-family: var(--display); font-size: 3.4vh; color: var(--gold); letter-spacing: .25em; }
   #hint { text-align: center; font-size: 1.8vh; color: var(--muted); padding-bottom: .8vh; }
   #hint b { color: var(--cream); }
+  .kiosk, .kiosk * { cursor: none !important; }
   #sound { position: fixed; right: 2vw; bottom: 2vh; z-index: 9; border: .3vh solid var(--ink); border-radius: 1.2vh; padding: 1vh 1.5vw;
            font-family: var(--display); font-size: 1.9vh; background: var(--gold); color: var(--ink); cursor: pointer; box-shadow: 0 .4vh 0 var(--ink); }
 </style>
@@ -125,7 +126,7 @@
 
 <script type="module">
 import { connect, esc, BUTTONS } from "/static/shared.js";
-import { enableSound, soundReady, play } from "/static/sounds.js";
+import { enableSound, soundReady, play, setSound, SOUNDS } from "/static/sounds.js";
 
 const $ = (id) => document.getElementById(id);
 const ring = $("ring");
@@ -143,10 +144,26 @@ fetch("/api/pin").then((r) => (r.ok ? r.json() : {})).then((j) => { PIN = j.pin 
   .catch(() => {});
 const link = connect((s) => { S = s; render(); });
 
-// Sound needs one click/keypress in a normal browser (the Pi kiosk allows autoplay).
+// The TV itself (the Pi's kiosk browser, on localhost) may play sound without a click, and
+// has no mouse: start sound right away and hide the pointer. Another browser showing /tv
+// (a laptop) still needs one click or keypress before it may play sound.
+const KIOSK = ["localhost", "127.0.0.1"].includes(location.hostname);
+if (KIOSK) document.documentElement.classList.add("kiosk");
 const unlock = () => { if (enableSound()) $("sound").style.display = "none"; };
 $("sound").onclick = unlock;
 document.addEventListener("keydown", unlock, { once: true });
+$("sound").style.display = "none";
+unlock();
+setTimeout(() => { if (!soundReady() && !KIOSK && S && S.game.settings.sound_on !== false) $("sound").style.display = ""; }, 300);
+let lastSound = null;
+function applySound(st) {      // on/off + volume from the host page; a chime when the volume changes
+  const key = `${st.sound_on !== false}/${st.volume ?? 80}`;
+  if (key === lastSound) return;
+  const volumeChanged = lastSound !== null && lastSound.split("/")[1] !== String(st.volume ?? 80);
+  lastSound = key;
+  setSound(st.sound_on !== false, st.volume ?? 80);
+  if (volumeChanged && st.sound_on !== false && soundReady()) SOUNDS.correct();
+}
 
 // Simulated buttons: on-screen and keyboard (H R G B Y)
 for (const b of BUTTONS) {
@@ -178,6 +195,7 @@ function render() {
     `Host: <b>${shownAddr()}/host</b>`, `Connect an AI: <b>${shownAddr()}/connect</b>` + (PIN ? ` · code <b>${PIN}</b>` : "")]
     .filter(Boolean).join("   ·   ");
 
+  applySound(g.settings);
   // sound effects (only for new events)
   if (lastEvent !== null && g.event.seq !== lastEvent) play(g.event);
   lastEvent = g.event.seq;

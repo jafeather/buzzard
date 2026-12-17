@@ -45,6 +45,12 @@
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; }
   dt { color: var(--soft); } dd { margin: 0; font-weight: 700; }
   .warn { color: var(--coral); }
+  .calrow { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
+  .calrow .lbl { width: 110px; font-weight: 700; }
+  .calrow input[type=range] { flex: 1; min-width: 120px; }
+  .calrow input[type=color] { width: 48px; height: 34px; border: 0; padding: 0; background: none; }
+  .calrow .v { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+  .calrow .sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #0006; }
 </style>
 </head>
 <body>
@@ -69,6 +75,19 @@
       <div id="tests"></div>
     </div>
     <div class="note" id="ringNote"></div>
+  </div>
+
+  <h2>Ring colours</h2>
+  <div class="card" id="cal">
+    <div class="note" style="margin-top:0">Tune how each player's colour looks on the real LEDs (the TV keeps its own colours).
+      Tap <b>Show</b> to hold a colour on the ring for 20 s, adjust, and it's saved as you go.</div>
+    <div id="calColors"></div>
+    <div class="calrow"><span class="lbl">Gamma</span><input type="range" id="calGamma" min="1" max="3.5" step="0.1"><span id="calGammaV" class="v"></span></div>
+    <div class="note" style="margin:0 0 6px">Higher = purer colours (weak channels fade out). 1.0 = off. Default 2.6.</div>
+    <div class="calrow"><span class="lbl">White balance</span><button data-show="#ffffff">Show white</button></div>
+    <div id="calBal"></div>
+    <div class="err" id="calErr"></div>
+    <button id="calReset">Reset to defaults</button>
   </div>
 
   <h2>Recent presses</h2>
@@ -108,6 +127,41 @@ for (const p of ["red", "green", "blue", "yellow", "white", "rainbow", "chase", 
                                               body: JSON.stringify({ pattern: p, seconds: 8 }) });
   $("tests").appendChild(b);
 }
+// --- ring colour calibration ---------------------------------------------------------
+const PLAYERS = [["R", "Red", "#e53935"], ["G", "Green", "#43a047"], ["B", "Blue", "#1e88e5"], ["Y", "Yellow", "#fdd835"]];
+let CAL = null;
+const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const showColor = (c) => post("/api/diag/ring/show", { color: c, seconds: 20 });
+async function saveCal(change) {
+  $("calErr").textContent = "";
+  const r = await post("/api/diag/ring/calibration", change);
+  const j = await r.json();
+  if (!r.ok) { $("calErr").textContent = j.detail; return; }
+  CAL = j; renderCal();
+}
+function renderCal() {
+  $("calColors").innerHTML = PLAYERS.map(([id, name, screen]) => `<div class="calrow">
+      <span class="lbl"><span class="sw" style="display:inline-block;vertical-align:middle;background:${screen}" title="TV colour"></span> ${name}</span>
+      <input type="color" data-p="${id}" value="${CAL.colors[id]}"><code>${CAL.colors[id]}</code>
+      <button data-show="${CAL.colors[id]}">Show</button></div>`).join("");
+  $("calGamma").value = CAL.gamma; $("calGammaV").textContent = CAL.gamma.toFixed(1);
+  $("calBal").innerHTML = ["Red", "Green", "Blue"].map((n, i) => `<div class="calrow"><span class="lbl">${n}</span>
+      <input type="range" min="0.2" max="1" step="0.05" data-b="${i}" value="${CAL.balance[i]}"><span class="v">${Math.round(CAL.balance[i] * 100)}%</span></div>`).join("");
+  $("cal").querySelectorAll("[data-show]").forEach((b) => b.onclick = () => showColor(b.dataset.show));
+  $("calColors").querySelectorAll("input[type=color]").forEach((el) => {
+    el.oninput = () => showColor(el.value);                       // live on the ring while picking
+    el.onchange = () => { saveCal({ colors: { [el.dataset.p]: el.value } }); showColor(el.value); };
+  });
+  $("calBal").querySelectorAll("input").forEach((el) => {
+    el.oninput = () => (el.nextElementSibling.textContent = Math.round(el.value * 100) + "%");
+    el.onchange = () => { const b = [...CAL.balance]; b[+el.dataset.b] = +el.value; saveCal({ balance: b }).then(() => showColor("#ffffff")); };
+  });
+}
+$("calGamma").oninput = (e) => ($("calGammaV").textContent = (+e.target.value).toFixed(1));
+$("calGamma").onchange = (e) => saveCal({ gamma: +e.target.value });
+$("calReset").onclick = () => confirm("Reset the ring colours to the defaults?") && saveCal({ reset: true });
+fetch("/api/diag/ring/calibration").then((r) => r.json()).then((j) => { CAL = j; renderCal(); });
+
 const ago = (s) => s < 60 ? s.toFixed(1) + " s" : Math.round(s / 60) + " min";
 const dur = (s) => s == null ? "–" : s < 3600 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h";
 

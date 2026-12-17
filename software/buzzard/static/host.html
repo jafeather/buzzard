@@ -61,6 +61,15 @@
   #end-game { background: var(--night); color: var(--coral); border-color: var(--coral); box-shadow: none; }
   #game-panel h2 { display: flex; justify-content: space-between; align-items: center; }
   #game-panel h2 button { font-size: 13px; padding: 6px 10px; }
+  #board button.done { background: #1a0a2e; color: var(--muted); font-size: 12px; box-shadow: none; }
+  #board button.done b { display: block; font-size: 11px; font-family: var(--body); font-weight: 900; }
+  #fix-back { position: fixed; inset: 0; z-index: 20; background: #000a; display: flex; align-items: flex-end; justify-content: center; }
+  #fix { width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; background: var(--card); border: 2px solid var(--ink);
+         border-radius: 18px 18px 0 0; padding: 14px 14px 22px; }
+  #fix h3 { font-family: var(--display); font-weight: 400; color: var(--zap); margin: 0 0 4px; font-size: 18px; }
+  .seg { display: flex; gap: 4px; } .seg button { font-size: 13px; padding: 8px 10px; background: var(--night); box-shadow: none; }
+  .seg button.on { background: var(--wing); color: var(--cream); border-color: var(--cream); }
+  .seg button.on.r { background: #2f9e57; } .seg button.on.w { background: var(--coral); color: var(--ink); }
   #err { color: var(--coral); font-size: 13px; margin-top: 6px; font-weight: 700; }
 </style>
 </head>
@@ -81,6 +90,7 @@
     <button class="no" id="wrong">✗ Wrong</button>
     <button id="reveal">Reveal answer</button>
     <button id="board-btn">Back to board</button>
+    <button class="hide" id="fix-btn" style="grid-column:1/-1;font-size:14px;padding:9px">Fix this result…</button>
   </div>
 
   <div id="dd" class="hide">
@@ -118,6 +128,11 @@
   <div class="card">
     <div class="row">Time to buzz in
       <input type="range" id="timeout" min="0" max="15" step="1"><span id="timeout-v" class="s"></span></div>
+    <div class="row">TV sound
+      <span class="seg" style="margin-left:auto"><button id="snd-on">On</button><button id="snd-off">Off</button></span></div>
+    <div class="row">Volume
+      <input type="range" id="volume" min="0" max="100" step="5"><span id="volume-v" class="s"></span></div>
+    <p class="sub" style="margin:0">The TV plays a chime when you change the volume.</p>
   </div>
 
   <h2>All-time</h2>
@@ -147,6 +162,8 @@
 
   <p style="text-align:center;margin-top:22px"><a href="/diag" style="color:var(--soft);font-weight:700">Diagnostics: buttons, light ring, system</a></p>
 </div>
+
+<div id="fix-back" class="hide"><div id="fix"></div></div>
 
 <script type="module">
 import { connect, act, esc } from "/static/shared.js";
@@ -178,6 +195,10 @@ $("dd-go").onclick = () => act("dd_wager", { player: $("dd-player").value, amoun
 $("dd-player").onchange = () => render();
 $("timeout").oninput = (e) => ($("timeout-v").textContent = +e.target.value ? `${e.target.value}s` : "no limit");
 $("timeout").onchange = (e) => act("settings", { buzz_timeout_s: +e.target.value });
+$("snd-on").onclick = () => act("settings", { sound_on: true });
+$("snd-off").onclick = () => act("settings", { sound_on: false });
+$("volume").oninput = (e) => ($("volume-v").textContent = e.target.value + "%");
+$("volume").onchange = (e) => act("settings", { volume: +e.target.value });
 
 async function importGame(load) {
   $("err").textContent = "";
@@ -308,6 +329,7 @@ function render() {
     (g.phase === "reveal" && !g.answer_shown));
   $("reveal").textContent = g.phase === "reveal" ? "Show answer on TV" : "Reveal answer";
   $("board-btn").disabled = g.phase !== "reveal";
+  $("fix-btn").classList.toggle("hide", g.phase !== "reveal" || !g.current);
 
   // Daily Double wager
   $("dd").classList.toggle("hide", g.phase !== "dd_wager");
@@ -331,11 +353,14 @@ function render() {
     html += cats.map((c, ci) => {
       const q = c.clues[r];
       if (!q) return "<div></div>";
-      return `<button data-c="${ci}" data-q="${r}" ${q.used || g.phase !== "board" ? "disabled" : ""}>${q.value}</button>`;
+      if (q.used) return `<button class="done" data-c="${ci}" data-q="${r}" data-fix="1">${q.value}<b>${outcomeText(g, q.outcome)}</b></button>`;
+      return `<button data-c="${ci}" data-q="${r}" ${g.phase !== "board" ? "disabled" : ""}>${q.value}</button>`;
     }).join("");
   b.innerHTML = html;
   b.querySelectorAll("button").forEach((el) =>
-    el.onclick = () => act("select", { category: +el.dataset.c, clue: +el.dataset.q }));
+    el.onclick = () => el.dataset.fix ? openFix(+el.dataset.c, +el.dataset.q)
+                                      : act("select", { category: +el.dataset.c, clue: +el.dataset.q }));
+  if (fixing) renderFix();
 
   if (!editing) {
     $("players").innerHTML = g.players.map((p) => `
@@ -362,6 +387,9 @@ function render() {
       el.onchange = () => act("handicap", { player: el.dataset.p, ms: +el.value });
     });
 
+    const on = g.settings.sound_on !== false, vol = g.settings.volume ?? 80;
+    $("snd-on").className = on ? "on r" : ""; $("snd-off").className = on ? "" : "on w";
+    $("volume").value = vol; $("volume-v").textContent = vol + "%"; $("volume").disabled = !on;
     const t = g.settings.buzz_timeout_s;
     $("timeout").value = t;
     $("timeout-v").textContent = +t ? `${t}s` : "no limit";
@@ -376,8 +404,67 @@ function render() {
     : `<span class="sub">Finish a game with named players to start the leaderboard.</span>`;
 }
 
+// --- fixing a result after the fact -------------------------------------------------------
+// Tap a used clue on the board (or "Fix this result…" while its answer is up): set who answered
+// and whether they were right; scores move by the difference.
+const name = (g, id) => (g.players.find((p) => p.id === id) || {}).name || id;
+function outcomeText(g, o) {
+  if (!o) return "–";
+  const right = Object.keys(o.results).find((p) => o.results[p]);
+  return right ? "✓ " + name(g, right) : Object.keys(o.results).length ? "✗ all" : "nobody";
+}
+let fixing = null;                       // {c, q, results, wager}
+function openFix(c, q) {
+  const g = S.game, o = g.categories[c].clues[q].outcome;
+  fixing = { c, q, results: { ...(o ? o.results : {}) }, wager: o && o.dd ? o.value : null, dd: !!(o && o.dd) };
+  $("fix-back").classList.remove("hide");
+  renderFix();
+}
+$("fix-btn").onclick = () => S.game.current && openFix(...S.game.current);
+$("fix-back").onclick = (e) => { if (e.target.id === "fix-back") closeFix(); };
+function closeFix() { fixing = null; $("fix-back").classList.add("hide"); }
+function renderFix() {
+  const g = S.game, f = fixing, cat = g.categories[f.c], q = cat.clues[f.q];
+  const live = g.current && g.current[0] === f.c && g.current[1] === f.q;
+  if (!q.used && !(live && g.phase === "reveal")) return closeFix();
+  const val = f.dd ? f.wager : q.value;
+  $("fix").innerHTML = `<h3>Fix result · ${esc(cat.name)} $${q.value}${f.dd ? " · Daily Double" : ""}</h3>
+    <p class="sub" style="margin:0 0 8px">Set what really happened for each player. Scores change by the difference.</p>` +
+    g.players.map((p) => {
+      const r = f.results[p.id];
+      return `<div class="row"><span class="dot" style="background:${p.color}"></span>
+        <span style="flex:1;font-weight:700">${esc(p.name)}</span>
+        <span class="seg"><button data-p="${p.id}" data-v="" class="${r === undefined ? "on" : ""}">Didn't answer</button>
+          <button data-p="${p.id}" data-v="1" class="r ${r === true ? "on" : ""}">Right</button>
+          <button data-p="${p.id}" data-v="0" class="w ${r === false ? "on" : ""}">Wrong</button></span></div>`;
+    }).join("") +
+    (f.dd ? `<div class="row">Wager <input type="number" id="fix-wager" inputmode="numeric" value="${f.wager ?? ""}"></div>` : "") +
+    `<p class="sub" id="fix-sum"></p>
+    <div class="btns"><button id="fix-cancel">Cancel</button><button class="gold" id="fix-save">Save fix</button></div>`;
+  $("fix").querySelectorAll(".seg button").forEach((el) => el.onclick = () => {
+    const p = el.dataset.p, v = el.dataset.v;
+    if (v === "") delete f.results[p];
+    else {
+      if (v === "1") for (const k of Object.keys(f.results)) if (f.results[k]) f.results[k] = false;  // one right
+      if (f.dd) for (const k of Object.keys(f.results)) delete f.results[k];                           // DD: one player
+      f.results[p] = v === "1";
+    }
+    renderFix();
+  });
+  if (f.dd) $("fix-wager").oninput = (e) => (f.wager = e.target.value === "" ? null : +e.target.value);
+  const parts = Object.entries(f.results).map(([p, ok]) => `${name(g, p)} ${ok ? "+" : "−"}${money(val || 0).replace("−", "")}`);
+  $("fix-sum").textContent = parts.length ? "Result: " + parts.join(", ") : "Result: nobody answered (no points).";
+  $("fix-cancel").onclick = closeFix;
+  $("fix-save").onclick = async () => {
+    const extra = f.dd && f.wager != null ? { amount: f.wager } : {};
+    await act("rejudge", { category: f.c, clue: f.q, results: f.results, ...extra });
+    closeFix();
+  };
+}
+
 function renderFinal(g) {
   const box = $("final");
+  if (g.phase === "done" && g.final && Object.keys(g.final.results).length) return renderFinalFix(g, box);
   const on = g.final && (g.phase === "final_wager" || g.phase === "final_clue");
   box.classList.toggle("hide", !on);
   if (!on) { box.dataset.key = ""; return; }
@@ -407,6 +494,22 @@ function renderFinal(g) {
     box.querySelectorAll("button").forEach((el) =>
       el.onclick = () => act("final_judge", { player: el.dataset.p, correct: el.dataset.c === "1" }));
   }
+}
+
+function renderFinalFix(g, box) {          // after the game: flip a Final result if it was mis-tapped
+  box.classList.remove("hide");
+  const F = g.final, key = "fix" + JSON.stringify(F.results) + JSON.stringify(g.players.map((p) => p.name));
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.innerHTML = `<p class="sub">Final results. Tap one to fix it.</p>` +
+    g.players.filter((p) => p.id in F.results).map((p) => `<div class="row"><span class="dot" style="background:${p.color}"></span>
+      <span style="flex:1">${esc(p.name)} <span class="sub">wagered ${money(F.wagers[p.id] || 0)}</span></span>
+      <button class="${F.results[p.id] ? "ok" : "no"}" data-p="${p.id}" data-r="${F.results[p.id] ? 1 : 0}">${F.results[p.id] ? "✓ right" : "✗ wrong"}</button></div>`).join("");
+  box.querySelectorAll("button").forEach((el) => el.onclick = () => {
+    const now = el.dataset.r !== "1";
+    if (confirm(`Change ${name(g, el.dataset.p)}'s final answer to ${now ? "right" : "wrong"}? Scores and the leaderboard update.`))
+      act("final_rejudge", { player: el.dataset.p, correct: now });
+  });
 }
 </script>
 </body>

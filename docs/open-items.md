@@ -2,7 +2,7 @@
 
 ## Hardware
 - [ ] Measure the 16-LED ring (OD / ID); confirm the 5×7 perfboard hole spacing (assumed 46 × 66 mm).
-- [x] Base and lid printed; Pi and perfboard fit (lid reprint pending for the mirrored screw holes).
+- [x] Base and lid printed; Pi and perfboard fit; lid reprinted with the screw-hole fix (2026-12-16).
 - [x] Power: the Pi's own USB-C 5.1 V 3 A supply. Shutdown button: a spare 16 mm buzzer-handle button.
 - [ ] Decide remote cable length; add an inline GX12 pair mid-cable as a breakaway?
 
@@ -65,19 +65,17 @@ See `v1-spec.md` for the full v1 feature list.
     Later, for many sites: a small update service holding the one real token, so a stolen hub can
     only change its own record.
   - Watch for routers with DNS-rebinding protection (they block public names that point at private IPs).
-- **TV sound on by default, controlled from the host page.** The TV shows "Click for sound", but
-  there's no mouse on the TV, so nobody can click it. Make sound start on its own on the TV (the kiosk
-  browser is allowed to autoplay), drop the button there, and put sound on/off and volume on the host
-  page. Also hide the mouse pointer on the TV screen.
-- **LED ring red looks orange/pink.** WS2812 5 V pixels: the red channel is the brightest and
-  colours shift with the 50 % brightness cap. Calibrate per-channel colour (e.g. a colour-correction
-  table / gamma per channel), maybe a "ring colours" test page to tune each player colour by eye, and
-  check the 3.3 V data line isn't causing errors (the diode or level-shifter fallbacks).
-- **Fix a judgement after the fact.** If the host taps the wrong button (e.g. *Wrong* instead of
-  *Correct*), they can reopen that clue's result, pick who answered and whether it was right, and the
-  scores are corrected (undo the old amount, apply the new). Should work for the last clue and any
-  earlier one on the board, Daily Doubles (with the wager) and Final; logged in the game's history and
-  available as an MCP action too. Until then: the host page's score adjust fixes the totals by hand.
+- **TV sound on by default, controlled from the host page.** **Done 2026-12-16**: sound starts on its
+  own on the TV (no click), on/off + volume on the host page (the TV chimes at the new volume), MCP
+  `update_settings`; mouse pointer hidden on the TV.
+- **LED ring red looks orange/pink.** **Done 2026-12-16** (needs a check on the real ring): gamma
+  correction (default 2.6) removes the screen palette's small green/blue; the ring has its own player
+  colours; tune by eye under *Ring colours* on `/diag` (or MCP `calibrate_ring`). If colours still
+  glitch, check the 3.3 V data line (diode or level-shifter fallbacks in `wiring.md`).
+- **Fix a judgement after the fact.** **Done 2026-12-16**: tap a used clue on the host board (or
+  *Fix this result…* while the answer is up), set who answered and right/wrong; scores move by the
+  difference, works for Daily Doubles (wager too) and Final results after the game; a finished game's
+  leaderboard entry is re-saved. MCP `fix_result`.
 - **Make AI-made games effortless for local and cloud agents.** Today: MCP on the home network with
   the TV's PIN, plus the host page's import box. To work out:
   - *Local agents*: **done (2026-12-16)**: Connect page (`/connect`) with a QR code + code on the TV,

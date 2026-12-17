@@ -1,10 +1,22 @@
 // Original sound effects, synthesized with the Web Audio API (no audio files, no licensing).
-let ctx = null;
+let ctx = null, master = null, level = 0.8, muted = false;
 export function enableSound() {
-  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    master.connect(ctx.destination);
+    applyLevel();
+  }
   if (ctx.state === "suspended") ctx.resume();
   return ctx.state === "running";
 }
+// Host-page settings: on/off and volume (0-100). Volume is perceptual (squared).
+export function setSound(on, volume) {
+  muted = !on;
+  level = Math.max(0, Math.min(100, volume ?? 80)) / 100;
+  applyLevel();
+}
+function applyLevel() { if (master) master.gain.setTargetAtTime(muted ? 0 : level * level, ctx.currentTime, 0.02); }
 export const soundReady = () => !!ctx && ctx.state === "running";
 
 function tone(freq, start, dur, { type = "sine", gain = 0.25, slideTo = null } = {}) {
@@ -17,7 +29,7 @@ function tone(freq, start, dur, { type = "sine", gain = 0.25, slideTo = null } =
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(ctx.destination);
+  o.connect(g).connect(master);
   o.start(t);
   o.stop(t + dur + 0.05);
 }
@@ -37,6 +49,6 @@ export const SOUNDS = {
 };
 
 export function play(event) {
-  if (!soundReady() || !event || !SOUNDS[event.type]) return;
+  if (muted || !soundReady() || !event || !SOUNDS[event.type]) return;
   SOUNDS[event.type](event.player);
 }

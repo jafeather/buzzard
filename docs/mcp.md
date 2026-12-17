@@ -69,13 +69,15 @@ the code from the TV.
 | `adjust_score` | Add or subtract points for a player |
 | `host_action` | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board` |
 | `daily_double_wager` | Daily Double (phase `dd_wager`): player + amount, then `host_action` correct/wrong |
+| `fix_result` | Fix a judgement after the fact (host tapped the wrong button): `category` + `clue` + `results` (`{"red": false, "blue": true}`; `{}` = nobody), optional `wager` for a Daily Double; or `final_player` + `final_correct` after the game. Scores move by the difference; a finished game's leaderboard entry is re-saved |
 | `final_jeopardy` | `wager` (player, amount) per finalist → `show_clue` → `judge` (player, correct) per finalist |
 | `set_handicap` | Slow one player's buzzer by 0–500 ms; saved with their name |
-| `update_settings` | `buzz_timeout_s`: seconds to buzz in after opening (0 = no limit) |
+| `update_settings` | Any of: `buzz_timeout_s` (seconds to buzz in after opening, 0 = no limit), `sound_on` (TV sound effects), `volume` (TV volume 0–100; the TV plays a chime at the new level) |
 | `get_history` | All-time leaderboard (games, wins, best score), saved players, recent results |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
 | `list_ai_connections` | Paired AI assistants: id, name, when paired, when last used |
 | `remove_ai_connection` | Disconnect a paired assistant by id; its key stops working at once. Ask the user first |
+| `calibrate_ring` | Tune the LED ring's colours: per-player LED colour (`colors`), `gamma`, white `balance`, `reset`; `show` holds a player's colour (or a hex) on the ring for 20 s to judge it. Saved; the TV palette is unchanged |
 | `get_diagnostics` | Hardware health: buttons held down right now, recent presses (accepted/won/lost/early/ignored, lag), the ring's 16 live colors, CPU temperature, under-voltage/throttling, addresses, version. Same data as the `/diag` page |
 | `wifi_status` | The hub's network: current Wi-Fi and signal, Ethernet, hotspot on/off, saved networks, last join attempt; `scan=true` adds networks in range |
 | `add_wifi` | Save a network (`ssid`, `password`, `connect_now`). Joining runs in the background; on failure the hub returns to its previous network or hotspot. Only when the user asks |

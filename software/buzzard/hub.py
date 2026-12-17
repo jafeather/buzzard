@@ -41,8 +41,10 @@ ACTIONS = {
     "adjust": "Change a player's score: needs player and delta (e.g. -200).",
     "name": "Set a player's display name: needs player and name. Loads their saved handicap.",
     "handicap": "Slow a player's buzzer to level the field: needs player and ms (0-500).",
-    "settings": "Change settings: buzz_timeout_s (seconds to buzz in after opening, 0 = no limit).",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
+    "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
+    "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
     "end": "End the game early: back to the title screen with the same game, fresh. Scores and progress are lost; nothing is added to the history.",
 }
 
@@ -69,7 +71,7 @@ class Hub:
         self.game = Game(storage.load(first), first, self.settings)
         self.clients: set = set()
         self._timer_key = None
-        self._recorded = None
+        self._recorded: tuple = (None, -1, 0.0)    # (game, revision, ts) last saved to history
         self.press_log: deque = deque(maxlen=40)   # every press and what the game did with it (/diag)
         self.last_activity = time.monotonic()      # any press or host action (updates wait for idle games)
         self.buttons = None                        # gpio.ButtonReader when running on the Pi
@@ -100,6 +102,16 @@ class Hub:
                 last = now
                 await self.broadcast()
 
+    def calibrate_ring(self, colors: dict | None = None, gamma: float | None = None,
+                       balance: list | None = None, reset: bool = False) -> dict:
+        """Change the LED ring's colour calibration (saved with the settings); applies at once."""
+        from . import ringcal
+        cal = ringcal.update(self.settings, {player_id(p): c for p, c in (colors or {}).items()},
+                             gamma, balance, reset)
+        self.game.settings = self.settings
+        storage.save_settings(self.settings)
+        return cal
+
     async def broadcast(self) -> None:
         self._after_change()
         msg = json.dumps(self.state())
@@ -117,12 +129,16 @@ class Hub:
             self._timer_key = (id(g), g.open_seq)
             g.deadline = time.time() + limit
             asyncio.get_running_loop().create_task(self._expire(g, g.open_seq, limit))
-        if g.phase == "done" and self._recorded is not g:
-            self._recorded = g
+        if g.phase == "done" and not (self._recorded[0] is g and self._recorded[1] == g.revision):
+            # First time: save the results. After a fix to a finished game: replace them.
+            ts = self._recorded[2] if self._recorded[0] is g else time.time()
+            self._recorded = (g, g.revision, ts)
             lead = set(g.leaders())
             n = history.record(g.game_type, g.game_id, g.data["title"],
-                               [(g.names[p], COLOR_NAMES[p], g.scores[p], p in lead) for p in PLAYERS])
-            log.info("game over: %s, saved %d player results", g.data["title"], n)
+                               [(g.names[p], COLOR_NAMES[p], g.scores[p], p in lead) for p in PLAYERS],
+                               ts=ts, replace=True)
+            log.info("game over: %s, saved %d player results (revision %d)",
+                     g.data["title"], n, g.revision)
 
     async def _expire(self, game: Game, seq: int, limit: float) -> None:
         await asyncio.sleep(limit)
@@ -163,7 +179,9 @@ class Hub:
     async def do(self, action: str, category: int | None = None, clue: int | None = None,
                  player: str | None = None, name: str | None = None, delta: int | None = None,
                  amount: int | None = None, correct: bool | None = None, ms: int | None = None,
-                 buzz_timeout_s: float | None = None, game_id: str | None = None) -> None:
+                 buzz_timeout_s: float | None = None, game_id: str | None = None,
+                 results: dict | None = None, sound_on: bool | None = None,
+                 volume: int | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -198,6 +216,13 @@ class Hub:
         elif action == "final_judge":
             need(player=player, correct=correct)
             g.final_judge(player_id(player), bool(correct))
+        elif action == "rejudge":
+            need(category=category, clue=clue, results=results)
+            g.rejudge(int(category), int(clue),
+                      {player_id(p): bool(c) for p, c in results.items()}, wager=amount)
+        elif action == "final_rejudge":
+            need(player=player, correct=correct)
+            g.final_rejudge(player_id(player), bool(correct))
         elif action == "adjust":
             need(player=player, delta=delta)
             g.adjust(player_id(player), int(delta))
@@ -217,11 +242,19 @@ class Hub:
             g.buzzer.set_handicap(p, ms)
             history.save_player(g.names[p], handicap_ms=ms)
         elif action == "settings":
-            need(buzz_timeout_s=buzz_timeout_s)
-            t = float(buzz_timeout_s)
-            if not 0 <= t <= 60:
-                raise ValueError("buzz_timeout_s must be 0 to 60 (0 = no limit)")
-            self.settings["buzz_timeout_s"] = t
+            if buzz_timeout_s is None and sound_on is None and volume is None:
+                raise ValueError("settings needs buzz_timeout_s, sound_on or volume")
+            if buzz_timeout_s is not None:
+                t = float(buzz_timeout_s)
+                if not 0 <= t <= 60:
+                    raise ValueError("buzz_timeout_s must be 0 to 60 (0 = no limit)")
+                self.settings["buzz_timeout_s"] = t
+            if sound_on is not None:
+                self.settings["sound_on"] = bool(sound_on)
+            if volume is not None:
+                if not 0 <= int(volume) <= 100:
+                    raise ValueError("volume must be 0 to 100")
+                self.settings["volume"] = int(volume)
             g.settings = self.settings
             storage.save_settings(self.settings)
         elif action in ("load", "end"):

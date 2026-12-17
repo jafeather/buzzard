@@ -215,6 +215,44 @@ class RingTest(BaseModel):
     seconds: float = 5
 
 
+class RingCalibration(BaseModel):
+    colors: dict[str, str] | None = None    # {"red": "#ff0000", ...} (or R G B Y)
+    gamma: float | None = None
+    balance: list[float] | None = None
+    reset: bool = False
+
+
+@app.get("/api/diag/ring/calibration")
+def ring_calibration():
+    from . import ringcal
+    return ringcal.current(hub.settings)
+
+
+@app.post("/api/diag/ring/calibration")
+def ring_calibrate(c: RingCalibration):
+    try:
+        return hub.calibrate_ring(c.colors, c.gamma, c.balance, c.reset)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class RingShow(BaseModel):
+    color: str
+    seconds: float = 20
+
+
+@app.post("/api/diag/ring/show")
+def ring_show(s: RingShow):
+    """Hold one colour on the ring while tuning it (goes through gamma and balance)."""
+    if not hub.ring:
+        raise HTTPException(409, "the ring driver is not running")
+    try:
+        hub.ring.show_color(s.color, s.seconds)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
 @app.post("/api/diag/ring")
 def ring_test(t: RingTest):
     if not hub.ring:
@@ -273,6 +311,9 @@ class Action(BaseModel):
     ms: int | None = None
     buzz_timeout_s: float | None = None
     game_id: str | None = None
+    results: dict[str, bool] | None = None
+    sound_on: bool | None = None
+    volume: int | None = None
 
 
 @app.post("/api/action")

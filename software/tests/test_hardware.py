@@ -96,7 +96,7 @@ def test_ring_driver_test_mode_and_boot_sweep():
     assert 0 < sum(p != lights.OFF for p in drv.pixels) < 16
     drv.test("blue", 5)
     drv.render(now + 2)
-    assert drv.pixels == lights.fill(lights.hex_rgb("#1e88e5"))
+    assert drv.pixels == lights.fill(lights.hex_rgb("#0000ff"))   # the LED blue, not the screen blue
     assert drv.status()["test_pattern"] == "blue"
     drv.test("auto")
     drv.render(now + 2)
@@ -238,3 +238,32 @@ def test_diag_page_api_and_mcp_tools(client):
     with pytest.raises(Exception):
         call("test_ring", pattern="plaid")
     assert call("get_diagnostics") is not None
+
+
+def test_ring_calibration():
+    """Gamma kills the small green/blue in a screen red; players get their LED colours."""
+    from buzzard import ringcal
+    from buzzard.hub import hub
+    cal = ringcal.current({})
+    lut = ringcal.table(cal)
+    assert lut[1][57] <= 6 and lut[0][255] == 255            # green in #e53935: 22% -> 2%
+    data = ring.encode([(229, 57, 53)] * 16, 1.0, lut)
+    assert data != ring.encode([(229, 57, 53)] * 16, 1.0)
+    with pytest.raises(ValueError):
+        ringcal.update({}, colors={"R": "red"})
+    with pytest.raises(ValueError):
+        ringcal.update({}, gamma=9)
+    old = dict(hub.settings)
+    try:
+        hub.calibrate_ring(colors={"red": "#ff1000"}, balance=[1, 0.8, 0.7])
+        drv = ring.RingDriver(hub, ring.NullStrip())
+        drv.test("red", 5)
+        drv.render(time.monotonic() + 2)
+        assert drv.pixels[0] == (255, 16, 0)
+        assert drv._swap["#e53935"] == "#ff1000"      # the game's red becomes the LED red
+        drv.show_color("#123456", 5)
+        drv.render(time.monotonic() + 2)
+        assert drv.pixels[0] == (0x12, 0x34, 0x56)
+        assert hub.calibrate_ring(reset=True)["colors"]["R"] == "#ff0000"
+    finally:
+        hub.settings.clear(); hub.settings.update(old)

@@ -14,11 +14,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import sys
 import time
 
-from . import lights
-from .engine import COLORS
+from . import lights, ringcal
 
 log = logging.getLogger("buzzard.ring")
 
@@ -30,12 +30,17 @@ MAX_BRIGHTNESS = 0.5
 FPS = 30
 
 
-def encode(pixels: list[lights.Pixel], brightness: float) -> bytes:
-    """GRB order, MSB first, one SPI byte per WS2812 bit, then the reset gap."""
+_LINEAR = [bytes(range(256))] * 3
+
+
+def encode(pixels: list[lights.Pixel], brightness: float, lut: list[bytes] | None = None) -> bytes:
+    """GRB order, MSB first, one SPI byte per WS2812 bit, then the reset gap.
+    lut: per-channel (r, g, b) correction tables from ringcal.table() (gamma + white balance)."""
     k = max(0.0, min(MAX_BRIGHTNESS, brightness))
+    lr, lg, lb = lut or _LINEAR
     out = bytearray(b"\x00")          # leading low byte so MOSI starts low
     for r, g, b in pixels:
-        for v in (g, r, b):
+        for v in (lg[int(g)], lr[int(r)], lb[int(b)]):
             v = int(v * k)
             for bit in range(7, -1, -1):
                 out.append(BIT1 if v >> bit & 1 else BIT0)
@@ -93,6 +98,11 @@ class RingDriver:
         self.brightness = float(brightness if brightness is not None
                                 else os.environ.get("BUZZARD_RING_BRIGHTNESS", MAX_BRIGHTNESS))
         self.pixels: list[lights.Pixel] = lights.fill(lights.OFF)
+        self._cal_key = None
+        self._lut = None
+        self._swap: dict[str, str] = {}
+        self._led: dict[str, str] = {}
+        self.hold_color: str | None = None            # calibration: show one colour steadily
         self.test_pattern: str | None = None
         self.test_until = 0.0
         self.frames = 0
@@ -111,6 +121,22 @@ class RingDriver:
         self.test_pattern = name
         self.test_until = time.monotonic() + max(0.5, min(60.0, float(seconds)))
 
+    def show_color(self, color: str, seconds: float = 20.0) -> None:
+        """Calibration: hold one colour on the whole ring (it goes through gamma/balance)."""
+        if not re.match(r"^#[0-9a-fA-F]{6}$", color):
+            raise ValueError("colour must look like #ff0000")
+        self.hold_color = color
+        self.test_pattern = "hold"
+        self.test_until = time.monotonic() + max(0.5, min(120.0, float(seconds)))
+
+    def _calibration(self):
+        cal = ringcal.current(getattr(self.hub, "settings", {}) or {})
+        key = repr(cal)
+        if key != self._cal_key:
+            self._cal_key, self._lut = key, ringcal.table(cal)
+            self._swap, self._led = ringcal.screen_to_led(cal), ringcal.led_colors(cal)
+        return self._lut
+
     def status(self) -> dict:
         return {"driver": self.strip.name, "error": self.error, "brightness": self.brightness,
                 "test_pattern": self.test_pattern if time.monotonic() < self.test_until else None,
@@ -120,7 +146,13 @@ class RingDriver:
     # --- rendering -------------------------------------------------------------
     def compute(self, now: float) -> list[lights.Pixel]:
         t = now - self._t0
+        self._calibration()
         if self.test_pattern and now < self.test_until:
+            if self.test_pattern == "hold":
+                return lights.fill(lights.hex_rgb(self.hold_color))
+            player = {"red": "R", "green": "G", "blue": "B", "yellow": "Y"}.get(self.test_pattern)
+            if player:                                # player colours as the ring really shows them
+                return lights.fill(lights.hex_rgb(self._led[player]))
             return lights.pattern(self.test_pattern, t)
         if t < 1.2:                                   # boot sweep
             return lights.chase((255, 255, 255), t)
@@ -132,13 +164,15 @@ class RingDriver:
         if g.phase == "open" and g.deadline:
             limit = float(g.settings.get("buzz_timeout_s") or 0) or None
             remaining = max(0.0, g.deadline - time.time())
-        return lights.frame(g.ring(), g.started, ev, now - self._event_at, t, COLORS,
+        ring = dict(g.ring())
+        ring["color"] = self._swap.get(ring.get("color", "").lower(), ring.get("color", "#000000"))
+        return lights.frame(ring, g.started, ev, now - self._event_at, t, self._led,
                             remaining, limit)
 
     def render(self, now: float | None = None) -> None:
         now = time.monotonic() if now is None else now
         self.pixels = self.compute(now)
-        self.strip.show(encode(self.pixels, self.brightness))
+        self.strip.show(encode(self.pixels, self.brightness, self._lut))
         self.frames += 1
 
     async def run(self) -> None:

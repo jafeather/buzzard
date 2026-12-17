@@ -302,6 +302,33 @@ def test_ring(pattern: Literal["red", "green", "blue", "yellow", "white", "rainb
 
 
 @tool
+def calibrate_ring(colors: dict[str, str] | None = None, gamma: float | None = None,
+                   balance: list[float] | None = None, reset: bool = False,
+                   show: str | None = None) -> dict:
+    """Tune the lid LED ring's colours so they look right in the room (e.g. red looks orange).
+
+    colors: LED colour per player, e.g. {"red": "#ff0000", "yellow": "#ffcc00"} (hex). These are
+      the ring's own colours; the TV keeps its palette. gamma: 1.0-3.5 (default 2.6; higher makes
+      weak channels vanish, which purifies colours). balance: [r, g, b] multipliers 0.2-1.0 for
+      the white point (e.g. [1, 0.85, 0.75] if white looks blue). reset: back to defaults.
+    show: hold a colour on the ring for 20 s to judge it: a player (red/green/blue/yellow) or hex.
+    Changes apply at once and are saved. Returns the calibration. Ask the user how it looks.
+    """
+    cal = hub.calibrate_ring(colors, gamma, balance, reset) if (colors or gamma is not None or
+                                                               balance is not None or reset) else None
+    if show:
+        if not hub.ring:
+            raise ValueError("the ring driver is not running")
+        if show.startswith("#"):
+            hub.ring.show_color(show)
+        else:
+            from . import ringcal
+            hub.ring.show_color(ringcal.current(hub.settings)["colors"][player_id(show)])
+    from . import ringcal
+    return cal or ringcal.current(hub.settings)
+
+
+@tool
 async def daily_double_wager(player: str, amount: int) -> dict:
     """Daily Double (phase dd_wager): the player who picked it wagers. Usually the 'picker' in get_status.
 
@@ -326,6 +353,29 @@ async def final_jeopardy(action: Literal["wager", "show_clue", "judge"], player:
 
 
 @tool
+async def fix_result(category: int | None = None, clue: int | None = None,
+                     results: dict[str, bool] | None = None, wager: int | None = None,
+                     final_player: str | None = None, final_correct: bool | None = None) -> dict:
+    """Fix a judgement after the fact, e.g. the host tapped Wrong instead of Correct.
+
+    A board clue: category + clue (0-based, as in get_status) and results = who answered and
+    whether they were right, e.g. {"red": false, "blue": true}. At most one true; {} = nobody
+    answered. Everyone listed replaces what was recorded; scores move by the difference. Works on
+    any clue already played, and on the one whose answer is showing. Daily Double: one player;
+    wager corrects the amount bet. get_status shows each used clue's recorded outcome.
+    Final Jeopardy (after the game): final_player + final_correct.
+    Results are re-saved to the leaderboard if the game was already over. Confirm with the host.
+    """
+    if final_player is not None:
+        if final_correct is None:
+            raise ValueError("final_correct is needed with final_player")
+        await hub.do("final_rejudge", player=final_player, correct=final_correct)
+    else:
+        await hub.do("rejudge", category=category, clue=clue, results=results, amount=wager)
+    return hub.game.snapshot()
+
+
+@tool
 async def set_handicap(player: str, ms: int) -> list[dict]:
     """Slow one player's buzzer by ms (0-500) so younger players get a chance. 0 = no handicap.
 
@@ -336,9 +386,15 @@ async def set_handicap(player: str, ms: int) -> list[dict]:
 
 
 @tool
-async def update_settings(buzz_timeout_s: float) -> dict:
-    """Seconds players have to buzz in after buzzing opens (0 = no limit). Saved on the hub."""
-    await hub.do("settings", buzz_timeout_s=buzz_timeout_s)
+async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | None = None,
+                          volume: int | None = None) -> dict:
+    """Change hub settings (saved). Pass only what changes.
+
+    buzz_timeout_s: seconds players have to buzz in after buzzing opens (0 = no limit).
+    sound_on: TV sound effects on/off. volume: TV sound volume 0-100 (the TV plays a short chime
+    at the new volume so people in the room can judge it).
+    """
+    await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume)
     return hub.settings
 
 
@@ -354,6 +410,7 @@ ACTION_COVERAGE = {
     "start": "host_action", "select": "host_action", "open": "host_action", "correct": "host_action",
     "wrong": "host_action", "reveal": "host_action", "board": "host_action",
     "adjust": "adjust_score", "name": "set_players", "load": "load_game", "end": "end_game",
+    "rejudge": "fix_result", "final_rejudge": "fix_result",
     "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",
     "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
     "handicap": "set_handicap", "settings": "update_settings",
