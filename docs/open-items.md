@@ -49,7 +49,7 @@ See `v1-spec.md` for the full v1 feature list.
 ## Future
 - Pi HAT PCB to replace the perfboard: concept v0.3 in `hardware/hat/` (all through-hole, 30 mm CPU fan, DRC clean; not ordered or tested)
 - Optional AI voice that reads clues aloud (local text-to-speech on the Pi, or a cloud voice); Whisper-style speech recognition to check spoken answers
-- **HTTPS with a real certificate (no Tailscale dependency).** **Built 2026-12-16** (`deploy.md` §6b); first real run pending. Plan as discussed:
+- **HTTPS with a real certificate (no Tailscale dependency).** **Done 2026-12-16** (`deploy.md` §6b): running on the first hub. As built:
   - Each hub gets a permanent random ID at setup and the name `<id>.buzzard.example.com`; random so public
     DNS records and certificate logs reveal nothing about where a hub is.
   - The Pi keeps that name's public DNS record pointed at its LAN IP itself (DNS provider API), so no
@@ -91,6 +91,10 @@ See `v1-spec.md` for the full v1 feature list.
     prompt / Claude skill / custom GPT) so any agent writes valid games first time.
   - Review before saving: preview on the host page, validation messages an agent can fix, de-duplicate
     clues across saved games, ages and difficulty as game settings.
+
+## Bugs
+- [ ] Shutdown button (GPIO3) does nothing when pressed. Overlay is loaded (`soc:shutdown_button@3`
+      exists); next: `pinctrl get 3` while held, logind journal, `systemd-inhibit --list`.
 
 ## Decisions pending
 (none)
