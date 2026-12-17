@@ -200,6 +200,17 @@ class CloudLink:
                 "connected": self.connected, "since": self.since, "error": self.error, "calls": self.calls,
                 "mcp_url": f"{cfg['relay_url']}/mcp" if cfg else None}
 
+    async def send_metrics(self, data: dict) -> bool:
+        """Send one health heartbeat (metrics.py) over the relay connection. False if offline."""
+        ws = self._ws
+        if not (ws and self.connected):
+            return False
+        try:
+            await ws.send(json.dumps({"t": "metrics", "v": 1, "data": data}))
+            return True
+        except Exception:
+            return False
+
     # --- the connection -----------------------------------------------------------------------------
     def start(self) -> None:
         if config() and not self._task:
@@ -232,6 +243,8 @@ class CloudLink:
                     log.info("cloud: connected to %s as %s", cfg["relay_url"], hub_id())
                     await self._changed()
                     await ws.send(json.dumps({"t": "hello", "proto": PROTO, "app": diag._version()["commit"]}))
+                    from .metrics import metrics
+                    metrics.nudge("boot" if not metrics._last_sent else "interval")
                     await self._serve(ws)
             except asyncio.CancelledError:
                 raise

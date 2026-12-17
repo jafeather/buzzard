@@ -21,6 +21,10 @@ export interface Env {
   REGISTRY: DurableObjectNamespace<Registry>;
   PUBLIC_URL: string;          // e.g. https://relay.buzzard.example.com (no trailing slash)
   ENROLL_TOKEN: string;        // Worker secret: lets the owner's hubs register
+  // Health stats (docs/fleet-metrics.md): where to forward hub heartbeats. Unset = dropped.
+  METRICS_URL?: string;
+  METRICS_ACCESS_CLIENT_ID?: string;      // Cloudflare Access service token for that URL
+  METRICS_ACCESS_CLIENT_SECRET?: string;
   OAUTH_PROVIDER: OAuthHelpers;
 }
 
@@ -205,7 +209,10 @@ async function hubEndpoint(request: Request, env: Env, path: string): Promise<Re
   if (path === "/hub/connect") {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket")
       return Response.json({ error: "expected a WebSocket" }, { status: 426 });
-    return hub.fetch(request);
+    // The DO learns its hub id from the verified request (health stats are stamped with it).
+    const fwd = new Request(request);
+    fwd.headers.set("x-buzzard-verified-hub", auth.hubId);
+    return hub.fetch(fwd);
   }
   if (path === "/hub/api/link-code" && request.method === "POST") {
     let label = "";
@@ -232,7 +239,8 @@ async function hubEndpoint(request: Request, env: Env, path: string): Promise<Re
   }
   if (path === "/hub/api/status" && request.method === "GET") {
     const st = (await hub.status()) as Record<string, unknown>;
-    return Response.json({ hub: auth.hubId, proto: PROTO, ...st, queued: await hub.queued() });
+    return Response.json({ hub: auth.hubId, proto: PROTO, ...st, queued: await hub.queued(),
+      stats_waiting: await hub.outboxSize() });
   }
   return Response.json({ error: "not found" }, { status: 404 });
 }

@@ -197,6 +197,9 @@
     <div class="row">They can also run a game
       <span class="seg" style="margin-left:auto"><button id="ch-on">Yes</button><button id="ch-off">No</button></span></div>
     <p class="sub" style="margin:0">No: they can only write, save and list games. Wi-Fi and settings never work from the cloud.</p>
+    <div class="row" style="margin-top:12px">Share health stats
+      <span class="seg" style="margin-left:auto"><button id="hs-on">On</button><button id="hs-off">Off</button></span></div>
+    <p class="sub" style="margin:0">Lets the owner's dashboard see that this hub is up, its version, whether the buttons and lights work, and how many games are played. Never questions, names, pictures or scores.</p>
   </div>
   </div>
 
@@ -390,6 +393,7 @@ connect((s) => {
   $("cl-on").className = st.cloud_on !== false ? "on r" : ""; $("cl-off").className = st.cloud_on !== false ? "" : "on w";
   if (document.activeElement !== $("hub-name")) $("hub-name").value = st.hub_name || "";
   $("ch-on").className = st.cloud_can_host ? "on r" : ""; $("ch-off").className = st.cloud_can_host ? "" : "on";
+  $("hs-on").className = st.stats_on !== false ? "on r" : ""; $("hs-off").className = st.stats_on !== false ? "" : "on";
   const j = JSON.stringify(s.wifi_job);
   if (j !== lastWifiJob) { lastWifiJob = j; loadWifi(); }
 });
@@ -459,6 +463,8 @@ $("hub-name").onblur = () => (editing = false);
 $("cl-on").onclick = () => act("settings", { cloud_on: true });
 $("cl-off").onclick = () => act("settings", { cloud_on: false });
 $("ch-on").onclick = () => act("settings", { cloud_can_host: true });
+$("hs-on").onclick = () => act("settings", { stats_on: true });
+$("hs-off").onclick = () => act("settings", { stats_on: false });
 $("ch-off").onclick = () => confirm("Only let cloud assistants write and list games?") && act("settings", { cloud_can_host: false });
 loadCloud();
 

@@ -126,6 +126,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           RELAY_HOST: ${{ secrets.RELAY_HOST }}
           RELAY_ENROLL_TOKEN: ${{ secrets.RELAY_ENROLL_TOKEN }}
+          # Optional: forward hub health stats to the owner's dashboard (docs/fleet-metrics.md).
+          METRICS_URL: ${{ secrets.METRICS_URL }}
+          METRICS_ACCESS_CLIENT_ID: ${{ secrets.METRICS_ACCESS_CLIENT_ID }}
+          METRICS_ACCESS_CLIENT_SECRET: ${{ secrets.METRICS_ACCESS_CLIENT_SECRET }}
           WRANGLER_SEND_METRICS: "false"
         run: |
           npm ci

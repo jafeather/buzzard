@@ -116,8 +116,62 @@ def _noisy_png() -> bytes:
     return buf.getvalue()
 
 
+class Sink:
+    """Stands in for the homelab ingest service (docs/fleet-metrics.md): records what the relay sends."""
+
+    def __init__(self, port: int = 8799) -> None:
+        import http.server
+        import threading
+        self.items: list[dict] = []
+        self.headers: list[dict] = []
+        self.fail = False
+        sink = self
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("content-length", 0)))
+                if sink.fail:
+                    self.send_response(503); self.end_headers(); return
+                sink.headers.append({k.lower(): v for k, v in self.headers.items()})
+                sink.items.extend(json.loads(body)["items"])
+                self.send_response(200); self.end_headers(); self.wfile.write(b'{"stored":1}')
+
+            def log_message(self, *a):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", port), H)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def wait(self, pred, what: str, timeout: float = 20) -> dict:
+        end = time.time() + timeout
+        while time.time() < end:
+            for it in list(self.items):
+                if pred(it):
+                    return it
+            time.sleep(0.3)
+        raise AssertionError(f"ingest never got {what}; got {[(i['kind'], i['data'].get('reason')) for i in self.items]}")
+
+
+def check_stats(sink: Sink) -> None:
+    """The hub's health heartbeat reaches the ingest, stamped by the relay, with no game content."""
+    hub_id = httpx.get(f"{HUB}/api/cloud?links=false").json()["status"]["hub_id"]
+    sink.wait(lambda i: i["kind"] == "hub_connected" and i["hub_id"] == hub_id, "hub_connected")
+    hb = sink.wait(lambda i: i["kind"] == "metrics" and i["hub_id"] == hub_id, "a heartbeat")
+    d = hb["data"]
+    assert hb["v"] == 1 and len(hb["id"]) >= 32 and hb["received_at"].endswith("Z"), hb
+    assert set(d) <= {"seq", "sent_at", "reason", "hub", "system", "app", "counters", "last_game", "events"}, d
+    assert d["reason"] == "boot" and d["hub"]["sim"] is True and "games_started" in d["counters"], d
+    assert {e["kind"] for e in d["events"]} >= {"boot"}, d["events"]
+    h = sink.headers[-1]
+    assert h["cf-access-client-id"] == "dev-client-id" and h["cf-access-client-secret"] == "dev-client-secret", h
+    text = json.dumps(sink.items)
+    assert "Sky" not in text and "Jason" not in text and "127.0.0.1" not in text
+    ok("health heartbeat forwarded to the ingest: stamped hub id, service token, no game content")
+
+
 def main() -> None:
     print("relay:", httpx.get(f"{RELAY}/health").json())
+    sink = Sink()
     r = httpx.post(f"{RELAY}/mcp", headers=H, json={})
     assert r.status_code == 401 and "resource_metadata" in r.headers["www-authenticate"]
     ok("no token: 401 with the OAuth discovery pointer")
@@ -126,6 +180,7 @@ def main() -> None:
     hub = start_hub(data)
     try:
         ok("simulator hub connected to the relay (enrolled with its own key)")
+        check_stats(sink)
         code = httpx.post(f"{HUB}/api/cloud/link-code").json()["code"]
         assert re.fullmatch(r"[A-Z2-9]{4}-[A-Z2-9]{4}", code), code
         ok(f"host page got link code {code}")
@@ -238,6 +293,11 @@ def main() -> None:
         off = call(token2, "get_status")
         assert "offline" in json.dumps(off), off
         ok("hub off: the assistant gets a clear 'hub is offline' message")
+        first = next(i["hub_id"] for i in sink.items if i["kind"] == "hub_connected")
+        sink.wait(lambda i: i["kind"] == "metrics" and i["hub_id"] == first and i["data"]["reason"] == "shutdown",
+                  "the shutdown heartbeat")
+        sink.wait(lambda i: i["kind"] == "hub_disconnected" and i["hub_id"] == first, "hub_disconnected")
+        ok("hub off: shutdown heartbeat, then hub_disconnected")
     finally:
         if hub.poll() is None:
             hub.terminate()

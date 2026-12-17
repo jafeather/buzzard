@@ -1,2 +1,6 @@
 # Copy to .dev.vars for `npm run dev`. In production this is a Worker secret (deploy.mjs sets it).
 ENROLL_TOKEN=dev-enroll-token-change-me
+# Hub health stats are forwarded here (test/e2e.py runs a sink on this port).
+METRICS_URL=http://127.0.0.1:8799/ingest
+METRICS_ACCESS_CLIENT_ID=dev-client-id
+METRICS_ACCESS_CLIENT_SECRET=dev-client-secret

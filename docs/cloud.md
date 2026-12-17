@@ -41,6 +41,10 @@ gh workflow run CI --ref main               # deploy now
 
 Check that `https://relay.buzzard.example.com/health` answers `{"ok":true,...}`.
 
+Optional: three more secrets (`METRICS_URL`, `METRICS_ACCESS_CLIENT_ID`,
+`METRICS_ACCESS_CLIENT_SECRET`) make the relay forward each hub's health stats to a dashboard you
+run. See [fleet-metrics.md](fleet-metrics.md).
+
 This uses Cloudflare's free tier: one Worker, two Durable Objects (one per hub plus one for link
 codes) and one KV namespace (OAuth grants, stored hashed or encrypted). The deploy script creates
 them. You can also deploy by hand: `cd cloud/relay && npm ci`, set the same four values as

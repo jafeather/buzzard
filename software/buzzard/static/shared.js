@@ -38,7 +38,7 @@ export async function loadTheme() {
 export function connect(onState) {
   let ws, boot = null;
   const open = () => {
-    ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+    ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?page=${encodeURIComponent(document.body.dataset.page || "")}`);
     ws.onmessage = (e) => {
       const s = JSON.parse(e.data);
       // The app restarted (an update): reload so this screen runs the new page too.

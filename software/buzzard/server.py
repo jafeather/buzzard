@@ -50,13 +50,24 @@ async def lifespan(app):
     net_watch = asyncio.create_task(hub.watch_network())
     from . import cloud
     from .mcp_server import mcp_asgi
+    from .metrics import ErrorCounter, metrics
     hub.cloud = cloud.CloudLink(mcp_asgi, on_change=hub.broadcast)
+    errors = ErrorCounter(metrics)
+    log.addHandler(errors)
+    stats = asyncio.create_task(metrics.run(hub, hub.cloud.send_metrics))   # docs/fleet-metrics.md
     try:
         async with mcp.session_manager.run():
             hub.cloud.start()                  # only if a relay is set up (docs/cloud.md)
             yield
     finally:
         net_watch.cancel()
+        stats.cancel()
+        if hub.cloud.connected:
+            try:
+                await asyncio.wait_for(metrics.send_now(hub, hub.cloud.send_metrics, "shutdown"), 3)
+            except Exception:
+                pass
+        log.removeHandler(errors)
         await hub.cloud.stop()
         await stop_hardware()
 
@@ -376,6 +387,7 @@ class Action(BaseModel):
     cloud_can_host: bool | None = None
     hub_name: str | None = None
     theme: str | None = None
+    stats_on: bool | None = None
 
 
 @app.post("/api/action")
@@ -488,6 +500,7 @@ async def import_game(body: Import):
 async def ws_endpoint(ws: WebSocket):
     await ws.accept()
     hub.clients.add(ws)
+    hub.client_pages[ws] = (ws.query_params.get("page") or "other")[:12]
     await ws.send_text(json.dumps(hub.state()))
     try:
         while True:
@@ -496,6 +509,8 @@ async def ws_endpoint(ws: WebSocket):
                 await hub.handle_press(str(msg["press"]), time.monotonic_ns())
     except WebSocketDisconnect:
         hub.clients.discard(ws)
+    finally:
+        hub.client_pages.pop(ws, None)
 
 
 # --- MCP (AI assistants), PIN-protected ------------------------------------

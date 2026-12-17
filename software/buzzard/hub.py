@@ -16,6 +16,7 @@ import time
 from collections import deque
 
 from . import diag, history, storage, wifi
+from .metrics import metrics
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
 from .jeopardy import DEFAULT_SETTINGS, Game
 
@@ -41,7 +42,7 @@ ACTIONS = {
     "adjust": "Change a player's score: needs player and delta (e.g. -200).",
     "name": "Set a player's display name: needs player and name. Loads their saved handicap.",
     "handicap": "Slow a player's buzzer to level the field: needs player and ms (0-500).",
-    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic or christmas).",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic or christmas).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
@@ -72,6 +73,8 @@ class Hub:
         first = storage.list_all()[0]["id"]
         self.game = Game(storage.load(first), first, self.settings)
         self.clients: set = set()
+        self.client_pages: dict = {}               # websocket -> "tv" / "host" / … (health stats)
+        self._started_for = None                   # the Game counted as started (health stats)
         self._timer_key = None
         self._recorded: tuple = (None, -1, 0.0)    # (game, revision, ts) last saved to history
         self.press_log: deque = deque(maxlen=40)   # every press and what the game did with it (/diag)
@@ -165,6 +168,9 @@ class Hub:
     def _after_change(self) -> None:
         """Start the buzz-in timer when buzzing opens; save results when a game ends."""
         g = self.game
+        if g.started and self._started_for is not g:
+            self._started_for = g
+            metrics.game_started()
         limit = float(self.settings.get("buzz_timeout_s") or 0)
         if g.phase == "open" and limit > 0 and self._timer_key != (id(g), g.open_seq):
             self._timer_key = (id(g), g.open_seq)
@@ -172,7 +178,10 @@ class Hub:
             asyncio.get_running_loop().create_task(self._expire(g, g.open_seq, limit))
         if g.phase == "done" and not (self._recorded[0] is g and self._recorded[1] == g.revision):
             # First time: save the results. After a fix to a finished game: replace them.
-            ts = self._recorded[2] if self._recorded[0] is g else time.time()
+            first = self._recorded[0] is not g
+            ts = self._recorded[2] if not first else time.time()
+            if first:
+                metrics.game_finished(len(g.active), len(g.used))
             self._recorded = (g, g.revision, ts)
             lead = set(g.leaders())
             n = history.record(g.game_type, g.game_id, g.data["title"],
@@ -198,6 +207,7 @@ class Hub:
         entry = {"button": button, "source": source, "ts": ts, "at": time.time(),
                  "phase": self.game.phase, "lag_ms": round((time.monotonic_ns() - ts) / 1e6, 2)}
         self.press_log.append(entry)
+        metrics.pressed.add(button)
         if button == HOST:
             before = (self.game.phase, self.game.started)
             self.game.host_button()
@@ -207,6 +217,7 @@ class Hub:
             result = self.game.press(button, ts)
             entry["result"] = result
             if result == "accepted":
+                metrics.bump("buzzes")
                 wait_ns = self.game.buzzer.arbitration_ns()
                 if wait_ns:
                     await asyncio.sleep(wait_ns / 1e9)
@@ -224,7 +235,7 @@ class Hub:
                  results: dict | None = None, sound_on: bool | None = None,
                  volume: int | None = None, cloud_on: bool | None = None,
                  cloud_can_host: bool | None = None, hub_name: str | None = None,
-                 theme: str | None = None) -> None:
+                 theme: str | None = None, stats_on: bool | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -240,6 +251,7 @@ class Hub:
         elif action == "select":
             need(category=category, clue=clue)
             g.select(int(category), int(clue))
+            metrics.bump("clues_played")
         elif action == "open":
             g.open_buzzers()
         elif action in ("correct", "wrong"):
@@ -290,8 +302,11 @@ class Hub:
             g.buzzer.set_handicap(p, ms)
             history.save_player(g.names[p], handicap_ms=ms)
         elif action == "settings":
-            if all(v is None for v in (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme)):
-                raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name or theme")
+            if all(v is None for v in (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme, stats_on)):
+                raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme or stats_on")
+            if stats_on is not None and bool(stats_on) != self.settings.get("stats_on", True):
+                self.settings["stats_on"] = bool(stats_on)
+                metrics.nudge("interval" if stats_on else "stats_off")
             if theme is not None:
                 from . import themes
                 if theme != "auto" and theme not in themes.all_themes():
@@ -323,6 +338,7 @@ class Hub:
                 if not g.started:
                     raise ValueError("no game in progress (the TV is on the title screen)")
                 game_id = g.game_id
+                metrics.game_ended_early(len(g.used))
             need(game_id=game_id)
             new = Game(storage.load(game_id), game_id, self.settings)
             new.names = g.names

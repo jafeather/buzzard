@@ -1,0 +1,106 @@
+"""Health stats (metrics.py): counted from real hub actions, content-free, switchable off."""
+import asyncio
+import json
+import logging
+
+from buzzard import metrics as M
+from buzzard.hub import hub
+from buzzard.metrics import metrics
+
+
+def test_counts_follow_the_game():
+    async def run():
+        first = hub.game.game_id
+        await hub.do("load", game_id=first)
+        before = metrics.counters()
+        await hub.do("start")
+        await hub.do("select", category=0, clue=0)
+        if hub.game.phase == "reading":
+            await hub.do("open")
+            await hub.handle_press("R", 1)
+        await hub.do("end")
+        after = metrics.counters()
+        assert after["games_started"] == before["games_started"] + 1
+        assert after["clues_played"] == before["clues_played"] + 1
+        kinds = [e["kind"] for e in metrics.events]
+        assert "game_started" in kinds and "game_ended_early" in kinds
+        assert "R" in metrics.pressed
+    asyncio.run(run())
+
+
+def test_finished_game_and_counters_survive():
+    metrics.game_finished(players=3, clues=30)
+    assert M._get("last_game")["players"] == 3
+    fresh = M.Metrics()                      # as after a reboot: counters come from the database
+    assert fresh.counters()["games_finished"] >= 1
+
+
+def test_heartbeat_has_no_game_content():
+    async def run():
+        await hub.do("name", player="red", name="Zelda Quizmaster")
+    asyncio.run(run())
+    hb = metrics.heartbeat(hub, "interval")
+    text = json.dumps(hb)
+    assert "Zelda" not in text and "clue" not in text.lower().replace("clues", "")
+    assert set(hb) == {"seq", "sent_at", "reason", "hub", "system", "app", "counters", "last_game", "events"}
+    assert hb["app"]["buttons"]["red"] in ("ok", "missing", "stuck", "error")
+    assert hb["hub"]["sim"] is True and hb["app"]["phase"] in ("title", "board", "reading", "open")
+    assert metrics.heartbeat(hub)["seq"] == hb["seq"] + 1
+
+
+def test_stats_off_sends_one_last_heartbeat_then_nothing():
+    sent = []
+
+    async def send(data):
+        sent.append(data["reason"])
+        return True
+
+    async def run():
+        await hub.do("settings", stats_on=False)
+        assert await metrics.send_now(hub, send, "interval") is False
+        assert await metrics.send_now(hub, send, "stats_off") is True
+        await hub.do("settings", stats_on=True)
+        assert await metrics.send_now(hub, send, "interval") is True
+    asyncio.run(run())
+    assert sent == ["stats_off", "interval"]
+
+
+def test_offline_keeps_events_for_next_time():
+    async def offline(data):
+        return False
+
+    metrics.event("boot")
+    asyncio.run(metrics.send_now(hub, offline, "interval"))
+    assert any(e["kind"] == "boot" for e in metrics.events)
+
+
+def test_errors_counted_without_message_text():
+    h = M.ErrorCounter(metrics)
+    log = logging.getLogger("buzzard.test")
+    log.propagate = False                    # the app's own counter (server lifespan) may be on "buzzard"
+    log.addHandler(h)
+    try:
+        before = metrics.counters()["errors"]
+        try:
+            raise KeyError("secret-player-name")
+        except KeyError:
+            log.exception("boom with secret-player-name")
+        assert metrics.counters()["errors"] == before + 1
+        ev = metrics.events[-1]
+        assert ev["kind"] == "error" and "KeyError" in ev["detail"] and "secret" not in ev["detail"]
+    finally:
+        log.removeHandler(h)
+
+
+def test_update_events_at_boot(tmp_path, monkeypatch):
+    monkeypatch.setattr(M, "UPDATE_DIR", tmp_path)
+    (tmp_path / "failed").write_text("abcdef1234567890\n")
+    M._put("last_version", "0000000")
+    m = M.Metrics()
+    m.check_boot()
+    kinds = {e["kind"]: e["detail"] for e in m.events}
+    assert kinds["update_failed"] == "abcdef1"
+    assert kinds["update_applied"].startswith("0000000->")
+    m2 = M.Metrics()
+    m2.check_boot()                          # the same failure isn't reported twice
+    assert "update_failed" not in {e["kind"] for e in m2.events}

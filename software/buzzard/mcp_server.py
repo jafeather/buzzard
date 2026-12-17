@@ -230,6 +230,8 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
     game["made_by"] = (f"{who['name']} (cloud)" if who["kind"] == "cloud"
                        else who.get("name") or "AI assistant")
     gid = storage.save(game, game_id, overwrite)
+    from .metrics import metrics
+    metrics.bump("ai_games_saved")
     if load:
         await hub.do("load", game_id=gid)
     else:
@@ -546,7 +548,7 @@ async def set_handicap(player: str, ms: int) -> list[dict]:
 async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | None = None,
                           volume: int | None = None, cloud_on: bool | None = None,
                           cloud_can_host: bool | None = None, hub_name: str | None = None,
-                          theme: str | None = None) -> dict:
+                          theme: str | None = None, stats_on: bool | None = None) -> dict:
     """Change hub settings (saved). Pass only what changes.
 
     buzz_timeout_s: seconds players have to buzz in after buzzing opens (0 = no limit).
@@ -558,9 +560,12 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     hub_name: this hub's name (e.g. "Grandma's"), shown to a cloud assistant linked to several hubs.
     theme: the look of the TV, host page and ring: "auto" (by date: Christmas Dec 1-26, otherwise
     classic) or a theme id; the result lists the themes and which one is showing.
+    stats_on: send health stats (up, version, hardware OK, games played; never game content or
+    names) to the owner's dashboard through the relay (default on). Only change when the host asks.
     """
     await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume,
-                 cloud_on=cloud_on, cloud_can_host=cloud_can_host, hub_name=hub_name, theme=theme)
+                 cloud_on=cloud_on, cloud_can_host=cloud_can_host, hub_name=hub_name, theme=theme,
+                 stats_on=stats_on)
     from . import themes
     return {**hub.settings, "themes": [t["id"] for t in themes.public_list()],
             "theme_showing": themes.active(hub.settings)["id"]}

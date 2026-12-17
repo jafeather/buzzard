@@ -1,0 +1,307 @@
+"""Health stats ("heartbeats") the hub sends through the relay to its owner's dashboard.
+
+Small and content-free: is the hub up, which version, is the hardware OK, how much is it used.
+Never clue text, answers, player names, pictures, scores, network names or addresses.
+The relay only stamps the hub id and forwards (docs/fleet-metrics.md has the contract).
+
+Counters are cumulative since install and live in the hub's SQLite database, so a reboot or a
+lost heartbeat loses nothing: the dashboard works from differences. The owner can turn the
+whole thing off with the `stats_on` setting (host page, or update_settings over MCP).
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import shutil
+import time
+from collections import deque
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import diag, storage
+
+log = logging.getLogger("buzzard")
+
+VERSION = 1
+INTERVAL_S = 300          # a heartbeat every 5 minutes while the hub runs
+MIN_GAP_S = 31            # the relay takes at most one per 30 s per hub
+STUCK_AFTER_S = 60        # a button held this long is reported stuck
+COUNTERS = ("games_started", "games_finished", "clues_played", "buzzes", "ai_games_saved", "errors")
+EVENT_KINDS = {"game_started", "game_finished", "game_ended_early", "update_applied", "update_failed",
+               "error", "button_fault", "ring_fault", "boot", "shutdown"}
+REASONS = {"interval", "boot", "game_started", "game_finished", "update", "shutdown", "stats_off"}
+UPDATE_DIR = Path(os.environ.get("BUZZARD_UPDATE_DIR", "/var/lib/buzzard-update"))
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+"""
+
+
+def iso(ts: float | None) -> str | None:
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if ts else None
+
+
+def _db():
+    import sqlite3
+    con = sqlite3.connect(storage.data_dir() / "buzzard.db")
+    con.executescript(SCHEMA)
+    return con
+
+
+def _get(key: str, default=None):
+    with _db() as con:
+        row = con.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
+    return json.loads(row[0]) if row else default
+
+
+def _put(key: str, value) -> None:
+    with _db() as con:
+        con.execute("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", (key, json.dumps(value)))
+
+
+class Metrics:
+    def __init__(self) -> None:
+        self.events: deque = deque(maxlen=20)      # since the last heartbeat
+        self.seq = int(_safe(lambda: _get("seq", 0), 0))
+        self._wake = asyncio.Event()
+        self._reason = "boot"
+        self._last_sent = 0.0
+        self._held: dict[str, float] = {}           # button -> when it went down (stuck check)
+        self._faults: set[str] = set()              # faults already reported as events
+        self._boot_checked = False
+        self.pressed: set[str] = set()              # buttons pressed since the app started
+
+    # --- counting (called from the hub) -----------------------------------------------------------
+    def bump(self, name: str, n: int = 1) -> None:
+        if name not in COUNTERS:
+            raise ValueError(f"unknown counter {name}")
+        try:
+            with _db() as con:
+                con.execute("INSERT INTO counters (name, value) VALUES (?, ?) "
+                            "ON CONFLICT(name) DO UPDATE SET value = value + excluded.value", (name, n))
+        except Exception:                           # stats must never break a game
+            pass
+
+    def counters(self) -> dict:
+        out = dict.fromkeys(COUNTERS, 0)
+        with _db() as con:
+            out.update({k: v for k, v in con.execute("SELECT name, value FROM counters") if k in out})
+        return out
+
+    def event(self, kind: str, detail: str = "", send: str | None = None) -> None:
+        """Note something that happened. send: a heartbeat reason to send one right away."""
+        if kind not in EVENT_KINDS:
+            raise ValueError(f"unknown event {kind}")
+        self.events.append({"at": iso(time.time()), "kind": kind, "detail": str(detail)[:120]})
+        if send:
+            self.nudge(send)
+
+    def nudge(self, reason: str) -> None:
+        """Send a heartbeat now (or as soon as the relay allows) instead of waiting."""
+        self._reason = reason if reason in REASONS else "interval"
+        self._wake.set()
+
+    # hub hooks -----------------------------------------------------------------------------------
+    def game_started(self) -> None:
+        self.bump("games_started")
+        _safe(lambda: _put("game_started_at", time.time()), None)
+        self.event("game_started", send="game_started")
+
+    def game_finished(self, players: int, clues: int) -> None:
+        self.bump("games_finished")
+        now = time.time()
+        started = _safe(lambda: _get("game_started_at"), None)
+        _safe(lambda: _put("last_game", {"started_at": iso(started), "finished_at": iso(now),
+                                         "players": players, "clues": clues}))
+        self.event("game_finished", send="game_finished")
+
+    def game_ended_early(self, clues: int) -> None:
+        self.event("game_ended_early", f"clues={clues}")
+
+    # --- the heartbeat --------------------------------------------------------------------------------
+    def check_boot(self) -> None:
+        """Once per app start: was there an update since last time, or a failed one?"""
+        if self._boot_checked:
+            return
+        self._boot_checked = True
+        ver = version()
+        last = _safe(lambda: _get("last_version"), None)
+        if last and ver and last != ver:
+            self.event("update_applied", f"{last}->{ver}")
+        failed = UPDATE_DIR / "failed"
+        try:
+            st = failed.stat()
+            if st.st_mtime > float(_get("failed_seen", 0) or 0):
+                self.event("update_failed", failed.read_text().strip()[:7])
+                _put("failed_seen", st.st_mtime)
+        except OSError:
+            pass
+        _safe(lambda: _put("last_version", ver), None)
+        self.event("boot")
+
+    def hardware(self, hub) -> dict:
+        """Buttons and ring now: ok / missing (not pressed since start) / stuck / error."""
+        from .engine import COLOR_NAMES, HOST, PLAYERS
+        names = {HOST: "host", **{p: COLOR_NAMES[p].lower() for p in PLAYERS}}
+        out: dict = {}
+        if hub.buttons is None:
+            out["buttons"] = {n: ("ok" if os.environ.get("BUZZARD_SIM", "1") == "1" else "error")
+                              for n in names.values()}
+        else:
+            st = _safe(hub.buttons.status, {"error": "status failed", "buttons": {}})
+            now = time.monotonic()
+            buttons = {}
+            for b, n in names.items():
+                info = (st.get("buttons") or {}).get(b) or {}
+                if info.get("pressed"):
+                    self._held.setdefault(b, now)
+                else:
+                    self._held.pop(b, None)
+                if st.get("error"):
+                    buttons[n] = "error"
+                elif now - self._held.get(b, now) >= STUCK_AFTER_S:
+                    buttons[n] = "stuck"
+                elif b not in self.pressed:
+                    buttons[n] = "missing"
+                else:
+                    buttons[n] = "ok"
+            out["buttons"] = buttons
+        ring = hub.ring.status() if hub.ring else None
+        out["ring"] = "ok" if ring and not ring.get("error") else ("error" if ring else "missing")
+        for n, s in {**out["buttons"], "ring": out["ring"]}.items():
+            if s in ("stuck", "error") and n not in self._faults:
+                self._faults.add(n)
+                self.event("ring_fault" if n == "ring" else "button_fault", f"{n}:{s}")
+            elif s not in ("stuck", "error"):
+                self._faults.discard(n)
+        return out
+
+    def heartbeat(self, hub, reason: str = "interval", calls: int = 0) -> dict:
+        """One heartbeat's data (the contract's `data`). Also clears the events it carries."""
+        from . import themes
+        from .hub import BOOT_ID, SIM
+        g = hub.game
+        hw = self.hardware(hub)
+        thr = _safe(diag.throttled, None)
+        self.seq += 1
+        _safe(lambda: _put("seq", self.seq), None)
+        events, self.events = list(self.events), deque(maxlen=20)
+        sys_ = system_stats()
+        return {
+            "seq": self.seq,
+            "sent_at": iso(time.time()),
+            "reason": reason,
+            "hub": {"name": hub.settings.get("hub_name") or None, "version": version(),
+                    "updated_at": iso(_safe(lambda: (UPDATE_DIR / "deployed").stat().st_mtime, None)),
+                    "boot_id": BOOT_ID, "uptime_s": int(time.time() - diag._START),
+                    "theme": _safe(lambda: themes.active(hub.settings)["id"], None), "sim": SIM},
+            "system": {**sys_, "throttled": thr["raw"] if thr else None},
+            "app": {"tv_screens": sum(1 for p in hub.client_pages.values() if p == "tv"),
+                    "host_pages": sum(1 for p in hub.client_pages.values() if p == "host"),
+                    "phase": g.phase if g.started else "title",
+                    **hw, "cloud_calls_since_boot": calls},
+            "counters": _safe(self.counters, dict.fromkeys(COUNTERS, 0)),
+            "last_game": _safe(lambda: _get("last_game"), None),
+            "events": events,
+        }
+
+    async def run(self, hub, send) -> None:
+        """Send heartbeats while the app runs. send(data) -> bool: True if it went out."""
+        while True:
+            try:
+                await asyncio.wait_for(self._wake.wait(), timeout=INTERVAL_S)
+            except asyncio.TimeoutError:
+                self._reason = self._reason if self._reason != "boot" else "interval"
+            self._wake.clear()
+            gap = MIN_GAP_S - (time.monotonic() - self._last_sent)
+            if gap > 0:                         # several things at once: one heartbeat
+                await asyncio.sleep(gap)
+                self._wake.clear()
+            try:
+                await self.send_now(hub, send, self._reason)
+            except Exception as e:              # never let stats stop for good
+                log.warning("health stats: %s: %s", type(e).__name__, e)
+
+    async def send_now(self, hub, send, reason: str) -> bool:
+        if not hub.settings.get("stats_on", True) and reason != "stats_off":
+            self.hardware(hub)                  # keep the stuck-button clock going
+            return False
+        self.check_boot()
+        data = await asyncio.to_thread(self.heartbeat, hub, reason, hub.cloud.calls if hub.cloud else 0)
+        ok = await send(data)
+        if ok:
+            self._last_sent = time.monotonic()
+            self._reason = "interval"
+        else:                                   # not connected: keep the events for next time
+            for e in reversed(data["events"]):
+                self.events.appendleft(e)
+        return ok
+
+
+def version() -> str | None:
+    v = diag._version()["commit"]
+    return None if v == "unknown" else v.split()[0]
+
+
+def system_stats() -> dict:
+    out: dict = {"cpu_temp_c": None, "load1": None, "mem_used_pct": None, "disk_used_pct": None,
+                 "net": None, "wifi_rssi_dbm": None}
+    t = diag._read("/sys/class/thermal/thermal_zone0/temp")
+    if t:
+        out["cpu_temp_c"] = round(int(t) / 1000, 1)
+    try:
+        out["load1"] = round(os.getloadavg()[0], 2)
+    except OSError:
+        pass
+    mem = diag._read("/proc/meminfo")
+    if mem:
+        kv = {l.split(":")[0]: int(l.split()[1]) for l in mem.splitlines() if l.split()[1:2]}
+        if kv.get("MemTotal"):
+            out["mem_used_pct"] = round(100 * (1 - kv.get("MemAvailable", 0) / kv["MemTotal"]))
+    try:
+        du = shutil.disk_usage(storage.data_dir())
+        out["disk_used_pct"] = round(100 * du.used / du.total)
+    except OSError:
+        pass
+    wl = diag._read("/proc/net/wireless")
+    lines = wl.splitlines()[2:] if wl else []
+    if lines:
+        out["net"] = "wifi"
+        try:
+            out["wifi_rssi_dbm"] = int(float(lines[0].split()[3]))
+        except (IndexError, ValueError):
+            pass
+    elif any(Path(f"/sys/class/net/{i}/carrier").exists() and diag._read(f"/sys/class/net/{i}/carrier") == "1"
+             for i in ("eth0", "end0")):
+        out["net"] = "ethernet"
+    return out
+
+
+def _safe(fn, default=None):
+    try:
+        return fn()
+    except Exception:
+        return default
+
+
+class ErrorCounter(logging.Handler):
+    """Counts errors the app logs (as the `errors` counter and an `error` event: the exception's
+    type or the logger's name, never the message text)."""
+
+    def __init__(self, metrics: Metrics) -> None:
+        super().__init__(logging.ERROR)
+        self.metrics = metrics
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            self.metrics.bump("errors")
+            code = record.exc_info[0].__name__ if record.exc_info and record.exc_info[0] else record.name
+            self.metrics.event("error", f"{record.module}:{code}")
+        except Exception:
+            pass
+
+
+metrics = Metrics()
