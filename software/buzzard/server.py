@@ -104,6 +104,8 @@ def get_state():
 
 def _is_local(request: Request) -> bool:
     """The TV runs on the hub itself; only it may read the PIN (and the QR code holding it)."""
+    if request.headers.get("x-forwarded-for"):       # came in through nginx (HTTPS): not the TV
+        return False
     host = (request.client.host if request.client else "") or ""
     return host in ("127.0.0.1", "::1", "localhost", "testclient")
 
@@ -120,7 +122,7 @@ _HOST_RE = re.compile(r"^[A-Za-z0-9.\-]{1,253}(:[0-9]{1,5})?$")
 
 
 @app.get("/api/connect-qr.svg")
-def connect_qr(request: Request, host: str):
+def connect_qr(request: Request, host: str, https: bool = False):
     """QR code for the TV: opens the Connect page with the pairing code already filled in
     (in the #fragment, so it never reaches a server log)."""
     if not _is_local(request):
@@ -130,7 +132,8 @@ def connect_qr(request: Request, host: str):
     import io
     import segno
     buf = io.BytesIO()
-    segno.make(f"http://{host}/connect#code={PIN}", error="m").save(
+    scheme = "https" if https else "http"
+    segno.make(f"{scheme}://{host}/connect#code={PIN}", error="m").save(
         buf, kind="svg", scale=8, border=2, dark="#1a0b2e", light="#fff7e6", xmldecl=False)
     return Response(buf.getvalue(), media_type="image/svg+xml",
                     headers={"Cache-Control": "no-store"})

@@ -49,12 +49,20 @@ if [ "$keep" != y ]; then
   say "GitHub deploy reports (optional)"
   echo "Fine-grained token, repo jafeather/buzzard, permission 'Commit statuses: read and write'."
   ask GHTOKEN "GitHub token (Enter to skip)" secret
+  say "HTTPS (optional)"
+  echo "A real certificate for https://<hub-id>.<domain>, with the DNS hosted on Cloudflare."
+  echo "Cloudflare token: My Profile -> API Tokens -> 'Edit zone DNS' template, plus Zone:Zone:Read."
+  ask HTTPS_DOMAIN "Domain for hubs, e.g. buzzard.example.com (Enter to skip)"
+  CFTOKEN=""
+  [ -n "$HTTPS_DOMAIN" ] && ask CFTOKEN "Cloudflare API token" secret
   HOTSPOT=$(tr -dc 'a-km-np-z2-9' </dev/urandom | head -c 10 || true)
 
   umask 077
-  jq -n --arg gh "$GHTOKEN" --arg hp "$HOTSPOT" '{
+  jq -n --arg gh "$GHTOKEN" --arg hp "$HOTSPOT" --arg hd "$HTTPS_DOMAIN" --arg cf "$CFTOKEN" '{
     github_token: $gh,
-    hotspot_password: $hp
+    hotspot_password: $hp,
+    https_domain: $hd,
+    cloudflare_api_token: $cf
   }' >"$SECRETS.new"
   mv "$SECRETS.new" "$SECRETS"
   umask 022

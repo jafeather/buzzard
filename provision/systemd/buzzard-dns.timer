@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the hub's DNS record every 5 minutes
+
+[Timer]
+OnBootSec=40s
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

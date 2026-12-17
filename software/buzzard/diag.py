@@ -63,6 +63,37 @@ def addresses() -> list[str]:
 
 
 HOTSPOT_INFO = Path("/run/buzzard/hotspot.json")
+DEVICE_INFO = Path("/etc/buzzard/device.json")     # {"id": ..., "fqdn": ...} written by site.yml
+CERT_FILE = Path("/etc/buzzard/tls/cert.pem")       # public half of the hub's certificate
+DNS_STATUS = Path("/run/buzzard/dns.json")          # written by dns-update.py
+
+
+def https_info() -> dict | None:
+    """The hub's HTTPS name and certificate state, or None when HTTPS isn't set up."""
+    import json
+    try:
+        fqdn = json.loads(DEVICE_INFO.read_text()).get("fqdn")
+    except (OSError, ValueError):
+        return None
+    if not fqdn:
+        return None
+    info = {"fqdn": fqdn, "url": f"https://{fqdn}", "cert_expires": None, "days_left": None,
+            "ok": False, "dns": None}
+    try:
+        import ssl
+        from email.utils import parsedate_to_datetime
+        cert = ssl._ssl._test_decode_cert(str(CERT_FILE))        # stdlib; no extra packages
+        expires = parsedate_to_datetime(cert["notAfter"])
+        info["cert_expires"] = expires.isoformat()
+        info["days_left"] = int((expires.timestamp() - time.time()) // 86400)
+        info["ok"] = info["days_left"] >= 0
+    except (OSError, KeyError, ValueError, ssl.SSLError):
+        pass
+    try:
+        info["dns"] = json.loads(DNS_STATUS.read_text())
+    except (OSError, ValueError):
+        pass
+    return info
 _net_cache: dict = {"at": 0.0, "value": None}
 
 
@@ -83,8 +114,10 @@ def network() -> dict:
         except (OSError, ValueError):
             pass
         ips = [a for a in addresses() if ":" not in a and not a.startswith("100.")]  # skip IPv6 + Tailscale
+        https = https_info()
         _net_cache.update(at=now, value={"host": f"{socket.gethostname()}.local",
-                                         "ip": ips[0] if ips else None, "hotspot": hotspot})
+                                         "ip": ips[0] if ips else None, "hotspot": hotspot,
+                                         "https": https["url"] if https and https["ok"] else None})
     return _net_cache["value"]
 
 
@@ -126,4 +159,5 @@ def report(hub, sim: bool) -> dict:
         "buttons": {}}
     ring = hub.ring.status() if hub.ring else {"driver": "none", "error": "ring driver not started"}
     return {"mode": "simulator" if sim else "hardware", "buttons": buttons, "ring": ring,
-            "presses": presses, "system": system(), "network": network(), "phase": hub.game.phase}
+            "presses": presses, "system": system(), "network": network(), "https": https_info(),
+            "phase": hub.game.phase}

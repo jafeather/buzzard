@@ -255,6 +255,48 @@ The host page has a **Wi-Fi** section (`http://buzzard.local/host`, near the bot
 3. *Power / throttling* says **OK** with the ring on white.
 4. Press the front button: the Pi shuts down. Press again: it boots.
 
+## 6b. HTTPS (optional)
+
+Turned on by two entries in `/etc/buzzard/secrets.json`: `https_domain` (e.g. `buzzard.example.com`)
+and `cloudflare_api_token` (Cloudflare: *My Profile → API Tokens → Edit zone DNS* template, plus
+*Zone · Zone · Read*, for that one zone). Setup asks for both; they are never in this repo.
+
+- **Name:** each hub gets a permanent random ID (`/etc/buzzard/device.json`) and is
+  `https://<id>.<https_domain>`. Random so public DNS and certificate logs say nothing about where it is.
+- **DNS:** `buzzard-dns.timer` (every 5 min) and a NetworkManager hook (on every network change) run
+  `dns-update.py`, which keeps an **A record → the hub's LAN IP** (not proxied, TTL 120). It follows
+  the hub to any network; on its own hotspot it leaves the record alone. Status: `/run/buzzard/dns.json`.
+- **Certificate:** certbot, Let's Encrypt, **DNS challenge** through Cloudflare (no ports opened, the
+  hub never needs to be reachable from the internet), certificate name `buzzard`. Debian's
+  `certbot.timer` renews it from 30 days before expiry; the deploy hook copies the public certificate
+  for the app and reloads nginx.
+- **nginx** listens on 443 only and passes everything (pages, WebSocket, `/mcp`) to the app on port 80.
+  A reload swaps certificates without touching the app, so a renewal never interrupts a game.
+  `http://buzzard.local` keeps working (the app still owns port 80).
+- **The TV's QR code** for *Connect an AI* uses the HTTPS address; `/diag` shows the name, days left on
+  the certificate and the DNS record's state (also in the `get_diagnostics` MCP tool).
+- **Bonjour:** the hub announces `_buzzard._tcp` with `id=` and, with HTTPS, `https=` in its TXT
+  record, for future phone and TV apps.
+- `.dev` and some other domains are HTTPS-only in browsers, so `http://<id>...` never works; use
+  `https://`, or `http://buzzard.local` / the IP as fallbacks.
+- **Routers with DNS-rebinding protection** refuse public names that point at private addresses. If
+  the name doesn't resolve at home, allow the domain in the router's DNS settings.
+
+Turning it on for an existing hub:
+
+```bash
+sudo sh -c 'umask 077 && jq ".https_domain = \"buzzard.example.com\"" /etc/buzzard/secrets.json > /etc/buzzard/secrets.json.new && mv /etc/buzzard/secrets.json.new /etc/buzzard/secrets.json'
+# (cloudflare_api_token the same way, typed in with read -s; see provision/README.md)
+sudo ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
+```
+
+| Problem | Try |
+|---|---|
+| `/diag` says *no certificate yet* | `sudo certbot certificates`; re-run the playbook; look for `certbot:` in its output |
+| DNS record shows an error | `sudo systemctl start buzzard-dns && journalctl -u buzzard-dns -n 20` |
+| Name doesn't resolve at home | `dig +short <id>.buzzard.example.com` from a laptop; router DNS-rebinding protection |
+| Changed `https_domain` | `sudo certbot delete --cert-name buzzard`, then re-run the playbook |
+
 ## 7. Troubleshooting
 
 | Symptom | Check |

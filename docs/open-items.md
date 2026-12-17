@@ -49,7 +49,7 @@ See `v1-spec.md` for the full v1 feature list.
 ## Future
 - Pi HAT PCB to replace the perfboard: concept v0.3 in `hardware/hat/` (all through-hole, 30 mm CPU fan, DRC clean; not ordered or tested)
 - Optional AI voice that reads clues aloud (local text-to-speech on the Pi, or a cloud voice); Whisper-style speech recognition to check spoken answers
-- **HTTPS with a real certificate (no Tailscale dependency).** Plan, from the 2026-12-16 discussion:
+- **HTTPS with a real certificate (no Tailscale dependency).** **Built 2026-12-16** (`deploy.md` §6b); first real run pending. Plan as discussed:
   - Each hub gets a permanent random ID at setup and the name `<id>.buzzard.example.com`; random so public
     DNS records and certificate logs reveal nothing about where a hub is.
   - The Pi keeps that name's public DNS record pointed at its LAN IP itself (DNS provider API), so no
@@ -61,9 +61,9 @@ See `v1-spec.md` for the full v1 feature list.
     as backup ways in. TV shows the address as text + QR code.
   - Announce `_buzzard._tcp` over Bonjour with the HTTPS name in the record, for future iOS / tvOS /
     Android apps to find the hub with no typing.
-  - **To decide:** who hosts `example.com` DNS, and how far a Pi's API token reaches (a token usually
-    covers the whole domain). Options: a domain only for hubs; delegate `buzzard.example.com` to a provider
-    with subdomain-scoped tokens (e.g. deSEC); or a small update service holding the one real token.
+  - Decided: DNS on Cloudflare; one token per hub scoped to the zone (it can edit the whole zone).
+    Later, for many sites: a small update service holding the one real token, so a stolen hub can
+    only change its own record.
   - Watch for routers with DNS-rebinding protection (they block public names that point at private IPs).
 - **TV sound on by default, controlled from the host page.** The TV shows "Click for sound", but
   there's no mouse on the TV, so nobody can click it. Make sound start on its own on the TV (the kiosk

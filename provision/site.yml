@@ -220,7 +220,7 @@
         src: "{{ playbook_dir }}/files/{{ item }}"
         dest: "/usr/local/lib/buzzard/{{ item }}"
         mode: "0755"
-      loop: [hotspot.sh, backup.sh]
+      loop: [hotspot.sh, backup.sh, dns-update.py]
 
     - name: systemd units
       ansible.builtin.copy:
@@ -235,6 +235,8 @@
         - buzzard-update.timer
         - buzzard-backup.service
         - buzzard-backup.timer
+        - buzzard-dns.service
+        - buzzard-dns.timer
       notify: Reload systemd
 
     # The game screen needs the display to itself. Desktop images of Raspberry Pi OS boot into a
@@ -280,7 +282,184 @@
         - avahi-daemon.service
         - NetworkManager.service
 
+    # ------------------------------------------------------------------ HTTPS (optional)
+    # On only when secrets.json has both cloudflare_api_token and https_domain (e.g. buzzard.example.com).
+    # The hub is then https://<id>.<https_domain>: its own DNS record (pointing at its LAN IP), its own
+    # Let's Encrypt certificate via the DNS challenge, and nginx serving HTTPS in front of the app.
+    - name: Hub ID (random and permanent; also announced over Bonjour)
+      ansible.builtin.shell: |
+        if [ -s /etc/buzzard/device.json ]; then echo ok; else
+          id=$(tr -dc 'a-km-np-z2-9' </dev/urandom | head -c 8)
+          jq -n --arg id "$id" '{id: $id}' > /etc/buzzard/device.json; echo changed
+        fi
+      register: device_id
+      changed_when: "'changed' in device_id.stdout"
+
+    - name: Read the hub ID
+      ansible.builtin.slurp:
+        src: /etc/buzzard/device.json
+      register: device_raw
+
+    - name: Work out the HTTPS settings
+      ansible.builtin.set_fact:
+        device: "{{ device_raw.content | b64decode | from_json }}"
+        https_enabled: "{{ (secrets.cloudflare_api_token | default('') | length > 0)
+                           and (secrets.https_domain | default('') | length > 0) }}"
+
+    - name: The hub's HTTPS name
+      ansible.builtin.set_fact:
+        fqdn: "{{ device.id }}.{{ secrets.https_domain | default('') }}"
+
+    - name: Tell the app its HTTPS name (or that there isn't one)
+      ansible.builtin.copy:
+        dest: /etc/buzzard/device.json
+        mode: "0644"
+        content: "{{ (device | dict2items | rejectattr('key', 'eq', 'fqdn') | items2dict
+                      | combine({'fqdn': fqdn} if https_enabled | bool else {})) | to_json }}\n"
+
+    - name: Bonjour announcement for apps (_buzzard._tcp, with the HTTPS address when there is one)
+      ansible.builtin.copy:
+        dest: /etc/avahi/services/buzzard.service
+        mode: "0644"
+        content: |
+          <?xml version="1.0" standalone='no'?>
+          <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+          <service-group>
+            <name replace-wildcards="yes">Buzzard on %h</name>
+            <service>
+              <type>_buzzard._tcp</type>
+              <port>80</port>
+              <txt-record>id={{ device.id }}</txt-record>
+          {% if https_enabled | bool %}
+              <txt-record>https=https://{{ fqdn }}</txt-record>
+          {% endif %}
+            </service>
+          </service-group>
+
+    - name: Refresh the DNS record when the network changes
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/nm-dispatch-dns.sh"
+        dest: /etc/NetworkManager/dispatcher.d/90-buzzard-dns
+        mode: "0755"
+
+    - name: HTTPS packages
+      ansible.builtin.apt:
+        name: [nginx, certbot, python3-certbot-dns-cloudflare]
+        state: present
+      when: https_enabled | bool
+
+    - name: Cloudflare credentials for certbot (root only)
+      ansible.builtin.copy:
+        dest: /etc/buzzard/cloudflare.ini
+        mode: "0600"
+        content: "dns_cloudflare_api_token = {{ secrets.cloudflare_api_token }}\n"
+      no_log: true
+      when: https_enabled | bool
+
+    - name: Keep the DNS record current (every 5 min + on network changes)
+      ansible.builtin.systemd:
+        name: buzzard-dns.timer
+        enabled: "{{ https_enabled | bool }}"
+        state: "{{ 'started' if https_enabled | bool else 'stopped' }}"
+        daemon_reload: true
+
+    - name: Point the name at this hub now
+      ansible.builtin.command: systemctl start buzzard-dns.service
+      changed_when: false
+      failed_when: false
+      when: https_enabled | bool
+
+    - name: After each new certificate, hand it to the app and reload nginx
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/certbot-deploy-hook.sh"
+        dest: /etc/letsencrypt/renewal-hooks/deploy/buzzard.sh
+        mode: "0755"
+      when: https_enabled | bool
+
+    - name: Certificate (Let's Encrypt, DNS challenge through Cloudflare; renewed by certbot.timer)
+      ansible.builtin.command: >
+        certbot certonly --non-interactive --agree-tos --register-unsafely-without-email
+        --dns-cloudflare --dns-cloudflare-credentials /etc/buzzard/cloudflare.ini
+        --dns-cloudflare-propagation-seconds 30 --cert-name buzzard -d {{ fqdn }}
+      args:
+        creates: "/etc/letsencrypt/live/buzzard/fullchain.pem"
+      register: certbot_run
+      failed_when: false
+      when: https_enabled | bool
+
+    - name: Certificate problems are shown, not fatal (the game still works over http)
+      ansible.builtin.debug:
+        msg: "certbot: {{ certbot_run.stderr | default('') | regex_replace('\\s+', ' ') | truncate(400) }}"
+      when: https_enabled | bool and certbot_run.rc | default(0) != 0
+
+    - name: Is there a certificate?
+      ansible.builtin.stat:
+        path: /etc/letsencrypt/live/buzzard/fullchain.pem
+      register: cert_file
+
+    - name: Give the app the public certificate (first time)
+      ansible.builtin.command: /etc/letsencrypt/renewal-hooks/deploy/buzzard.sh /etc/letsencrypt/live/buzzard
+      args:
+        creates: /etc/buzzard/tls/cert.pem
+      when: https_enabled | bool and cert_file.stat.exists
+
+    - name: nginx must not take port 80 (the app has it)
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      when: https_enabled | bool
+      notify: Reload nginx
+
+    - name: nginx serves https://{{ fqdn }} in front of the app
+      ansible.builtin.copy:
+        dest: /etc/nginx/sites-available/buzzard
+        mode: "0644"
+        content: |
+          # Managed by provision/site.yml. HTTPS for the hub; the app itself stays on port 80.
+          map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+          server {
+              listen 443 ssl;
+              listen [::]:443 ssl;
+              server_name {{ fqdn }};
+              ssl_certificate     /etc/letsencrypt/live/buzzard/fullchain.pem;
+              ssl_certificate_key /etc/letsencrypt/live/buzzard/privkey.pem;
+              location / {
+                  proxy_pass http://127.0.0.1:80;
+                  proxy_http_version 1.1;
+                  proxy_set_header Host $host;
+                  proxy_set_header X-Forwarded-For $remote_addr;
+                  proxy_set_header X-Forwarded-Proto https;
+                  proxy_set_header Upgrade $http_upgrade;
+                  proxy_set_header Connection $connection_upgrade;
+                  proxy_buffering off;
+                  proxy_read_timeout 1h;
+              }
+          }
+      when: https_enabled | bool and cert_file.stat.exists
+      notify: Reload nginx
+
+    - name: Enable the HTTPS site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/buzzard
+        dest: /etc/nginx/sites-enabled/buzzard
+        state: link
+      when: https_enabled | bool and cert_file.stat.exists
+      notify: Reload nginx
+
+    - name: nginx running (only when there's a certificate)
+      ansible.builtin.systemd:
+        name: nginx
+        enabled: "{{ https_enabled | bool and cert_file.stat.exists }}"
+        state: "{{ 'started' if (https_enabled | bool and cert_file.stat.exists) else 'stopped' }}"
+      when: https_enabled | bool or ansible_facts.services['nginx.service'] is defined
+
   handlers:
+    - name: Reload nginx
+      ansible.builtin.systemd:
+        name: nginx
+        state: reloaded
+      when: https_enabled | default(false) | bool and cert_file.stat.exists | default(false)
+
     - name: Reload systemd
       ansible.builtin.systemd:
         daemon_reload: true

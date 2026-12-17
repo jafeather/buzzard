@@ -161,8 +161,13 @@ async function tick() {
     ["Power / throttling", th == null ? "–" : th.ok ? "OK" : `<span class="warn">${esc(th.flags.join(", "))} (${th.raw})</span>`],
     ["Up", `system ${dur(s.system_uptime_s)}, app ${dur(s.app_uptime_s)}`],
     ["Version", s.version.commit], ["Data", s.data_dir],
+    ["HTTPS", !d.https ? "not set up" : !d.https.cert_expires ? `<span class="warn">${esc(d.https.fqdn)}: no certificate yet</span>`
+      : `<a href="${esc(d.https.url)}">${esc(d.https.fqdn)}</a>, certificate ${d.https.days_left < 14 ? `<span class="warn">` : "<span>"}${d.https.days_left} days left</span>`],
+    ["DNS record", !d.https || !d.https.dns ? "–" : d.https.dns.ok ? `${esc(d.https.dns.ip)} (checked ${dur(Date.now() / 1000 - d.https.dns.at)} ago)`
+      : `<span class="warn">${esc(d.https.dns.error || "failed")}</span>`],
   ];
-  $("sys").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${k === "Power / throttling" ? v : esc(v)}</dd>`).join("");
+  const html = new Set(["Power / throttling", "HTTPS", "DNS record"]);
+  $("sys").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${html.has(k) ? v : esc(v)}</dd>`).join("");
 }
 tick(); setInterval(tick, 250);
 </script>

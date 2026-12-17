@@ -214,6 +214,13 @@ function hubAddr() {
   return (n.host || n.ip) ? (n.host || n.ip) + port : location.host;
 }
 
+// QR for the Connect page: the hub's HTTPS address when it has one (not on its own hotspot).
+function connectQr() {
+  const n = S && S.network, https = n && n.https && !n.hotspot;
+  const host = https ? new URL(n.https).host : hubAddr();
+  return `/api/connect-qr.svg?host=${encodeURIComponent(host)}${https ? "&https=true" : ""}`;
+}
+
 function renderOverlay(g) {
   const ov = $("ov");
   let html = "", show = true, cls = "";
@@ -229,7 +236,7 @@ function renderOverlay(g) {
           + (S.wifi_job && S.wifi_job.state === "failed" ? `<br>Couldn't join ${esc(S.wifi_job.ssid)}: ${esc(S.wifi_job.error)}` : "")
         : `Host: ${hubAddr()}/host${S.network && S.network.ip && !hubAddr().startsWith(S.network.ip) ? ` &nbsp;or&nbsp; ${S.network.ip}${location.port ? ":" + location.port : ""}/host` : ""}`}</div>
       <img class="side-mascot" src="/static/img/mascot.webp" alt="">
-      ${PIN ? `<div class="ai-card"><img src="/api/connect-qr.svg?host=${encodeURIComponent(hubAddr())}" alt="">
+      ${PIN ? `<div class="ai-card"><img src="${connectQr()}" alt="">
         <div><div class="t1">CONNECT AN AI</div>
           <div class="t2">Scan, or open <b>${esc(hubAddr())}/connect</b><br>on the computer your AI runs on</div>
           <div class="code">${PIN}</div></div></div>` : ""}`;
