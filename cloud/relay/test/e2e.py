@@ -32,15 +32,15 @@ H = {"accept": "application/json, text/event-stream", "content-type": "applicati
 ok = lambda msg: print("  ✓", msg)
 
 
-def start_hub(data: str) -> subprocess.Popen:
+def start_hub(data: str, port: int = 8766) -> subprocess.Popen:
     env = {**os.environ, "BUZZARD_SIM": "1", "BUZZARD_DATA": data, "BUZZARD_RELAY_URL": RELAY,
            "BUZZARD_RELAY_ENROLL": ENROLL, "BUZZARD_CLOUD_CONFIG": "/nonexistent", "BUZZARD_RING": "0"}
-    p = subprocess.Popen([sys.executable, "-m", "uvicorn", "buzzard.server:app", "--port", "8766"],
+    p = subprocess.Popen([sys.executable, "-m", "uvicorn", "buzzard.server:app", "--port", str(port)],
                          cwd=os.path.join(ROOT, "software"), env=env,
-                         stdout=open(os.path.join(data, "hub.log"), "w"), stderr=subprocess.STDOUT)
+                         stdout=open(os.path.join(data, "hub.log"), "a"), stderr=subprocess.STDOUT)
     for _ in range(60):
         try:
-            if httpx.get(f"{HUB}/api/cloud?links=false").json()["status"].get("connected"):
+            if httpx.get(f"http://127.0.0.1:{port}/api/cloud?links=false").json()["status"].get("connected"):
                 return p
         except (httpx.HTTPError, KeyError, ValueError):
             pass
@@ -49,7 +49,7 @@ def start_hub(data: str) -> subprocess.Popen:
     raise SystemExit("hub never connected to the relay")
 
 
-def oauth_token(code: str, name: str) -> str:
+def oauth_token(code, name: str) -> str:
     """Register like an MCP client, sign in with the link code, swap the code for tokens."""
     # Each run looks like a new visitor, so earlier runs' wrong tries don't lock it out (locally
     # wrangler passes this header through; in production Cloudflare sets it).
@@ -77,7 +77,8 @@ def oauth_token(code: str, name: str) -> str:
     assert bad.status_code == 400 and ("isn't valid" in text or "Too many tries" in text), text[-600:]
     ok("wrong code refused on the sign-in page")
 
-    done = c.post(auth_url, data={"handle": handle, "code": code.lower().replace("-", " "), "name": name, "decision": "approve"})
+    codes = code if isinstance(code, list) else [code.lower().replace("-", " ")]
+    done = c.post(auth_url, data={"handle": handle, "code": codes, "name": name, "decision": "approve"})
     assert done.status_code == 302, (done.status_code, done.text[:400])
     back = parse_qs(urlparse(done.headers["location"]).query)
     assert back["state"] == ["s1"] and "code" in back, back
@@ -88,7 +89,7 @@ def oauth_token(code: str, name: str) -> str:
     assert "access_token" in tok and "refresh_token" in tok, tok
     ok("tokens issued (access + refresh)")
 
-    again = c.post(auth_url, data={"handle": handle, "code": code, "name": name, "decision": "approve"})
+    again = c.post(auth_url, data={"handle": handle, "code": codes, "name": name, "decision": "approve"})
     assert again.status_code == 400
     ok("the same sign-in page / code can't be used twice")
     return tok["access_token"]
@@ -186,8 +187,53 @@ def main() -> None:
         assert res.status_code == 401 or "removed" in res.text, res.text[:300]
         ok(f"removed on the host page: the token stops working ({res.status_code})")
 
-        code2 = httpx.post(f"{HUB}/api/cloud/link-code").json()["code"]
-        token2 = oauth_token(code2, "Second")
+        # One assistant, two hubs (home + grandma's): one sign-in with both codes.
+        data2 = tempfile.mkdtemp(prefix="bz-e2e-2-")
+        hub2 = start_hub(data2, 8767)
+        H2 = "http://127.0.0.1:8767"
+        httpx.post(f"{HUB}/api/action", json={"action": "settings", "hub_name": "Home"})
+        httpx.post(f"{H2}/api/action", json={"action": "settings", "hub_name": "Grandma's"})
+        c1 = httpx.post(f"{HUB}/api/cloud/link-code").json()["code"]
+        c2 = httpx.post(f"{H2}/api/cloud/link-code").json()["code"]
+        token2 = oauth_token([c1, c2], "Family Claude")
+        tools = {t["name"] for t in mcp(token2, "tools/list")["result"]["tools"]}
+        assert "choose_hub" in tools
+        lst = call(token2, "choose_hub")["result"]["structuredContent"]
+        assert [h["label"] for h in lst["hubs"]] == ["Home", "Grandma's"] and lst["current"]["label"] == "Home"
+        call(token2, "choose_hub", {"hub": "grandma"})
+        res = call(token2, "save_game", {"game": dict(game, title="For Grandma")})
+        assert not res["result"].get("isError"), res
+        assert "for-grandma" in {g["id"] for g in httpx.get(f"{H2}/api/state").json()["games"]}
+        assert "for-grandma" not in {g["id"] for g in httpx.get(f"{HUB}/api/state").json()["games"]}
+        l2 = httpx.get(f"{H2}/api/cloud").json()["links"]
+        assert l2[0]["other_hubs"] == ["Home"], l2
+        ok("one sign-in with two hubs' codes; choose_hub switches; games land on the chosen hub")
+
+        # Grandma's hub goes off: a game is queued on the relay and saved when it's back.
+        hub2.terminate(); hub2.wait(10)
+        q = call(token2, "save_game", {"game": dict(game, title="While You Were Out")})
+        assert q["result"]["structuredContent"]["queued"] is True, q
+        assert "offline" in json.dumps(call(token2, "get_status"))
+        ok("hub off: save_game is queued, other tools say the hub is offline")
+        hub2 = start_hub(data2, 8767)
+        for _ in range(30):
+            if "while-you-were-out" in {g["id"] for g in httpx.get(f"{H2}/api/state").json()["games"]}:
+                break
+            time.sleep(0.5)
+        else:
+            raise AssertionError("queued game never arrived")
+        ok("hub back: the queued game was saved, marked by \"Family Claude (cloud)\"")
+
+        # Removing the link on Grandma's hub leaves it working at home.
+        out = httpx.delete(f"{H2}/api/cloud/links/{l2[0]['id']}").json()
+        assert out["still_linked_to_other_hubs"] == 1, out
+        call(token2, "choose_hub", {"hub": "home"})
+        assert not call(token2, "get_status")["result"].get("isError")
+        names = {t["name"] for t in mcp(token2, "tools/list")["result"]["tools"]}
+        assert "choose_hub" not in names                      # only one hub left
+        ok("removed at grandma's: still works at home, choose_hub gone")
+        hub2.terminate(); hub2.wait(10)
+
         hub.terminate(); hub.wait(10)
         off = call(token2, "get_status")
         assert "offline" in json.dumps(off), off

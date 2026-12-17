@@ -7,6 +7,9 @@ export const PROTO = 1;
 const CALL_TIMEOUT_MS = 25_000;
 const RATE_PER_MIN = 120;              // per linked assistant
 const MAX_BODY = 8 * 1024 * 1024;     // room for a player picture (base64) in set_player_avatar
+const QUEUE_MAX = 20, QUEUE_TTL_MS = 7 * 24 * 3600_000;   // games saved while the hub is off
+
+type Queued = { link: Link; headers: Record<string, string>; body: string; at: number };
 
 export type Link = { id: string; name: string };
 export type Reply = { status: number; headers: Record<string, string>; body: string };
@@ -67,7 +70,10 @@ export class HubObject extends DurableObject<Env> {
     this.rate.set(link.id, { minute, n: r && r.minute === minute ? r.n + 1 : 1 });
 
     const ws = this.socket();
-    if (!ws) return offline("The Buzzard hub is offline (turned off or no internet). Try again once it's on.");
+    if (!ws) {
+      if (isSaveGame(body)) return this.enqueue(link, headers, body);
+      return offline("The Buzzard hub is offline (turned off or no internet). Try again once it's on.");
+    }
     const id = crypto.randomUUID();
     const reply = new Promise<Reply>((resolve) => {
       const timer = setTimeout(() => {
@@ -84,6 +90,36 @@ export class HubObject extends DurableObject<Env> {
       return offline("The Buzzard hub is offline (lost connection). Try again in a minute.");
     }
     return reply;
+  }
+
+  /** The hub is off: keep a save_game until it's back (up to a week), and say so. */
+  private async enqueue(link: Link, headers: Record<string, string>, body: string): Promise<Reply> {
+    const now = Date.now();
+    const q = ((await this.ctx.storage.get<Queued[]>("queue")) || []).filter((x) => now - x.at < QUEUE_TTL_MS);
+    let id: unknown = null;
+    try { id = JSON.parse(body).id ?? null; } catch { /* checked by isSaveGame */ }
+    if (q.length >= QUEUE_MAX)
+      return jsonRpcError(body, "The Buzzard hub is offline and already has 20 games waiting. Try again once it's on.");
+    q.push({ link, headers, body, at: now });
+    await this.ctx.storage.put("queue", q);
+    const text = "The Buzzard hub is offline right now, so this game is queued. It will be saved automatically " +
+      `when the hub is back online (kept for 7 days; ${q.length} waiting). Tell the user it's queued, not saved yet.`;
+    return { status: 200, headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text }],
+        structuredContent: { queued: true, waiting: q.length }, isError: false } }) };
+  }
+
+  /** The hub is back: hand it what was queued, oldest first. */
+  private async flushQueue(): Promise<void> {
+    const now = Date.now();
+    const q = ((await this.ctx.storage.get<Queued[]>("queue")) || []).filter((x) => now - x.at < QUEUE_TTL_MS);
+    if (!q.length) return;
+    await this.ctx.storage.delete("queue");
+    for (const item of q) await this.call(item.link, item.headers, item.body);   // re-queued if it drops again
+  }
+
+  async queued(): Promise<number> {
+    return ((await this.ctx.storage.get<Queued[]>("queue")) || []).length;
   }
 
   /** Ask the hub to forget a link right away (the relay also revokes the grant). */
@@ -109,6 +145,7 @@ export class HubObject extends DurableObject<Env> {
       ws.serializeAttachment({ ...(ws.deserializeAttachment() || {}), app: String(msg.app || ""), proto: Number(msg.proto) || null });
       ws.send(JSON.stringify({ t: "welcome", proto: PROTO }));
       await this.ctx.storage.put("last_seen", Date.now());
+      this.ctx.waitUntil(this.flushQueue());
     }
   }
 
@@ -116,6 +153,10 @@ export class HubObject extends DurableObject<Env> {
     try { ws.close(code === 1005 ? 1000 : code, "bye"); } catch { /* closed */ }
     await this.ctx.storage.put("last_seen", Date.now());
   }
+}
+
+function isSaveGame(body: string): boolean {
+  try { const m = JSON.parse(body); return m?.method === "tools/call" && m?.params?.name === "save_game"; } catch { return false; }
 }
 
 /** A JSON-RPC error for the request in `body` (MCP clients show its message to the user). */

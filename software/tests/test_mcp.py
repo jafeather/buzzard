@@ -198,3 +198,15 @@ def test_docs_mark_the_cloud_tools():
     doc = (pathlib.Path(__file__).parents[2] / "docs" / "mcp.md").read_text()
     assert set(re.findall(r"^\| `(\w+)` ☁ \|", doc, re.M)) == mcp_server.CLOUD_TOOLS
     assert set(re.findall(r"^\| `(\w+)` ☁· \|", doc, re.M)) == mcp_server.CLOUD_HOST_TOOLS
+
+
+def test_documented_tools_exist():
+    """Every tool named in docs/mcp.md's tables is a real MCP tool (and vice versa)."""
+    import asyncio
+    import pathlib
+    import re
+    from buzzard.mcp_server import mcp
+    doc = (pathlib.Path(__file__).parents[2] / "docs" / "mcp.md").read_text()
+    documented = set(re.findall(r"^\| `(\w+)`[ ☁·]* \|", doc, re.M))
+    real = {t.name for t in asyncio.run(mcp.list_tools())}
+    assert documented == real, (documented - real, real - documented)

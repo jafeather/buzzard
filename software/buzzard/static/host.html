@@ -181,6 +181,10 @@
     <div class="row"><code id="cloud-url" style="flex:1;overflow-wrap:anywhere;font-size:14px"></code>
       <button id="cloud-copy" style="font-size:13px;padding:8px 10px">Copy</button></div>
     <button class="gold" id="cloud-link" style="width:100%;margin-top:6px">Link an assistant (get a code)</button>
+    <div class="row" style="margin-top:8px">This hub's name
+      <input type="text" id="hub-name" maxlength="40" placeholder="e.g. Home, Grandma's" style="flex:1"></div>
+    <p class="sub" style="margin:0">Linking one assistant to several Buzzards? Get a code on each host page and type them
+      all on the sign-in page; the assistant then switches between hubs by name.</p>
     <div id="cloud-code" class="hide" style="text-align:center;margin:12px 0 4px">
       <div style="font-family:var(--display);font-size:34px;letter-spacing:.12em;color:var(--gold)" id="cloud-code-v"></div>
       <div class="sub" id="cloud-code-t"></div></div>
@@ -376,6 +380,7 @@ connect((s) => {
   if (ck !== cloudKey) { cloudKey = ck; loadCloud(); }
   const st = s.game.settings;
   $("cl-on").className = st.cloud_on !== false ? "on r" : ""; $("cl-off").className = st.cloud_on !== false ? "" : "on w";
+  if (document.activeElement !== $("hub-name")) $("hub-name").value = st.hub_name || "";
   $("ch-on").className = st.cloud_can_host ? "on r" : ""; $("ch-off").className = st.cloud_can_host ? "" : "on";
   const j = JSON.stringify(s.wifi_job);
   if (j !== lastWifiJob) { lastWifiJob = j; loadWifi(); }
@@ -409,10 +414,11 @@ async function loadCloud() {
   if (!st.configured) return;
   $("cloud-url").textContent = st.mcp_url;
   $("cloud-now").textContent = st.connected ? "(connected)" : "(offline: " + (st.error || "connecting…") + ")";
-  $("cloud-err").textContent = j.error || "";
+  $("cloud-err").textContent = j.error || (j.queued ? `${j.queued} game(s) waiting on the relay` : "");
   const list = j.links || [];
   $("cloud-list").innerHTML = list.map((l) => `<div class="net"><span class="n">${esc(l.name || "Assistant")}
       <span class="sub">${esc(l.client && l.client !== l.name ? l.client : "")}</span></span>
+      ${l.other_hubs && l.other_hubs.length ? `<span class="sub">also ${esc(l.other_hubs.join(", "))}</span>` : ""}
       <span class="bars">${ago(l.last_used)}</span><button data-cl="${esc(l.id)}" data-name="${esc(l.name || "")}">Remove</button></div>`).join("")
     || (j.links ? `<p class="sub">No cloud assistants linked yet.</p>` : "");
   $("cloud-list").querySelectorAll("[data-cl]").forEach((b) => b.onclick = async () => {
@@ -439,6 +445,9 @@ $("cloud-link").onclick = async () => {
   };
   tick(); codeTimer = setInterval(tick, 1000);
 };
+$("hub-name").onfocus = () => (editing = true);
+$("hub-name").onchange = () => act("settings", { hub_name: $("hub-name").value });
+$("hub-name").onblur = () => (editing = false);
 $("cl-on").onclick = () => act("settings", { cloud_on: true });
 $("cl-off").onclick = () => act("settings", { cloud_on: false });
 $("ch-on").onclick = () => act("settings", { cloud_can_host: true });

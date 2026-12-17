@@ -175,8 +175,10 @@ class CloudLink:
         return j
 
     # --- what the host page uses ------------------------------------------------------------------
-    async def link_code(self) -> dict:
-        return await self._api("POST", "/hub/api/link-code", {})
+    async def link_code(self, label: str = "") -> dict:
+        """A one-time code for the relay's sign-in page. label: this hub's name, shown to an
+        assistant linked to several hubs (choose_hub)."""
+        return await self._api("POST", "/hub/api/link-code", {"label": label})
 
     async def list_links(self) -> dict:
         j = await self._api("GET", "/hub/api/links")

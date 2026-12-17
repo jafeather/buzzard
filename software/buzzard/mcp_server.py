@@ -373,6 +373,35 @@ def get_diagnostics() -> dict:
 
 
 @tool
+async def cloud_assistants(action: Literal["status", "list", "link_code", "remove"] = "status",
+                           link_id: str | None = None) -> dict:
+    """Cloud AI assistants (claude.ai, ChatGPT, phone apps) linked through the Buzzard relay.
+
+    status: relay connection and the address to add as a custom connector. list: linked assistants
+    (id, name, when linked, when last used, other hubs they're linked to). link_code: a one-time
+    code (10 minutes) the user types on the relay's sign-in page when adding the connector in their
+    AI app (codes from several hubs can go in one sign-in). remove: unlink one by link_id; it stops
+    working on this hub at once (ask the user first). Not available to cloud assistants.
+    """
+    if not hub.cloud or not hub.cloud.status()["configured"]:
+        raise ValueError("cloud assistants aren't set up on this hub (see docs/cloud.md)")
+    if action == "status":
+        return hub.cloud.status()
+    try:
+        if action == "list":
+            return await hub.cloud.list_links()
+        if action == "link_code":
+            return await hub.cloud.link_code(hub.settings.get("hub_name", ""))
+        if not link_id:
+            raise ValueError("remove needs link_id (from list)")
+        out = await hub.cloud.remove(link_id)
+        await hub.broadcast()
+        return out
+    except RuntimeError as e:
+        raise ValueError(str(e)) from e
+
+
+@tool
 def list_ai_connections() -> list[dict]:
     """AI assistants paired with this hub (name, id, when paired, when last used). New ones are
     paired on the hub's Connect page (http://<hub>/connect) with the code shown on the TV."""
@@ -516,7 +545,7 @@ async def set_handicap(player: str, ms: int) -> list[dict]:
 @tool
 async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | None = None,
                           volume: int | None = None, cloud_on: bool | None = None,
-                          cloud_can_host: bool | None = None) -> dict:
+                          cloud_can_host: bool | None = None, hub_name: str | None = None) -> dict:
     """Change hub settings (saved). Pass only what changes.
 
     buzz_timeout_s: seconds players have to buzz in after buzzing opens (0 = no limit).
@@ -525,9 +554,10 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     cloud_on: allow cloud AI assistants linked through the relay at all (default on).
     cloud_can_host: also let them run a game (host actions, scores); default off: they can only
     write, save and list games. Only change these when the host asks.
+    hub_name: this hub's name (e.g. "Grandma's"), shown to a cloud assistant linked to several hubs.
     """
     await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume,
-                 cloud_on=cloud_on, cloud_can_host=cloud_can_host)
+                 cloud_on=cloud_on, cloud_can_host=cloud_can_host, hub_name=hub_name)
     return hub.settings
 
 

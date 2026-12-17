@@ -189,7 +189,7 @@ async def cloud_overview(links: bool = True):
 @app.post("/api/cloud/link-code")
 async def cloud_link_code():
     try:
-        return await _cloud().link_code()
+        return await _cloud().link_code(hub.settings.get("hub_name", ""))
     except RuntimeError as e:
         raise HTTPException(502, str(e))
 
@@ -354,6 +354,7 @@ class Action(BaseModel):
     volume: int | None = None
     cloud_on: bool | None = None
     cloud_can_host: bool | None = None
+    hub_name: str | None = None
 
 
 @app.post("/api/action")

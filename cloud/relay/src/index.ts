@@ -11,7 +11,7 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import { HubObject, PROTO, type Link } from "./hub";
 import { verifyHub } from "./hubauth";
-import { Registry } from "./registry";
+import { Registry, type LinkRecord } from "./registry";
 
 export { HubObject, Registry };
 
@@ -24,11 +24,27 @@ export interface Env {
   OAUTH_PROVIDER: OAuthHelpers;
 }
 
-type Props = { hubId: string; linkId: string; name: string };
+// hubId is only in links made before one assistant could reach several hubs.
+type Props = { linkId: string; name: string; hubId?: string };
 const SCOPE = "buzzard";
 
 // --- MCP endpoint (token already checked by the provider) ---------------------------------------
 const FORWARD_HEADERS = ["content-type", "accept", "mcp-protocol-version", "mcp-session-id"];
+
+const registry = (env: Env) => env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
+
+// The one tool the relay adds itself: when an assistant is linked to several hubs, it says which
+// hub the other tools talk to. Everything else is the hub's own MCP server.
+const CHOOSE_HUB = {
+  name: "choose_hub",
+  description: "This assistant is linked to several Buzzard hubs (e.g. home and grandma's). Every other tool talks " +
+    "to the current hub. Call with no arguments to list them; with hub (a name or id from the list) to switch.",
+  inputSchema: { type: "object", properties: { hub: { type: "string", description: "hub name or id" } } },
+};
+
+function rpcResult(id: unknown, text: string, data: unknown, isError = false): Response {
+  return Response.json({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text }], structuredContent: data, isError } });
+}
 
 const mcpHandler = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext<Props>): Promise<Response> {
@@ -36,11 +52,45 @@ const mcpHandler = {
       // Stateless server: no server-sent event stream and no sessions to end.
       return new Response(null, { status: 405, headers: { Allow: "POST" } });
     const p = ctx.props;
+    const reg = registry(env);
+    let rec: LinkRecord | null = p.hubId
+      ? await reg.adoptLegacy({ id: p.linkId, name: p.name, client: "", hubs: [{ id: p.hubId, label: "Buzzard" }], current: p.hubId, linked_at: Date.now() })
+      : await reg.getLink(p.linkId);
+    const body = await request.text();
+    let msg: any = null;
+    try { msg = JSON.parse(body); } catch { /* the hub answers bad JSON */ }
+    if (!rec || !rec.hubs.length)
+      return Response.json({ jsonrpc: "2.0", id: msg?.id ?? null, error: { code: -32001,
+        message: "This assistant isn't linked to any Buzzard hub any more. Link it again with a code from the host page." } });
+
+    if (msg?.method === "tools/call" && msg?.params?.name === "choose_hub") {
+      const want = String(msg.params.arguments?.hub || "").trim().toLowerCase();
+      if (want) {
+        const hub = rec.hubs.find((h) => h.id === want || h.label.toLowerCase() === want)
+          || rec.hubs.find((h) => h.label.toLowerCase().includes(want));
+        if (!hub) return rpcResult(msg.id, `No linked hub called "${want}". Linked: ${rec.hubs.map((h) => h.label).join(", ")}`, { hubs: rec.hubs }, true);
+        rec = (await reg.setCurrent(rec.id, hub.id)) || rec;
+      }
+      const cur = rec.hubs.find((h) => h.id === rec!.current) || rec.hubs[0];
+      return rpcResult(msg.id, `Current hub: ${cur.label}. Linked hubs: ${rec.hubs.map((h) => h.label).join(", ")}.`,
+        { current: cur, hubs: rec.hubs });
+    }
+
+    const current = rec.hubs.some((h) => h.id === rec!.current) ? rec.current : rec.hubs[0].id;
     const headers: Record<string, string> = {};
     for (const k of FORWARD_HEADERS) { const v = request.headers.get(k); if (v) headers[k] = v; }
-    const body = await request.text();
     const link: Link = { id: p.linkId, name: p.name };
-    const r = await env.HUB.get(env.HUB.idFromName(p.hubId)).call(link, headers, body);
+    const r = await env.HUB.get(env.HUB.idFromName(current)).call(link, headers, body);
+
+    if (msg?.method === "tools/list" && rec.hubs.length > 1 && r.status === 200) {
+      try {
+        const out = JSON.parse(r.body);
+        if (out.result?.tools) {
+          out.result.tools.push(CHOOSE_HUB);
+          return Response.json(out, { headers: r.headers });
+        }
+      } catch { /* pass the hub's answer through */ }
+    }
     return new Response(r.status === 202 ? null : r.body, { status: r.status, headers: r.headers });
   },
 };
@@ -80,6 +130,10 @@ function consentPage(d: ConsentDescription, handle: string, error = "", name = "
   <label for="code">Code from your host page</label>
   <input id="code" name="code" required autofocus inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" maxlength="12">
   <p class="sub">On the host page: <b>Cloud AI → Link an assistant</b>. Codes work once, for 10 minutes.</p>
+  <details><summary class="sub" style="cursor:pointer">More than one Buzzard (e.g. grandma's)? Add their codes</summary>
+    <input name="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="second hub (optional)" maxlength="12" style="margin-top:8px">
+    <input name="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="third hub (optional)" maxlength="12" style="margin-top:8px">
+  </details>
   <label for="name">Name for this connection</label>
   <input id="name" name="name" maxlength="40" value="${esc(name || d.clientName)}">
   ${error ? `<p class="err">${esc(error)}</p>` : ""}
@@ -106,9 +160,8 @@ async function authorize(request: Request, env: Env): Promise<Response> {
     }
     const name = String(form.get("name") || "").trim().slice(0, 40);
     const ip = request.headers.get("cf-connecting-ip") || "local";
-    const registry = env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
-    const r = await registry.redeem(String(form.get("code") || ""), ip);
-    if (!r.hubId) {
+    const r = await registry(env).redeem(form.getAll("code").map(String), ip);
+    if (!r.hubs) {
       // Same page again (the consent handle is still unused): show what went wrong.
       const d = await oauth.describeConsent(await oauth.parseAuthRequest(new Request(request.url, { headers: request.headers })))
         .catch(() => null);
@@ -119,15 +172,18 @@ async function authorize(request: Request, env: Env): Promise<Response> {
     const client = await oauth.lookupClient(approved.request.clientId).catch(() => null);
     const linkId = crypto.randomUUID();
     const label = name || client?.clientName || "AI assistant";
+    await registry(env).createLink({ id: linkId, name: label, client: client?.clientName || "", hubs: r.hubs,
+      current: r.hubs[0].id, linked_at: Date.now() });
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request,
-      userId: r.hubId,
+      userId: `link-${linkId}`,
       scope: [SCOPE],
       metadata: { linkId, name: label, client: client?.clientName || "", linkedAt: Date.now() },
-      props: { hubId: r.hubId, linkId, name: label } satisfies Props,
+      props: { linkId, name: label } satisfies Props,
       revokeExistingGrants: false,
     });
-    await env.HUB.get(env.HUB.idFromName(r.hubId)).notify({ t: "linked", link: { id: linkId, name: label } });
+    for (const h of r.hubs)
+      await env.HUB.get(env.HUB.idFromName(h.id)).notify({ t: "linked", link: { id: linkId, name: label } });
     approved.headers.set("Location", redirectTo);
     return new Response(null, { status: 302, headers: approved.headers });
   } catch (e) {
@@ -146,48 +202,69 @@ async function hubEndpoint(request: Request, env: Env, path: string): Promise<Re
   const auth = await verifyHub(request, env, body);
   if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
   const hub = env.HUB.get(env.HUB.idFromName(auth.hubId));
-  const oauth = env.OAUTH_PROVIDER;
-
   if (path === "/hub/connect") {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket")
       return Response.json({ error: "expected a WebSocket" }, { status: 426 });
     return hub.fetch(request);
   }
   if (path === "/hub/api/link-code" && request.method === "POST") {
-    const registry = env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
-    const { code, expires } = await registry.createCode(auth.hubId);
+    let label = "";
+    try { label = String(JSON.parse(body || "{}").label || "").trim(); } catch { /* no label */ }
+    const { code, expires } = await registry(env).createCode(auth.hubId, label);
     return Response.json({ code, expires, url: `${env.PUBLIC_URL}/mcp` });
   }
   if (path === "/hub/api/links" && request.method === "GET") {
-    const links = [];
-    let cursor: string | undefined;
-    do {
-      const page = await oauth.listUserGrants(auth.hubId, { cursor, limit: 100 });
-      for (const g of page.items) {
-        const m = (g.metadata || {}) as Record<string, unknown>;
-        links.push({ id: m.linkId, name: m.name, client: m.client, linked_at: m.linkedAt || g.createdAt * 1000, expires_at: g.expiresAt ? g.expiresAt * 1000 : null });
-      }
-      cursor = page.cursor;
-    } while (cursor);
-    return Response.json({ links, url: `${env.PUBLIC_URL}/mcp` });
+    await adoptLegacyGrants(env, auth.hubId);
+    const links = (await registry(env).linksForHub(auth.hubId)).map((l) => ({
+      id: l.id, name: l.name, client: l.client, linked_at: l.linked_at,
+      other_hubs: l.hubs.filter((h) => h.id !== auth.hubId).map((h) => h.label),
+    }));
+    return Response.json({ links, url: `${env.PUBLIC_URL}/mcp`, queued: await hub.queued() });
   }
   if (path === "/hub/api/revoke" && request.method === "POST") {
     let linkId = "";
     try { linkId = String(JSON.parse(body).link_id || ""); } catch { /* bad JSON */ }
-    let found = 0, cursor: string | undefined;
-    do {
-      const page = await oauth.listUserGrants(auth.hubId, { cursor, limit: 100 });
-      for (const g of page.items)
-        if ((g.metadata as any)?.linkId === linkId) { await oauth.revokeGrant(g.id, auth.hubId); found++; }
-      cursor = page.cursor;
-    } while (cursor);
-    return Response.json({ revoked: found });
+    await adoptLegacyGrants(env, auth.hubId);
+    const { found, remaining } = await registry(env).removeHub(linkId, auth.hubId);
+    let revoked = 0;
+    if (found && remaining === 0) revoked = await revokeLink(env, linkId, auth.hubId);
+    return Response.json({ revoked: found ? Math.max(revoked, 1) : 0, still_linked_to_other_hubs: remaining });
   }
   if (path === "/hub/api/status" && request.method === "GET") {
     const st = (await hub.status()) as Record<string, unknown>;
-    return Response.json({ hub: auth.hubId, proto: PROTO, ...st });
+    return Response.json({ hub: auth.hubId, proto: PROTO, ...st, queued: await hub.queued() });
   }
   return Response.json({ error: "not found" }, { status: 404 });
+}
+
+/** Turn a link's sign-in grant off (tokens stop working). */
+async function revokeLink(env: Env, linkId: string, legacyHubId: string): Promise<number> {
+  const oauth = env.OAUTH_PROVIDER;
+  let n = 0;
+  for (const userId of [`link-${linkId}`, legacyHubId]) {
+    let cursor: string | undefined;
+    do {
+      const page = await oauth.listUserGrants(userId, { cursor, limit: 100 });
+      for (const g of page.items)
+        if (userId !== legacyHubId || (g.metadata as any)?.linkId === linkId) { await oauth.revokeGrant(g.id, userId); n++; }
+      cursor = page.cursor;
+    } while (cursor);
+  }
+  return n;
+}
+
+/** Links made before multi-hub support were grants under the hub's id: list them in the registry. */
+async function adoptLegacyGrants(env: Env, hubId: string): Promise<void> {
+  let cursor: string | undefined;
+  do {
+    const page = await env.OAUTH_PROVIDER.listUserGrants(hubId, { cursor, limit: 100 });
+    for (const g of page.items) {
+      const m = (g.metadata || {}) as Record<string, any>;
+      if (m.linkId) await registry(env).adoptLegacy({ id: m.linkId, name: m.name || "AI assistant", client: m.client || "",
+        hubs: [{ id: hubId, label: "Buzzard" }], current: hubId, linked_at: m.linkedAt || g.createdAt * 1000 });
+    }
+    cursor = page.cursor;
+  } while (cursor);
 }
 
 const defaultHandler = {
