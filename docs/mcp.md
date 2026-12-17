@@ -16,7 +16,8 @@ Keys keep working after restarts. The TV's current code also still works as a cr
 ## Connecting (pair once)
 
 1. On the computer your AI runs on, open **`http://buzzard.local/connect`** (or scan the QR code in the
-   corner of the TV's title screen, which fills in the code for you).
+   corner of the TV's title screen, which fills in the code for you). Another screen showing `/tv`
+   (a laptop, say) shows the same card and QR, but without the code: the code only appears on the TV.
 2. Enter the **code from the TV** and a name for this connection (e.g. "Dad's laptop – Claude"), then
    **Connect**.
 3. Pick your app and copy the ready-made setup. It already contains the address and this assistant's key:

@@ -123,8 +123,11 @@ for (let i = 0; i < 16; i++) {
   ring.appendChild(d);
 }
 
+// PIN: the pairing code, only given to the TV itself. Other screens showing /tv get the
+// Connect card without it ("code is on the TV").
 let S = null, PIN = "", lastEvent = null, timerRaf = null;
-fetch("/api/pin").then((r) => r.json()).then((j) => { PIN = j.pin; if (S) render(); });
+fetch("/api/pin").then((r) => (r.ok ? r.json() : {})).then((j) => { PIN = j.pin || ""; if (S) render(); })
+  .catch(() => {});
 const link = connect((s) => { S = s; render(); });
 
 // Sound needs one click/keypress in a normal browser (the Pi kiosk allows autoplay).
@@ -159,7 +162,7 @@ function render() {
   document.querySelector("main").style.visibility = g.started ? "" : "hidden";
   $("sim").style.display = S.sim ? "flex" : "none";
   $("hint").innerHTML = [S.sim ? "Simulator: keys <b>H R G B Y</b>" : "",
-    `Host: <b>${hubAddr()}/host</b>`, PIN ? `Connect an AI: <b>${hubAddr()}/connect</b> · code <b>${PIN}</b>` : ""]
+    `Host: <b>${hubAddr()}/host</b>`, `Connect an AI: <b>${hubAddr()}/connect</b>` + (PIN ? ` · code <b>${PIN}</b>` : "")]
     .filter(Boolean).join("   ·   ");
 
   // sound effects (only for new events)
@@ -236,10 +239,10 @@ function renderOverlay(g) {
           + (S.wifi_job && S.wifi_job.state === "failed" ? `<br>Couldn't join ${esc(S.wifi_job.ssid)}: ${esc(S.wifi_job.error)}` : "")
         : `Host: ${hubAddr()}/host${S.network && S.network.ip && !hubAddr().startsWith(S.network.ip) ? ` &nbsp;or&nbsp; ${S.network.ip}${location.port ? ":" + location.port : ""}/host` : ""}`}</div>
       <img class="side-mascot" src="/static/img/mascot.webp" alt="">
-      ${PIN ? `<div class="ai-card"><img src="${connectQr()}" alt="">
+      <div class="ai-card"><img src="${connectQr()}" alt="">
         <div><div class="t1">CONNECT AN AI</div>
           <div class="t2">Scan, or open <b>${esc(hubAddr())}/connect</b><br>on the computer your AI runs on</div>
-          <div class="code">${PIN}</div></div></div>` : ""}`;
+          ${PIN ? `<div class="code">${PIN}</div>` : `<div class="t2">Pairing code is on the TV</div>`}</div></div>`;
   } else if (g.phase === "dd_wager") {
     const pk = g.picker && P(g, g.picker);
     html = `<div class="ov-top">${esc(cat)}</div><img class="mascot" src="/static/img/mascot.webp" alt=""><div class="dd-title">DAILY DOUBLE</div>

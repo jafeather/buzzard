@@ -121,19 +121,23 @@ def get_pin(request: Request):
 _HOST_RE = re.compile(r"^[A-Za-z0-9.\-]{1,253}(:[0-9]{1,5})?$")
 
 
+def connect_url(host: str, https: bool, with_code: bool) -> str:
+    """Address the Connect QR opens. The pairing code rides in the #fragment (never sent to a
+    server) and only when the TV itself asks; other screens get the page without it."""
+    url = f"{'https' if https else 'http'}://{host}/connect"
+    return f"{url}#code={PIN}" if with_code else url
+
+
 @app.get("/api/connect-qr.svg")
 def connect_qr(request: Request, host: str, https: bool = False):
-    """QR code for the TV: opens the Connect page with the pairing code already filled in
-    (in the #fragment, so it never reaches a server log)."""
-    if not _is_local(request):
-        raise HTTPException(403, "only the TV shows this")
+    """QR for the title screen's Connect-an-AI card. On the TV it includes the pairing code;
+    on any other screen (a laptop showing /tv) it only opens the Connect page."""
     if not _HOST_RE.match(host):
         raise HTTPException(400, "bad host")
     import io
     import segno
     buf = io.BytesIO()
-    scheme = "https" if https else "http"
-    segno.make(f"{scheme}://{host}/connect#code={PIN}", error="m").save(
+    segno.make(connect_url(host, https, _is_local(request)), error="m").save(
         buf, kind="svg", scale=8, border=2, dark="#1a0b2e", light="#fff7e6", xmldecl=False)
     return Response(buf.getvalue(), media_type="image/svg+xml",
                     headers={"Cache-Control": "no-store"})
