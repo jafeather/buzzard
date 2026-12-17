@@ -419,7 +419,6 @@
           map $http_upgrade $connection_upgrade { default upgrade; '' close; }
           server {
               listen 443 ssl;
-              listen [::]:443 ssl;
               server_name {{ fqdn }};
               ssl_certificate     /etc/letsencrypt/live/buzzard/fullchain.pem;
               ssl_certificate_key /etc/letsencrypt/live/buzzard/privkey.pem;
