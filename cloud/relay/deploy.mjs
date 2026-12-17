@@ -54,5 +54,11 @@ const wrangler = (args, input) => execFileSync("npx", ["wrangler", ...args, "-c"
 wrangler(["deploy"]);
 wrangler(["secret", "put", "ENROLL_TOKEN"], enroll);
 
-const health = await fetch(`https://${host}/health`).then((r) => r.json()).catch((e) => ({ error: String(e) }));
+// A brand-new custom domain needs a minute for its DNS record and certificate.
+let health;
+for (let i = 0; i < 12; i++) {
+  health = await fetch(`https://${host}/health`).then((r) => r.json()).catch((e) => ({ error: String(e) }));
+  if (health.ok) break;
+  await new Promise((r) => setTimeout(r, 10_000));
+}
 console.log(`relay at https://${host}/mcp`, health);
