@@ -65,6 +65,14 @@ See `v1-spec.md` for the full v1 feature list.
     covers the whole domain). Options: a domain only for hubs; delegate `buzzard.example.com` to a provider
     with subdomain-scoped tokens (e.g. deSEC); or a small update service holding the one real token.
   - Watch for routers with DNS-rebinding protection (they block public names that point at private IPs).
+- **TV sound on by default, controlled from the host page.** The TV shows "Click for sound", but
+  there's no mouse on the TV, so nobody can click it. Make sound start on its own on the TV (the kiosk
+  browser is allowed to autoplay), drop the button there, and put sound on/off and volume on the host
+  page. Also hide the mouse pointer on the TV screen.
+- **LED ring red looks orange/pink.** WS2812 5 V pixels: the red channel is the brightest and
+  colours shift with the 50 % brightness cap. Calibrate per-channel colour (e.g. a colour-correction
+  table / gamma per channel), maybe a "ring colours" test page to tune each player colour by eye, and
+  check the 3.3 V data line isn't causing errors (the diode or level-shifter fallbacks).
 - **Fix a judgement after the fact.** If the host taps the wrong button (e.g. *Wrong* instead of
   *Correct*), they can reopen that clue's result, pick who answered and whether it was right, and the
   scores are corrected (undo the old amount, apply the new). Should work for the last clue and any
