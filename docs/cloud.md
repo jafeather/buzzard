@@ -80,10 +80,24 @@ same way.
 Then ask, for example: *"Make a Buzzard game for ages 8–12 about volcanoes, space and dogs, and
 save it."* It shows up in the host page's game list.
 
+### Several Buzzards (home, grandma's…)
+
+One assistant can reach several hubs. Give each hub a name on its host page (**Cloud AI → This
+hub's name**, e.g. "Grandma's"). Get a code on each host page and type them all on the sign-in page
+(**More than one Buzzard? Add their codes**). The assistant then gets a `choose_hub` tool: "switch to
+grandma's" and everything else goes to that hub. Already linked to one hub? Disconnect and connect
+again in the AI app, with codes for all of them.
+
+### When a hub is off
+
+A game saved while a hub is off or offline is **kept on the relay** (up to 20 games, 7 days) and saved
+automatically when the hub reconnects. The assistant is told it's queued, not saved. Other requests
+get a clear "the hub is offline" answer. The host page shows how many games are waiting.
+
 ## Managing
 
-- **Host page → Cloud AI:** linked assistants with when they were last used, and **Remove**. A
-  removed assistant stops working at once (the hub refuses it even before the relay's revocation
+- **Host page → Cloud AI:** linked assistants with when they were last used (and other hubs they
+  reach), and **Remove**. A removed assistant stops working on this hub at once (the hub refuses it even before the relay's revocation
   spreads).
 - **Allow cloud assistants:** On/Off for the whole hub.
 - **They can also run a game:** off by default.

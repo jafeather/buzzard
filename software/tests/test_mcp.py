@@ -210,3 +210,37 @@ def test_documented_tools_exist():
     documented = set(re.findall(r"^\| `(\w+)`[ ☁·]* \|", doc, re.M))
     real = {t.name for t in asyncio.run(mcp.list_tools())}
     assert documented == real, (documented - real, real - documented)
+
+
+def test_desktop_extension_package(client):
+    """The Connect page's one-click Claude Desktop extension: only for a paired key, prefilled."""
+    import io
+    import json as _json
+    import zipfile
+    from buzzard import agents
+    assert client.post("/api/connect/buzzard.mcpb", json={"key": "bz_nope"}).status_code == 401
+    _, key = agents.pair("Desk test")
+    r = client.post("/api/connect/buzzard.mcpb", json={"key": key, "url": "http://192.168.1.20"})
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert {"manifest.json", "server/index.js", "icon.png"} <= set(z.namelist())
+    m = _json.loads(z.read("manifest.json"))
+    assert m["user_config"]["hub_url"]["default"] == "http://192.168.1.20"
+    assert m["user_config"]["key"]["default"] == key and m["user_config"]["key"]["sensitive"]
+    assert client.post("/api/connect/buzzard.mcpb", json={"key": key, "url": "javascript:x"}).status_code == 400
+
+
+def test_desktop_extension_bridge_speaks_mcp():
+    """The extension's Node bridge turns stdio MCP into requests to the hub (here: a closed port)."""
+    import json as _json
+    import pathlib
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    script = pathlib.Path(__file__).parents[1] / "buzzard" / "extension" / "server.js"
+    out = subprocess.run(["node", str(script)], input='{"jsonrpc":"2.0","id":7,"method":"tools/list"}\n',
+                         capture_output=True, text=True, timeout=30,
+                         env={"BUZZARD_URL": "http://127.0.0.1:9", "BUZZARD_KEY": "x", "PATH": "/usr/bin:/bin:/usr/local/bin"})
+    msg = _json.loads(out.stdout.strip().splitlines()[0])
+    assert msg["id"] == 7 and "Can't reach the Buzzard hub" in msg["error"]["message"]

@@ -163,6 +163,26 @@ def host_qr(host: str, https: bool = False):
                     media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
+class ExtensionReq(BaseModel):
+    key: str
+    url: str | None = None
+
+
+@app.post("/api/connect/buzzard.mcpb")
+def desktop_extension(request: Request, body: ExtensionReq):
+    """Claude Desktop extension with this hub's address and the paired key filled in. Only for a
+    valid AI key (the Connect page posts the one it just got; POST keeps it out of access logs)."""
+    from . import extension_pack
+    if not agents.check(body.key):
+        raise HTTPException(401, "pair on the Connect page first")
+    if body.url and not re.fullmatch(r"https?://[A-Za-z0-9.\-]+(:\d+)?", body.url):
+        raise HTTPException(400, "bad hub address")
+    base = body.url or f"{request.url.scheme}://{request.url.netloc}"
+    key = body.key
+    return Response(extension_pack.build(base, key), media_type="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="buzzard.mcpb"', "Cache-Control": "no-store"})
+
+
 @app.get("/connect")
 def connect_page():
     return FileResponse(STATIC / "connect.html")

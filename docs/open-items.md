@@ -4,7 +4,7 @@
 - [ ] Measure the 16-LED ring (OD / ID); confirm the 5×7 perfboard hole spacing (assumed 46 × 66 mm).
 - [x] Base and lid printed; Pi and perfboard fit; lid reprinted with the screw-hole fix (2026-12-16).
 - [x] Power: the Pi's own USB-C 5.1 V 3 A supply. Shutdown button: a spare 16 mm buzzer-handle button.
-- [ ] Decide remote cable length; add an inline GX12 pair mid-cable as a breakaway?
+- [x] Remote cables ~6 ft, no breakaway plug (decided 2026-12-17)
 
 ## Software (Pi)
 See `v1-spec.md` for the full v1 feature list.
@@ -22,7 +22,7 @@ See `v1-spec.md` for the full v1 feature list.
 - [x] Scoreboard history (leaderboard on the TV and host page)
 - [ ] After v1: Quick Draw, Stop When It's Right, Family Feud style (see `game-ideas.md`)
 - [x] Phone host page: player names, pictures, handicaps, host controls
-- [ ] Player check-in by pressing your button ("press to join")
+- [x] Press your button to join (2026-12-17): title screen check-in, only checked-in players play
 
 ## Decided (2026-12-13)
 - Name: **Buzzard** (repo `buzzard`, hostname `buzzard`)
@@ -83,15 +83,14 @@ See `v1-spec.md` for the full v1 feature list.
   the TV's PIN, plus the host page's import box. To work out:
   - *Local agents*: **done (2026-12-16)**: Connect page (`/connect`) with a QR code + code on the TV,
     per-assistant keys that survive restarts, ready-made setup for Claude Code / Desktop, VS Code,
-    Cursor and others, connection test, and an AI assistants list on the host page. Still open: a
-    packaged Claude desktop extension (one-click install without Node.js).
-  - *Cloud agents*: **built 2026-12-17**: relay on Cloudflare (`cloud/relay`), hub client, host page section; setup in `cloud.md`. Still open: offline queue, one assistant for several hubs. Earlier notes: cloud agents (claude.ai, ChatGPT, phone apps) can't reach a home network. Options: a small cloud
+    Cursor and others, connection test, and an AI assistants list on the host page. Claude Desktop
+    extension done 2026-12-17.
+  - *Cloud agents*: **built 2026-12-17**: relay on Cloudflare (`cloud/relay`), hub client, host page section; setup in `cloud.md`. Offline queue and several hubs per assistant done 2026-12-17. Earlier notes: cloud agents (claude.ai, ChatGPT, phone apps) can't reach a home network. Options: a small cloud
     "inbox" each hub pairs with (code shown on the TV) that agents post games to and the Pi pulls from,
     with no inbound ports; import a game from a shared link or file; a public MCP endpoint on the relay.
-  - A published game-writing guide in the repo (format, examples, difficulty by age, a ready-made
-    prompt / Claude skill / custom GPT) so any agent writes valid games first time.
-  - Review before saving: preview on the host page, validation messages an agent can fix, de-duplicate
-    clues across saved games, ages and difficulty as game settings.
+  - Game-writing guide, MCP prompt and Claude skill: done 2026-12-17 (`game-writing.md`).
+  - Review before saving: done 2026-12-17 (game preview on the host page, validation messages, repeated-clue
+    warnings across saved games, `difficulty` + `audience`).
 
 ## Done 2026-12-17
 - **Game library:** host page game list with Preview (every clue, answer and source), Play, star and
@@ -105,6 +104,14 @@ See `v1-spec.md` for the full v1 feature list.
 - **Avatars through MCP:** `set_player_avatar` takes an SVG the AI draws, a base64 picture or an https
   link (the hub refuses links into the home network); works from cloud assistants too.
 
+## Done 2026-12-17 (later)
+- **Press your button to join** on the title screen: slots light up with name and picture, ring sweep
+  and chime; only checked-in players play (nobody = everyone); host page In/Out; MCP `host_action join/leave`.
+- **AI extras:** game-writing guide (`game-writing.md`) + MCP prompt `write_game` + Claude skill
+  (`skills/buzzard-game-writer`) + a prompt for any AI; duplicate-clue warnings on save; `difficulty`;
+  relay offline queue for `save_game`; one assistant across several hubs (`choose_hub`, hub names);
+  one-click Claude Desktop extension (`buzzard.mcpb` from the Connect page).
+
 ## Longer term
 - **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to
   the TV; a TV app draws the hub's live game state and plays the sounds. First step for any app: a
@@ -117,8 +124,7 @@ See `v1-spec.md` for the full v1 feature list.
   - Before building: try the Samsung's own browser at the hub's address, and AirPlay from an iPhone.
 
 ## Bugs
-- [ ] Shutdown button (GPIO3) does nothing when pressed. Overlay is loaded (`soc:shutdown_button@3`
-      exists); next: `pinctrl get 3` while held, logind journal, `systemd-inhibit --list`.
+- [x] Shutdown button (GPIO3): works (confirmed 2026-12-17).
 
 ## Decisions pending
 (none)

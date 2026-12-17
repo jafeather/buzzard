@@ -119,17 +119,36 @@ window.copy = (b) => {
     () => { const r = document.createRange(); r.selectNodeContents(b.parentElement); getSelection().removeAllRanges(); getSelection().addRange(r); });
 };
 
+window.getExtension = async (btn) => {
+  btn.disabled = true; btn.textContent = "Building…";
+  try {
+    const r = await fetch("/api/connect/buzzard.mcpb", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: KEY, url: URL_.replace(/\/mcp$/, "") }) });
+    if (!r.ok) throw new Error((await r.json()).detail);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await r.blob()); a.download = "buzzard.mcpb"; a.click();
+    btn.textContent = "Downloaded: open it to install";
+  } catch (e) { btn.textContent = "Couldn't build it: " + e.message; }
+  btn.disabled = false;
+};
+
 const CLIENTS = {
   "claude-code": ["Claude Code", () => `
     <p>In a terminal (not inside a Claude session):</p>
     ${block(`claude mcp add-json buzzard '${JSON.stringify({ type: "http", url: URL_, headers: { Authorization: "Bearer " + KEY } })}' --scope user`)}
     <p class="muted">Then start <code>claude</code> and type <code>/mcp</code> to see "buzzard" connected.</p>`],
   "claude-desktop": ["Claude Desktop", () => `
-    <ol><li>Claude Desktop → <b>Settings</b> → <b>Developer</b> → <b>Edit Config</b>.</li>
-        <li>Put this in the file (merge into <code>mcpServers</code> if it already has some), save, and restart Claude.</li></ol>
-    ${block(JSON.stringify({ mcpServers: { buzzard: { command: "npx", args: ["-y", "mcp-remote", URL_, "--allow-http", "--header", "Authorization:" + KEY] } } }, null, 2))}
-    <p class="muted">Needs <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a> installed. Claude's "Add custom connector" button won't work here:
-       those connect from the cloud, which can't reach your home network.</p>`],
+    <p><button class="go" onclick="getExtension(this)">Download the Buzzard extension</button></p>
+    <ol><li>Open the downloaded <b>buzzard.mcpb</b> (double-click), or drag it onto Claude Desktop's
+          <b>Settings → Extensions</b> page.</li>
+        <li>Click <b>Install</b>. The hub's address and this computer's key are already filled in.</li></ol>
+    <p class="muted">Nothing else to install. To connect from claude.ai on the web or phone instead, use the host page's
+       <b>Cloud AI</b> section.</p>
+    <details><summary class="muted">Manual setup (older Claude Desktop)</summary>
+      <ol><li>Claude Desktop → <b>Settings</b> → <b>Developer</b> → <b>Edit Config</b>.</li>
+          <li>Merge this into <code>mcpServers</code>, save, and restart Claude. Needs Node.js.</li></ol>
+      ${block(JSON.stringify({ mcpServers: { buzzard: { command: "npx", args: ["-y", "mcp-remote", URL_, "--allow-http", "--header", "Authorization:" + KEY] } } }, null, 2))}
+    </details>`],
   "vscode": ["VS Code (Copilot)", () => {
     const cfg = { name: "buzzard", type: "http", url: URL_, headers: { Authorization: "Bearer " + KEY } };
     return `<p>In a terminal:</p>${block(`code --add-mcp '${JSON.stringify(cfg)}'`)}

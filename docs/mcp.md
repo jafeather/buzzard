@@ -29,7 +29,7 @@ see a smaller set of tools (marked ☁ below); running a game from the cloud (�
    | App | What the Connect page gives you |
    |---|---|
    | Claude Code | a `claude mcp add-json buzzard '…' --scope user` command |
-   | Claude Desktop | the `claude_desktop_config.json` block, bridged with `mcp-remote` (needs Node.js). Claude's "Add custom connector" can't be used: those connect from the cloud |
+   | Claude Desktop | **Download the Buzzard extension** (`buzzard.mcpb`, the hub's address and this computer's key filled in): open it, click Install. Nothing else to install. Manual fallback: the `claude_desktop_config.json` block with `mcp-remote` (needs Node.js). For claude.ai on the web or phone, use [cloud.md](cloud.md) |
    | VS Code (Copilot) | a `code --add-mcp '…'` command, or the `mcp.json` block (use Agent mode) |
    | Cursor | an **Add to Cursor** button, or the `~/.cursor/mcp.json` block |
    | Other agents | URL + header, a `?key=` URL for clients that can't send headers, and a paragraph to paste to an agent |

@@ -1,8 +1,8 @@
 # Cloud AI assistants: design
 
 Status: **built 2026-12-17** (`cloud/relay`, `software/buzzard/cloud.py`); setup and use: [cloud.md](cloud.md).
-Differences from the plan below: no offline queue yet (an assistant gets a clear "hub is offline" answer),
-and one assistant links to one hub (link it again with another hub's code for a second hub).
+Since 2026-12-17 also: an offline queue for `save_game` (in the hub's Durable Object), and one assistant
+linked to several hubs (link records in the Registry object; the relay adds one tool, `choose_hub`).
 
 ## The problem
 
