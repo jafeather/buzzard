@@ -117,6 +117,24 @@ See `v1-spec.md` for the full v1 feature list.
   MCP). A theme is a folder with `theme.json` (date windows, CSS, effects module, pictures, ring idle).
   Ideas for more: Halloween, Valentine's, Fourth of July, birthdays (a one-day window).
 
+## Future (added 2026-12-17)
+- **More seasonal themes** (`themes.md` shows how): design each with its own stage, logo and mascot art,
+  palette, effect and sounds, plus a ring pattern.
+  - *New Year's* (Dec 31 – Jan 1): midnight-blue and gold, confetti and fireworks, a countdown sweep on
+    the ring, party-horn sounds. Buzzard in a party hat.
+  - *Valentine's* (Feb 10–14): pinks and reds, floating hearts.
+  - *St. Patrick's* (Mar 14–17): greens, shamrocks and gold coins, a pot-of-gold Daily Double.
+  - *Fourth of July* (Jul 1–5): red, white and blue, star-spangled board, fireworks bursts, a red/white/blue ring chase.
+  - *Halloween* (Oct 20–31): orange and purple, bats and fog, spooky sounds, a pumpkin-headed host button.
+  - *Thanksgiving* (4th Thursday of Nov ± a few days): autumn leaves, warm browns and oranges; Buzzard
+    in a pilgrim hat (and certainly not a turkey). Needs a date rule ("4th Thursday"), not a fixed window:
+    add `"rule": "thanksgiving"` support to `themes.py`.
+  - *Birthdays*: a one-day window per family member, with their name on the title screen.
+- **Minimal fleet metrics** (outline in the 2026-12-17 chat): each hub reports a small heartbeat
+  through its existing relay connection (up, version, uptime, games played, last game, errors, CPU
+  temperature). The relay keeps the latest per hub; an owner-only page (Cloudflare Access) lists hubs, and
+  a daily check alerts when a hub has been silent for over a day. No game content, names or pictures.
+
 ## Longer term
 - **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to
   the TV; a TV app draws the hub's live game state and plays the sounds. First step for any app: a

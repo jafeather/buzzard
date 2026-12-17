@@ -5,7 +5,7 @@ A theme changes how Buzzard looks and sounds: TV, host page and lid ring. Two sh
 | Theme | When | What changes |
 |---|---|---|
 | `classic` | Any day no other theme claims (the fallback) | The original purple stage |
-| `christmas` | Dec 1–26 | Snowy night stage, Santa-hat Buzzard, snow on the logo, string lights, falling snow, gift-box board with snow-capped categories, candy-cane timer and score cards, sleigh-bell sounds ("Jingle Bells" when someone wins), red/green/white/gold twinkle on the ring |
+| `christmas` | Dec 1–26 | Christmas stage with ornaments, Santa-hat Buzzard (logo and mascot), "Christmas Edition" banner, string lights, falling snow, gift-box board with snow-capped categories, candy-cane timer and score cards, sleigh-bell sounds ("Jingle Bells" when someone wins), red/green/white/gold twinkle on the ring |
 
 **Choosing:** host page → Settings → **Theme**: *Automatic (by date)* (the default) or a specific
 theme. AI assistants use `update_settings(theme=...)`. Changes reach the TV and phones at once (they
@@ -49,6 +49,6 @@ Every file is optional except `theme.json`.
 - **`ring`:** what the lid ring does on the title screen. `idle` is `rainbow` (classic) or `twinkle`
   with your `colors`. During the game the ring keeps the players' colours, so buzz-ins stay clear.
 
-The Christmas pictures are drawn by `themes/christmas/make_assets.py` (from the classic art), as an
-example of how to make a theme's pictures repeatably. `tests/test_themes.py` checks every theme
-folder loads and that the files it names exist.
+Pictures: keep the classic shapes and sizes (logo about 3:1, mascot about 1.1:1, stage 16:9) with
+transparent backgrounds for the logo and mascot. `tests/test_themes.py` checks every theme folder
+loads and that the files it names exist.

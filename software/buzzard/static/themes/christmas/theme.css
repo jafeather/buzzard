@@ -69,7 +69,7 @@ body[data-page="tv"] .bar { background: repeating-linear-gradient(-45deg, #e8202
 
 /* Title: a little banner under the logo. */
 body[data-page="tv"] .logo-big + .ov-text::before {
-  content: "❄  Holiday Edition  ❄"; display: block; font-size: 2.3vh; letter-spacing: .32em; color: var(--zap);
+  content: "❄  Christmas Edition  ❄"; display: block; font-size: 2.3vh; letter-spacing: .32em; color: var(--zap);
   margin: -.6vh 0 .8vh;
 }
 

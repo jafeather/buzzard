@@ -76,7 +76,7 @@ EVENT_FLASH_S = 0.6   # how long an event animation runs
 
 
 def twinkle(colors: list[Pixel], t: float, brightness: float = 0.5) -> list[Pixel]:
-    """Holiday string lights: each LED its own colour from the list, gently twinkling."""
+    """Christmas-style string lights: each LED its own colour from the list, gently twinkling."""
     out = []
     for i in range(N):
         c = colors[i % len(colors)]
