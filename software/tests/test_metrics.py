@@ -45,7 +45,7 @@ def test_heartbeat_has_no_game_content():
     assert set(hb) == {"seq", "sent_at", "reason", "hub", "system", "app", "counters", "last_game", "events"}
     assert hb["app"]["buttons"]["red"] in ("ok", "missing", "stuck", "error")
     assert hb["hub"]["sim"] is True and hb["app"]["phase"] in ("title", "board", "reading", "open")
-    assert metrics.heartbeat(hub)["seq"] == hb["seq"] + 1
+    assert metrics.heartbeat(hub)["seq"] > hb["seq"]       # the app may send one meanwhile
 
 
 def test_stats_off_sends_one_last_heartbeat_then_nothing():
