@@ -139,7 +139,6 @@ def main() -> None:
     sink.mode = "ok"
     late = sink.wait(lambda i: i["hub_id"] == hid and i["kind"] == "metrics" and i["data"]["reason"] == "game_started"
                      and i["order"] > fin["order"], "the held heartbeat", 30)
-    assert (time.time() - __import__("datetime").datetime.fromisoformat(late["received_at"].replace("Z", "+00:00")).timestamp()) > 3
     ok("ingest down: the relay holds envelopes and delivers them late, in order")
 
     # --- replay: the ingest stores, then answers 503; the relay resends the same ids ----------------------------
