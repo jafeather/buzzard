@@ -21,6 +21,8 @@ const OUTBOX_MAX = 500, OUTBOX_TTL_MS = 48 * 3600_000;
 const DEAD_AFTER_MS = 75_000, LIVENESS_EVERY_MS = 20_000;
 
 type Diag = { problem: string | null; problem_at: string | null; last_ok_at: string | null;
+  /** For finding a refusal in the ingest's Cloudflare logs: no body or payload is kept. */
+  problem_ray?: string | null; problem_source?: string | null;
   rejected: Record<string, number>; dropped: Record<string, number> };
 type Attachment = { connected_at: number; session: number; app: string | null; proto: number | null;
   last_msg: number; gone?: boolean };
@@ -302,7 +304,7 @@ export class HubObject extends DurableObject<Env> {
         if (!box.length) { await this.ctx.storage.delete(["retry_at", "attempt"]); return; }
         const limit = (await this.ctx.storage.get<number>("batch_limit")) || BATCH_MAX;
         const batch = nextBatch(box, limit);
-        let status = 0, retryAfter: string | null = null;
+        let status = 0, retryAfter: string | null = null, ray: string | null = null, source: string | null = null;
         try {
           const r = await fetch(this.env.METRICS_URL, {
             method: "POST", body: JSON.stringify({ items: batch }), signal: AbortSignal.timeout(10_000),
@@ -314,7 +316,17 @@ export class HubObject extends DurableObject<Env> {
           });
           status = r.status >= 300 && r.status < 400 ? 401 : r.status;
           retryAfter = r.headers.get("retry-after");
-          await r.body?.cancel();
+          ray = r.headers.get("cf-ray");
+          if (status >= 400) {
+            // Who refused: Cloudflare Access, a Cloudflare rule (error code 10xx), or the ingest itself.
+            const text = (await r.text()).slice(0, 4000);
+            const code = text.match(/error code:?\s*(1\d{3})/i)?.[1];
+            source = r.status >= 300 && r.status < 400 ? "redirect (Access login)"
+              : code ? `Cloudflare error ${code}` : /cloudflare access|cf-access|access denied/i.test(text) ? "Cloudflare Access"
+              : (r.headers.get("content-type") || "").includes("json") ? "ingest (JSON reply)" : "unknown";
+          } else {
+            await r.body?.cancel();
+          }
         } catch { status = 0; }
         const attempt = (await this.ctx.storage.get<number>("attempt")) || 0;
         const v = classify(status, retryAfter, attempt, this.retryMin(), RETRY_MAX_MS);
@@ -323,7 +335,7 @@ export class HubObject extends DurableObject<Env> {
           const now = (await this.ctx.storage.get<Envelope[]>("outbox")) || [];
           await this.ctx.storage.put("outbox", now.filter((e) => !sent.has(e.id)));
           await this.ctx.storage.delete(["retry_at", "attempt"]);
-          await this.diag((d) => { d.problem = null; d.problem_at = null; d.last_ok_at = nowIso(); });
+          await this.diag((d) => { d.problem = null; d.problem_at = null; d.problem_ray = null; d.problem_source = null; d.last_ok_at = nowIso(); });
           continue;
         }
         if (v.do === "reject") {
@@ -342,6 +354,8 @@ export class HubObject extends DurableObject<Env> {
           d.problem = v.do === "auth" ? `ingest refused the relay's credentials (${status})`
             : status ? `ingest answered ${status}` : "ingest unreachable";
           d.problem_at = nowIso();
+          d.problem_ray = ray;
+          d.problem_source = source;
         });
         await this.schedule();
         return;
