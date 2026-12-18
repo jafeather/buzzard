@@ -217,6 +217,12 @@ async def cloud_overview(links: bool = True):
         return {"status": st, "links": None, "error": str(e)}
 
 
+@app.get("/api/cloud/stats")
+async def cloud_stats():
+    """Health stats: the hub's switch and last send, and the relay's forwarding status."""
+    return await _cloud().stats_status()
+
+
 @app.post("/api/cloud/link-code")
 async def cloud_link_code():
     try:

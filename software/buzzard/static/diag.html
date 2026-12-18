@@ -222,10 +222,30 @@ async function tick() {
     ["Cloud AI", !d.cloud || !d.cloud.configured ? "not set up" : d.cloud.connected
       ? `connected to ${esc(d.cloud.relay)} as ${esc(d.cloud.hub_id)} · ${d.cloud.calls} calls since start`
       : `<span class="warn">offline: ${esc(d.cloud.error || "connecting…")}</span>`],
+    ["Health stats", statsLine],
   ];
-  const html = new Set(["Power / throttling", "HTTPS", "DNS record", "Cloud AI"]);
+  const html = new Set(["Power / throttling", "HTTPS", "DNS record", "Cloud AI", "Health stats"]);
   $("sys").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${html.has(k) ? v : esc(v)}</dd>`).join("");
 }
+// Health stats (docs/fleet-metrics.md): this hub's switch and the relay's forwarding, every 10 s.
+let statsLine = "–";
+async function statsTick() {
+  try {
+    const r = await fetch("/api/cloud/stats");
+    if (!r.ok) { statsLine = "–"; return; }
+    const s = await r.json(), h = s.hub || {}, rl = s.relay;
+    const sent = h.last_sent_s_ago == null ? "nothing sent yet" : `last sent ${dur(h.last_sent_s_ago)} ago`;
+    const relay = s.relay_error ? `<span class="warn">relay: ${esc(s.relay_error)}</span>`
+      : !rl ? "relay: –"
+      : !rl.forwarding ? `<span class="warn">relay not forwarding (no ingest URL, hub not in METRICS_HUBS, or switched off)</span>`
+      : `relay forwarding · ${rl.waiting} waiting` + (rl.last_ok_at ? ` · ingest took one at ${esc(rl.last_ok_at.slice(11, 19))} UTC` : "")
+        + (rl.problem ? ` · <span class="warn">${esc(rl.problem)}</span>` : "")
+        + (Object.keys(rl.dropped || {}).length ? ` · dropped ${esc(JSON.stringify(rl.dropped))}` : "")
+        + (Object.keys(rl.rejected || {}).length ? ` · rejected ${esc(JSON.stringify(rl.rejected))}` : "");
+    statsLine = `${h.on ? "on" : "off"} (gen ${h.gen}) · ${sent} · ${relay}`;
+  } catch { statsLine = "–"; }
+}
+statsTick(); setInterval(statsTick, 10000);
 tick(); setInterval(tick, 250);
 </script>
 <script type="module">import { loadTheme } from "/static/shared.js"; loadTheme();</script>

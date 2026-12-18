@@ -194,6 +194,18 @@ class CloudLink:
         except RuntimeError as e:               # offline: still refused by the hub
             return {"revoked": 0, "note": str(e)}
 
+    async def stats_status(self) -> dict:
+        """Health stats, both ends: this hub's switch and last send, and what the relay is doing
+        with them (forwarding? waiting, dropped, ingest problems). docs/fleet-metrics.md"""
+        from .metrics import metrics
+        out: dict = {"hub": {"on": metrics.on, "gen": metrics.gen, "seq": metrics.seq,
+                             "last_sent_s_ago": round(time.monotonic() - metrics._last_sent) if metrics._last_sent else None}}
+        try:
+            out["relay"] = (await self._api("GET", "/hub/api/status")).get("stats")
+        except RuntimeError as e:
+            out["relay_error"] = str(e)
+        return out
+
     def status(self) -> dict:
         cfg = config()
         return {"configured": bool(cfg), "relay": cfg.get("relay_url"), "hub_id": hub_id() if cfg else None,

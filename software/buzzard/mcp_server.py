@@ -375,7 +375,7 @@ def get_diagnostics() -> dict:
 
 
 @tool
-async def cloud_assistants(action: Literal["status", "list", "link_code", "remove"] = "status",
+async def cloud_assistants(action: Literal["status", "list", "link_code", "remove", "stats"] = "status",
                            link_id: str | None = None) -> dict:
     """Cloud AI assistants (claude.ai, ChatGPT, phone apps) linked through the Buzzard relay.
 
@@ -383,13 +383,17 @@ async def cloud_assistants(action: Literal["status", "list", "link_code", "remov
     (id, name, when linked, when last used, other hubs they're linked to). link_code: a one-time
     code (10 minutes) the user types on the relay's sign-in page when adding the connector in their
     AI app (codes from several hubs can go in one sign-in). remove: unlink one by link_id; it stops
-    working on this hub at once (ask the user first). Not available to cloud assistants.
+    working on this hub at once (ask the user first). stats: health stats (docs/fleet-metrics.md):
+    whether this hub sends them, and whether the relay forwards them (waiting, dropped, ingest
+    problems). Not available to cloud assistants.
     """
     if not hub.cloud or not hub.cloud.status()["configured"]:
         raise ValueError("cloud assistants aren't set up on this hub (see docs/cloud.md)")
     if action == "status":
         return hub.cloud.status()
     try:
+        if action == "stats":
+            return await hub.cloud.stats_status()
         if action == "list":
             return await hub.cloud.list_links()
         if action == "link_code":
