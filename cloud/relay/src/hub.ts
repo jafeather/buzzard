@@ -219,6 +219,10 @@ export class HubObject extends DurableObject<Env> {
 
   private async hello(ws: WebSocket, claim: StatsState): Promise<void> {
     await this.claim(claim);
+    // A hub reconnecting (or restarted by its owner) retries a credentials problem right away,
+    // instead of waiting out the 30-minute pause: the secrets may have just been fixed.
+    const d = await this.ctx.storage.get<Diag>("stats_diag");
+    if (d?.problem?.startsWith("ingest refused")) await this.ctx.storage.delete(["retry_at", "attempt"]);
     const att = ws.deserializeAttachment() as Attachment;
     if (await this.statsOn()) {
       await this.lifecycle("hub_connected", att.session, {});

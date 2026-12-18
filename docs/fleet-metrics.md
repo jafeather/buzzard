@@ -108,7 +108,7 @@ reboot is reported within a second or two, after the hub's `shutdown` heartbeat.
 | --- | --- |
 | `2xx` | Done: removes the batch |
 | No answer in 10 s, network error, `408`, `425`, `429`, `5xx` | Retries the same batch: `Retry-After` if given, else backs off from 1 min, doubling to 30 min |
-| `401`, `403`, or a redirect (an Access login page) | Credentials or policy problem: keeps the queue, retries every 30 min, reports it in the relay's hub status |
+| `401`, `403`, or a redirect (an Access login page) | Credentials or policy problem: keeps the queue, retries every 30 min (or as soon as the hub reconnects, e.g. after a restart), reports it in the hub status (`/diag`, Health stats) |
 | Any other `4xx` (`400`, `409`, `413`, `415`, `422`…) | The batch is refused for good: halves it until the bad envelope is alone, drops that one (counted by status and kind, no contents kept), and sends the rest |
 
 The relay keeps at most 500 envelopes or 48 hours per hub, dropping the oldest first. Counts of
