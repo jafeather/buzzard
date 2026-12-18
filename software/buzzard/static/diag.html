@@ -243,7 +243,9 @@ async function statsTick() {
           + (rl.problem_source ? `, from ${esc(rl.problem_source)}` : "") + (rl.problem_ray ? `, ray ${esc(rl.problem_ray)}` : "") + `</span>` : "")
         + (Object.keys(rl.dropped || {}).length ? ` · dropped ${esc(JSON.stringify(rl.dropped))}` : "")
         + (Object.keys(rl.rejected || {}).length ? ` · rejected ${esc(JSON.stringify(rl.rejected))}` : "");
-    statsLine = `${h.on ? "on" : "off"} (gen ${h.gen}) · ${sent} · ${relay}`;
+    const c = rl && rl.config, fp = (x) => x ? `${x.len} chars, sha256 ${x.sha256_8}${x.had_spaces ? " (had spaces)" : ""}` : "not set";
+    const cfg = c ? `<br><small>ingest ${esc(c.url || "not set")} · client id ${esc(fp(c.client_id))} · secret ${esc(fp(c.client_secret))}</small>` : "";
+    statsLine = `${h.on ? "on" : "off"} (gen ${h.gen}) · ${sent} · ${relay}${cfg}`;
   } catch { statsLine = "–"; }
 }
 statsTick(); setInterval(statsTick, 10000);

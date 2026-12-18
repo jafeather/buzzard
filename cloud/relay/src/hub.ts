@@ -306,12 +306,12 @@ export class HubObject extends DurableObject<Env> {
         const batch = nextBatch(box, limit);
         let status = 0, retryAfter: string | null = null, ray: string | null = null, source: string | null = null;
         try {
-          const r = await fetch(this.env.METRICS_URL, {
+          const id = (this.env.METRICS_ACCESS_CLIENT_ID || "").trim();
+          const secret = (this.env.METRICS_ACCESS_CLIENT_SECRET || "").trim();
+          const r = await fetch(this.env.METRICS_URL.trim(), {
             method: "POST", body: JSON.stringify({ items: batch }), signal: AbortSignal.timeout(10_000),
             headers: { "content-type": "application/json", "user-agent": `buzzard-relay/${PROTO}`,
-              ...(this.env.METRICS_ACCESS_CLIENT_ID ? {
-                "cf-access-client-id": this.env.METRICS_ACCESS_CLIENT_ID,
-                "cf-access-client-secret": this.env.METRICS_ACCESS_CLIENT_SECRET || "" } : {}) },
+              ...(id ? { "CF-Access-Client-Id": id, "CF-Access-Client-Secret": secret } : {}) },
             redirect: "manual",                   // an Access login redirect is a credentials problem
           });
           status = r.status >= 300 && r.status < 400 ? 401 : r.status;
@@ -407,9 +407,24 @@ export class HubObject extends DurableObject<Env> {
   async statsStatus(): Promise<Record<string, unknown>> {
     return {
       forwarding: await this.statsOn(),
+      config: await this.configPrint(),
       waiting: ((await this.ctx.storage.get<Envelope[]>("outbox")) || []).length,
       ...((await this.ctx.storage.get<Diag>("stats_diag")) || {}),
     };
+  }
+
+  /** Enough to tell whether the deployed settings match the ones the owner meant, and nothing to
+   *  reuse: the URL, lengths, and the first 8 hex of each value's SHA-256 (compare with
+   *  `printf %s "$VALUE" | shasum -a 256 | cut -c1-8`). Surrounding spaces are noted, then ignored. */
+  private async configPrint(): Promise<Record<string, unknown>> {
+    const fp = async (v: string | undefined) => {
+      if (!v) return null;
+      const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v.trim())));
+      return { len: v.trim().length, sha256_8: [...h.slice(0, 4)].map((b) => b.toString(16).padStart(2, "0")).join(""),
+        ...(v !== v.trim() ? { had_spaces: true } : {}) };
+    };
+    return { url: this.env.METRICS_URL?.trim() || null, client_id: await fp(this.env.METRICS_ACCESS_CLIENT_ID),
+      client_secret: await fp(this.env.METRICS_ACCESS_CLIENT_SECRET) };
   }
 
   async outboxSize(): Promise<number> {
