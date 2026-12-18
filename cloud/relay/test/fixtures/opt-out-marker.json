@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "ad6009f7-9ca3-481b-9b46-42dbcc820a05",
+  "kind": "metrics",
+  "hub_id": "hubsim01",
+  "session": 3,
+  "order": 18,
+  "received_at": "2026-12-18T16:53:29.642Z",
+  "data": {
+    "seq": 14,
+    "sent_at": "2026-12-18T16:53:29Z",
+    "reason": "stats_off",
+    "stats_gen": 1
+  }
+}

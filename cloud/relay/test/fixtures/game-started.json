@@ -1,0 +1,62 @@
+{
+  "v": 1,
+  "id": "972580e2-5e9a-47cb-81f9-20b1d8a2d3ad",
+  "kind": "metrics",
+  "hub_id": "hubsim01",
+  "session": 1,
+  "order": 3,
+  "received_at": "2026-12-18T16:50:09.859Z",
+  "data": {
+    "seq": 2,
+    "sent_at": "2026-12-18T16:50:09Z",
+    "reason": "game_started",
+    "stats_gen": 0,
+    "hub": {
+      "version": "6be708b",
+      "updated_at": null,
+      "boot_id": "88e3a18b",
+      "uptime_s": 3,
+      "theme": "christmas",
+      "sim": true
+    },
+    "system": {
+      "cpu_temp_c": null,
+      "load1": 0.27,
+      "mem_used_pct": 10,
+      "disk_used_pct": 6,
+      "net": "ethernet",
+      "wifi_rssi_dbm": null,
+      "throttled": null
+    },
+    "app": {
+      "tv_screens": 0,
+      "host_pages": 0,
+      "phase": "board",
+      "buttons": {
+        "host": "ok",
+        "red": "ok",
+        "green": "ok",
+        "blue": "ok",
+        "yellow": "ok"
+      },
+      "ring": "missing",
+      "cloud_calls_since_boot": 0
+    },
+    "counters": {
+      "games_started": 1,
+      "games_finished": 0,
+      "clues_played": 0,
+      "buzzes": 0,
+      "ai_games_saved": 0,
+      "errors": 0
+    },
+    "last_game": null,
+    "events": [
+      {
+        "at": "2026-12-18T16:50:06Z",
+        "kind": "game_started",
+        "detail": ""
+      }
+    ]
+  }
+}

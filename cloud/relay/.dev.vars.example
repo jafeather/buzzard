@@ -4,3 +4,8 @@ ENROLL_TOKEN=dev-enroll-token-change-me
 METRICS_URL=http://127.0.0.1:8799/ingest
 METRICS_ACCESS_CLIENT_ID=dev-client-id
 METRICS_ACCESS_CLIENT_SECRET=dev-client-secret
+# Which hubs may send stats ("*" = all; production starts with just the pilot simulator's id).
+METRICS_HUBS=*
+# Shorter retry delays for the tests (production: 60 s, doubling to 30 min).
+METRICS_RETRY_MIN_MS=1000
+METRICS_REFILL_MS=2000

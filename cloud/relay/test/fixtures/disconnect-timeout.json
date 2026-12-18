@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "id": "1264d5a7-9436-4091-820a-b0f9d1ddfb39",
+  "kind": "hub_disconnected",
+  "hub_id": "hubsim01",
+  "session": 2,
+  "order": 15,
+  "received_at": "2026-12-18T16:53:24.419Z",
+  "data": {
+    "code": 4408,
+    "reason": "timeout",
+    "silent_ms": 89026
+  }
+}

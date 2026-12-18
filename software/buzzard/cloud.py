@@ -242,9 +242,10 @@ class CloudLink:
                     delay = 2.0
                     log.info("cloud: connected to %s as %s", cfg["relay_url"], hub_id())
                     await self._changed()
-                    await ws.send(json.dumps({"t": "hello", "proto": PROTO, "app": diag._version()["commit"]}))
                     from .metrics import metrics
-                    metrics.nudge("boot" if not metrics._last_sent else "interval")
+                    await ws.send(json.dumps({"t": "hello", "proto": PROTO, "app": diag._version()["commit"],
+                                              "stats": metrics.state()}))
+                    metrics.on_connect()
                     await self._serve(ws)
             except asyncio.CancelledError:
                 raise
@@ -282,6 +283,9 @@ class CloudLink:
                     continue
                 if msg.get("t") == "rpc":
                     asyncio.create_task(self._rpc(ws, msg))
+                elif msg.get("t") == "stats_ack":           # the relay has the stats_off marker
+                    from .metrics import metrics
+                    metrics.acked(msg.get("gen", -1))
                 elif msg.get("t") == "linked":
                     log.info("cloud: linked %s", (msg.get("link") or {}).get("name"))
                     await self._changed()

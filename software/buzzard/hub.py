@@ -70,6 +70,7 @@ BOOT_ID = __import__("secrets").token_hex(4)
 class Hub:
     def __init__(self) -> None:
         self.settings = {**DEFAULT_SETTINGS, **storage.load_settings()}
+        metrics.on = bool(self.settings.get("stats_on", True))
         first = storage.list_all()[0]["id"]
         self.game = Game(storage.load(first), first, self.settings)
         self.clients: set = set()
@@ -306,7 +307,7 @@ class Hub:
                 raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme or stats_on")
             if stats_on is not None and bool(stats_on) != self.settings.get("stats_on", True):
                 self.settings["stats_on"] = bool(stats_on)
-                metrics.nudge("interval" if stats_on else "stats_off")
+                metrics.set_on(bool(stats_on))
             if theme is not None:
                 from . import themes
                 if theme != "auto" and theme not in themes.all_themes():

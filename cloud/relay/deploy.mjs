@@ -7,7 +7,8 @@
 //   RELAY_HOST             e.g. relay.buzzard.example.com (kept out of the repo)
 //   RELAY_ENROLL_TOKEN     the hubs' enrollment token (Worker secret ENROLL_TOKEN)
 // Optional (hub health stats, docs/fleet-metrics.md), set as Worker secrets when present:
-//   METRICS_URL, METRICS_ACCESS_CLIENT_ID, METRICS_ACCESS_CLIENT_SECRET
+//   METRICS_URL, METRICS_ACCESS_CLIENT_ID, METRICS_ACCESS_CLIENT_SECRET,
+//   METRICS_HUBS (hub ids allowed to send stats, comma separated, or "*"; unset = none)
 //
 // It makes the KV namespace the first time, writes wrangler.deploy.jsonc (git-ignored) from
 // wrangler.jsonc with the real host name and KV id, deploys, and sets the secret.
@@ -55,7 +56,7 @@ const wrangler = (args, input) => execFileSync("npx", ["wrangler", ...args, "-c"
   { stdio: [input ? "pipe" : "inherit", "inherit", "inherit"], input });
 wrangler(["deploy"]);
 wrangler(["secret", "put", "ENROLL_TOKEN"], enroll);
-for (const k of ["METRICS_URL", "METRICS_ACCESS_CLIENT_ID", "METRICS_ACCESS_CLIENT_SECRET"]) {
+for (const k of ["METRICS_URL", "METRICS_ACCESS_CLIENT_ID", "METRICS_ACCESS_CLIENT_SECRET", "METRICS_HUBS"]) {
   const v = process.env[k];
   if (!v) continue;
   if (k === "METRICS_URL" && !/^https:\/\//.test(v)) { console.error("METRICS_URL must be https://"); process.exit(2); }

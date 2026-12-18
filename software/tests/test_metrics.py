@@ -42,27 +42,45 @@ def test_heartbeat_has_no_game_content():
     hb = metrics.heartbeat(hub, "interval")
     text = json.dumps(hb)
     assert "Zelda" not in text and "clue" not in text.lower().replace("clues", "")
-    assert set(hb) == {"seq", "sent_at", "reason", "hub", "system", "app", "counters", "last_game", "events"}
+    assert set(hb) == {"seq", "sent_at", "reason", "stats_gen", "hub", "system", "app", "counters", "last_game", "events"}
+    assert "name" not in hb["hub"]
     assert hb["app"]["buttons"]["red"] in ("ok", "missing", "stuck", "error")
     assert hb["hub"]["sim"] is True and hb["app"]["phase"] in ("title", "board", "reading", "open")
     assert metrics.heartbeat(hub)["seq"] > hb["seq"]       # the app may send one meanwhile
 
 
-def test_stats_off_sends_one_last_heartbeat_then_nothing():
+def test_opt_out_is_a_real_cutoff():
     sent = []
 
     async def send(data):
-        sent.append(data["reason"])
+        sent.append(data)
         return True
 
     async def run():
+        gen = metrics.gen
+        metrics.event("boot")
         await hub.do("settings", stats_on=False)
-        assert await metrics.send_now(hub, send, "interval") is False
-        assert await metrics.send_now(hub, send, "stats_off") is True
+        assert metrics.gen == gen + 1 and not metrics.events          # waiting events dropped
+        metrics.event("game_started")                                 # not collected while off
+        assert not metrics.events
+        assert await metrics.send_now(hub, send, "interval") is True  # sends the marker, not a heartbeat
+        assert sent[-1] == {"seq": sent[-1]["seq"], "sent_at": sent[-1]["sent_at"], "reason": "stats_off",
+                            "stats_gen": gen + 1}
+        assert await metrics.send_now(hub, send, "stats_off") is True  # resent until acknowledged
+        metrics.acked(gen + 1)
+        assert await metrics.send_now(hub, send, "stats_off") is False
+        assert await metrics.send_now(hub, send, "shutdown") is False
+        assert metrics.state() == {"on": False, "gen": gen + 1}
+        n = len(sent)
         await hub.do("settings", stats_on=True)
+        assert metrics.gen == gen + 2
         assert await metrics.send_now(hub, send, "interval") is True
+        assert len(sent) == n + 1 and sent[-1]["stats_gen"] == gen + 2 and sent[-1]["reason"] == "interval"
     asyncio.run(run())
-    assert sent == ["stats_off", "interval"]
+
+
+def test_generation_survives_a_restart():
+    assert M.Metrics().gen == metrics.gen
 
 
 def test_offline_keeps_events_for_next_time():

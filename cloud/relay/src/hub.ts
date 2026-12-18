@@ -2,6 +2,10 @@
 // MCP requests from cloud assistants to it. Knows nothing about tools: the hub decides.
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./index";
+import { admits, allowed, applyState, BATCH_MAX, classify, nextBatch, nowIso, RETRY_MAX_MS, RETRY_MIN_MS,
+  sanitize, type Envelope, type Kind, type StatsState } from "./stats";
+
+export type { Envelope };
 
 export const PROTO = 1;
 const CALL_TIMEOUT_MS = 25_000;
@@ -9,16 +13,17 @@ const RATE_PER_MIN = 120;              // per linked assistant
 const MAX_BODY = 8 * 1024 * 1024;     // room for a player picture (base64) in set_player_avatar
 const QUEUE_MAX = 20, QUEUE_TTL_MS = 7 * 24 * 3600_000;   // games saved while the hub is off
 
-// Health stats: the hub's heartbeats are stamped and forwarded to the owner's ingest URL, nothing
-// more. The relay keeps them only until the ingest takes them (docs/fleet-metrics.md).
-const METRICS_KEYS = ["seq", "sent_at", "reason", "hub", "system", "app", "counters", "last_game", "events"];
-const METRICS_MAX = 16 * 1024;                  // one heartbeat's data, as JSON
-const METRICS_BURST = 5, METRICS_REFILL_MS = 30_000;   // one per 30 s, bursts of 5
-const OUTBOX_MAX = 500, OUTBOX_TTL_MS = 48 * 3600_000, BATCH = 50;
-const RETRY_MIN_MS = 60_000, RETRY_MAX_MS = 30 * 60_000;
+// Health stats (docs/fleet-metrics.md): heartbeats are checked against the contract, stamped and
+// forwarded to the owner's ingest URL. The relay keeps them only until the ingest takes them.
+const METRICS_BURST = 5, METRICS_REFILL_MS = 30_000;   // heartbeats: one per 30 s, bursts of 5
+const OUTBOX_MAX = 500, OUTBOX_TTL_MS = 48 * 3600_000;
+// A hub pings every 30 s. Silent this long = gone (a pulled plug never closes the connection).
+const DEAD_AFTER_MS = 75_000, LIVENESS_EVERY_MS = 20_000;
 
-export type Envelope = { v: 1; id: string; kind: "metrics" | "hub_connected" | "hub_disconnected";
-  hub_id: string; received_at: string; data: Record<string, unknown> };
+type Diag = { problem: string | null; problem_at: string | null; last_ok_at: string | null;
+  rejected: Record<string, number>; dropped: Record<string, number> };
+type Attachment = { connected_at: number; session: number; app: string | null; proto: number | null;
+  last_msg: number; gone?: boolean };
 
 type Queued = { link: Link; headers: Record<string, string>; body: string; at: number };
 
@@ -58,21 +63,27 @@ export class HubObject extends DurableObject<Env> {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket")
       return new Response("expected a WebSocket", { status: 426 });
     for (const old of this.ctx.getWebSockets()) {
-      try { old.close(4000, "replaced by a newer connection"); } catch { /* already gone */ }
+      try {
+        old.serializeAttachment({ ...(old.deserializeAttachment() || {}), gone: true });   // not a disconnect
+        old.close(4000, "replaced by a newer connection");
+      } catch { /* already gone */ }
     }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ connected_at: Date.now(), app: null, proto: null });
+    const session = ((await this.ctx.storage.get<number>("session")) || 0) + 1;
+    await this.ctx.storage.put("session", session);
+    const att: Attachment = { connected_at: Date.now(), session, app: null, proto: null, last_msg: Date.now() };
+    server.serializeAttachment(att);
     await this.ctx.storage.put("last_seen", Date.now());
     const hubId = request.headers.get("x-buzzard-verified-hub");
     if (hubId) await this.ctx.storage.put("hub_id", hubId);
-    await this.emit("hub_connected", {});
+    // hub_connected is sent on the hub's hello, which says whether stats are on.
     return new Response(null, { status: 101, webSocket: client });
   }
 
   private socket(): WebSocket | null {
-    const all = this.ctx.getWebSockets();
+    const all = this.ctx.getWebSockets().filter((w) => !(w.deserializeAttachment() as Attachment | null)?.gone);
     return all.length ? all[all.length - 1] : null;
   }
 
@@ -148,6 +159,8 @@ export class HubObject extends DurableObject<Env> {
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
     let msg: any;
     try { msg = JSON.parse(typeof data === "string" ? data : new TextDecoder().decode(data)); } catch { return; }
+    const att = ws.deserializeAttachment() as Attachment;
+    if (att) ws.serializeAttachment({ ...att, last_msg: Date.now() });
     if (msg.t === "rpc_result" && typeof msg.id === "string") {
       const p = this.pending.get(msg.id);
       if (!p) return;
@@ -162,16 +175,24 @@ export class HubObject extends DurableObject<Env> {
       ws.send(JSON.stringify({ t: "welcome", proto: PROTO }));
       await this.ctx.storage.put("last_seen", Date.now());
       this.ctx.waitUntil(this.flushQueue());
+      // Hubs before stats existed send no state: stats are on by default (generation 0).
+      const claim = msg.stats && typeof msg.stats === "object"
+        ? { on: !!msg.stats.on, gen: Number(msg.stats.gen) } : { on: true, gen: 0 };
+      await this.hello(ws, claim);
     } else if (msg.t === "metrics") {
-      await this.metrics(msg.data);
+      await this.metrics(ws, msg.data);
     }
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
     try { ws.close(code === 1005 ? 1000 : code, "bye"); } catch { /* closed */ }
     await this.ctx.storage.put("last_seen", Date.now());
-    // A newer connection replaced this one: the hub is still up.
-    if (!this.ctx.getWebSockets().some((w) => w !== ws)) await this.emit("hub_disconnected", { code });
+    const att = ws.deserializeAttachment() as Attachment | null;
+    if (!att || att.gone) return;                 // already reported (keepalive timeout)
+    ws.serializeAttachment({ ...att, gone: true });
+    // A newer connection replaced this one: the hub is still up, and that session is newer.
+    if (this.ctx.getWebSockets().some((w) => w !== ws && !(w.deserializeAttachment() as Attachment | null)?.gone)) return;
+    await this.lifecycle("hub_disconnected", att.session, { code, reason: "closed" });
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
@@ -179,29 +200,81 @@ export class HubObject extends DurableObject<Env> {
   }
 
   // --- health stats -------------------------------------------------------------------------------
-  /** A heartbeat from the hub: check it, keep only the contract's keys, pass it on. */
-  private async metrics(data: unknown): Promise<void> {
-    if (!this.env.METRICS_URL || !data || typeof data !== "object" || Array.isArray(data)) return;
-    const now = Date.now();
-    const b = this.bucket;
-    b.tokens = Math.min(METRICS_BURST, b.tokens + (now - b.at) / METRICS_REFILL_MS);
-    b.at = now;
-    if (b.tokens < 1) return;                     // too many: dropped
-    b.tokens -= 1;
-    const clean: Record<string, unknown> = {};
-    for (const k of METRICS_KEYS) if (k in (data as any)) clean[k] = (data as any)[k];
-    if (JSON.stringify(clean).length > METRICS_MAX) return;
-    await this.emit("metrics", clean);
+  private async statsOn(): Promise<boolean> {
+    if (!this.env.METRICS_URL) return false;
+    const hubId = await this.ctx.storage.get<string>("hub_id");
+    if (!hubId || !allowed(this.env.METRICS_HUBS, hubId)) return false;
+    return ((await this.ctx.storage.get<StatsState>("stats")) ?? { on: true, gen: -1 }).on;
   }
 
-  private async emit(kind: Envelope["kind"], data: Record<string, unknown>): Promise<void> {
+  /** A hub's statement of its stats switch (hello, heartbeat or marker). Newer generations only. */
+  private async claim(claim: StatsState): Promise<{ state: StatsState; changed: boolean }> {
+    const { next, changed } = applyState(await this.ctx.storage.get<StatsState>("stats"), claim);
+    if (changed) {
+      await this.ctx.storage.put("stats", next);
+      if (!next.on) await this.ctx.storage.put("outbox", []);   // opted out: drop everything waiting
+    }
+    return { state: next, changed };
+  }
+
+  private async hello(ws: WebSocket, claim: StatsState): Promise<void> {
+    await this.claim(claim);
+    const att = ws.deserializeAttachment() as Attachment;
+    if (await this.statsOn()) {
+      await this.lifecycle("hub_connected", att.session, {});
+      await this.schedule();
+    }
+  }
+
+  /** A heartbeat (or the final stats_off marker) from the hub. */
+  private async metrics(ws: WebSocket, raw: unknown): Promise<void> {
     if (!this.env.METRICS_URL) return;
+    const att = ws.deserializeAttachment() as Attachment;
+    const checked = sanitize(raw);
+    if (!checked.ok) return this.count("dropped", checked.why);
+    const data = checked.data;
+    const marker = data.reason === "stats_off";
+    const { state, changed } = await this.claim({ on: !marker, gen: data.stats_gen as number });
+    if (!admits(state, data)) return this.count("dropped", "stale_gen");
+    if (marker) {
+      // Delivered once per generation, then acknowledged so the hub stops resending it.
+      if ((await this.ctx.storage.get<number>("marker_gen")) !== state.gen) {
+        await this.ctx.storage.put("marker_gen", state.gen);
+        await this.emit("metrics", att.session, data);
+      }
+      try { ws.send(JSON.stringify({ t: "stats_ack", gen: state.gen })); } catch { /* resent next connect */ }
+      return;
+    }
+    if (!(await this.statsOn())) return;
+    if (changed) await this.lifecycle("hub_connected", att.session, {});   // switched back on mid-session
+    if (!this.take()) return this.count("dropped", "rate");
+    await this.emit("metrics", att.session, data);
+  }
+
+  private take(): boolean {
+    const now = Date.now(), b = this.bucket;
+    b.tokens = Math.min(METRICS_BURST, b.tokens + (now - b.at) / (Number(this.env.METRICS_REFILL_MS) || METRICS_REFILL_MS));
+    b.at = now;
+    if (b.tokens < 1) return false;
+    b.tokens -= 1;
+    return true;
+  }
+
+  private async lifecycle(kind: Kind, session: number, data: Record<string, unknown>): Promise<void> {
+    if (await this.statsOn()) await this.emit(kind, session, data);
+  }
+
+  /** Stamp and queue one envelope; `order` is strictly increasing per hub (the ordering key). */
+  private async emit(kind: Kind, session: number, data: Record<string, unknown>): Promise<void> {
     const hubId = await this.ctx.storage.get<string>("hub_id");
-    if (!hubId) return;
-    const env: Envelope = { v: 1, id: crypto.randomUUID(), kind, hub_id: hubId,
-      received_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), data };
+    if (!this.env.METRICS_URL || !hubId || !allowed(this.env.METRICS_HUBS, hubId)) return;
+    const order = ((await this.ctx.storage.get<number>("order")) || 0) + 1;
+    await this.ctx.storage.put("order", order);
+    const env: Envelope = { v: 1, id: crypto.randomUUID(), kind, hub_id: hubId, session, order,
+      received_at: nowIso(), data };
     const box = this.prune((await this.ctx.storage.get<Envelope[]>("outbox")) || []);
     box.push(env);
+    if (box.length > OUTBOX_MAX) await this.count("dropped", "outbox_full", box.length - OUTBOX_MAX);
     await this.ctx.storage.put("outbox", box.slice(-OUTBOX_MAX));
     this.ctx.waitUntil(this.flush());
   }
@@ -211,16 +284,21 @@ export class HubObject extends DurableObject<Env> {
     return box.filter((e) => Date.parse(e.received_at) >= cutoff).slice(-OUTBOX_MAX);
   }
 
-  /** Send what's waiting, oldest first, in batches. On failure retry later (alarm, backing off). */
+  private retryMin(): number { return Number(this.env.METRICS_RETRY_MIN_MS) || RETRY_MIN_MS; }
+
+  /** Send what's waiting, oldest first. Retries keep each envelope's id; a batch the ingest
+   *  rejects for good is split until the bad envelope is alone, which is then dropped (counted). */
   private async flush(): Promise<void> {
     if (this.flushing || !this.env.METRICS_URL) return;
+    if (((await this.ctx.storage.get<number>("retry_at")) || 0) > Date.now()) return;
     this.flushing = true;
     try {
       for (;;) {
         const box = this.prune((await this.ctx.storage.get<Envelope[]>("outbox")) || []);
-        if (!box.length) { await this.ctx.storage.delete("retry_ms"); return; }
-        const batch = box.slice(0, BATCH);
-        let ok = false;
+        if (!box.length) { await this.ctx.storage.delete(["retry_at", "attempt"]); return; }
+        const limit = (await this.ctx.storage.get<number>("batch_limit")) || BATCH_MAX;
+        const batch = nextBatch(box, limit);
+        let status = 0, retryAfter: string | null = null;
         try {
           const r = await fetch(this.env.METRICS_URL, {
             method: "POST", body: JSON.stringify({ items: batch }), signal: AbortSignal.timeout(10_000),
@@ -228,28 +306,92 @@ export class HubObject extends DurableObject<Env> {
               ...(this.env.METRICS_ACCESS_CLIENT_ID ? {
                 "cf-access-client-id": this.env.METRICS_ACCESS_CLIENT_ID,
                 "cf-access-client-secret": this.env.METRICS_ACCESS_CLIENT_SECRET || "" } : {}) },
+            redirect: "manual",                   // an Access login redirect is a credentials problem
           });
-          ok = r.ok;
+          status = r.status >= 300 && r.status < 400 ? 401 : r.status;
+          retryAfter = r.headers.get("retry-after");
           await r.body?.cancel();
-        } catch { ok = false; }
-        if (!ok) {
-          const wait = Math.min(RETRY_MAX_MS, ((await this.ctx.storage.get<number>("retry_ms")) || RETRY_MIN_MS / 2) * 2);
-          await this.ctx.storage.put("retry_ms", wait);
-          if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + wait);
-          return;
+        } catch { status = 0; }
+        const attempt = (await this.ctx.storage.get<number>("attempt")) || 0;
+        const v = classify(status, retryAfter, attempt, this.retryMin(), RETRY_MAX_MS);
+        if (v.do === "done") {
+          const sent = new Set(batch.map((e) => e.id));
+          const now = (await this.ctx.storage.get<Envelope[]>("outbox")) || [];
+          await this.ctx.storage.put("outbox", now.filter((e) => !sent.has(e.id)));
+          await this.ctx.storage.delete(["retry_at", "attempt"]);
+          await this.diag((d) => { d.problem = null; d.problem_at = null; d.last_ok_at = nowIso(); });
+          continue;
         }
-        const sent = new Set(batch.map((e) => e.id));
-        const now = (await this.ctx.storage.get<Envelope[]>("outbox")) || [];
-        await this.ctx.storage.put("outbox", now.filter((e) => !sent.has(e.id)));
-        await this.ctx.storage.delete("retry_ms");
+        if (v.do === "reject") {
+          if (batch.length > 1) { await this.ctx.storage.put("batch_limit", Math.ceil(batch.length / 2)); continue; }
+          const bad = batch[0];
+          const now = (await this.ctx.storage.get<Envelope[]>("outbox")) || [];
+          await this.ctx.storage.put("outbox", now.filter((e) => e.id !== bad.id));
+          await this.ctx.storage.delete("batch_limit");
+          await this.diag((d) => { d.rejected[`${status}:${bad.kind}`] = (d.rejected[`${status}:${bad.kind}`] || 0) + 1; });
+          continue;
+        }
+        // retry or auth: keep the queue, try again later
+        await this.ctx.storage.put("attempt", attempt + 1);
+        await this.ctx.storage.put("retry_at", Date.now() + v.after_ms);
+        await this.diag((d) => {
+          d.problem = v.do === "auth" ? `ingest refused the relay's credentials (${status})`
+            : status ? `ingest answered ${status}` : "ingest unreachable";
+          d.problem_at = nowIso();
+        });
+        await this.schedule();
+        return;
       }
     } finally {
       this.flushing = false;
     }
   }
 
+  private async diag(f: (d: Diag) => void): Promise<void> {
+    const d = (await this.ctx.storage.get<Diag>("stats_diag")) ||
+      { problem: null, problem_at: null, last_ok_at: null, rejected: {}, dropped: {} };
+    f(d);
+    await this.ctx.storage.put("stats_diag", d);
+  }
+
+  private async count(group: "dropped", why: string, n = 1): Promise<void> {
+    await this.diag((d) => { d[group][why] = (d[group][why] || 0) + n; });
+  }
+
+  /** One alarm does two jobs: the ingest retry, and noticing a hub that went silent. */
+  private async schedule(): Promise<void> {
+    const times: number[] = [];
+    const retry = await this.ctx.storage.get<number>("retry_at");
+    if (retry) times.push(retry);
+    if (this.socket() && (await this.statsOn())) times.push(Date.now() + LIVENESS_EVERY_MS);
+    if (!times.length) return;
+    const next = Math.min(...times), cur = await this.ctx.storage.getAlarm();
+    if (!cur || cur > next || cur < Date.now()) await this.ctx.storage.setAlarm(next);
+  }
+
   async alarm(): Promise<void> {
+    const ws = this.socket();
+    if (ws) {
+      const att = ws.deserializeAttachment() as Attachment;
+      const pinged = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() || 0;
+      const last = Math.max(att.last_msg || 0, pinged, att.connected_at);
+      if (Date.now() - last > DEAD_AFTER_MS) {
+        ws.serializeAttachment({ ...att, gone: true });
+        try { ws.close(4408, "no keepalive"); } catch { /* gone */ }
+        await this.lifecycle("hub_disconnected", att.session,
+          { code: 4408, reason: "timeout", silent_ms: Date.now() - last });
+      }
+    }
     await this.flush();
+    await this.schedule();
+  }
+
+  async statsStatus(): Promise<Record<string, unknown>> {
+    return {
+      forwarding: await this.statsOn(),
+      waiting: ((await this.ctx.storage.get<Envelope[]>("outbox")) || []).length,
+      ...((await this.ctx.storage.get<Diag>("stats_diag")) || {}),
+    };
   }
 
   async outboxSize(): Promise<number> {

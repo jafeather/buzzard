@@ -25,8 +25,8 @@ from . import diag, storage
 log = logging.getLogger("buzzard")
 
 VERSION = 1
-INTERVAL_S = 300          # a heartbeat every 5 minutes while the hub runs
-MIN_GAP_S = 31            # the relay takes at most one per 30 s per hub
+INTERVAL_S = float(os.environ.get("BUZZARD_STATS_INTERVAL", 300))   # a heartbeat every 5 minutes
+MIN_GAP_S = float(os.environ.get("BUZZARD_STATS_MIN_GAP", 31))   # the relay takes one per 30 s
 STUCK_AFTER_S = 60        # a button held this long is reported stuck
 COUNTERS = ("games_started", "games_finished", "clues_played", "buzzes", "ai_games_saved", "errors")
 EVENT_KINDS = {"game_started", "game_finished", "game_ended_early", "update_applied", "update_failed",
@@ -73,6 +73,10 @@ class Metrics:
         self._faults: set[str] = set()              # faults already reported as events
         self._boot_checked = False
         self.pressed: set[str] = set()              # buttons pressed since the app started
+        self.on = True                              # the owner's stats_on setting (hub sets it)
+        # Opt-out generation: +1 on every on/off change. The relay ignores anything older than the
+        # newest generation it has seen, so a late heartbeat can never switch collection back on.
+        self.gen = int(_safe(lambda: _get("stats_gen", 0), 0))
 
     # --- counting (called from the hub) -----------------------------------------------------------
     def bump(self, name: str, n: int = 1) -> None:
@@ -95,6 +99,8 @@ class Metrics:
         """Note something that happened. send: a heartbeat reason to send one right away."""
         if kind not in EVENT_KINDS:
             raise ValueError(f"unknown event {kind}")
+        if not self.on:                             # opted out: nothing is collected
+            return
         self.events.append({"at": iso(time.time()), "kind": kind, "detail": str(detail)[:120]})
         if send:
             self.nudge(send)
@@ -103,6 +109,43 @@ class Metrics:
         """Send a heartbeat now (or as soon as the relay allows) instead of waiting."""
         self._reason = reason if reason in REASONS else "interval"
         self._wake.set()
+
+    # --- opt-out ---------------------------------------------------------------------------------------
+    def set_on(self, on: bool) -> None:
+        """The owner switched stats on or off (host page / MCP). Off: drop what's waiting, send one
+        final stats_off marker (no measurements) until the relay acknowledges it, then nothing."""
+        on = bool(on)
+        if on == self.on:
+            return
+        self.on = on
+        self.gen += 1
+        _safe(lambda: _put("stats_gen", self.gen), None)
+        self.events.clear()
+        self.nudge("interval" if on else "stats_off")
+
+    def state(self) -> dict:
+        """For the relay's hello: whether stats are on, and the generation that says so."""
+        return {"on": self.on, "gen": self.gen}
+
+    def acked(self, gen: int) -> None:
+        """The relay has the stats_off marker for this generation (queued for delivery)."""
+        if int(gen) > int(_safe(lambda: _get("stats_off_acked", -1), -1)):
+            _safe(lambda: _put("stats_off_acked", int(gen)), None)
+
+    def marker_due(self) -> bool:
+        return not self.on and int(_safe(lambda: _get("stats_off_acked", -1), -1)) < self.gen
+
+    def marker(self) -> dict:
+        self.seq += 1
+        _safe(lambda: _put("seq", self.seq), None)
+        return {"seq": self.seq, "sent_at": iso(time.time()), "reason": "stats_off", "stats_gen": self.gen}
+
+    def on_connect(self) -> None:
+        """Just (re)connected to the relay: say hello's state, then catch up."""
+        if self.marker_due():
+            self.nudge("stats_off")
+        elif self.on:
+            self.nudge("boot" if not self._last_sent else "interval")
 
     # hub hooks -----------------------------------------------------------------------------------
     def game_started(self) -> None:
@@ -194,7 +237,8 @@ class Metrics:
             "seq": self.seq,
             "sent_at": iso(time.time()),
             "reason": reason,
-            "hub": {"name": hub.settings.get("hub_name") or None, "version": version(),
+            "stats_gen": self.gen,
+            "hub": {"version": version(),
                     "updated_at": iso(_safe(lambda: (UPDATE_DIR / "deployed").stat().st_mtime, None)),
                     "boot_id": BOOT_ID, "uptime_s": int(time.time() - diag._START),
                     "theme": _safe(lambda: themes.active(hub.settings)["id"], None), "sim": SIM},
@@ -226,8 +270,14 @@ class Metrics:
                 log.warning("health stats: %s: %s", type(e).__name__, e)
 
     async def send_now(self, hub, send, reason: str) -> bool:
-        if not hub.settings.get("stats_on", True) and reason != "stats_off":
-            self.hardware(hub)                  # keep the stuck-button clock going
+        if not self.on:
+            if self.marker_due():               # opted out: only the final marker, until acknowledged
+                ok = await send(self.marker())
+                if ok:
+                    self._last_sent = time.monotonic()
+                return ok
+            return False
+        if reason == "stats_off":
             return False
         self.check_boot()
         data = await asyncio.to_thread(self.heartbeat, hub, reason, hub.cloud.calls if hub.cloud else 0)

@@ -25,6 +25,9 @@ export interface Env {
   METRICS_URL?: string;
   METRICS_ACCESS_CLIENT_ID?: string;      // Cloudflare Access service token for that URL
   METRICS_ACCESS_CLIENT_SECRET?: string;
+  METRICS_HUBS?: string;                  // hub ids allowed to send stats ("*" = all). Unset = none.
+  METRICS_RETRY_MIN_MS?: string;          // first retry delay (tests shorten it)
+  METRICS_REFILL_MS?: string;             // heartbeat rate: one per this many ms (tests shorten it)
   OAUTH_PROVIDER: OAuthHelpers;
 }
 
@@ -240,7 +243,7 @@ async function hubEndpoint(request: Request, env: Env, path: string): Promise<Re
   if (path === "/hub/api/status" && request.method === "GET") {
     const st = (await hub.status()) as Record<string, unknown>;
     return Response.json({ hub: auth.hubId, proto: PROTO, ...st, queued: await hub.queued(),
-      stats_waiting: await hub.outboxSize() });
+      stats: await hub.statsStatus() });
   }
   return Response.json({ error: "not found" }, { status: 404 });
 }

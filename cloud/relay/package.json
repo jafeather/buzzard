@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler dev --port 8787",
     "check": "tsc -p .",
+    "test": "node --test test/*.test.ts",
     "deploy": "node deploy.mjs"
   },
   "license": "MIT",

@@ -76,6 +76,7 @@ jobs:
           cache-dependency-path: software/requirements*.txt
       - run: npm ci
       - run: npm run check
+      - run: npm test                # health stats contract (src/stats.ts) against test/fixtures
       - name: End-to-end (local relay + simulator hub)
         env:
           WRANGLER_SEND_METRICS: "false"
@@ -85,6 +86,7 @@ jobs:
           npx wrangler dev --port 8787 > /tmp/wrangler.log 2>&1 &
           for _ in $(seq 90); do curl -sf localhost:8787/health >/dev/null && break; sleep 1; done
           python3 test/e2e.py || { tail -60 /tmp/wrangler.log; exit 1; }
+          python3 test/e2e_stats.py || { tail -60 /tmp/wrangler.log; exit 1; }   # ~4 min (pulled-plug check)
 
   relay-deploy:
     # Deploys the relay to Cloudflare when it changed on main (or on a manual run). Skipped until
@@ -130,6 +132,7 @@ jobs:
           METRICS_URL: ${{ secrets.METRICS_URL }}
           METRICS_ACCESS_CLIENT_ID: ${{ secrets.METRICS_ACCESS_CLIENT_ID }}
           METRICS_ACCESS_CLIENT_SECRET: ${{ secrets.METRICS_ACCESS_CLIENT_SECRET }}
+          METRICS_HUBS: ${{ secrets.METRICS_HUBS }}
           WRANGLER_SEND_METRICS: "false"
         run: |
           npm ci
