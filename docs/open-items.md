@@ -130,9 +130,9 @@ See `v1-spec.md` for the full v1 feature list.
     in a pilgrim hat (and certainly not a turkey). Needs a date rule ("4th Thursday"), not a fixed window:
     add `"rule": "thanksgiving"` support to `themes.py`.
   - *Birthdays*: a one-day window per family member, with their name on the title screen.
-- **Fleet health dashboard**: hub heartbeats and relay forwarding are done
-  ([fleet-metrics.md](fleet-metrics.md)). Waiting on the homelab side (ingest, storage, Grafana,
-  alerts, built separately), then the `METRICS_*` GitHub secrets, then an end-to-end check.
+- ~~**Fleet health dashboard**~~ Live 2026-12-18: hub heartbeats through the relay
+  ([fleet-metrics.md](fleet-metrics.md)) into the owner's homelab dashboard. Simulator pilot, then
+  the living-room Pi. New hubs: add the hub id to the `METRICS_HUBS` secret and redeploy the relay.
 
 ## Longer term
 - **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to
