@@ -8,7 +8,12 @@ from buzzard.hub import hub
 from buzzard.metrics import metrics
 
 
-def test_counts_follow_the_game():
+def test_counts_follow_the_game(monkeypatch):
+    # Record events as they happen: the app's own heartbeat loop may take them off metrics.events.
+    seen = []
+    real = metrics.event
+    monkeypatch.setattr(metrics, "event", lambda kind, *a, **kw: (seen.append(kind), real(kind, *a, **kw)))
+
     async def run():
         first = hub.game.game_id
         await hub.do("load", game_id=first)
@@ -22,8 +27,7 @@ def test_counts_follow_the_game():
         after = metrics.counters()
         assert after["games_started"] == before["games_started"] + 1
         assert after["clues_played"] == before["clues_played"] + 1
-        kinds = [e["kind"] for e in metrics.events]
-        assert "game_started" in kinds and "game_ended_early" in kinds
+        assert "game_started" in seen and "game_ended_early" in seen
         assert "R" in metrics.pressed
     asyncio.run(run())
 
