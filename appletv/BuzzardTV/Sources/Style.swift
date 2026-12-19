@@ -7,7 +7,6 @@ extension Color {
     static let coral = Color("Coral"), gold = Color("Gold"), cream = Color("Cream"), zap = Color("Zap")
     static let ink = Color(hex: "#2b142a")
     static let soft = Color(hex: "#e5dcf7"), muted = Color(hex: "#b7a8d9")
-    static let usedCell = Color(hex: "#1a0a2e")
 
     /// "#rrggbb" (a player's color from the hub). Anything else is grey.
     init(hex: String) {
@@ -26,13 +25,22 @@ extension Font {
     }
 }
 
-/// The stage photo with the web TV's dark vignette over it, behind every screen.
+/// The stage photo (the theme's, from the hub, or the bundled one) with the web TV's dark
+/// vignette over it, behind every screen.
 struct StageBackground: View {
+    @Environment(\.colors) private var t
+    @Environment(\.art) private var art
+
     var body: some View {
+        let v = Color(hex: t.palette.vignette)
         ZStack {
-            Color.night
-            Image("Stage").resizable().scaledToFill()
-            RadialGradient(colors: [Color.night.opacity(0.8), Color.night.opacity(0.4), .clear],
+            t.night
+            if let stage = art?.stage {
+                Image(uiImage: stage).resizable().scaledToFill()
+            } else {
+                Image("Stage").resizable().scaledToFill()
+            }
+            RadialGradient(colors: [v.opacity(0.8), v.opacity(0.4), .clear],
                            center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: 1100)
         }
         .ignoresSafeArea()
@@ -41,8 +49,10 @@ struct StageBackground: View {
 
 /// The dark glow behind clue, Daily Double, Final and game-over screens (the web's .overlay).
 struct OverlayBackground: View {
+    @Environment(\.colors) private var t
+
     var body: some View {
-        RadialGradient(colors: [Color(hex: "#351056").opacity(0.95), Color.night.opacity(0.96)],
+        RadialGradient(colors: [Color(hex: t.palette.overlay.0).opacity(0.95), Color(hex: t.palette.overlay.1).opacity(0.96)],
                        center: .center, startRadius: 0, endRadius: 1300)
             .ignoresSafeArea()
     }

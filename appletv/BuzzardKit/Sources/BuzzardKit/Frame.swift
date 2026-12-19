@@ -12,6 +12,11 @@ public struct TVFrame: Equatable, Sendable {
     public var ring: Ring?
     /// How long the buzz window lasts (settings.buzz_timeout_s), for the countdown bar.
     public var buzzWindow: Double
+    /// The hub's theme: its art (`theme.assets`) and, by id, the colors (`palette`).
+    public var theme: Theme?
+    public var palette: Palette
+    /// Changes when the hub app restarts (an update): reload the theme art.
+    public var boot: String?
     /// For the title screen's addresses (`Addresses(network:base:)`).
     public var network: Network?
     /// The all-time table for the game-over screen (top 5).
@@ -48,7 +53,8 @@ public struct TVFrame: Equatable, Sendable {
             }
         }()
         return TVFrame(screen: Screen.from(s), title: g.title, message: g.message ?? "", scores: scores,
-                       ring: g.ring, buzzWindow: g.settings.buzzTimeoutS, network: s.network,
+                       ring: g.ring, buzzWindow: g.settings.buzzTimeoutS, theme: s.theme,
+                       palette: .forTheme(s.theme?.id), boot: s.boot, network: s.network,
                        leaderboard: Array(s.leaderboard.prefix(5)), key: key)
     }
 }

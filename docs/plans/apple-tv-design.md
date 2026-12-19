@@ -84,7 +84,7 @@ previews that load the matching fixture.
 - **Done when:** every fixture's preview matches the web TV for the same state. Compare
   side by side with the hub's simulator (`BUZZARD_SIM=1`, keys H R G B Y) in a browser.
 
-## Section 4: theme and sound
+## Section 4: theme and sound (done)
 
 ### Here (BuzzardKit)
 

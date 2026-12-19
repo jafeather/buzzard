@@ -6,6 +6,7 @@ import SwiftUI
 /// has the whole TV to itself. A new screen cross-fades in (0.3 s); changes within a screen
 /// (a score, who buzzed, the answer) update in place.
 struct TVView: View {
+    @Environment(\.colors) private var t
     let frame: TVFrame
     @Environment(\.hubBase) private var base
 
@@ -18,7 +19,8 @@ struct TVView: View {
                     .transition(.opacity)
             } else {
                 VStack(spacing: 0) {
-                    Header(title: frame.title, message: frame.message)
+                    Header(title: frame.title, message: frame.message, ring: frame.ring)
+                        .padding(.top, t.palette.lights ? 14 : 0)          // room for the lights
                     middle
                         .padding(.top, 14)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -26,10 +28,14 @@ struct TVView: View {
                         ScoresStrip(scores: frame.scores).padding(.top, 18)
                     }
                     Text("Host: **\(addresses.shown)/host**   ·   Connect an AI: **\(addresses.shown)/connect**")
-                        .font(.body(19)).foregroundStyle(Color.muted).padding(.top, 10)
+                        .font(.body(19)).foregroundStyle(t.muted).padding(.top, 10)
                 }
                 .transition(.opacity)
             }
+        }
+        .overlay { if t.palette.snow { SnowView() } }
+        .overlay(alignment: .top) {
+            if t.palette.lights { StringLights().ignoresSafeArea().offset(y: -60) }
         }
         .animation(.easeInOut(duration: 0.3), value: frame.key)
         .animation(.easeInOut(duration: 0.3), value: overlay)
@@ -72,17 +78,20 @@ struct TVView: View {
 
 /// Small logo and game title on the left, the host's message in gold across the middle.
 private struct Header: View {
+    @Environment(\.colors) private var t
     let title: String
     let message: String
+    let ring: Ring?
 
     var body: some View {
         ZStack {
             HStack(spacing: 22) {
-                Image("Logo").resizable().scaledToFit().frame(height: 70)
-                Text(title).font(.display(30)).foregroundStyle(Color.soft).lineLimit(1)
+                ThemeImage(kind: .logo).frame(height: 70)
+                Text(title).font(.display(30)).foregroundStyle(t.soft).lineLimit(1)
                 Spacer()
+                RingView(ring: ring)
             }
-            Text(message).font(.display(42)).foregroundStyle(Color.gold).inkShadow()
+            Text(message).font(.display(42)).foregroundStyle(t.gold).inkShadow()
                 .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: 1000)
         }
         .frame(height: 76)
@@ -91,6 +100,7 @@ private struct Header: View {
 
 /// One card per player: avatar, name, score. Dimmed after a wrong answer, raised while answering.
 struct ScoresStrip: View {
+    @Environment(\.colors) private var t
     let scores: [TVFrame.Score]
 
     var body: some View {
@@ -101,21 +111,32 @@ struct ScoresStrip: View {
                         Avatar(path: s.player.avatar, color: s.player.color, size: 80)
                     }
                     VStack(spacing: 0) {
-                        Text(s.player.name).font(.display(31)).foregroundStyle(Color.soft).lineLimit(1)
+                        Text(s.player.name).font(.display(31)).foregroundStyle(t.soft).lineLimit(1)
                         Text(Money.format(s.player.score)).font(.display(50))
-                            .foregroundStyle(s.player.score < 0 ? Color.coral : Color.cream)
+                            .foregroundStyle(s.player.score < 0 ? t.coral : t.cream)
                             .contentTransition(.numericText())
                     }
                 }
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
-                .background(Color.plum, in: RoundedRectangle(cornerRadius: 15))
+                .background(t.plum, in: RoundedRectangle(cornerRadius: 15))
                 .overlay(alignment: .top) {
                     UnevenRoundedRectangle(topLeadingRadius: 15, topTrailingRadius: 15)
                         .fill(Color(hex: s.player.color)).frame(height: 11)
                 }
                 .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.ink, lineWidth: 4))
                 .background(RoundedRectangle(cornerRadius: 15).fill(Color.ink).offset(y: 6))
+                .overlay(alignment: .bottom) {
+                    if t.palette.candyStripes {                       // a candy cane under the card
+                        GeometryReader { g in
+                            CandyStripe(stripe: 10)
+                                .frame(width: g.size.width * 0.76, height: 10)
+                                .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 6, bottomTrailingRadius: 6))
+                                .frame(maxWidth: .infinity)
+                        }
+                        .frame(height: 10).offset(y: 10)
+                    }
+                }
                 .opacity(s.out ? 0.35 : 1)
                 .scaleEffect(s.hot ? 1.04 : 1)
                 .offset(y: s.hot ? -11 : 0)
@@ -127,6 +148,14 @@ struct ScoresStrip: View {
 }
 
 #if DEBUG
+#Preview("Board, Christmas colors (03)") {
+    ZStack {
+        StageBackground()
+        if let s = Fixtures.load("board") { TVView(frame: TVFrame.from(s)) }
+    }
+    .environment(\.colors, ThemeColors(.christmas))
+}
+
 #Preview("Board with header and scores (03)") {
     ZStack {
         StageBackground()

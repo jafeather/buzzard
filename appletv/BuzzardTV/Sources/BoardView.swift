@@ -4,6 +4,7 @@ import SwiftUI
 /// The board, like the web TV's #board: category names across the top, a value per clue below,
 /// used clues left as dark empty cells. It fills the TV safe area at 1920×1080.
 struct BoardView: View {
+    @Environment(\.colors) private var t
     let categories: [BuzzardKit.Category]
     let picker: Player?
 
@@ -30,7 +31,8 @@ struct BoardView: View {
                         ForEach(categories.indices, id: \.self) { c in
                             Group {
                                 if let cell = categories[c].clues[safe: r] {
-                                    ValueCell(cell: cell, height: unit)
+                                    ValueCell(cell: cell, height: unit,
+                                              alt: Palette.altCell(column: c, row: r, columns: columns))
                                 } else {
                                     Color.clear
                                 }
@@ -48,41 +50,109 @@ struct BoardView: View {
 }
 
 private struct CategoryCell: View {
+    @Environment(\.colors) private var t
     let name: String
 
     var body: some View {
+        let p = t.palette
         Text(name.uppercased())
             .font(.display(34))
-            .foregroundStyle(Color.cream)
+            .foregroundStyle(t.cream)
             .multilineTextAlignment(.center)
             .lineLimit(3)
             .minimumScaleFactor(0.5)
             .padding(10)
+            .padding(.top, p.snowCaps ? 14 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .cellBox(fill: AnyShapeStyle(Color.plum2), raised: true)
+            .cellBox(fill: AnyShapeStyle(LinearGradient(colors: [Color(hex: p.category.0), Color(hex: p.category.1)],
+                                                        startPoint: .top, endPoint: .bottom)),
+                     raised: true)
+            .overlay(alignment: .top) { if p.snowCaps { SnowCap() } }
+    }
+}
+
+/// Christmas: snow piled on a category board, with little drips below it.
+private struct SnowCap: View {
+    var body: some View {
+        let snow = Color(hex: "#f6fbff")
+        VStack(spacing: -6) {
+            UnevenRoundedRectangle(topLeadingRadius: 15, bottomLeadingRadius: 6, bottomTrailingRadius: 6,
+                                   topTrailingRadius: 15)
+                .fill(snow).frame(height: 24)
+                .shadow(color: Color(hex: "#b9d2ea"), radius: 0, y: 4)
+            GeometryReader { g in
+                HStack(spacing: 26) {
+                    ForEach(0..<Int(g.size.width / 33), id: \.self) { _ in Circle().fill(snow).frame(width: 14, height: 14) }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .frame(height: 14)
+        }
+        .padding(.horizontal, -5)
+        .offset(y: -10)
     }
 }
 
 private struct ValueCell: View {
+    @Environment(\.colors) private var t
     let cell: Cell
     let height: CGFloat
+    /// Christmas gifts alternate red and green.
+    let alt: Bool
 
     var body: some View {
+        let p = t.palette
         if cell.used {
-            Color.clear.cellBox(fill: AnyShapeStyle(Color.usedCell), border: .usedCell, raised: false)
+            Color.clear.cellBox(fill: AnyShapeStyle(t.usedCell), border: t.usedCell, raised: false)
         } else {
+            let (top, bottom) = alt && p.gifts ? (p.altCell ?? p.cell) : p.cell
             Text(verbatim: "$\(cell.value)")
                 .font(.display(min(72, height * 0.55)))
-                .foregroundStyle(Color.gold)
-                .inkShadow()
+                .foregroundStyle(t.gold)
+                .modifier(ValueInk(firm: p.gifts))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .cellBox(fill: AnyShapeStyle(LinearGradient(colors: [.wing, Color(hex: "#3b2c6b")],
+                .background { if p.gifts { Ribbon() } }
+                .cellBox(fill: AnyShapeStyle(LinearGradient(colors: [Color(hex: top), Color(hex: bottom)],
                                                             startPoint: .top, endPoint: .bottom)),
                          raised: true)
+                .overlay(alignment: .top) { if p.gifts { Bow().offset(y: -12) } }
         }
+    }
+}
+
+/// Gold numbers: a drop shadow, plus a firm outline on gifts so they stand clear of the ribbon.
+private struct ValueInk: ViewModifier {
+    let firm: Bool
+    func body(content: Content) -> some View {
+        if firm { content.inkOutline(1.6, drop: 4) } else { content.inkShadow() }
+    }
+}
+
+/// A gift's ribbon: a pale vertical band down the middle.
+private struct Ribbon: View {
+    var body: some View {
+        GeometryReader { g in
+            Rectangle().fill(.white.opacity(0.25)).frame(width: g.size.width * 0.07)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// A gift's bow: two loops and a knot.
+private struct Bow: View {
+    var body: some View {
+        let loop = Color(hex: "#f4f7fb")
+        ZStack {
+            HStack(spacing: 6) {
+                Ellipse().fill(loop).frame(width: 24, height: 24)
+                Ellipse().fill(loop).frame(width: 24, height: 24)
+            }
+            Circle().fill(Color(hex: "#aebccc")).frame(width: 12, height: 12)
+        }
+        .shadow(color: .ink, radius: 0, y: 3)
     }
 }
 

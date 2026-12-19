@@ -47,6 +47,8 @@ struct RootView: View {
                 HubPickerView { choose($0) }
             }
         }
+        .environment(\.colors, ThemeColors(session?.frame?.palette ?? .classic))
+        .environment(\.art, session?.art)
         .preferredColorScheme(.dark)
     }
 

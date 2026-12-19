@@ -1,6 +1,6 @@
 # Apple TV app: build plan
 
-Status: **sections 1–3 done** (2026-12-19). Sections 4–6 remain, each a working stopping point.
+Status: **sections 1–4 done** (2026-12-19). Sections 5 and 6 remain, each a working stopping point.
 
 Goal: the board on the TV without an HDMI cable from the Pi. The Pi stays on the network with the
 buttons plugged in, and an Apple TV app shows the game. Buzz timing stays on the Pi (it
@@ -66,11 +66,20 @@ fraction of a second late.
    - Not done: snapshot tests (CI only builds the app; running a Simulator there isn't worth
      it yet). The AI pairing code isn't shown: the hub serves it only to its own browser.
      Theme art from the hub (logo, mascot, stage) is section 4; the bundled classic art is used.
-4. **Theme and sound.**
-   - Stage, logo and mascot from the hub, cached, reloaded when `theme.id` or `boot` changes.
-   - Color palettes for `classic` and `christmas`.
-   - Sounds from `event.type` (play each `event.seq` once), using the hub's volume and sound
-     on/off settings.
+4. **Theme and sound (done).**
+   - BuzzardKit: `Synth` (sounds.js's tone and bell, band-limited square and sawtooth, seeded
+     sleigh bells), `Sounds` (the table per `event.type`, per-player pitch, the Christmas
+     replacements from `effects.js`), `EventPlayer` (each `event.seq` once, nothing on the state
+     that arrives on connecting, nothing while sound is off, volume², the chime when the host
+     changes the volume) and `Palette` (classic and christmas; unknown ids get classic).
+   - App: every sound rendered at launch and played through `AVAudioEngine` (`.ambient`, four
+     voices). Stage, logo and mascot from the hub, cached, reloaded when `theme.id` or `boot`
+     changes, with the bundled art meanwhile. Christmas: gifts with ribbons and bows, snow on
+     the categories, candy-cane stripes, the banner, falling snow, string lights. The ring (off,
+     dim, solid, pulse) in the header, as the web TV draws it.
+   - Checked live against a simulator hub: the Christmas look, a theme switch to classic and
+     back, and the sounds each event triggers (from the app's log, `dev.buzzard.tv`/`sound`).
+   - Not measured yet: CPU on an Apple TV HD with the snow (section 5's real-device test).
 5. **Polish for a TV.**
    - Keep the screen awake during a game (`isIdleTimerDisabled`).
    - Top Shelf image, app icon layers.

@@ -4,6 +4,7 @@ import SwiftUI
 /// Game over: the mascot, the Final response, the winner message, a podium by score and, if
 /// the hub has history, the all-time table.
 struct DoneView: View {
+    @Environment(\.colors) private var t
     let standings: [Player]
     let winners: [Player]
     let finalResponse: String?
@@ -12,24 +13,24 @@ struct DoneView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Image("Mascot").resizable().scaledToFit().frame(height: 190)
+            ThemeImage(kind: .mascot).frame(height: 190)
                 .shadow(color: .black.opacity(0.4), radius: 0, y: 11)
-            Text("GAME OVER").font(.display(32)).tracking(3.8).foregroundStyle(Color.zap).padding(.vertical, 14)
+            Text("GAME OVER").font(.display(32)).tracking(3.8).foregroundStyle(t.zap).padding(.vertical, 14)
             if let finalResponse, !finalResponse.isEmpty {
-                Text(finalResponse).font(.display(50)).foregroundStyle(Color.gold).inkShadow().padding(.bottom, 14)
+                Text(finalResponse).font(.display(50)).foregroundStyle(t.gold).inkShadow().padding(.bottom, 14)
             }
-            Text(message).font(.display(90)).foregroundStyle(Color.gold).inkOutline(4, drop: 7)
+            Text(message).font(.display(90)).foregroundStyle(t.gold).inkOutline(4, drop: 7)
                 .lineLimit(1).minimumScaleFactor(0.5)
             HStack(alignment: .bottom, spacing: 38) {
                 ForEach(standings) { p in
                     VStack(spacing: 6) {
                         if p.avatar != nil { Avatar(path: p.avatar, color: p.color, size: 97, borderColor: .ink) }
-                        Text(p.name).font(.display(32)).foregroundStyle(Color.soft)
+                        Text(p.name).font(.display(32)).foregroundStyle(t.soft)
                         Text(Money.format(p.score)).font(.display(54))
-                            .foregroundStyle(p.score < 0 ? Color.coral : Color.cream)
+                            .foregroundStyle(p.score < 0 ? t.coral : t.cream)
                     }
                     .padding(.vertical, 17).padding(.horizontal, 50)
-                    .background(Color.plum, in: RoundedRectangle(cornerRadius: 15))
+                    .background(t.plum, in: RoundedRectangle(cornerRadius: 15))
                     .overlay(alignment: .top) {
                         UnevenRoundedRectangle(topLeadingRadius: 15, topTrailingRadius: 15)
                             .fill(Color(hex: p.color)).frame(height: 11)
@@ -49,13 +50,14 @@ struct DoneView: View {
 }
 
 private struct AllTime: View {
+    @Environment(\.colors) private var t
     let rows: [LeaderRow]
 
     var body: some View {
         Grid(alignment: .leading, horizontalSpacing: 44, verticalSpacing: 6) {
             GridRow {
                 ForEach(["ALL-TIME", "WINS", "BEST", "GAMES"], id: \.self) {
-                    Text($0).font(.display(22)).tracking(2.2).foregroundStyle(Color.zap)
+                    Text($0).font(.display(22)).tracking(2.2).foregroundStyle(t.zap)
                 }
             }
             ForEach(rows.indices, id: \.self) { i in
@@ -69,7 +71,7 @@ private struct AllTime: View {
                     Text(Money.format(r.best))
                     Text("\(r.games)")
                 }
-                .font(.body(27)).foregroundStyle(Color.cream)
+                .font(.body(27)).foregroundStyle(t.cream)
             }
         }
     }

@@ -4,6 +4,7 @@ import SwiftUI
 /// The teal line above a clue ("SPACE · $200"), the clue in big capitals, and an optional
 /// gold line below. Also the two Final screens.
 struct OverlayText<Extra: View>: View {
+    @Environment(\.colors) private var t
     let top: String
     let text: String
     var below: String?
@@ -11,15 +12,15 @@ struct OverlayText<Extra: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(top.uppercased()).font(.display(32)).tracking(3.8).foregroundStyle(Color.zap)
+            Text(top.uppercased()).font(.display(32)).tracking(3.8).foregroundStyle(t.zap)
                 .padding(.bottom, 32)
             Text(text.uppercased())
-                .font(.display(69)).lineSpacing(10).foregroundStyle(Color.cream).inkShadow(5)
+                .font(.display(69)).lineSpacing(10).foregroundStyle(t.cream).inkShadow(5)
                 .multilineTextAlignment(.center)
                 .lineLimit(5).minimumScaleFactor(0.5)
                 .frame(maxWidth: 1570)
             if let below {
-                Text(below).font(.display(54)).foregroundStyle(Color.gold).inkShadow()
+                Text(below).font(.display(54)).foregroundStyle(t.gold).inkShadow()
                     .multilineTextAlignment(.center).padding(.top, 43)
                     .transition(.popIn)
             }
@@ -77,16 +78,23 @@ struct ClueView: View {
 
 /// The buzz window running out: full width when it opens, nothing when it closes.
 private struct CountdownBar: View {
+    @Environment(\.colors) private var t
     let deadline: Date
     let window: TimeInterval
 
     var body: some View {
-        TimelineView(.animation) { t in
-            let left = Countdown.remaining(deadline: deadline, window: window, now: t.date)
+        TimelineView(.animation) { tl in
+            let left = Countdown.remaining(deadline: deadline, window: window, now: tl.date)
             GeometryReader { geo in
-                LinearGradient(colors: [.zap, .gold, .coral], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: geo.size.width * left)
-                    .clipShape(Capsule())
+                Group {
+                    if t.palette.candyStripes {
+                        CandyStripe()
+                    } else {
+                        LinearGradient(colors: [t.zap, t.gold, t.coral], startPoint: .leading, endPoint: .trailing)
+                    }
+                }
+                .frame(width: geo.size.width * left)
+                .clipShape(Capsule())
             }
             .frame(height: 15)
         }
@@ -94,20 +102,21 @@ private struct CountdownBar: View {
 }
 
 struct DailyDoubleView: View {
+    @Environment(\.colors) private var t
     let category: String
     let player: Player?
     @State private var shown = false
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(category.uppercased()).font(.display(32)).tracking(3.8).foregroundStyle(Color.zap)
+            Text(category.uppercased()).font(.display(32)).tracking(3.8).foregroundStyle(t.zap)
                 .padding(.bottom, 20)
-            Image("Mascot").resizable().scaledToFit().frame(height: 300)
+            ThemeImage(kind: .mascot).frame(height: 300)
                 .shadow(color: .black.opacity(0.4), radius: 0, y: 11)
-            Text("DAILY DOUBLE").font(.display(140)).foregroundStyle(Color.gold).inkOutline(5, drop: 8)
+            Text("DAILY DOUBLE").font(.display(140)).foregroundStyle(t.gold).inkOutline(5, drop: 8)
                 .rotationEffect(.degrees(shown ? 0 : -12)).scaleEffect(shown ? 1 : 0.3)
             Text(player.map { "\($0.name), make your wager" } ?? "Host: choose who plays")
-                .font(.display(54)).foregroundStyle(Color.gold).inkShadow().padding(.top, 30)
+                .font(.display(54)).foregroundStyle(t.gold).inkShadow().padding(.top, 30)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { withAnimation(.easeOut(duration: 0.7)) { shown = true } }

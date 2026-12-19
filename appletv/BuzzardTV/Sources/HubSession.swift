@@ -53,6 +53,8 @@ final class HubSession {
     private(set) var connected = false
     private(set) var problem: String?
 
+    let art = ThemeArt()
+    @ObservationIgnored private let events = EventPlayer { SoundBank.shared.play($0) }
     @ObservationIgnored private var connection: HubConnection?
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -75,9 +77,12 @@ final class HubSession {
                 switch update {
                 case .state(let s):
                     self.frame = TVFrame.from(s)
+                    self.events.update(s)
+                    self.art.update(theme: s.theme, boot: s.boot, base: self.hub.url)
                     self.connected = true
                     self.problem = nil
                 case .disconnected(let why):
+                    self.events.reset()                 // no replaying the last sound on reconnect
                     self.connected = false
                     self.problem = why
                 }
