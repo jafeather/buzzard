@@ -415,9 +415,10 @@ def get_game(game_id: str):
 
 @app.get("/api/games/{game_id}/check")
 def check_game(game_id: str):
-    """Clues in this game that repeat or ask about the same thing (for the host page preview)."""
+    """Problems in this game for the host page preview: clues that give their answer away, hint at
+    it, or repeat another clue."""
     try:
-        return {"warnings": storage.duplicates(storage.load(game_id), game_id, library=False)}
+        return {"warnings": storage.problems(storage.load(game_id), game_id)}
     except (ValueError, FileNotFoundError) as e:
         raise HTTPException(404, str(e))
 
@@ -495,12 +496,17 @@ async def star_game(game_id: str, body: Star):
 class Import(BaseModel):
     game: dict
     load: bool = False
+    allow_giveaways: bool = False       # the host saw the "answer is in the clue" list and said save anyway
 
 
 @app.post("/api/games")
 async def import_game(body: Import):
     """The host page's import box (paste JSON written by any AI assistant)."""
     try:
+        storage.validate(body.game)
+        bad, hints = storage.giveaways(body.game)
+        if bad and not body.allow_giveaways:
+            raise HTTPException(422, {"giveaways": bad})
         gid = storage.save(body.game)
         if body.load:
             await hub.do("load", game_id=gid)
@@ -508,7 +514,7 @@ async def import_game(body: Import):
             await hub.broadcast()
     except (TypeError, ValueError, AttributeError) as e:
         raise HTTPException(400, str(e))
-    return {"game_id": gid, "warnings": storage.duplicates(storage.load(gid), gid)[:20]}
+    return {"game_id": gid, "warnings": (hints + storage.duplicates(storage.load(gid), gid))[:20]}
 
 
 @app.websocket("/ws")

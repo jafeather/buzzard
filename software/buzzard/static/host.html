@@ -328,8 +328,8 @@ async function openPreview(id) {
   try { warn = (await (await fetch("/api/games/" + encodeURIComponent(id) + "/check")).json()).warnings || []; } catch { /* none */ }
   openSheet(`<h3>${esc(g.title)}</h3><div class="sub">${esc(g.audience || "")}${g.made_by ? " · by " + esc(g.made_by) : ""}
       · answers shown: keep this screen from the players</div>` +
-    (warn.length ? `<div class="refs" style="border-color:#f5a623"><b>Repeats in this game</b>${warn.map((w) => `<div>${esc(w.replace(/ Change one so.*$/, ""))}</div>`).join("")}
-      <div class="sub">Ask your AI to replace one of each pair, or fix it before playing.</div></div>` : "") +
+    (warn.length ? `<div class="refs" style="border-color:#f5a623"><b>Problems in this game</b>${warn.map((w) => `<div>${esc(w.replace(/ Change one so.*$/, ""))}</div>`).join("")}
+      <div class="sub">Ask your AI to "fix the problems in this game" (it can read this list too).</div></div>` : "") +
     g.categories.map((c) => `<h4>${esc(c.name)}</h4>` + c.clues.map((q) => `<div class="pq"><span class="v">$${esc(q.value)}</span>${esc(q.clue)}
         ${q.daily_double ? `<span class="tag">Daily Double</span>` : ""}<div class="a">${esc(q.response)}</div>${refsHtml(q, false)}</div>`).join("")).join("") +
     (g.final ? `<h4>Final: ${esc(g.final.category)}</h4><div class="pq">${esc(g.final.clue)}<div class="a">${esc(g.final.response)}</div>${refsHtml(g.final, false)}</div>` : "") +
@@ -369,18 +369,25 @@ $("snd-off").onclick = () => act("settings", { sound_on: false });
 $("volume").oninput = (e) => ($("volume-v").textContent = e.target.value + "%");
 $("volume").onchange = (e) => act("settings", { volume: +e.target.value });
 
-async function importGame(load) {
+async function importGame(load, allow = false) {
   $("err").textContent = "";
   let game;
   try { game = JSON.parse($("import").value); } catch { $("err").textContent = "That isn't valid JSON."; return; }
   const r = await fetch("/api/games", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ game, load }) });
+    body: JSON.stringify({ game, load, allow_giveaways: allow }) });
   const j = await r.json();
-  if (!r.ok) $("err").textContent = j.detail;
+  if (r.status === 422 && j.detail && j.detail.giveaways) {
+    // Clues that contain their own answer: show them, and let the host save anyway if they want.
+    $("err").innerHTML = `<b>These clues give their answer away:</b><br>${j.detail.giveaways.map((w) => esc(w)).join("<br>")}
+      <br>Ask your AI to rewrite them, or <button id="imp-anyway" style="font-size:13px;padding:6px 10px">Save anyway</button>`;
+    $("imp-anyway").onclick = () => importGame(load, true);
+    return;
+  }
+  if (!r.ok) $("err").textContent = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
   else {
     $("import").value = "";
     $("err").textContent = `Saved as ${j.game_id}` + (j.warnings && j.warnings.length
-      ? `. Heads up, repeated clues: ${j.warnings.slice(0, 4).join("; ")}${j.warnings.length > 4 ? "…" : ""}` : "");
+      ? `. Heads up: ${j.warnings.slice(0, 4).join("; ")}${j.warnings.length > 4 ? "…" : ""}` : "");
     if (load && !(j.warnings && j.warnings.length)) showGames(false);
   }
 }

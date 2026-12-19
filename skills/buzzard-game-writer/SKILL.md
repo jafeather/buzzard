@@ -44,7 +44,13 @@ Rules that make it play well:
 - **Pitch to the ages.** Mixed family: 200–400 for the youngest, 800–1000 for adults.
 - **Clues** are statements under about 25 words (the host reads them aloud). **Responses** are
   questions ("What is Mars?").
-- **Exactly one right answer.** Never give it away in the clue or the category name.
+- **Exactly one right answer.** Never give it away: none of the answer's words may appear in the
+  clue or the category name. Bad: "These baggy jeans worn low..." → "baggy jeans". Better:
+  "Skater kids wore these extra-wide pants, often from JNCO, so long they dragged on the ground".
+  The hub refuses clues that contain their whole answer.
+- **One clear, true sentence.** Bad: "This 1993 Jurassic Park sequel's actual first film...". If it
+  needs re-reading, rewrite it.
+- **One response.** Other answers to accept go in the `note` ("Accept JNCOs, wide-leg jeans").
 - **No repeats** across the board: no shared answers, and no two clues about the same thing even
   when reworded or in different categories (two floppy-disk clues is a repeat).
 - **Fact-check material for the host** on every clue:

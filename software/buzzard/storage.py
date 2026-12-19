@@ -156,6 +156,68 @@ def _similar(a: dict, b: dict) -> str | None:
     return None
 
 
+def _words(text: str) -> list[str]:
+    """Content words, splitting on hyphens and punctuation: "tattoo-like" -> ["tattoo", "like"]."""
+    return [_stem(w) for w in re.findall(r"[a-z0-9]+", str(text).lower()) if w not in _STOP]
+
+
+def _answers(response: str) -> list[str]:
+    """The response and any alternatives written into it: "What are baggy jeans (or JNCO jeans)?"
+    -> ["baggy jeans", "JNCO jeans"]."""
+    r = re.sub(r"^\s*(what|who|where|when|which)\s+(is|are|was|were)\s+", "", str(response), flags=re.I)
+    r = r.strip().rstrip("?").strip()
+    parts = re.split(r"\(\s*or\s+|\s+or\s+|\s*/\s*|\)", r, flags=re.I)
+    return [p.strip(" ,.") for p in parts if p and p.strip(" ,.")]
+
+
+def giveaways(data: dict) -> tuple[list[str], list[str]]:
+    """Clues that give their answer away. Returns (errors, warnings).
+
+    Error: every word of the answer (or of one of its alternatives) is in the clue or the category
+    name, e.g. "These baggy jeans..." -> "baggy jeans". Warning: the answer's main word is in the
+    clue ("This Jurassic sequel..." -> "Jurassic Park"), or alternatives are written into the
+    response instead of the note.
+    """
+    errors, warnings = [], []
+    clues = [(c["name"], q) for c in data.get("categories", []) for q in c.get("clues", [])]
+    if data.get("final"):
+        clues.append((data["final"].get("category", "Final"), data["final"]))
+    for cat, q in clues:
+        where = f"{cat} {q.get('value', '')}".strip()
+        clue_w, cat_w = set(_words(q.get("clue", ""))), set(_words(cat))
+        alts = _answers(q.get("response", ""))
+        hit = None
+        for alt in alts:
+            key = _words(alt)
+            if key and all(k in clue_w for k in key):
+                hit = (alt, "clue")
+                break
+            if key and all(k in cat_w for k in key):
+                hit = (alt, "category name")
+                break
+        if hit:
+            errors.append(f"{where}: the answer \"{hit[0]}\" is in the {hit[1]} (\"{q.get('clue', '')[:80]}\"). "
+                          "Rewrite the clue so it describes the answer without using its words")
+            continue
+        for alt in alts:
+            key = _words(alt)
+            main = max(key, key=len) if len(key) >= 2 else None
+            if main and len(main) >= 4 and main in clue_w:
+                warnings.append(f"{where}: the clue uses \"{main}\" from the answer \"{alt}\", which "
+                                "gives most of it away")
+                break
+        if len(alts) > 1:
+            warnings.append(f"{where}: the response lists alternatives (\"{q.get('response', '')}\"). Give one "
+                            "response, and put other answers to accept in the note (\"Accept ...\")")
+    return errors, warnings
+
+
+def problems(data: dict, game_id: str | None = None) -> list[str]:
+    """Everything wrong with one saved game, worst first: give-aways, then hints and repeats."""
+    bad, hints = giveaways(data)
+    return bad + hints + duplicates(data, game_id, library=False)
+
+
 def duplicates(data: dict, game_id: str | None = None, library: bool = True) -> list[str]:
     """Warnings (not errors) for clues that repeat: inside the game (same or nearly the same answer,
     the same subject, very similar wording), or a clue already in another saved game (same clue, or

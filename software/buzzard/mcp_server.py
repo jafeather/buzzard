@@ -140,9 +140,33 @@ GAME_FORMAT = {
         "Each clue must have one clear, checkable answer.",
         "No two clues on a board about the same thing: not the same answer, and not the same subject "
         "reworded or in another category (save_game warns about near-repeats).",
-        "Avoid clues whose answer appears in the category name.",
+        "NEVER use the answer's words in the clue or category name, not even one of them: describe the "
+        "thing so the player has to name it. save_game refuses clues that contain their whole answer.",
+        "Write a clear, true sentence a host can read aloud once. No contradictions or word salad "
+        "('this 1993 sequel's actual first film'). If a clue needs re-reading to make sense, rewrite it.",
+        "One response only. Put other answers to accept in the note ('Accept JNCOs, wide-leg jeans').",
+        "Before saving, check every clue: (1) none of the answer's words appear in it, (2) it reads as "
+        "one clear sentence, (3) exactly one answer fits, (4) it's true, (5) no other clue on the "
+        "board is about the same thing.",
         "Add 1-3 sources per clue (an encyclopedia page, an official or reputable site) so the host can "
         "fact-check on their phone. Only use URLs you are confident exist; never invent links.",
+    ],
+    "bad_examples": [
+        {"clue": "These baggy jeans worn low on the hips were a major fashion statement of the decade",
+         "response": "What are baggy jeans (or JNCO jeans)?",
+         "why_bad": "The answer is in the clue, and the response lists alternatives.",
+         "better": {"clue": "Skater kids wore these extra-wide pants, often from JNCO, so long they dragged on the ground",
+                    "response": "What are baggy jeans?", "note": "Accept JNCOs or wide-leg jeans."}},
+        {"clue": "This temporary tattoo-like body art used sticky designs popular at malls and fairs",
+         "response": "What are stick-on tattoos (or temporary tattoos)?",
+         "why_bad": "'temporary tattoo' is in the clue; the response lists alternatives.",
+         "better": {"clue": "Kids pressed these on with a wet paper towel, and they washed off in a few days",
+                    "response": "What are temporary tattoos?", "note": "Accept stick-on or lick-and-stick tattoos."}},
+        {"clue": "This 1993 Jurassic Park sequel's actual first film introduced audiences to living dinosaurs",
+         "response": "What is Jurassic Park?",
+         "why_bad": "The answer is in the clue, and the sentence contradicts itself (a sequel that is the first film).",
+         "better": {"clue": "Dinosaurs cloned from DNA in amber-trapped mosquitoes run loose in this 1993 Steven Spielberg film",
+                    "response": "What is Jurassic Park?"}},
     ],
     "example": {
         "title": "Family Starter",
@@ -189,7 +213,9 @@ those clues and save again with overwrite=true.
 Rules: values climb by difficulty (200 -> 1000, same topic, harder detail); pitch every clue to the
 ages (mixed ages: 200-400 for the youngest, 800-1000 for adults); clues are statements under 25
 words read aloud by the host, responses are questions ("What is Mars?"); exactly one right answer,
-never given away in the clue or category; no two clues about the same thing (same answer or same
+never given away in the clue or category (none of the answer's words may appear in the clue: save_game
+refuses those; see bad_examples in get_game_format); one clear, true sentence per clue (no
+contradictions); one response, other accepted answers in the note; no two clues about the same thing (same answer or same
 subject, even reworded); for every clue add 1-3 real sources
 (only URLs you are certain exist, never invented) and a one-line note for the host with answers to
 accept; a Final round with one harder clue. Don't show me the answers unless I ask (players may be
@@ -241,10 +267,10 @@ def list_games(include_archived: bool = False) -> list[dict]:
 
 @tool
 def get_game(game_id: str) -> dict:
-    """Full content of a saved game (all clues and responses). warnings lists clues in it that
-    repeat or ask about the same thing (fix with save_game overwrite=true)."""
+    """Full content of a saved game (all clues and responses). warnings lists clues in it that give
+    their answer away, hint at it, or repeat another clue (fix with save_game overwrite=true)."""
     g = storage.load(game_id)
-    w = storage.duplicates(g, game_id, library=False)
+    w = storage.problems(g, game_id)
     return {**g, "warnings": w} if w else g
 
 
@@ -269,6 +295,12 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
     # Mark AI-made games (shown on the host page). Set here, never taken from the AI.
     game["made_by"] = (f"{who['name']} (cloud)" if who["kind"] == "cloud"
                        else who.get("name") or "AI assistant")
+    storage.validate(game)
+    bad, hints = storage.giveaways(game)
+    if bad:
+        raise ValueError("Not saved: these clues give their answer away. Rewrite each so it describes "
+                         "the answer without using the answer's words (see bad_examples in "
+                         "get_game_format), then call save_game again.\n- " + "\n- ".join(bad))
     gid = storage.save(game, game_id, overwrite)
     from .metrics import metrics
     metrics.bump("ai_games_saved")
@@ -276,13 +308,13 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
         await hub.do("load", game_id=gid)
     else:
         await hub.broadcast()
-    warnings = storage.duplicates(storage.load(gid), gid)
+    warnings = hints + storage.duplicates(storage.load(gid), gid)
     out = {"game_id": gid, "loaded": load}
     if warnings:
         out["warnings"] = warnings[:20]
-        out["about_warnings"] = ("Saved anyway. These clues repeat or ask about the same thing "
-                                 "(in this game or other saved games); replace one of each pair and "
-                                 "save again with overwrite=true.")
+        out["about_warnings"] = ("Saved anyway. Fix these (clues that repeat or ask about the same "
+                                 "thing, clues that hint at their answer, alternatives that belong in "
+                                 "the note) and save again with overwrite=true.")
     return out
 
 

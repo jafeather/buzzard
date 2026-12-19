@@ -163,3 +163,62 @@ def test_preview_and_get_game_show_repeats(client):
     w = client.get(f"/api/games/{gid}/check").json()["warnings"]
     assert len(w) == 1 and "nearly the same answer" in w[0]
     assert mcp_server.get_game(gid)["warnings"] == w
+
+
+BAD_90S = [
+    ("These baggy jeans worn low on the hips were a major fashion statement of the decade", "What are baggy jeans (or JNCO jeans)?"),
+    ("This temporary tattoo-like body art used sticky designs popular at malls and fairs", "What are stick-on tattoos (or temporary tattoos)?"),
+    ("This 1993 Jurassic Park sequel's actual first film introduced audiences to living dinosaurs", "What is Jurassic Park?"),
+]
+
+
+def _game(pairs, cat="90s"):
+    return {"title": "Giveaway test", "categories": [{"name": cat, "clues": [
+        {"value": 200 * (i + 1), "clue": c, "response": r} for i, (c, r) in enumerate(pairs)]}]}
+
+
+def test_answers_in_the_clue_are_caught():
+    from buzzard import storage
+    bad, hints = storage.giveaways(_game(BAD_90S))
+    assert len(bad) == 3, bad
+    assert any('"baggy jeans" is in the clue' in b for b in bad)
+    assert any('"temporary tattoos" is in the clue' in b for b in bad)   # "tattoo-like" counts
+    assert any('"Jurassic Park" is in the clue' in b for b in bad)
+    # category name counts too
+    assert storage.giveaways(_game([("They flew Apollo 11", "Who are the astronauts?")], cat="Astronauts"))[0]
+
+
+def test_good_rewrites_pass_and_hints_and_alternatives_warn():
+    from buzzard import mcp_server, storage
+    good = [(b["better"]["clue"], b["better"]["response"]) for b in mcp_server.GAME_FORMAT["bad_examples"]]
+    bad, hints = storage.giveaways(_game(good))
+    assert bad == [] and hints == [], (bad, hints)
+    _, hints = storage.giveaways(_game([("This Jurassic sequel came out in 1997", "What is Jurassic Park III?"),
+                                        ("These pants were huge", "What are baggy jeans (or JNCOs)?")]))
+    assert any('uses "jurassic"' in h for h in hints) and any("lists alternatives" in h for h in hints), hints
+    # passing mentions aren't hints: "Earth" in a clue about the Sun
+    assert storage.giveaways(_game([("The closest star to Earth", "What is the Sun?")])) == ([], [])
+
+
+def test_builtin_games_have_no_giveaways():
+    from buzzard import storage
+    for item in [g for g in storage.list_all(include_archived=True) if g.get("builtin")]:
+        bad, _ = storage.giveaways(storage.load(item["id"]))
+        assert bad == [], (item["id"], bad)
+
+
+def test_save_game_refuses_giveaways_and_import_asks_first(client):
+    import asyncio
+    import pytest
+    from buzzard import mcp_server, storage
+    from mcp.server.mcpserver.exceptions import ToolError
+    with pytest.raises(ToolError, match="give their answer away"):
+        asyncio.run(mcp_server.save_game(_game(BAD_90S), game_id="giveaway-test", overwrite=True))
+    assert "giveaway-test" not in [g["id"] for g in storage.list_all(include_archived=True)]
+    r = client.post("/api/games", json={"game": _game(BAD_90S)})
+    assert r.status_code == 422 and len(r.json()["detail"]["giveaways"]) == 3
+    r = client.post("/api/games", json={"game": _game(BAD_90S), "allow_giveaways": True})
+    assert r.status_code == 200
+    gid = r.json()["game_id"]
+    assert any("is in the clue" in w for w in client.get(f"/api/games/{gid}/check").json()["warnings"])
+    assert any("is in the clue" in w for w in mcp_server.get_game(gid)["warnings"])

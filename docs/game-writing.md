@@ -83,7 +83,18 @@ category to one theme. Put a variety across the board: facts, wordplay, "before 
 - Write the clue as a statement and the answer as a question ("What is Mars?"). That's Jeopardy
   style, though the hub accepts any phrasing.
 - One correct answer. If two answers fit, add a detail that rules one out.
-- Never put the answer, or its obvious root word, in the clue or category name.
+- Never put the answer, or any of its words, in the clue or category name. The hub refuses a clue
+  that contains its whole answer, and warns when it contains the answer's main word.
+- Write one clear, true sentence the host can read once. If it needs re-reading, rewrite it.
+- One response. Other answers to accept go in the note ("Accept JNCOs or wide-leg jeans.").
+
+Bad clues, and how to fix them:
+
+| Bad clue | Response | Problem | Better clue |
+| --- | --- | --- | --- |
+| These baggy jeans worn low on the hips were a major fashion statement of the decade | What are baggy jeans (or JNCO jeans)? | Answer in the clue; alternatives in the response | Skater kids wore these extra-wide pants, often from JNCO, so long they dragged on the ground (note: Accept JNCOs) |
+| This temporary tattoo-like body art used sticky designs popular at malls and fairs | What are stick-on tattoos (or temporary tattoos)? | "Temporary tattoo" is in the clue | Kids pressed these on with a wet paper towel, and they washed off in a few days |
+| This 1993 Jurassic Park sequel's actual first film introduced audiences to living dinosaurs | What is Jurassic Park? | Answer in the clue, and it contradicts itself | Dinosaurs cloned from DNA in amber-trapped mosquitoes run loose in this 1993 Steven Spielberg film |
 - Short: the host reads it aloud. Under about 25 words.
 - Keep it fair: no trick questions, and nothing that dates fast ("this year's champion…").
 
@@ -98,7 +109,10 @@ category to one theme. Put a variety across the board: facts, wordplay, "before 
 
 ## Checklist before saving
 
-- [ ] Every clue has exactly one right answer, and it isn't given away in the clue or category
+- [ ] Every clue has exactly one right answer, and none of the answer's words are in the clue or
+  category
+- [ ] Every clue reads as one clear, true sentence (read it aloud once)
+- [ ] One response per clue; other accepted answers are in the note
 - [ ] Values climb by difficulty in every category
 - [ ] Difficulty matches `audience` (read three random clues as if you were that age)
 - [ ] No two clues share an answer or ask about the same thing, even reworded or in different
