@@ -1,0 +1,193 @@
+import Foundation
+
+// The hub's state, as sent on ws://<hub>/ws (docs/tv-protocol.md). Every field the TV doesn't need
+// is left out, and every field is optional or defaulted, so a newer hub never breaks an older app.
+
+public struct HubState: Decodable, Equatable, Sendable {
+    public var game: GameState
+    public var theme: Theme?
+    public var network: Network?
+    public var boot: String?
+    public var sim: Bool?
+
+    public static func decode(_ data: Data) throws -> HubState {
+        try JSONDecoder().decode(HubState.self, from: data)
+    }
+}
+
+public struct GameState: Decodable, Equatable, Sendable {
+    public var title: String
+    public var started: Bool
+    public var phase: Phase
+    public var categories: [Category]
+    public var current: [Int]?
+    public var clue: Clue?
+    public var answerShown: Bool
+    public var players: [Player]
+    public var picker: String?
+    public var winner: String?
+    public var wager: Int?
+    public var deadline: Double?
+    public var final: Final?
+    public var leaders: [String]
+    public var event: Event?
+    public var message: String?
+    public var settings: Settings
+
+    enum CodingKeys: String, CodingKey {
+        case title, started, phase, categories, current, clue, players, picker, winner, wager, deadline
+        case final, leaders, event, message, settings
+        case answerShown = "answer_shown"
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        title = (try? c.decode(String.self, forKey: .title)) ?? ""
+        started = (try? c.decode(Bool.self, forKey: .started)) ?? false
+        phase = (try? c.decode(Phase.self, forKey: .phase)) ?? .board
+        categories = (try? c.decode([Category].self, forKey: .categories)) ?? []
+        current = try? c.decode([Int].self, forKey: .current)
+        clue = try? c.decode(Clue.self, forKey: .clue)
+        answerShown = (try? c.decode(Bool.self, forKey: .answerShown)) ?? false
+        players = (try? c.decode([Player].self, forKey: .players)) ?? []
+        picker = try? c.decode(String.self, forKey: .picker)
+        winner = try? c.decode(String.self, forKey: .winner)
+        wager = try? c.decode(Int.self, forKey: .wager)
+        deadline = try? c.decode(Double.self, forKey: .deadline)
+        final = try? c.decode(Final.self, forKey: .final)
+        leaders = (try? c.decode([String].self, forKey: .leaders)) ?? []
+        event = try? c.decode(Event.self, forKey: .event)
+        message = try? c.decode(String.self, forKey: .message)
+        settings = (try? c.decode(Settings.self, forKey: .settings)) ?? Settings()
+    }
+
+    public func player(_ id: String?) -> Player? { players.first { $0.id == id } }
+}
+
+/// Game phases. Unknown phases (from a newer hub) decode as `.unknown` and show the board.
+public enum Phase: String, Decodable, Sendable {
+    case board, reading, open, answering, reveal
+    case ddWager = "dd_wager", finalWager = "final_wager", finalClue = "final_clue", done
+    case unknown
+
+    public init(from d: Decoder) throws {
+        self = Phase(rawValue: (try? d.singleValueContainer().decode(String.self)) ?? "") ?? .unknown
+    }
+}
+
+public struct Category: Decodable, Equatable, Sendable {
+    public var name: String
+    public var clues: [Cell]
+}
+
+public struct Cell: Decodable, Equatable, Sendable {
+    public var value: Int
+    public var used: Bool
+}
+
+public struct Clue: Decodable, Equatable, Sendable {
+    public var clue: String
+    public var response: String
+    public var value: Int?
+    public var dailyDouble: Bool
+    public var image: String?
+
+    enum CodingKeys: String, CodingKey { case clue, response, value, image, dailyDouble = "daily_double" }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        clue = (try? c.decode(String.self, forKey: .clue)) ?? ""
+        response = (try? c.decode(String.self, forKey: .response)) ?? ""
+        value = try? c.decode(Int.self, forKey: .value)
+        dailyDouble = (try? c.decode(Bool.self, forKey: .dailyDouble)) ?? false
+        image = try? c.decode(String.self, forKey: .image)
+    }
+}
+
+public struct Player: Decodable, Equatable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var color: String
+    public var score: Int
+    public var joined: Bool
+    public var playing: Bool
+    public var excluded: Bool
+    public var avatar: String?
+
+    enum CodingKeys: String, CodingKey { case id, name, color, score, joined, playing, excluded, avatar }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = (try? c.decode(String.self, forKey: .name)) ?? id
+        color = (try? c.decode(String.self, forKey: .color)) ?? "#888888"
+        score = (try? c.decode(Int.self, forKey: .score)) ?? 0
+        joined = (try? c.decode(Bool.self, forKey: .joined)) ?? false
+        playing = (try? c.decode(Bool.self, forKey: .playing)) ?? true
+        excluded = (try? c.decode(Bool.self, forKey: .excluded)) ?? false
+        avatar = try? c.decode(String.self, forKey: .avatar)
+    }
+}
+
+public struct Final: Decodable, Equatable, Sendable {
+    public var category: String
+    public var clue: String
+    public var response: String
+    public var finalists: [String]
+    public var wagers: [String: Int]
+    public var results: [String: Bool]
+
+    enum CodingKeys: String, CodingKey { case category, clue, response, finalists, wagers, results }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        category = (try? c.decode(String.self, forKey: .category)) ?? ""
+        clue = (try? c.decode(String.self, forKey: .clue)) ?? ""
+        response = (try? c.decode(String.self, forKey: .response)) ?? ""
+        finalists = (try? c.decode([String].self, forKey: .finalists)) ?? []
+        wagers = (try? c.decode([String: Int].self, forKey: .wagers)) ?? [:]
+        results = (try? c.decode([String: Bool].self, forKey: .results)) ?? [:]
+    }
+}
+
+/// What just happened. `seq` increases, so each event plays its sound once.
+public struct Event: Decodable, Equatable, Sendable {
+    public var type: String
+    public var player: String?
+    public var seq: Int
+}
+
+public struct Settings: Decodable, Equatable, Sendable {
+    public var soundOn: Bool = true
+    public var volume: Int = 80
+    public var buzzTimeoutS: Double = 5
+
+    enum CodingKeys: String, CodingKey { case soundOn = "sound_on", volume, buzzTimeoutS = "buzz_timeout_s" }
+
+    public init() {}
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        soundOn = (try? c.decode(Bool.self, forKey: .soundOn)) ?? true
+        volume = (try? c.decode(Int.self, forKey: .volume)) ?? 80
+        buzzTimeoutS = (try? c.decode(Double.self, forKey: .buzzTimeoutS)) ?? 5
+    }
+}
+
+public struct Theme: Decodable, Equatable, Sendable {
+    public var id: String
+    public var label: String?
+    public var assets: Assets?
+
+    public struct Assets: Decodable, Equatable, Sendable {
+        public var logo: String?
+        public var mascot: String?
+        public var stage: String?
+    }
+}
+
+public struct Network: Decodable, Equatable, Sendable {
+    public var ip: String?
+    public var fqdn: String?
+    public var hostname: String?
+}

@@ -1,0 +1,67 @@
+import Foundation
+
+/// What the TV shows for a given hub state: one case per screen, carrying only what that screen
+/// may display. The rules mirror the web TV page (static/tv.html). In particular, a response is
+/// only ever in a case once the hub has revealed it, so a view can't show it too early.
+public enum Screen: Equatable, Sendable {
+    /// Before the host starts: who has joined (an empty list means everyone will play).
+    case title(game: String, joined: [Player], everyone: [Player])
+    case board(categories: [Category], picker: Player?)
+    /// A clue on screen. `buzzersOpen` while players can buzz, `answering` once someone has.
+    case clue(category: String, value: Int, text: String, buzzersOpen: Bool, deadline: Date?,
+              answering: Player?, response: String?)
+    case dailyDouble(category: String, player: Player?)
+    case finalCategory(category: String)
+    case finalClue(category: String, text: String)
+    case done(standings: [Player], winners: [Player], finalResponse: String?)
+
+    public static func from(_ s: HubState) -> Screen {
+        let g = s.game
+        if !g.started {
+            let playing = g.players.filter { $0.joined }
+            return .title(game: g.title, joined: playing, everyone: g.players)
+        }
+        let category: String = {
+            guard let cur = g.current, cur.count == 2, g.categories.indices.contains(cur[0]) else { return "" }
+            return g.categories[cur[0]].name
+        }()
+        switch g.phase {
+        case .reading, .open, .answering, .reveal:
+            guard let c = g.clue else { return .board(categories: g.categories, picker: g.player(g.picker)) }
+            let base = c.value ?? cellValue(g)
+            return .clue(category: category, value: c.dailyDouble ? (g.wager ?? base) : base, text: c.clue,
+                         buzzersOpen: g.phase == .open,
+                         deadline: g.phase == .open ? g.deadline.map { Date(timeIntervalSince1970: $0) } : nil,
+                         answering: g.phase == .answering ? g.player(g.winner ?? (c.dailyDouble ? g.picker : nil)) : nil,
+                         response: g.phase == .reveal && g.answerShown ? c.response : nil)
+        case .ddWager:
+            return .dailyDouble(category: category, player: g.player(g.picker))
+        case .finalWager:
+            return .finalCategory(category: g.final?.category ?? "")
+        case .finalClue:
+            return .finalClue(category: g.final?.category ?? "", text: g.final?.clue ?? "")
+        case .done:
+            let playing = g.players.filter { $0.playing && !$0.excluded }
+            let standings = playing.sorted { $0.score > $1.score }
+            return .done(standings: standings, winners: playing.filter { g.leaders.contains($0.id) },
+                         finalResponse: g.final?.response)
+        case .board, .unknown:
+            return .board(categories: g.categories, picker: g.player(g.picker))
+        }
+    }
+
+    private static func cellValue(_ g: GameState) -> Int {
+        guard let cur = g.current, cur.count == 2, g.categories.indices.contains(cur[0]),
+              g.categories[cur[0]].clues.indices.contains(cur[1]) else { return 0 }
+        return g.categories[cur[0]].clues[cur[1]].value
+    }
+
+    /// The text a view may show as "the answer", if any. Used by tests to prove nothing leaks.
+    public var visibleResponse: String? {
+        switch self {
+        case .clue(_, _, _, _, _, _, let r): return r
+        case .done(_, _, let r): return r
+        default: return nil
+        }
+    }
+}

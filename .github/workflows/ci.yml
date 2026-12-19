@@ -88,6 +88,20 @@ jobs:
           python3 test/e2e.py || { tail -60 /tmp/wrangler.log; exit 1; }
           python3 test/e2e_stats.py || { tail -60 /tmp/wrangler.log; exit 1; }   # ~4 min (pulled-plug check)
 
+  appletv:
+    # BuzzardKit (the Apple TV app's state, screen rules, connection) builds and passes its tests.
+    # Not needed by promote: a TV-app problem never holds back a hub update.
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: BuzzardKit tests (macOS)
+        working-directory: appletv/BuzzardKit
+        run: swift test
+      - name: BuzzardKit builds for tvOS
+        working-directory: appletv/BuzzardKit
+        run: xcodebuild -scheme BuzzardKit -destination 'generic/platform=tvOS' -quiet build
+
   relay-deploy:
     # Deploys the relay to Cloudflare when it changed on main (or on a manual run). Skipped until
     # the repo has the secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, RELAY_HOST,
