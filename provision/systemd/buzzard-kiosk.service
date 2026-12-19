@@ -16,6 +16,9 @@ StandardOutput=journal
 StandardError=journal
 UtmpIdentifier=tty1
 UtmpMode=user
+# Every cursor is a transparent pixel (provision/files/blank-cursors.py): the pointer never shows
+# on the TV, even after a reload or with a mouse plugged in.
+Environment=XCURSOR_THEME=buzzard-blank XCURSOR_SIZE=24
 # Wait until the app answers so the TV never shows a "can't connect" page.
 ExecStartPre=/bin/sh -c 'for i in $(seq 60); do curl -sf http://localhost/api/state >/dev/null && exit 0; sleep 1; done; exit 0'
 ExecStart=/usr/bin/cage -s -- /usr/bin/chromium --kiosk --incognito --noerrdialogs --disable-infobars \

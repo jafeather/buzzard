@@ -45,6 +45,7 @@ class Game:
         # Press your button to join: on the title screen players press their button to check in.
         # If anyone checked in, only they play (the others sit out); if nobody did, everyone plays.
         self.joined: set[str] = set()
+        self._join_ts: dict[str, int] = {}          # last title-screen press per player (bounce guard)
         self.active: tuple[str, ...] = PLAYERS
         self.wager: int | None = None           # Daily Double wager in play
         self.open_seq = 0                       # bumps every time buzzing opens (for timers)
@@ -146,6 +147,7 @@ class Game:
         else:
             self.joined.discard(player)
             self.message = f"{self.names[player]} is sitting out"
+            self._event("left", player)
         return True
 
     def start(self) -> None:
@@ -360,9 +362,19 @@ class Game:
             self.scores[player] += int(delta)
 
     # --- buttons -------------------------------------------------------------
+    JOIN_TOGGLE_NS = 400_000_000   # a press within 0.4 s of the last one is a bounce, not a change of mind
+
     def press(self, player: str, ts: int) -> str:
         if not self.started:
-            return "joined" if self.join(player) else "ignored"
+            # Title screen: each press toggles the player in or out.
+            last = self._join_ts.get(player)
+            if last is not None and 0 <= ts - last < self.JOIN_TOGGLE_NS:
+                return "ignored"
+            self._join_ts[player] = ts
+            on = player not in self.joined
+            if not self.join(player, on):
+                return "ignored"
+            return "joined" if on else "left"
         if self.phase not in ("reading", "open"):
             return "ignored"
         result = self.buzzer.press(player, ts)

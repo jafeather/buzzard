@@ -38,6 +38,7 @@ const PITCH = { R: 659, G: 784, B: 880, Y: 988 };
 
 export const SOUNDS = {
   open: () => tone(1320, 0, 0.08, { type: "triangle", gain: 0.12 }),
+  left: (p) => { const f = PITCH[p] || 784; tone(f * 2, 0, 0.1, { type: "triangle", gain: 0.14 }); tone(f, 0.09, 0.2, { type: "triangle", gain: 0.14 }); },
   joined: (p) => { const f = PITCH[p] || 784; tone(f, 0, 0.1, { type: "triangle", gain: 0.18 }); tone(f * 2, 0.09, 0.22, { type: "triangle", gain: 0.18 }); },
   buzz: (p) => { const f = PITCH[p] || 784; tone(f, 0, 0.12, { type: "square", gain: 0.12 }); tone(f * 1.5, 0.1, 0.25, { type: "triangle", gain: 0.2 }); },
   correct: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.3, { type: "triangle" })),

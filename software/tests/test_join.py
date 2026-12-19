@@ -12,7 +12,7 @@ from tests.test_rules import buzz, small
 
 def test_join_then_only_they_play():
     g = Game(small())
-    assert g.press("R", 1) == "joined" and g.press("R", 2) == "ignored"
+    assert g.press("R", 1) == "joined" and g.press("R", 2) == "ignored"   # a bounce, not a second press
     g.press("B", 3)
     assert g.event["type"] == "joined" and g.snapshot()["players"][0]["joined"]
     g.start()
@@ -58,3 +58,15 @@ def test_host_and_mcp_can_check_players_in():
         assert hub.game.joined == {"G", "B"}
         hub.game.joined.clear()                               # leave the shared hub as found
     asyncio.run(run())
+
+
+def test_second_press_drops_out_again():
+    g = Game(small())
+    s = 1_000_000_000
+    assert g.press("R", 1 * s) == "joined"
+    assert g.press("R", 2 * s) == "left" and g.event["type"] == "left" and "R" not in g.joined
+    assert g.press("R", 3 * s) == "joined"
+    assert g.press("G", 3 * s) == "joined" and g.press("G", 4 * s) == "left"
+    g.start()
+    assert g.active == ("R",)
+    assert g.press("R", 5 * s) != "left"                     # after the start, presses are buzzes

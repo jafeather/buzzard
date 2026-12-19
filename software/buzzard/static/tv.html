@@ -318,7 +318,7 @@ function renderOverlay(g) {
         <div class="c" style="border-color:${p.color}">${p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : `<b style="background:${p.color}"></b>`}</div>
         <div class="n">${esc(p.name)}</div><div class="s">${p.joined ? "I'M IN!" : "press to join"}</div></div>`).join("")}</div>
       <div class="join-hint">${g.players.some((p) => p.joined)
-        ? `${g.players.filter((p) => p.joined).length} playing · the others sit out`
+        ? `${g.players.filter((p) => p.joined).length} playing · the others sit out · press again to drop out`
         : "Players: press your button to join (nobody pressed = everyone plays)"}</div>
       <div class="start">Press the <b>host button</b> to start</div>
       <div class="sub">${S.network && S.network.hotspot

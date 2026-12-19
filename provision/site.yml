@@ -225,7 +225,12 @@
         src: "{{ playbook_dir }}/files/{{ item }}"
         dest: "/usr/local/lib/buzzard/{{ item }}"
         mode: "0755"
-      loop: [hotspot.sh, backup.sh, dns-update.py]
+      loop: [hotspot.sh, backup.sh, dns-update.py, blank-cursors.py]
+
+    - name: Invisible pointer on the TV (a blank cursor theme for the kiosk)
+      ansible.builtin.command: /usr/bin/python3 /usr/local/lib/buzzard/blank-cursors.py /usr/share/icons
+      args:
+        creates: /usr/share/icons/buzzard-blank/index.theme
 
     - name: "buzzard-update command (run the updater now and watch its progress)"
       ansible.builtin.copy:
@@ -248,7 +253,16 @@
         - buzzard-backup.timer
         - buzzard-dns.service
         - buzzard-dns.timer
+      register: units
       notify: Reload systemd
+
+    - name: Restart the TV screen when its settings change (picks up the blank pointer)
+      ansible.builtin.systemd:
+        name: buzzard-kiosk.service
+        state: restarted
+        daemon_reload: true
+      when: units.results | selectattr('item', 'eq', 'buzzard-kiosk.service') | selectattr('changed') | list | length > 0
+      failed_when: false
 
     # The game screen needs the display to itself. Desktop images of Raspberry Pi OS boot into a
     # login screen (lightdm/greetd) that holds the display, so boot to the console instead.
