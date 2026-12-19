@@ -137,8 +137,9 @@ See `v1-spec.md` for the full v1 feature list.
 ## Next (added 2026-12-18)
 
 - [ ] **Read clues aloud (Piper)**, the next build. Audio is made ahead of time when a game is
-  saved, and there's an on/off switch on the host page (before and during a game). The plan is in
-  the "Read clues aloud" Claude doc.
+  saved, and there's an on/off switch on the host page (before and during a game). Full plan, in
+  7 phases: [plans/read-aloud.md](plans/read-aloud.md). Decide first: GPL folder vs separate repo
+  for the Piper worker, which voice (check its license), normal or slower speed for kids.
 - [ ] **Play without a host.** The TV reads the clue and the buzzers open when it finishes. After an
   answer the TV shows the response, and the other players press to challenge within 5 s (majority
   overrules; the host button, if held, overrides). A wrong answer doesn't reopen the clue (a setting
@@ -163,6 +164,22 @@ See `v1-spec.md` for the full v1 feature list.
   only game state from the Pi (buzz timing stays on the Pi, so lag can't make it unfair). Chromecast
   and Google TV via DashCast (pychromecast), with no app needed; Fire TV's Silk browser; Apple TV
   needs an app (see Longer term).
+
+## Later (hardware and software)
+
+- [ ] **Single-player game ("Who Wants to Be a Millionaire" style).** One controller with four
+  colored buttons (red, green, blue, yellow; maybe more). Each question shows four answers, one per
+  color.
+  - *Multiple choice* works with the buttons alone: press the color, no judging needed. It's a new
+    game type (questions with four options and the right one marked), a money-ladder screen,
+    lifelines (50:50: two wrong colors go dark; ask the audience, phone a friend), and walk-away.
+  - *Open answer* (no options shown) needs the microphone (Whisper on the Pi) plus an LLM to judge
+    the answer. **Strictness is configurable**, from loose to exact. Loose accepts "president
+    Washington" for "George Washington"; exact needs the full name. The AI writing the game adds
+    accepted answers and must-have parts per question, so most answers are judged without the LLM.
+    The LLM decides close calls (needs an API key on the hub, as with the NFC "make it now" cards).
+  - *Hardware*: a single 4-button controller on one GX12 port, or reuse the four player remotes. It
+    builds on read-aloud (the question is read) and the microphone item above.
 
 ## Longer term
 - **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to
