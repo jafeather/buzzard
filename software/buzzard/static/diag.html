@@ -223,8 +223,12 @@ async function tick() {
       ? `connected to ${esc(d.cloud.relay)} as ${esc(d.cloud.hub_id)} · ${d.cloud.calls} calls since start`
       : `<span class="warn">offline: ${esc(d.cloud.error || "connecting…")}</span>`],
     ["Health stats", statsLine],
+    ["Voice (read aloud)", !d.voice ? "turned off (BUZZARD_TTS=off)" : d.voice.up
+      ? `${esc(d.voice.voice_name || d.voice.voice)} · ${esc(d.voice.license || "")} · queue ${d.voice.queue}`
+        + `${d.voice.making ? ` (making ${esc(d.voice.making)})` : ""} · ${d.voice.made} made since start`
+      : `<span class="warn">not running${d.voice.voice ? ` (last voice: ${esc(d.voice.voice)})` : ""}: ${esc(d.voice.error || "starting…")}</span>`],
   ];
-  const html = new Set(["Power / throttling", "HTTPS", "DNS record", "Cloud AI", "Health stats"]);
+  const html = new Set(["Power / throttling", "HTTPS", "DNS record", "Cloud AI", "Health stats", "Voice (read aloud)"]);
   $("sys").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${html.has(k) ? v : esc(v)}</dd>`).join("");
 }
 // Health stats (docs/fleet-metrics.md): this hub's switch and the relay's forwarding, every 10 s.

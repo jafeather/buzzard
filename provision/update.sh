@@ -73,7 +73,8 @@ deploy() {   # deploy COMMIT BRANCH
   git -C /opt/buzzard/app checkout -q --detach "$1"
   echo "running setup for ${1:0:7} (a minute or two; each step is listed)..."
   ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml -e "buzzard_branch=$2" \
-    && echo "restarting the app..." && systemctl restart buzzard.service
+    && echo "restarting the app..." && systemctl restart buzzard.service \
+    && { systemctl try-restart buzzard-tts.service || true; }
 }
 
 healthy() {  # the app answers within 30 s and stays up

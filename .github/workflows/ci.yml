@@ -35,11 +35,21 @@ jobs:
             --platform manylinux_2_36_aarch64 --platform manylinux_2_28_aarch64 --platform manylinux2014_aarch64 \
             --platform manylinux_2_17_aarch64 --platform linux_aarch64 -r requirements.lock -d /tmp/pi-wheels
 
+      - name: Voice service lock file is current and installable on the Pi
+        working-directory: software/tts
+        run: |
+          uv pip compile requirements.txt --universal --python-version 3.13 --only-binary :all: -o requirements.lock -q
+          git diff --exit-code requirements.lock || { echo "::error::software/tts/requirements.lock is out of date: run the uv command in software/tts/requirements.txt"; exit 1; }
+          pip download -q --only-binary :all: --no-deps --python-version 3.13 --implementation cp \
+            --platform manylinux_2_36_aarch64 --platform manylinux_2_28_aarch64 --platform manylinux2014_aarch64 \
+            --platform manylinux_2_17_aarch64 --platform linux_aarch64 -r requirements.lock -d /tmp/pi-tts-wheels
+
       - name: App tests
         working-directory: software
         run: |
           pip install -r requirements-dev.txt
           python -m pytest -q
+          python -m pytest -q tts          # the voice service's socket protocol (stand-in voice)
 
       - name: Shell scripts
         run: shellcheck provision/*.sh provision/files/*.sh provision/files/buzzard-update

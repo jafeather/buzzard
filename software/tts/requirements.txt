@@ -1,0 +1,5 @@
+# The voice service (buzzard-tts.service), installed in its own virtualenv at /opt/buzzard/tts.
+# GPL-3.0 like Piper itself; kept apart from the app (MIT), which only talks to it over a socket.
+# After changing this file, refresh the lock (the Pi installs only the lock):
+#   uv pip compile requirements.txt --universal --python-version 3.13 --only-binary :all: -o requirements.lock
+piper-tts>=1.9,<2

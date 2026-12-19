@@ -32,6 +32,21 @@
       - network-manager
       - polkitd
       - avahi-daemon
+      - ffmpeg               # read-aloud audio as MP3 (docs/read-aloud.md)
+    # Piper voices for reading clues aloud, pinned by SHA-256 (docs/read-aloud.md). Pick one with
+    # "tts_voice" in secrets.json; the default's recordings are public domain.
+    tts_voice_default: en_US-ljspeech-medium
+    tts_voices:
+      en_US-ljspeech-medium:
+        path: en/en_US/ljspeech/medium
+        sha256: 6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22
+        name: "LJ Speech (US English, female)"
+        license: "Public domain (LJ Speech dataset)"
+      en_US-lessac-medium:
+        path: en/en_US/lessac/medium
+        sha256: 5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f
+        name: "Lessac (US English, female)"
+        license: "Blizzard 2013 Lessac dataset licence (non-commercial use)"
 
   tasks:
     # ---------------------------------------------------------------- secrets
@@ -167,6 +182,7 @@
           BUZZARD_DATA={{ data_dir }}
           BUZZARD_BRANCH={{ buzzard_branch }}
           BUZZARD_RING_BRIGHTNESS=0.5
+          BUZZARD_TTS_SOCK=/run/buzzard-tts/tts.sock
 
     - name: Mark the app checkout safe for git, system-wide (so `git log` works without sudo)
       ansible.builtin.shell: |
@@ -188,6 +204,102 @@
         requirements: "{{ app_dir }}/software/requirements.lock"
         virtualenv: "{{ venv }}"
         extra_args: "--no-deps --only-binary=:all: --index-url https://pypi.org/simple"
+
+    # ----------------------------------------------------------- read aloud (Piper)
+    # The voice service (software/tts, GPL-3.0) runs as its own program in its own virtualenv,
+    # with one voice downloaded once and pinned by SHA-256. If any step fails (no internet, a
+    # changed file), read-aloud is skipped and the host page says the voice isn't installed;
+    # the rest of the hub installs as normal and the next update tries again.
+    - name: Read aloud (voice service and voice)
+      block:
+        - name: Which voice
+          ansible.builtin.set_fact:
+            tts_voice: "{{ secrets.tts_voice | default(tts_voice_default) }}"
+
+        - name: The voice is one we know
+          ansible.builtin.assert:
+            that: tts_voice in tts_voices
+            fail_msg: "tts_voice '{{ tts_voice }}' isn't listed in site.yml (tts_voices)"
+
+        - name: Voice service user
+          ansible.builtin.user:
+            name: buzzard-tts
+            system: true
+            group: buzzard
+            create_home: false
+            shell: /usr/sbin/nologin
+
+        - name: Voice service folders
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: directory
+            owner: root
+            mode: "0755"
+          loop: [/opt/buzzard/tts, /opt/buzzard/voices]
+
+        - name: Voice service virtualenv (separate from the app's)
+          ansible.builtin.command:
+            cmd: python3 -m venv /opt/buzzard/tts/venv
+            creates: /opt/buzzard/tts/venv/bin/python
+
+        - name: Voice service packages (exact versions from software/tts/requirements.lock)
+          ansible.builtin.pip:
+            requirements: "{{ app_dir }}/software/tts/requirements.lock"
+            virtualenv: /opt/buzzard/tts/venv
+            extra_args: "--no-deps --only-binary=:all: --index-url https://pypi.org/simple"
+
+        - name: The voice (checked against its SHA-256)
+          ansible.builtin.get_url:
+            url: "https://huggingface.co/rhasspy/piper-voices/resolve/main/{{ tts_voices[tts_voice].path }}/{{ tts_voice }}.onnx"
+            dest: "/opt/buzzard/voices/{{ tts_voice }}.onnx"
+            checksum: "sha256:{{ tts_voices[tts_voice].sha256 }}"
+            mode: "0644"
+            timeout: 300
+
+        - name: The voice's settings file
+          ansible.builtin.get_url:
+            url: "https://huggingface.co/rhasspy/piper-voices/resolve/main/{{ tts_voices[tts_voice].path }}/{{ tts_voice }}.onnx.json"
+            dest: "/opt/buzzard/voices/{{ tts_voice }}.onnx.json"
+            mode: "0644"
+            timeout: 60
+
+        - name: The voice's name and licence (shown on /diag)
+          ansible.builtin.copy:
+            dest: "/opt/buzzard/voices/{{ tts_voice }}.onnx.{{ item.ext }}"
+            content: "{{ item.text }}\n"
+            mode: "0644"
+          loop:
+            - {ext: name, text: "{{ tts_voices[tts_voice].name }}"}
+            - {ext: license, text: "{{ tts_voices[tts_voice].license }}"}
+          register: tts_sidecars
+
+        - name: Voice service settings
+          ansible.builtin.copy:
+            dest: /etc/buzzard/tts.env
+            mode: "0644"
+            content: |
+              # Managed by provision/site.yml
+              BUZZARD_VOICE=/opt/buzzard/voices/{{ tts_voice }}.onnx
+              BUZZARD_TTS_THREADS=1
+          register: tts_env
+
+        - name: Voice service unit
+          ansible.builtin.copy:
+            src: "{{ playbook_dir }}/systemd/buzzard-tts.service"
+            dest: /etc/systemd/system/buzzard-tts.service
+            mode: "0644"
+          register: tts_unit
+
+        - name: Voice service running
+          ansible.builtin.systemd:
+            name: buzzard-tts.service
+            enabled: true
+            daemon_reload: true
+            state: "{{ 'restarted' if (tts_unit.changed or tts_env.changed or tts_sidecars.changed) else 'started' }}"
+      rescue:
+        - name: Read aloud not installed this time
+          ansible.builtin.debug:
+            msg: "Read-aloud skipped ({{ ansible_failed_result.msg | default('failed') }}). The game works without it; the next update tries again."
 
     # ----------------------------------------------------------------- network
     - name: Let the app manage Wi-Fi (host page's Wi-Fi section) and nothing else

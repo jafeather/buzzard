@@ -1,0 +1,35 @@
+[Unit]
+Description=Buzzard voice service (reads clues aloud with Piper; software/tts, GPL-3.0)
+Documentation=https://github.com/jafeather/buzzard/blob/main/docs/read-aloud.md
+After=local-fs.target
+
+[Service]
+# Its own user, in the app's group: only the app can use its socket (/run/buzzard-tts/tts.sock).
+User=buzzard-tts
+Group=buzzard
+EnvironmentFile=/etc/buzzard/tts.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/buzzard/tts
+ExecStart=/opt/buzzard/tts/venv/bin/python /opt/buzzard/app/software/tts/worker.py --voice ${BUZZARD_VOICE} --threads ${BUZZARD_TTS_THREADS}
+RuntimeDirectory=buzzard-tts
+RuntimeDirectoryMode=0750
+# Audio is made in the background, ahead of time: never let it slow the game.
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=400M
+# Text in, WAV out, nothing else: no network, read-only system, no home folders.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

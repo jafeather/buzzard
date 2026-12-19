@@ -9,7 +9,7 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$OUT"
 
-tar -C "$DATA" --exclude=./backups --exclude=./logs --exclude='*.db' --exclude='*.db-*' -cf - . | tar -C "$STAGE" -xf -
+tar -C "$DATA" --exclude=./backups --exclude=./logs --exclude=./tts --exclude='*.db' --exclude='*.db-*' -cf - . | tar -C "$STAGE" -xf -
 find "$DATA" -maxdepth 1 -name '*.db' -print0 | while IFS= read -r -d '' db; do
   python3 -c 'import sqlite3, sys; s = sqlite3.connect(sys.argv[1]); d = sqlite3.connect(sys.argv[2]); s.backup(d); d.close(); s.close()' \
     "$db" "$STAGE/$(basename "$db")"
