@@ -132,9 +132,10 @@ def _terms(text: str) -> list[str]:
     return [_stem(w) for w in _norm(text).split() if len(w) > 2 and w not in _STOP]
 
 
-def _similar(a: dict, b: dict) -> str | None:
+def _similar(a: dict, b: dict, common: frozenset = frozenset()) -> str | None:
     """Why two clues in one game are too alike (the same answer, nearly the same answer, or one
-    clue's answer is what the other is about), or None."""
+    clue's answer is what the other is about), or None. common: words found all over this game
+    (like "christmas" in a Christmas game), which don't make two clues the same subject."""
     from difflib import SequenceMatcher
     ra, rb = _norm(a["response"]), _norm(b["response"])
     ta, tb = _terms(a["response"]), _terms(b["response"])
@@ -143,14 +144,15 @@ def _similar(a: dict, b: dict) -> str | None:
     if ta and tb and (ta == tb or SequenceMatcher(None, " ".join(ta), " ".join(tb)).ratio() >= 0.85):
         return f"nearly the same answer ({a['response']} / {b['response']})"
     for x, y in ((a, b), (b, a)):              # one answer is in the other clue ("floppy disk")
-        key = _terms(x["response"])
+        key = [k for k in _terms(x["response"]) if k not in common]
         if len(key) < 2:                       # one common word ("Earth", "water") is too weak
             continue
         other = set(_terms(y["clue"])) | set(_terms(y["response"]))
         need = key if len(key) <= 2 else key[-2:]   # the answer's last words are usually its core
         if all(k in other for k in need):
             return f"both about \"{' '.join(need)}\""
-    ca, cb = set(_terms(a["clue"])) | set(ta), set(_terms(b["clue"])) | set(tb)
+    ca = (set(_terms(a["clue"])) | set(ta)) - common
+    cb = (set(_terms(b["clue"])) | set(tb)) - common
     if len(ca) >= 4 and len(cb) >= 4 and len(ca & cb) / len(ca | cb) >= 0.5:
         return "very similar wording"
     return None
@@ -228,9 +230,12 @@ def duplicates(data: dict, game_id: str | None = None, library: bool = True) -> 
     if data.get("final"):
         clues.append(("Final", data["final"]))
     where = lambda cat, q: f"{cat} {q.get('value', '')}".strip()
+    from collections import Counter
+    df = Counter(t for _, q in clues for t in set(_terms(q["clue"])) | set(_terms(q["response"])))
+    common = frozenset(t for t, n in df.items() if n >= max(4, len(clues) // 5))
     for i, (cat, q) in enumerate(clues):
         for cat2, q2 in clues[:i]:
-            why = _similar(q2, q)
+            why = _similar(q2, q, common)
             if why:
                 out.append(f"{where(cat, q)} and {where(cat2, q2)} in this game are too alike: {why}. "
                            "Change one so the board doesn't ask the same thing twice")

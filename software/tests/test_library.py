@@ -222,3 +222,16 @@ def test_save_game_refuses_giveaways_and_import_asks_first(client):
     gid = r.json()["game_id"]
     assert any("is in the clue" in w for w in client.get(f"/api/games/{gid}/check").json()["warnings"])
     assert any("is in the clue" in w for w in mcp_server.get_game(gid)["warnings"])
+
+
+def test_theme_words_dont_make_repeats():
+    """In a Christmas game "Christmas" is everywhere; it alone doesn't make two clues the same subject."""
+    from buzzard.storage import duplicates
+    q = lambda v, c, r: {"value": v, "clue": c, "response": r}
+    clues = [q(200, "Mariah Carey's 1994 holiday hit", "What is 'All I Want for Christmas Is You'?"),
+             q(400, "Ralphie wants a Red Ryder BB gun in this 1983 film", "What is A Christmas Story?"),
+             q(600, "Bing Crosby's Irving Berlin classic", "What is 'White Christmas'?"),
+             q(800, "British dessert set alight with brandy", "What is Christmas pudding?"),
+             q(1000, "Prince Albert made this German custom popular", "What is the Christmas tree?")]
+    game = {"title": "Xmas", "categories": [{"name": "Holiday", "clues": clues}]}
+    assert [w for w in duplicates(game, "none", library=False)] == []
