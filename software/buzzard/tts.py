@@ -263,7 +263,7 @@ class Maker:
         self.made = 0                      # readings made since start (/diag)
         self._wake = asyncio.Event()
         self._task: asyncio.Task | None = None
-        self._status: dict[tuple, dict] = {}
+        self._status: dict[str, tuple] = {}       # game id -> (signature, scan)
         self._last_gc = -1e9               # monotonic time of the last clean-up (once a day, when idle)
         self.on_progress: Callable[[], Awaitable[None]] | None = None   # e.g. tell the host page
 
@@ -293,21 +293,41 @@ class Maker:
     def find(self, text: str) -> dict | None:
         return lookup(key(self.voice, self.speed, text)) if self.voice else None
 
-    def status(self, game_id: str, data: dict | None = None) -> dict:
-        """{"ready", "total", "making"} for one game (cached until something changes)."""
+    def _scan(self, game_id: str) -> dict:
+        """{"ready", "total", "urls"} for one game, cached until its file, the voice or the speed
+        changes, or new audio for it is made (the state is sent on every press: keep this cheap)."""
+        try:
+            path, _ = storage.find(game_id)
+            sig = (path.stat().st_mtime_ns, self.speed, self.voice and self.voice.get("id"))
+        except (OSError, ValueError):
+            return {"ready": 0, "total": 0, "urls": {}}
+        hit = self._status.get(game_id)
+        if hit and hit[0] == sig:
+            return hit[1]
+        try:
+            texts = game_texts(storage.load(game_id))
+        except (ValueError, FileNotFoundError):
+            texts = {}
+        urls = {}
+        for name, text in texts.items():
+            f = self.find(text)
+            if f:
+                urls[name] = f["url"]
+        out = {"ready": len(urls), "total": len(texts), "urls": urls}
+        self._status[game_id] = (sig, out)
+        return out
+
+    def status(self, game_id: str) -> dict:
+        """{"ready", "total", "making", "voice"} for one game."""
         if not self.voice:
             return {"ready": 0, "total": 0, "making": False, "voice": None}
-        try:
-            data = data or storage.load(game_id)
-        except (ValueError, FileNotFoundError):
-            return {"ready": 0, "total": 0, "making": False, "voice": self.voice.get("id")}
-        texts = game_texts(data)
-        sig = (game_id, self.speed, hashlib.sha1(json.dumps(texts, sort_keys=True).encode()).hexdigest())
-        if sig not in self._status:
-            ready = sum(1 for t in texts.values() if self.find(t))
-            self._status[sig] = {"ready": ready, "total": len(texts)}
-        return {**self._status[sig], "making": self.current == game_id,
+        scan = self._scan(game_id)
+        return {"ready": scan["ready"], "total": scan["total"], "making": self.current == game_id,
                 "voice": self.voice.get("id")}
+
+    def urls(self, game_id: str) -> dict[str, str]:
+        """The game's ready readings, {"c0-1": "/tts/<key>.mp3", …}, for the TV to fetch ahead."""
+        return dict(self._scan(game_id)["urls"]) if self.voice else {}
 
     # queueing
     def queue(self, game_id: str, front: bool = False) -> None:
@@ -388,7 +408,7 @@ class Maker:
                 self.current = None
             if done and self.order and self.order[0] == game_id:
                 self.order.pop(0)
-            self._status = {k: v for k, v in self._status.items() if k[0] != game_id}
+            self._status.pop(game_id, None)
             if self.on_progress:
                 await self.on_progress()
 
@@ -417,7 +437,7 @@ class Maker:
             wav = await self.synth(text, self.speed)
             await store(k, wav)
             self.made += 1
-            self._status = {s: v for s, v in self._status.items() if s[0] != game_id}
+            self._status.pop(game_id, None)
             if self.on_progress:
                 await self.on_progress()
         return True
@@ -435,6 +455,7 @@ class Maker:
             for speed in set(SPEEDS.values()):
                 keep |= {key(self.voice, speed, t) for t in texts.values()}
         n = 0
+        self._status.clear()
         for p in cache_dir().iterdir():
             k = p.name.split(".")[0]
             if re.fullmatch(r"[0-9a-f]{40}", k) and k not in keep:

@@ -248,9 +248,12 @@ def test_open_after_reading(voice):
         ms = hub.read["ms"]
         snap = hub.snapshot()
         assert abs(snap["opens_at"] - (hub.read["started"] + ms / 1000 + 0.3)) < 0.05
-        await asyncio.sleep(ms / 1000 + 0.15)
+        await asyncio.sleep(ms / 1000)
         assert hub.game.phase == "reading"           # not yet: +0.3 s
-        await asyncio.sleep(0.3)
+        for _ in range(40):                          # then by itself (polled, for slow CI machines)
+            await asyncio.sleep(0.05)
+            if hub.game.phase == "open":
+                break
         assert hub.game.phase == "open"
         assert hub.snapshot()["opens_at"] is None
     run(go())

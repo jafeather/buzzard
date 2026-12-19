@@ -152,14 +152,10 @@ class Hub:
             return {"available": False}
         g = self.game
         out = {"available": True, **self.tts.view(),
-               "game": self.tts.status(g.game_id, g.data),
+               "game": self.tts.status(g.game_id),
                "games": {x["id"]: self.tts.status(x["id"]) for x in storage.list_all()}}
-        if g.settings.get("read_aloud") and self.tts.voice:   # TV prefetches the board's clues
-            out["urls"] = {}
-            for name, text in tts.game_texts(g.data).items():
-                f = self.tts.find(text)
-                if f:
-                    out["urls"][name] = f["url"]
+        if g.settings.get("read_aloud"):                       # the TV fetches these ahead of time
+            out["urls"] = self.tts.urls(g.game_id)
         return out
 
     async def _wifi_changed(self) -> None:
