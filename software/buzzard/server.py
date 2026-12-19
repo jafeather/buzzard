@@ -55,6 +55,8 @@ async def lifespan(app):
     errors = ErrorCounter(metrics)
     log.addHandler(errors)
     stats = asyncio.create_task(metrics.run(hub, hub.cloud.send_metrics))   # docs/fleet-metrics.md
+    from . import feedback
+    asyncio.get_running_loop().run_in_executor(None, feedback.flush)      # feedback not sent yet
     try:
         async with mcp.session_manager.run():
             hub.cloud.start()                  # only if a relay is set up (docs/cloud.md)
@@ -96,6 +98,19 @@ async def stop_hardware() -> None:
 
 app = FastAPI(title="Buzzard", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.middleware("http")
+async def revalidate(request, call_next):
+    """Pages and their scripts revalidate on every load (cheap on the LAN: a 304 when unchanged),
+    so a screen that reloads after an update always gets the new code, never a cached copy."""
+    p = request.url.path
+    if p.startswith("/mcp"):
+        return await call_next(request)
+    resp = await call_next(request)
+    if "cache-control" not in resp.headers and (p.startswith("/static/") or "." not in p.rsplit("/", 1)[-1]):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 # --- pages ----------------------------------------------------------------
@@ -411,6 +426,29 @@ def get_game(game_id: str):
         return storage.load(game_id)
     except (ValueError, FileNotFoundError) as e:
         raise HTTPException(404, str(e))
+
+
+class Feedback(BaseModel):
+    kind: str
+    message: str
+    game_id: str | None = None
+
+
+@app.post("/api/feedback")
+async def send_feedback(body: Feedback):
+    """The host page's feedback box (also MCP send_feedback)."""
+    from . import feedback
+    try:
+        return await asyncio.to_thread(feedback.submit, body.kind, body.message, "host page",
+                                       body.game_id, hub.settings.get("hub_name", ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/feedback")
+def list_feedback():
+    from . import feedback
+    return {"configured": bool(feedback.config()), "recent": feedback.recent(10)}
 
 
 @app.get("/api/games/{game_id}/check")

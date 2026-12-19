@@ -60,6 +60,7 @@ the code from the TV.
 | Tool | What it does |
 |---|---|
 | `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores |
+| `send_feedback` ☁ | Send a bug report, idea, question or praise to whoever runs the hub (`kind`, `message`, optional `game_id`). Kept on the hub and pushed to the owner's ntfy topic when set up (`feedback_ntfy_url` in `secrets.json`). Show the user the wording first. At most 20 a day |
 | `plan_game` ☁ | Plan a new game with the user first: give it what you know (request, audience, categories, difficulty, notes); it says whether that's enough, which questions to ask next (up to 3), how many related categories to suggest, and which categories the library already has. Nothing is saved |
 | `get_game_format` ☁ | Game JSON schema, limits, writing tips, example. Call before `save_game` |
 | `list_games` ☁ | Saved games (id, title, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |

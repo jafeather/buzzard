@@ -165,6 +165,17 @@
     <p class="sub" style="margin:0" id="theme-note"></p>
   </div>
 
+  <h2>Feedback <span class="sub">(bugs, ideas, questions)</span></h2>
+  <div class="card">
+    <div class="row">About
+      <select id="fb-kind" style="flex:1;margin-left:auto">
+        <option value="bug">Something's broken</option><option value="idea">An idea</option>
+        <option value="question">A question</option><option value="praise">Something we loved</option></select></div>
+    <textarea id="fb-msg" maxlength="2000" placeholder="What happened, or what you'd like…" style="width:100%;min-height:80px;margin-top:8px"></textarea>
+    <button id="fb-send" style="width:100%;margin-top:8px">Send</button>
+    <p class="sub" id="fb-res" style="margin:8px 0 0">Your AI assistant can send these too: "tell the Buzzard developer…".</p>
+  </div>
+
   <h2>All-time</h2>
   <div class="card" id="lb"></div>
   <h2>AI assistants</h2>
@@ -391,6 +402,20 @@ async function importGame(load, allow = false) {
     if (load && !(j.warnings && j.warnings.length)) showGames(false);
   }
 }
+$("fb-send").onclick = async () => {
+  const message = $("fb-msg").value.trim();
+  if (!message) { $("fb-res").textContent = "Write something first."; return; }
+  $("fb-send").disabled = true;
+  try {
+    const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: $("fb-kind").value, message, game_id: S && S.game ? S.game.game_id : null }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail);
+    $("fb-msg").value = "";
+    $("fb-res").textContent = j.delivered ? "Sent. Thanks!" : (j.note || "Saved.");
+  } catch (e) { $("fb-res").textContent = "Couldn't send: " + e.message; }
+  $("fb-send").disabled = false;
+};
 $("imp-save").onclick = () => importGame(false);
 $("imp-play").onclick = () => importGame(true);
 

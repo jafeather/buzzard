@@ -50,6 +50,8 @@ main() {
     mkdir -p "$(dirname "$DEPLOYED")"
     echo "$new" >"$DEPLOYED"
     report "$new" success "Running on the hub"
+    # A fresh TV browser, so the screen runs the new code (pages also reload by themselves).
+    systemctl try-restart buzzard-kiosk.service || true
     if [ -e /run/buzzard-reboot-required ]; then
       echo "boot settings changed; rebooting"
       systemctl reboot

@@ -62,18 +62,22 @@ if [ "$keep" != y ]; then
   ask RELAY "Relay address, e.g. https://relay.buzzard.example.com (Enter to skip)"
   ENROLL=""
   [ -n "$RELAY" ] && ask ENROLL "Relay enrollment token" secret
+  say "Feedback (optional)"
+  echo "Bug reports and ideas sent from the host page or an AI go to this ntfy topic (e.g. https://ntfy.sh/your-topic)."
+  ask FEEDBACK "ntfy topic URL (Enter to skip)"
   HOTSPOT=$(tr -dc 'a-km-np-z2-9' </dev/urandom | head -c 10 || true)
 
   umask 077
   jq -n --arg gh "$GHTOKEN" --arg hp "$HOTSPOT" --arg hd "$HTTPS_DOMAIN" --arg cf "$CFTOKEN" \
-        --arg hn "$HTTPS_NAME" --arg ru "$RELAY" --arg et "$ENROLL" '{
+        --arg hn "$HTTPS_NAME" --arg ru "$RELAY" --arg et "$ENROLL" --arg fb "$FEEDBACK" '{
     github_token: $gh,
     hotspot_password: $hp,
     https_domain: $hd,
     https_name: $hn,
     cloudflare_api_token: $cf,
     cloud_relay_url: $ru,
-    cloud_enroll_token: $et
+    cloud_enroll_token: $et,
+    feedback_ntfy_url: $fb
   }' >"$SECRETS.new"
   mv "$SECRETS.new" "$SECRETS"
   umask 022

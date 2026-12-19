@@ -24,7 +24,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 import logging
 from urllib.parse import parse_qs
 
-from . import agents, cloud, diag, game_plan, history, storage
+from . import agents, cloud, diag, feedback, game_plan, history, storage
 from .engine import COLOR_NAMES, PLAYERS
 from .hub import ACTIONS, PIN, SIM, hub, player_id
 
@@ -44,6 +44,8 @@ Typical requests and how to handle them:
 - "What's the score?": call get_status.
 - Running the game yourself: host_action select -> open -> (players buzz) -> correct/wrong -> board.
   Daily Double (phase dd_wager): daily_double_wager. After the last clue: final_jeopardy wager/show_clue/judge.
+- "Tell the developer...", "this is broken", "I have an idea for Buzzard": send_feedback (show the
+  user the wording first; nothing personal unless they want it in).
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
 - "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
@@ -58,7 +60,7 @@ _EXPECTED = (ValueError, FileNotFoundError, IndexError, KeyError, TypeError)
 CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("caller", default={"kind": "local", "name": ""})
 
 # What cloud assistants (through the relay, docs/cloud.md) may use. The hub decides, not the relay.
-CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "get_game_format", "list_games", "get_game", "save_game", "star_game",
+CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "send_feedback", "get_game_format", "list_games", "get_game", "save_game", "star_game",
                "archive_game", "list_actions", "get_history", "set_player_avatar"}
 # Running a game from the cloud: only when the host allows it on the host page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "adjust_score", "fix_result", "daily_double_wager",
@@ -257,6 +259,21 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
                           difficulty=difficulty, size=size, final=final, notes=notes,
                           you_choose=you_choose, rounds_asked=rounds_asked, seats=seats,
                           can_set_players=can_name)
+
+
+@tool
+def send_feedback(kind: Literal["bug", "idea", "question", "praise"], message: str,
+                  game_id: str | None = None) -> dict:
+    """Send feedback about Buzzard to whoever runs it: a bug, a feature idea, a question or praise.
+
+    Use when the user asks to report a problem or suggest something. Write the message in the
+    user's words (what happened, what they expected, or what they'd like), show it to them and send
+    it once they agree. game_id: the game it's about, if any. Don't add names or anything personal
+    the user didn't ask to include. Returns whether it was delivered (it's always kept on the hub).
+    """
+    who = CALLER.get()
+    sender = f"{who.get('name') or 'AI assistant'} ({'cloud' if who['kind'] == 'cloud' else 'local'})"
+    return feedback.submit(kind, message, sender, game=game_id, hub_name=hub.settings.get("hub_name", ""))
 
 
 @tool

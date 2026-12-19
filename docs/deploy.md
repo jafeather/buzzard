@@ -307,6 +307,17 @@ sudo sh -c 'umask 077 && jq ".https_name = \"s1\"" /etc/buzzard/secrets.json > /
 sudo ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
 ```
 
+## 6c. Feedback (optional)
+
+Bug reports and ideas sent from the host page (**Feedback**) or by an AI assistant (MCP
+`send_feedback`, including from claude.ai and ChatGPT) are kept on the hub
+(`feedback.jsonl` in the data folder). Set `feedback_ntfy_url` in `/etc/buzzard/secrets.json` to an
+[ntfy](https://ntfy.sh) topic, for example `https://ntfy.sh/<a long random topic>` or your own
+server. With a token-protected topic, also set `feedback_ntfy_token`. Then every message is pushed
+to your phone. Anything that couldn't be sent is retried at the next message and at startup. Setup
+asks for the URL; on an existing hub, add it the same way as `https_domain` above, then run
+`sudo buzzard-update`.
+
 ## 7. Troubleshooting
 
 | Symptom | Check |
