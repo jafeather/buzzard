@@ -45,7 +45,8 @@ Rules that make it play well:
 - **Clues** are statements under about 25 words (the host reads them aloud). **Responses** are
   questions ("What is Mars?").
 - **Exactly one right answer.** Never give it away in the clue or the category name.
-- **No repeated answers** across the board.
+- **No repeats** across the board: no shared answers, and no two clues about the same thing even
+  when reworded or in different categories (two floppy-disk clues is a repeat).
 - **Fact-check material for the host** on every clue:
   - `sources`: 1–3 real links (an encyclopedia page, an official or reputable site). Only use
     URLs you are confident exist. Never invent one; leave `sources` out rather than guess.

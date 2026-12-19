@@ -413,6 +413,15 @@ def get_game(game_id: str):
         raise HTTPException(404, str(e))
 
 
+@app.get("/api/games/{game_id}/check")
+def check_game(game_id: str):
+    """Clues in this game that repeat or ask about the same thing (for the host page preview)."""
+    try:
+        return {"warnings": storage.duplicates(storage.load(game_id), game_id, library=False)}
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(404, str(e))
+
+
 @app.get("/api/games")
 def games(archived: bool = False):
     """The game list; archived=true includes archived games (marked archived: true)."""

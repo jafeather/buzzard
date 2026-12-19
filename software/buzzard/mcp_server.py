@@ -138,6 +138,8 @@ GAME_FORMAT = {
         "Clues get harder as value goes up within a category.",
         "Keep clue text under ~120 characters so it is readable from the couch.",
         "Each clue must have one clear, checkable answer.",
+        "No two clues on a board about the same thing: not the same answer, and not the same subject "
+        "reworded or in another category (save_game warns about near-repeats).",
         "Avoid clues whose answer appears in the category name.",
         "Add 1-3 sources per clue (an encyclopedia page, an official or reputable site) so the host can "
         "fact-check on their phone. Only use URLs you are confident exist; never invent links.",
@@ -187,7 +189,8 @@ those clues and save again with overwrite=true.
 Rules: values climb by difficulty (200 -> 1000, same topic, harder detail); pitch every clue to the
 ages (mixed ages: 200-400 for the youngest, 800-1000 for adults); clues are statements under 25
 words read aloud by the host, responses are questions ("What is Mars?"); exactly one right answer,
-never given away in the clue or category; no repeated answers; for every clue add 1-3 real sources
+never given away in the clue or category; no two clues about the same thing (same answer or same
+subject, even reworded); for every clue add 1-3 real sources
 (only URLs you are certain exist, never invented) and a one-line note for the host with answers to
 accept; a Final round with one harder clue. Don't show me the answers unless I ask (players may be
 watching)."""
@@ -238,8 +241,11 @@ def list_games(include_archived: bool = False) -> list[dict]:
 
 @tool
 def get_game(game_id: str) -> dict:
-    """Full content of a saved game (all clues and responses)."""
-    return storage.load(game_id)
+    """Full content of a saved game (all clues and responses). warnings lists clues in it that
+    repeat or ask about the same thing (fix with save_game overwrite=true)."""
+    g = storage.load(game_id)
+    w = storage.duplicates(g, game_id, library=False)
+    return {**g, "warnings": w} if w else g
 
 
 @tool
@@ -274,8 +280,9 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
     out = {"game_id": gid, "loaded": load}
     if warnings:
         out["warnings"] = warnings[:20]
-        out["about_warnings"] = ("Saved anyway. These clues repeat (in this game or other saved games); "
-                                 "consider replacing them and saving again with overwrite=true.")
+        out["about_warnings"] = ("Saved anyway. These clues repeat or ask about the same thing "
+                                 "(in this game or other saved games); replace one of each pair and "
+                                 "save again with overwrite=true.")
     return out
 
 

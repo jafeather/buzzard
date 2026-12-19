@@ -112,19 +112,69 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9 ]+", "", t).strip()
 
 
-def duplicates(data: dict, game_id: str | None = None) -> list[str]:
-    """Warnings (not errors) for clues that repeat: inside the game, or a clue already in another
-    saved game (same clue, or same answer with a very similar clue). Archived games count too."""
+# Words too common to say two clues are about the same thing.
+_STOP = set("""a an the and or of to in on at by for with from as is are was were be been this that these
+those it its it's his her their they them he she you your we our who what where when which why how
+not no but than then so if into out up down over under about after before during between also one
+two three first last new old many much more most some any all each very only just called known
+name named famous often used use made make year years time like""".split())
+
+
+def _stem(w: str) -> str:
+    for suf in ("ies", "es", "s"):
+        if len(w) > 4 and w.endswith(suf):
+            return w[: -len(suf)] + ("y" if suf == "ies" else "")
+    return w
+
+
+def _terms(text: str) -> list[str]:
+    """Content words, lightly stemmed: 'What are floppy disks?' -> ['floppy', 'disk']."""
+    return [_stem(w) for w in _norm(text).split() if len(w) > 2 and w not in _STOP]
+
+
+def _similar(a: dict, b: dict) -> str | None:
+    """Why two clues in one game are too alike (the same answer, nearly the same answer, or one
+    clue's answer is what the other is about), or None."""
     from difflib import SequenceMatcher
-    out, seen = [], {}
+    ra, rb = _norm(a["response"]), _norm(b["response"])
+    ta, tb = _terms(a["response"]), _terms(b["response"])
+    if ra and ra == rb:
+        return f"same answer ({b['response']})"
+    if ta and tb and (ta == tb or SequenceMatcher(None, " ".join(ta), " ".join(tb)).ratio() >= 0.85):
+        return f"nearly the same answer ({a['response']} / {b['response']})"
+    for x, y in ((a, b), (b, a)):              # one answer is in the other clue ("floppy disk")
+        key = _terms(x["response"])
+        if len(key) < 2:                       # one common word ("Earth", "water") is too weak
+            continue
+        other = set(_terms(y["clue"])) | set(_terms(y["response"]))
+        need = key if len(key) <= 2 else key[-2:]   # the answer's last words are usually its core
+        if all(k in other for k in need):
+            return f"both about \"{' '.join(need)}\""
+    ca, cb = set(_terms(a["clue"])) | set(ta), set(_terms(b["clue"])) | set(tb)
+    if len(ca) >= 4 and len(cb) >= 4 and len(ca & cb) / len(ca | cb) >= 0.5:
+        return "very similar wording"
+    return None
+
+
+def duplicates(data: dict, game_id: str | None = None, library: bool = True) -> list[str]:
+    """Warnings (not errors) for clues that repeat: inside the game (same or nearly the same answer,
+    the same subject, very similar wording), or a clue already in another saved game (same clue, or
+    same answer with a very similar clue). Archived games count too."""
+    from difflib import SequenceMatcher
+    out = []
     clues = [(c["name"], q) for c in data["categories"] for q in c["clues"]]
     if data.get("final"):
         clues.append(("Final", data["final"]))
-    for cat, q in clues:
-        r = _norm(q["response"])
-        if r and r in seen:
-            out.append(f"{cat} {q.get('value', '')}: same answer as {seen[r]} in this game ({q['response']})")
-        seen.setdefault(r, f"{cat} {q.get('value', '')}".strip())
+    where = lambda cat, q: f"{cat} {q.get('value', '')}".strip()
+    for i, (cat, q) in enumerate(clues):
+        for cat2, q2 in clues[:i]:
+            why = _similar(q2, q)
+            if why:
+                out.append(f"{where(cat, q)} and {where(cat2, q2)} in this game are too alike: {why}. "
+                           "Change one so the board doesn't ask the same thing twice")
+                break
+    if not library:                             # just this game's own repeats
+        return out
     others = []
     for item in list_all(include_archived=True):
         if item["id"] == game_id:

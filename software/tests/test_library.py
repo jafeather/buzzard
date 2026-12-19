@@ -135,3 +135,31 @@ def test_repeated_clues_are_flagged(client):
     assert next(g for g in storage.list_all() if g["id"] == r.json()["game_id"])["difficulty"] == "easy"
     with pytest.raises(ValueError):
         storage.validate({**second, "difficulty": "brutal"})
+
+
+def test_near_duplicates_in_one_game_are_flagged():
+    from buzzard.storage import duplicates
+    q = lambda v, c, r: {"value": v, "clue": c, "response": r}
+    game = {"title": "90s", "categories": [
+        {"name": "Retro Tech", "clues": [q(200, "This 3.5-inch square disk held 1.44 megabytes", "What is a floppy disk?"),
+                                         q(400, "Dial-up made this screeching sound to get online", "What is a modem?")]},
+        {"name": "School Days", "clues": [q(200, "Kids saved homework on these bendy squares", "What are floppy disks?"),
+                                          q(400, "Before USB sticks, this 1.44 MB floppy disk format was everywhere", "What is the 3.5-inch floppy?")]},
+        {"name": "Space", "clues": [q(200, "The planet we live on", "What is Earth?"),
+                                    q(400, "The closest star to Earth", "What is the Sun?")]}]}
+    w = [x for x in duplicates(game, "none") if "in this game" in x]
+    assert any("School Days 200 and Retro Tech 200" in x and "nearly the same answer" in x for x in w), w
+    assert any("School Days 400" in x and 'both about "floppy' in x for x in w), w
+    assert not any("Space" in x for x in w), w           # mentioning Earth isn't asking about it
+    assert not any("modem" in x.lower() for x in w), w
+
+
+def test_preview_and_get_game_show_repeats(client):
+    from buzzard import mcp_server, storage
+    q = lambda v, c, r: {"value": v, "clue": c, "response": r}
+    gid = storage.save({"title": "Floppy twice", "categories": [{"name": "Tech", "clues": [
+        q(200, "This 3.5-inch square disk held 1.44 megabytes", "What is a floppy disk?"),
+        q(400, "Kids saved homework on these bendy squares", "What are floppy disks?")]}]}, "floppy-twice", overwrite=True)
+    w = client.get(f"/api/games/{gid}/check").json()["warnings"]
+    assert len(w) == 1 and "nearly the same answer" in w[0]
+    assert mcp_server.get_game(gid)["warnings"] == w

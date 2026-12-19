@@ -101,7 +101,9 @@ category to one theme. Put a variety across the board: facts, wordplay, "before 
 - [ ] Every clue has exactly one right answer, and it isn't given away in the clue or category
 - [ ] Values climb by difficulty in every category
 - [ ] Difficulty matches `audience` (read three random clues as if you were that age)
-- [ ] No two clues share an answer, in this game or in games already saved (the hub warns you)
+- [ ] No two clues share an answer or ask about the same thing, even reworded or in different
+  categories (two floppy-disk clues on one board is a repeat). Same for games already saved. The
+  hub warns you
 - [ ] Sources are real and actually confirm the answer
 - [ ] Spelling of names and places is checked
 

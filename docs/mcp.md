@@ -63,7 +63,7 @@ the code from the TV.
 | `plan_game` ☁ | Plan a new game with the user first: give it what you know (request, audience, categories, difficulty, notes); it says whether that's enough, which questions to ask next (up to 3), how many related categories to suggest, and which categories the library already has. Nothing is saved |
 | `get_game_format` ☁ | Game JSON schema, limits, writing tips, example. Call before `save_game` |
 | `list_games` ☁ | Saved games (id, title, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |
-| `get_game` ☁ | Full content of one game |
+| `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
 | `list_actions` ☁ | Host actions and what each does |
 | `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV). Errors say what to fix |
 | `star_game` ☁ | Favorite / unfavorite a game |

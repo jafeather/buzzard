@@ -324,8 +324,12 @@ async function openPreview(id) {
   if (!r.ok) return alert("Couldn't open that game.");
   const g = await r.json();
   const info = [...S.games, ...(await (await fetch("/api/games?archived=true")).json())].find((x) => x.id === id) || {};
+  let warn = [];
+  try { warn = (await (await fetch("/api/games/" + encodeURIComponent(id) + "/check")).json()).warnings || []; } catch { /* none */ }
   openSheet(`<h3>${esc(g.title)}</h3><div class="sub">${esc(g.audience || "")}${g.made_by ? " · by " + esc(g.made_by) : ""}
       · answers shown: keep this screen from the players</div>` +
+    (warn.length ? `<div class="refs" style="border-color:#f5a623"><b>Repeats in this game</b>${warn.map((w) => `<div>${esc(w.replace(/ Change one so.*$/, ""))}</div>`).join("")}
+      <div class="sub">Ask your AI to replace one of each pair, or fix it before playing.</div></div>` : "") +
     g.categories.map((c) => `<h4>${esc(c.name)}</h4>` + c.clues.map((q) => `<div class="pq"><span class="v">$${esc(q.value)}</span>${esc(q.clue)}
         ${q.daily_double ? `<span class="tag">Daily Double</span>` : ""}<div class="a">${esc(q.response)}</div>${refsHtml(q, false)}</div>`).join("")).join("") +
     (g.final ? `<h4>Final: ${esc(g.final.category)}</h4><div class="pq">${esc(g.final.clue)}<div class="a">${esc(g.final.response)}</div>${refsHtml(g.final, false)}</div>` : "") +
