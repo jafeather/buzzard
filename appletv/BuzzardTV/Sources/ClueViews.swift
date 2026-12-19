@@ -39,6 +39,7 @@ extension OverlayText where Extra == EmptyView {
 /// A clue from reading to the reveal: the countdown bar while buzzers are open, the answering
 /// player's name in their color, then the response (only once `Screen` has one).
 struct ClueView: View {
+    @Environment(\.colors) private var t
     let category: String
     let value: Int
     let dailyDouble: Bool
@@ -48,10 +49,19 @@ struct ClueView: View {
     let answering: Player?
     let response: String?
     let window: TimeInterval
+    /// Read aloud: buzzing opens by itself at `opensAt` (the reading countdown), then BUZZ NOW!
+    var opensAt: Date? = nil
+    var buzzNow = false
 
     var body: some View {
         let top = dailyDouble ? "\(category) · Daily Double · $\(value)" : "\(category) · $\(value)"
         OverlayText(top: top, text: text, below: response) {
+            if open && buzzNow && answering == nil {
+                Text("BUZZ NOW!").font(.display(76)).foregroundStyle(t.gold)
+                    .shadow(color: .black.opacity(0.5), radius: 20)
+                    .padding(.top, 32)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
             if let p = answering {
                 HStack(spacing: 30) {
                     if p.avatar != nil { Avatar(path: p.avatar, color: p.color, size: 130, border: 6, borderColor: .ink) }
@@ -66,11 +76,14 @@ struct ClueView: View {
                 .transition(.popIn)
             }
         }
+        .animation(.easeOut(duration: 0.6), value: open && buzzNow)
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: answering?.id)
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: response)
         .overlay(alignment: .bottom) {
             if open, let deadline {
                 CountdownBar(deadline: deadline, window: window)
+            } else if let opensAt {
+                ReadingBar(opensAt: opensAt).id(opensAt)
             }
         }
     }
@@ -95,6 +108,27 @@ private struct CountdownBar: View {
                 }
                 .frame(width: geo.size.width * left)
                 .clipShape(Capsule())
+            }
+            .frame(height: 15)
+        }
+    }
+}
+
+/// While a clue is read aloud: empties as the reading goes, then buzzing opens by itself.
+/// Its length is from when the TV first saw it, as on the web.
+private struct ReadingBar: View {
+    @Environment(\.colors) private var t
+    let opensAt: Date
+    @State private var from = Date()
+
+    var body: some View {
+        TimelineView(.animation) { tl in
+            let total = max(1, opensAt.timeIntervalSince(from))
+            let left = min(1, max(0, opensAt.timeIntervalSince(tl.date) / total))
+            GeometryReader { geo in
+                LinearGradient(colors: [t.gold, t.zap], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: geo.size.width * left)
+                    .clipShape(Capsule())
             }
             .frame(height: 15)
         }

@@ -10,6 +10,10 @@ public struct TVFrame: Equatable, Sendable {
     /// The scores strip: empty before the start and at game over (that screen has a podium).
     public var scores: [Score]
     public var ring: Ring?
+    /// Read aloud: when buzzing opens by itself (phase `reading` only), for the reading
+    /// countdown; and whether to show "BUZZ NOW!" once it has opened by itself.
+    public var opensAt: Date?
+    public var buzzNow: Bool
     /// How long the buzz window lasts (settings.buzz_timeout_s), for the countdown bar.
     public var buzzWindow: Double
     /// The hub's theme: its art (`theme.assets`) and, by id, the colors (`palette`).
@@ -53,7 +57,10 @@ public struct TVFrame: Equatable, Sendable {
             }
         }()
         return TVFrame(screen: Screen.from(s), title: g.title, message: g.message ?? "", scores: scores,
-                       ring: g.ring, buzzWindow: g.settings.buzzTimeoutS, theme: s.theme,
+                       ring: g.ring,
+                       opensAt: g.phase == .reading ? g.opensAt.map { Date(timeIntervalSince1970: $0) } : nil,
+                       buzzNow: g.phase == .open && (g.settings.openAfterReading || g.settings.readAloud),
+                       buzzWindow: g.settings.buzzTimeoutS, theme: s.theme,
                        palette: .forTheme(s.theme?.id), boot: s.boot, network: s.network,
                        leaderboard: Array(s.leaderboard.prefix(5)), key: key)
     }

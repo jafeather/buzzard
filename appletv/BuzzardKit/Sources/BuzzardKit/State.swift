@@ -10,8 +10,12 @@ public struct HubState: Decodable, Equatable, Sendable {
     public var leaderboard: [LeaderRow]
     public var boot: String?
     public var sim: Bool?
+    /// Read aloud: every reading of the game on the TV (`audio.urls`, only while reading aloud
+    /// is on), to fetch ahead of time so a reading starts the moment its clue opens.
+    public var audioURLs: [String]
 
-    enum CodingKeys: String, CodingKey { case game, theme, network, leaderboard, boot, sim }
+    enum CodingKeys: String, CodingKey { case game, theme, network, leaderboard, boot, sim, audio }
+    private struct Audio: Decodable { var urls: [String: String]? }
 
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -21,6 +25,7 @@ public struct HubState: Decodable, Equatable, Sendable {
         leaderboard = (try? c.decode([LeaderRow].self, forKey: .leaderboard)) ?? []
         boot = try? c.decode(String.self, forKey: .boot)
         sim = try? c.decode(Bool.self, forKey: .sim)
+        audioURLs = ((try? c.decode(Audio.self, forKey: .audio))?.urls ?? [:]).values.sorted()
     }
 
     public static func decode(_ data: Data) throws -> HubState {
@@ -47,10 +52,15 @@ public struct GameState: Decodable, Equatable, Sendable {
     public var message: String?
     public var settings: Settings
     public var ring: Ring?
+    /// Read aloud: the reading the TV should be playing now, or nil.
+    public var read: Reading?
+    /// When buzzing opens by itself (phase `reading`), for the reading countdown.
+    public var opensAt: Double?
 
     enum CodingKeys: String, CodingKey {
         case title, started, phase, categories, current, clue, players, picker, winner, wager, deadline
-        case final, leaders, event, message, settings, ring
+        case final, leaders, event, message, settings, ring, read
+        case opensAt = "opens_at"
         case answerShown = "answer_shown"
     }
 
@@ -74,6 +84,8 @@ public struct GameState: Decodable, Equatable, Sendable {
         message = try? c.decode(String.self, forKey: .message)
         settings = (try? c.decode(Settings.self, forKey: .settings)) ?? Settings()
         ring = try? c.decode(Ring.self, forKey: .ring)
+        read = try? c.decode(Reading.self, forKey: .read)
+        opensAt = try? c.decode(Double.self, forKey: .opensAt)
     }
 
     public func player(_ id: String?) -> Player? { players.first { $0.id == id } }
@@ -165,6 +177,16 @@ public struct Final: Decodable, Equatable, Sendable {
     }
 }
 
+/// A clue (or the final category or clue) read aloud: an audio file on the hub. `seq` changes
+/// for each new reading, including a Replay of the same clue.
+public struct Reading: Decodable, Equatable, Sendable {
+    public var key: String
+    public var url: String          // "/tts/<key>.mp3"
+    public var ms: Int
+    public var seq: Int
+    public var started: Double?
+}
+
 /// What just happened. `seq` increases, so each event plays its sound once.
 public struct Event: Decodable, Equatable, Sendable {
     public var type: String
@@ -176,8 +198,13 @@ public struct Settings: Decodable, Equatable, Sendable {
     public var soundOn: Bool = true
     public var volume: Int = 80
     public var buzzTimeoutS: Double = 5
+    public var readAloud = false
+    public var openAfterReading = false
 
-    enum CodingKeys: String, CodingKey { case soundOn = "sound_on", volume, buzzTimeoutS = "buzz_timeout_s" }
+    enum CodingKeys: String, CodingKey {
+        case soundOn = "sound_on", volume, buzzTimeoutS = "buzz_timeout_s"
+        case readAloud = "read_aloud", openAfterReading = "open_after_reading"
+    }
 
     public init() {}
 
@@ -186,6 +213,8 @@ public struct Settings: Decodable, Equatable, Sendable {
         soundOn = (try? c.decode(Bool.self, forKey: .soundOn)) ?? true
         volume = (try? c.decode(Int.self, forKey: .volume)) ?? 80
         buzzTimeoutS = (try? c.decode(Double.self, forKey: .buzzTimeoutS)) ?? 5
+        readAloud = (try? c.decode(Bool.self, forKey: .readAloud)) ?? false
+        openAfterReading = (try? c.decode(Bool.self, forKey: .openAfterReading)) ?? false
     }
 }
 

@@ -80,6 +80,18 @@ struct GameView: View {
                 ConnectingView(hub: session.hub, problem: session.problem)
             }
         }
+        .overlay(alignment: .topTrailing) {
+            // Read aloud: a speaker while the hub's reading plays.
+            if session.reading.speaking {
+                Image(systemName: "speaker.wave.2.fill")
+                    .font(.system(size: 60)).foregroundStyle(Color.gold)
+                    .symbolEffect(.variableColor.iterative, options: .repeating)
+                    .shadow(color: .black.opacity(0.6), radius: 10)
+                    .padding(.top, 90).padding(.trailing, 20)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: session.reading.speaking)
         .overlay(alignment: .bottomTrailing) {
             if details { DetailsOverlay(session: session).padding(30) }
         }

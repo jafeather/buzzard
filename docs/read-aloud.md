@@ -65,6 +65,9 @@ clue opens -> hub puts game.read {key, url, ms, seq} in the state -> TV plays it
 - **The TV** fetches the game's audio in the background when reading is on, and plays `game.read`
   through Web Audio with the sound effects' volume and on/off. It stops when `read` goes away
   (phase change, Stop, Off) and never starts a reading mid-clue after a reload.
+- **The Apple TV app** does the same (`ReadPlayer` in BuzzardKit decides, `ReadingAudio` plays
+  the MP3 with AVAudioPlayer): the speaker icon, the reading countdown and "BUZZ NOW!" match the
+  web TV.
 
 ### The voice service (`software/tts`, GPL-3.0)
 
@@ -117,7 +120,5 @@ checks the socket protocol against the app's client with a stand-in voice.
 
 ## Not yet
 
-- The Apple TV app doesn't play readings yet (the state carries `game.read`; see
-  [tv-protocol.md](tv-protocol.md)).
 - The LED ring doesn't mirror the reading countdown.
 - Responses are never read (the host-free mode may read them at the reveal).

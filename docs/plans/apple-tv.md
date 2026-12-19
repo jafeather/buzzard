@@ -97,6 +97,11 @@ fraction of a second late.
    - **To do on the real TV:** play a game next to the Pi's own screen and film both at 240 fps
      (target: under 150 ms behind); note the Play/Pause round trips; check the snow's CPU, the
      Top Shelf image and the icon parallax.
+   - **Read aloud (2026-12-19):** plays the hub's clue readings (`game.read`, prefetched from
+     `audio.urls`) like the web TV: each `seq` once, never mid-clue after connecting, stops when
+     `read` goes away, the sounds' volume and on/off. Speaker icon, reading countdown from
+     `opens_at`, "BUZZ NOW!" when buzzing opens by itself. Checked against a simulator hub with
+     the beep voice (`BUZZARD_TTS=beep`).
 6. **Distribution: free Apple ID for now (decided 2026-12-19).** Installed from Xcode onto the
    Apple TV; a free account's install expires after 7 days, so reinstall weekly
    ([README](../../appletv/BuzzardTV/README.md#install-on-an-apple-tv)). TestFlight for family

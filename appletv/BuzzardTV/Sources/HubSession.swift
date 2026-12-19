@@ -62,8 +62,13 @@ final class HubSession {
     private(set) var statesReceived = 0
     private(set) var lastState: Date?
     let art = ThemeArt()
+    let reading = ReadingAudio()
 
     @ObservationIgnored private let events = EventPlayer { SoundBank.shared.play($0) }
+    @ObservationIgnored private lazy var reader = ReadPlayer { [weak self] action in
+        guard let self else { return }
+        self.reading.handle(action, base: self.hub.url)
+    }
     @ObservationIgnored private var connection: HubConnection?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var discovery: HubDiscovery?
@@ -99,6 +104,7 @@ final class HubSession {
                 case .state(let s):
                     self.frame = TVFrame.from(s)
                     self.events.update(s)
+                    self.reader.update(s)
                     self.art.update(theme: s.theme, boot: s.boot, base: self.hub.url)
                     self.connected = true
                     self.problem = nil
@@ -108,6 +114,7 @@ final class HubSession {
                     self.stopLooking()
                 case .disconnected(let why):
                     self.events.reset()                 // no replaying the last sound on reconnect
+                    self.reader.reset()
                     self.connected = false
                     self.problem = why
                     self.policy.failed()
@@ -120,6 +127,7 @@ final class HubSession {
     }
 
     func stop() {
+        reading.stop()
         task?.cancel()
         task = nil
         connection?.stop()

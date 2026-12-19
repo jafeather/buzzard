@@ -58,7 +58,7 @@ struct TVView: View {
             case let .clue(category, value, dailyDouble, text, open, deadline, answering, response):
                 ClueView(category: category, value: value, dailyDouble: dailyDouble, text: text,
                          open: open, deadline: deadline, answering: answering, response: response,
-                         window: frame.buzzWindow)
+                         window: frame.buzzWindow, opensAt: frame.opensAt, buzzNow: frame.buzzNow)
             case let .dailyDouble(category, player):
                 DailyDoubleView(category: category, player: player)
             case let .finalCategory(category):
