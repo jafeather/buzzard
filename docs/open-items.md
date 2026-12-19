@@ -134,6 +134,36 @@ See `v1-spec.md` for the full v1 feature list.
   ([fleet-metrics.md](fleet-metrics.md)) into the owner's homelab dashboard. Simulator pilot, then
   the living-room Pi. New hubs: add the hub id to the `METRICS_HUBS` secret and redeploy the relay.
 
+## Next (added 2026-12-18)
+
+- [ ] **Read clues aloud (Piper)**, the next build. Audio is made ahead of time when a game is
+  saved, and there's an on/off switch on the host page (before and during a game). The plan is in
+  the "Read clues aloud" Claude doc.
+- [ ] **Play without a host.** The TV reads the clue and the buzzers open when it finishes. After an
+  answer the TV shows the response, and the other players press to challenge within 5 s (majority
+  overrules; the host button, if held, overrides). A wrong answer doesn't reopen the clue (a setting
+  could switch to Jeopardy's rule). Daily Double and Final wagers by buttons (tap to raise, hold to
+  lock). Builds on read-aloud.
+- [ ] **Answer by microphone (later).** Whisper (whisper.cpp) on the Pi with a USB conference mic.
+  The buzz starts a 5 s recording, transcribed in about 1-3 s, then compared with the response and
+  a new per-clue `accept` list the AI writes. When unsure, fall back to the challenge vote.
+- [ ] **HAT rev 2: NFC header.** PN532 board (through-hole, I2C) on the Pi 4's second I2C bus,
+  GPIO22/23 (pins 15/16), plus IRQ on GPIO24 and RST on GPIO25: a 6-pin header (3.3V, GND, SDA, SCL,
+  IRQ, RST). Avoid RC522 boards, which are SPI only and clash with the ring. Keep a spot on the same
+  bus for a battery fuel gauge.
+- [ ] **NFC cards.** Topic packs (tap to load a pre-made game); "make it now" cards (the hub asks an
+  AI for a fresh game: needs the hub's own Anthropic API key, a few cents a game, about 30-60 s);
+  player cards (tap to join with your name and picture). NTAG215 stickers, written from a phone or
+  the host page.
+- [ ] **Battery build.** About 4 W average without HDMI (Pi 4 about 3 W plus the ring); measure with
+  a USB meter. A 10,000 mAh pack runs about 7-8 h, 2 x 18650 about 4-5 h. Needs pass-through
+  charging that never drops out, a battery level the Pi can read (fuel gauge over I2C) for `/diag`
+  and a low-battery shutdown, and ring brightness capped on battery.
+- [ ] **Board on the TV without HDMI.** Don't stream video: the TV shows the board page and gets
+  only game state from the Pi (buzz timing stays on the Pi, so lag can't make it unfair). Chromecast
+  and Google TV via DashCast (pychromecast), with no app needed; Fire TV's Silk browser; Apple TV
+  needs an app (see Longer term).
+
 ## Longer term
 - **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to
   the TV; a TV app draws the hub's live game state and plays the sounds. First step for any app: a

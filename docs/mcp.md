@@ -72,7 +72,7 @@ the code from the TV.
 | `load_game` ☁· | Put a saved game on the TV (scores reset, names kept) |
 | `end_game` ☁· | End the game in progress early: back to the title screen with the same game, fresh. Scores and progress are lost, nothing goes on the leaderboard. Ask the user first |
 | `set_player_avatar` ☁ | A player's picture (TV score row, buzz-in, leaderboard), saved with their name: `svg` (a drawing the AI writes; best for "a cartoon dog with sunglasses"), `image_base64` (PNG/JPEG/WebP/GIF) or `image_url` (public https); `remove: true`. Player = color or saved name; needs a real name |
-| `set_players` ☁· | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
+| `set_players` ☁ | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
 | `adjust_score` ☁· | Add or subtract points for a player |
 | `host_action` ☁· | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board` |
 | `daily_double_wager` ☁· | Daily Double (phase `dd_wager`): player + amount, then `host_action` correct/wrong |
@@ -114,8 +114,8 @@ first. That tool works out what's missing and returns up to three questions to a
 
 It also offers, once and as optional, a picture for anyone who has none yet: the user describes it and
 the assistant draws it (`set_player_avatar`). The assistant asks, then calls `plan_game` again with the
-answers, and names the buzzers with `set_players`. From the cloud that needs hosting allowed;
-otherwise it points the user to the host page. After two rounds, or when the user
+answers, and names the buzzers with `set_players` (allowed from the cloud too: names are part of
+setting up a game, like pictures). After two rounds, or when the user
 says "you choose", the tool fills the gaps with stated defaults. The conversation stays in the
 assistant; the hub stores nothing until `save_game`.
 A Claude skill with the same guidance: [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).

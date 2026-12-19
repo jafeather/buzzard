@@ -58,10 +58,10 @@ _EXPECTED = (ValueError, FileNotFoundError, IndexError, KeyError, TypeError)
 CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("caller", default={"kind": "local", "name": ""})
 
 # What cloud assistants (through the relay, docs/cloud.md) may use. The hub decides, not the relay.
-CLOUD_TOOLS = {"get_status", "plan_game", "get_game_format", "list_games", "get_game", "save_game", "star_game",
+CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "get_game_format", "list_games", "get_game", "save_game", "star_game",
                "archive_game", "list_actions", "get_history", "set_player_avatar"}
 # Running a game from the cloud: only when the host allows it on the host page (cloud_can_host).
-CLOUD_HOST_TOOLS = {"host_action", "set_players", "adjust_score", "fix_result", "daily_double_wager",
+CLOUD_HOST_TOOLS = {"host_action", "adjust_score", "fix_result", "daily_double_wager",
                     "final_jeopardy", "load_game", "end_game", "set_handicap"}
 
 

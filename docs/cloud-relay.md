@@ -123,9 +123,12 @@ sequenceDiagram
 **What cloud assistants may do** is allowlisted **on the hub**, which has the final say, and also
 on the relay:
 
-- **Always:** `get_game_format`, `list_games`, `get_game`, `save_game`, `star_game`, `get_status`.
-- **Off by default, with a host-page switch:** running a game (`host_action`, `set_players`,
-  `adjust_score`, `fix_result`, `daily_double_wager`, `final_jeopardy`, `load_game`, `end_game`).
+- **Always:** planning, writing and filing games, and setting up players: `plan_game`,
+  `get_game_format`, `list_games`, `get_game`, `save_game`, `star_game`, `archive_game`,
+  `set_players`, `set_player_avatar`, `get_status`, `get_history`, `list_actions`.
+- **Off by default, with a host-page switch:** running a game (`host_action`, `adjust_score`,
+  `fix_result`, `daily_double_wager`, `final_jeopardy`, `load_game`, `end_game`, `set_handicap`).
+  The hub's `CLOUD_TOOLS` and `CLOUD_HOST_TOOLS` (in `mcp_server.py`) are the source of truth.
 - **Never from the cloud:** Wi-Fi, AI connections, diagnostics and ring tests, deleting games, and
   the simulator's `press_button`.
 

@@ -99,7 +99,7 @@ def test_cloud_without_hosting_points_to_the_host_page():
 
 
 def test_tool_is_available_and_allowed_from_the_cloud():
-    assert "plan_game" in mcp_server.CLOUD_TOOLS
+    assert "plan_game" in mcp_server.CLOUD_TOOLS and "set_players" in mcp_server.CLOUD_TOOLS
 
     async def run():
         tools = {t.name: t for t in await mcp_server.mcp.list_tools()}
