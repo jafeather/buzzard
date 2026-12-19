@@ -50,6 +50,7 @@ See `v1-spec.md` for the full v1 feature list.
 - Frontend: plain HTML/JS, polished
 
 ## Future
+- Built-in battery: **on hold** until the TV apps prove out; USB-C charging and 4–5 h minimum required. Long USB-C cable for now. See [plans/battery.md](plans/battery.md)
 - Pi HAT PCB to replace the perfboard: concept v0.3 in `hardware/hat/` (all through-hole, 30 mm CPU fan, DRC clean; not ordered or tested)
 - ~~Optional AI voice that reads clues aloud~~ (done 2026-12-19, [read-aloud.md](read-aloud.md)); Whisper-style speech recognition to check spoken answers
 - **HTTPS with a real certificate (no Tailscale dependency).** **Done 2026-12-16** (`deploy.md` §6b): running on the first hub. As built:
