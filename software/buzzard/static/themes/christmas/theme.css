@@ -31,21 +31,23 @@ body[data-page="tv"] header { padding-top: 3.6vh; }   /* room for the string lig
 body[data-page="tv"] .val {
   position: relative;
   background:
-    linear-gradient(90deg, transparent 47%, #e9b94999 47% 53%, transparent 53%),
+    linear-gradient(90deg, transparent 46.5%, #ffffff40 46.5% 53.5%, transparent 53.5%),
     linear-gradient(180deg, #e0243a 0%, var(--red2) 100%);
   border-color: var(--ink);
+  /* gold numbers with a firm dark outline, so they stand clear of the ribbon and bow */
+  text-shadow: .35vh .35vh 0 var(--ink), -.15vh -.15vh 0 var(--ink), .15vh -.15vh 0 var(--ink), -.15vh .15vh 0 var(--ink);
 }
 body[data-page="tv"] .val:nth-child(even) {
   background:
-    linear-gradient(90deg, transparent 47%, #e9b94999 47% 53%, transparent 53%),
+    linear-gradient(90deg, transparent 46.5%, #ffffff40 46.5% 53.5%, transparent 53.5%),
     linear-gradient(180deg, #1f8a5c 0%, #0c4630 100%);
 }
 body[data-page="tv"] .val::after {                    /* the bow */
   content: ""; position: absolute; top: -1.1vh; left: 50%; width: 5vh; height: 2.4vh; transform: translateX(-50%);
   background:
-    radial-gradient(ellipse 34% 48% at 28% 50%, #ffd665 0 92%, transparent 96%),
-    radial-gradient(ellipse 34% 48% at 72% 50%, #ffd665 0 92%, transparent 96%),
-    radial-gradient(circle at 50% 52%, #c88f1d 0 22%, transparent 24%);
+    radial-gradient(ellipse 34% 48% at 28% 50%, #f4f7fb 0 92%, transparent 96%),
+    radial-gradient(ellipse 34% 48% at 72% 50%, #f4f7fb 0 92%, transparent 96%),
+    radial-gradient(circle at 50% 52%, #aebccc 0 22%, transparent 24%);
   filter: drop-shadow(0 .25vh 0 var(--ink));
 }
 body[data-page="tv"] .val.used { background: #071a2c; border-color: #071a2c; }
