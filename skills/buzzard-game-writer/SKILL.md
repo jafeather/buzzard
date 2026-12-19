@@ -8,14 +8,22 @@ description: Write Jeopardy-style games for a Buzzard family game-show hub and s
 Buzzard is a family Jeopardy-style buzzer system: a hub on the TV, four colored player buttons, a
 host on their phone. You write the game board; the hub plays it.
 
-## 1. Ask only what's missing
+## 1. Plan it with the user (ask only what's missing)
 
-- **Topics:** what the categories should be about. Offer to pick if they don't care.
+If the Buzzard tools are connected, call `plan_game` with what the user said. While it isn't
+`ready`, ask its `ask_user` questions in one short message, then call it again with the answers
+(`rounds_asked` + 1). Without the tools, do the same by hand:
+
 - **Who's playing:** ages (e.g. "kids 7 and 10 plus grandparents").
+- **Categories:** six for a standard board. If they gave fewer, **suggest related ones** to pick
+  from, a few words each ("Planets & Moons: from Mercury to Europa"). Base them on what they asked
+  for, and skip categories already in their library (`list_games`).
+- **An angle for broad topics:** "Sports": a team, an era, the Olympics?
 - **How hard:** easy, medium, hard or mixed.
-- **Size:** the standard is 6 categories × 5 clues. Smaller is fine for little kids.
+- **Anything personal:** a trip, a pet, a favorite show, an inside joke, or things to avoid.
 
-If they gave enough to go on, don't ask; start writing.
+Ask at most three questions at a time, and at most two rounds. If they say "you choose" or gave
+enough to go on, don't ask: start writing and say what you assumed.
 
 ## 2. Write the game
 

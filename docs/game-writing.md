@@ -6,8 +6,29 @@ that plays well in a living room. An AI assistant connected to the hub gets the 
 three ways:
 
 - the MCP prompt **`write_game`**, which clients that support prompts show as a ready-made command;
+- the tool **`plan_game`**, which works out with the assistant what to ask the user before writing
+  (see [Planning with the user](#planning-with-the-user));
 - the tool **`get_game_format`**, which returns the exact format;
 - the Claude skill in [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).
+
+## Planning with the user
+
+"Make us a game" isn't enough to write a good one. Before writing, the assistant finds out:
+
+1. **Who's playing and how old.** This sets how hard each value is.
+2. **The categories.** If the user gives fewer than six, the assistant suggests related ones to
+   pick from. For example, "Harry Potter, Space" might get "Magical Creatures", "Planets & Moons",
+   "Famous Wizards (beyond Hogwarts)" and "Astronauts". The assistant leaves out categories already
+   in the library, unless the user wants a rematch.
+3. **An angle for broad topics.** For "Sports": a team, an era, the Olympics?
+4. **How hard:** easy, medium, hard or mixed.
+5. **Anything personal:** a family trip, a pet, a favorite show, an inside joke, or topics to avoid.
+
+These go in one short message, with up to three questions at a time and the most important first.
+There are at most two rounds of questions. If the user says "you choose", the assistant picks and
+says what it assumed. With the hub connected, the `plan_game` tool does this bookkeeping: call it
+with what you know, ask its `ask_user` questions, and call it again with the answers until it
+says `ready`.
 
 ## The format (short)
 

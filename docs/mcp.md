@@ -60,6 +60,7 @@ the code from the TV.
 | Tool | What it does |
 |---|---|
 | `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores |
+| `plan_game` ☁ | Plan a new game with the user first: give it what you know (request, audience, categories, difficulty, notes); it says whether that's enough, which questions to ask next (up to 3), how many related categories to suggest, and which categories the library already has. Nothing is saved |
 | `get_game_format` ☁ | Game JSON schema, limits, writing tips, example. Call before `save_game` |
 | `list_games` ☁ | Saved games (id, title, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game |
@@ -101,6 +102,19 @@ Daily Double: `board` → `dd_wager` → `answering` → `reveal`. After the las
 The MCP prompt **`write_game`** (topics, players, difficulty) walks an assistant through writing a good
 board and saving it; clients that support prompts show it as a ready-made command. The guide behind it, and
 a prompt to paste into any assistant without the connection: [game-writing.md](game-writing.md).
+Asked for a game without much detail ("make us a game for tonight"), an assistant calls **`plan_game`**
+first. That tool works out what's missing and returns up to three questions to ask in one message:
+
+- who's playing and how old
+- which categories (with the assistant's own related suggestions to pick from)
+- an angle for broad ones like "Science"
+- repeats of categories already in the library
+- difficulty
+- anything personal to work in
+
+The assistant asks, then calls `plan_game` again with the answers. After two rounds, or when the user
+says "you choose", the tool fills the gaps with stated defaults. The conversation stays in the
+assistant; the hub stores nothing until `save_game`.
 A Claude skill with the same guidance: [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).
 `save_game` returns `warnings` when clues repeat (in the game or in other saved games); it still saves.
 

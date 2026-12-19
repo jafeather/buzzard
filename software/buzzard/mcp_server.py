@@ -24,7 +24,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 import logging
 from urllib.parse import parse_qs
 
-from . import agents, cloud, diag, history, storage
+from . import agents, cloud, diag, game_plan, history, storage
 from .engine import COLOR_NAMES, PLAYERS
 from .hub import ACTIONS, PIN, SIM, hub, player_id
 
@@ -33,9 +33,11 @@ Buzzard is a family game-show buzzer system (Jeopardy-style) running on a box co
 Four players have colored buttons: red, green, blue, yellow. A host button opens buzzing.
 
 Typical requests and how to handle them:
-- "Make a game about X, Y, Z": call get_game_format first, write the game, then save_game
-  (set load=true to put it on the TV). Pitch clue difficulty to the audience the user describes.
-  Add 1-3 real sources per clue (and a short note) so the host can fact-check; never invent links.
+- "Make a game about X, Y, Z" / "make us a new game": call plan_game with what the user said. If it
+  isn't ready, ask the user its questions in one short message (suggest related categories they can
+  pick from), then call plan_game again with the answers. When ready: get_game_format, write the
+  game, save_game (load=true to put it on the TV). Pitch clues to the audience; add 1-3 real sources
+  per clue (and a short note) so the host can fact-check; never invent links.
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
 - "Archive the old games": archive_game (reversible; list_games include_archived shows them).
 - "Dad is red, Emma is green...": call set_players.
@@ -56,7 +58,7 @@ _EXPECTED = (ValueError, FileNotFoundError, IndexError, KeyError, TypeError)
 CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("caller", default={"kind": "local", "name": ""})
 
 # What cloud assistants (through the relay, docs/cloud.md) may use. The hub decides, not the relay.
-CLOUD_TOOLS = {"get_status", "get_game_format", "list_games", "get_game", "save_game", "star_game",
+CLOUD_TOOLS = {"get_status", "plan_game", "get_game_format", "list_games", "get_game", "save_game", "star_game",
                "archive_game", "list_actions", "get_history", "set_player_avatar"}
 # Running a game from the cloud: only when the host allows it on the host page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "set_players", "adjust_score", "fix_result", "daily_double_wager",
@@ -171,13 +173,16 @@ def get_status() -> dict:
 def write_game_prompt(topics: str = "", players: str = "", difficulty: str = "") -> str:
     """The game-writing guide as a ready-made prompt (docs/game-writing.md)."""
     return f"""Write a Buzzard game and save it to the hub.
-Topics: {topics or "ask me, or suggest six fun ones"}
+Topics: {topics or "ask me, or suggest some"}
 Players / ages: {players or "ask me"}
 Difficulty: {difficulty or "ask me (easy, medium, hard or mixed)"}
 
-Steps: call get_game_format, call list_games to avoid repeating saved games, write the board, then
-save_game (load=true if I want to play now). If save_game returns warnings about repeated clues,
-replace those clues and save again with overwrite=true.
+Steps: first call plan_game with what I've told you. While it isn't ready, ask me its questions in
+one short message: suggest categories related to what I asked for that I can pick from, ask what
+angle I want for broad topics, and ask about anything personal to work in. Then call plan_game
+again with my answers. Once it's ready, call get_game_format, write the board, then save_game
+(load=true if I want to play now). If save_game returns warnings about repeated clues, replace
+those clues and save again with overwrite=true.
 
 Rules: values climb by difficulty (200 -> 1000, same topic, harder detail); pitch every clue to the
 ages (mixed ages: 200-400 for the youngest, 800-1000 for adults); clues are statements under 25
@@ -186,6 +191,29 @@ never given away in the clue or category; no repeated answers; for every clue ad
 (only URLs you are certain exist, never invented) and a one-line note for the host with answers to
 accept; a Final round with one harder clue. Don't show me the answers unless I ask (players may be
 watching)."""
+
+
+@tool
+def plan_game(request: str, audience: str | None = None, categories: list[str] | None = None,
+              difficulty: Literal["easy", "medium", "hard", "mixed"] | None = None,
+              size: Literal["standard", "quick"] | None = None, final: bool | None = None,
+              notes: str | None = None, you_choose: bool = False, rounds_asked: int = 0) -> dict:
+    """Plan a new game with the user before writing it. Call this first when asked to make a game.
+
+    Pass what you know so far: request (the user's words), audience (who's playing and ages),
+    categories (ones the user chose or agreed to, not your own unconfirmed ideas), difficulty,
+    size (standard 6x5, quick 3x5), final (Final round; default yes), notes (angles, inside jokes,
+    things to avoid). you_choose: the user said to pick for them. rounds_asked: how many times
+    you've already asked the user (it stops asking after 2 and fills gaps with defaults).
+
+    Returns ready. If not ready: ask_user (up to 3 questions to put to the user in one message) and
+    next (how to ask, including how many related categories to suggest). If ready: the brief, any
+    assumptions, avoid_categories (already in the library) and next steps. Nothing is saved.
+    """
+    names = [n for p, n in hub.game.names.items() if n != COLOR_NAMES[p]]
+    return game_plan.plan(request=request, audience=audience, categories=categories,
+                          difficulty=difficulty, size=size, final=final, notes=notes,
+                          you_choose=you_choose, rounds_asked=rounds_asked, players=names)
 
 
 @tool
