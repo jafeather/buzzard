@@ -264,6 +264,7 @@ class Maker:
         self._wake = asyncio.Event()
         self._task: asyncio.Task | None = None
         self._status: dict[tuple, dict] = {}
+        self._last_gc = -1e9               # monotonic time of the last clean-up (once a day, when idle)
         self.on_progress: Callable[[], Awaitable[None]] | None = None   # e.g. tell the host page
 
     # voice identity is remembered, so ready audio still plays while the service is down
@@ -357,6 +358,14 @@ class Maker:
 
     async def run(self) -> None:
         while True:
+            if not self.order and self.up and time.monotonic() - self._last_gc > 86400:
+                self._last_gc = time.monotonic()
+                try:
+                    n = await asyncio.to_thread(self.collect_garbage)
+                    if n:
+                        log.info("deleted %d readings no game uses any more", n)
+                except Exception:           # noqa: BLE001
+                    log.exception("cleaning up old audio failed")
             if not self.order:
                 self._wake.clear()
                 await self._wake.wait()

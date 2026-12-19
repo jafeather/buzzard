@@ -57,6 +57,9 @@ says `ready`.
 - `difficulty`: `easy`, `medium`, `hard` or `mixed`. `audience` is free text.
 - `daily_double: true` marks a clue. If none are marked, the hub hides one at random.
 - `sources`, `image` and `note` are for the **host only**, so they can fact-check answers during the game.
+- `say` (optional): what the TV's voice reads instead of the clue, only when a name, symbol, formula or
+  number would be misread ("π starts 3.14" → say "Pi starts three point one four"). The hub already
+  handles years, `$`, `%`, `&`, `#1`, degrees, blanks and common abbreviations ([read-aloud.md](read-aloud.md)).
 - Full schema: the `get_game_format` tool, or [mcp.md](mcp.md#game-format).
 
 ## What makes a good game

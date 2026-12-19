@@ -57,6 +57,9 @@ Rules that make it play well:
   - `sources`: 1–3 real links (an encyclopedia page, an official or reputable site). Only use
     URLs you are confident exist. Never invent one; leave `sources` out rather than guess.
   - `note`: one line on why it's right, plus answers to accept or reject.
+  - `say` (optional): the TV may read clues aloud. Only where a name, symbol, formula or number
+    would be misread, give the clue as it should be spoken ("Pi starts three point one four").
+    Plain clues need nothing.
 - **Final round:** one harder clue whose category sounds intriguing on its own.
 - Avoid things that date fast ("this year's…"), trick questions, and anything unkind about real
   people.

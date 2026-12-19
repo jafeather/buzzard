@@ -1,0 +1,122 @@
+# Read clues aloud
+
+The TV reads each clue aloud in a natural voice. The hub makes the audio ahead of time with
+[Piper](https://github.com/OHF-Voice/piper1-gpl), so a reading starts the moment its clue opens,
+and everything works offline. Built from [plans/read-aloud.md](plans/read-aloud.md) (2026-12-19).
+
+## Using it
+
+- **Host page → Read clues aloud: On / Off**, just under the game buttons. It works on the title
+  screen and during a game. **On** starts from the next clue (never over a clue already on screen);
+  **Off** stops at once. While a clue is up: **↻ Replay** and **■ Stop reading**.
+- **What's read:** the clue only (the category and value are on screen). A Daily Double clue is read
+  after the wager. In the final round the category is read when it's shown ("The final category
+  is: …"), then the clue.
+- **Settings → Voice speed:** Normal or Slower (for young kids). Changing it re-makes the audio in
+  the background; until then clues play silently.
+- **Settings → Open buzzing when the clue has been read:** the TV shows a countdown bar while the
+  clue is read, then "BUZZ NOW!" and buzzing opens by itself (0.3 s after the reading ends). With
+  reading aloud off, the time comes from the clue's length (0.35 s a word + 1.5 s, 3 to 10 s). The
+  host can still open early; **Stop reading** cancels it. This is the first step toward playing
+  without a host.
+- **Audio state:** the host page shows "Audio ready", "Making audio… 12 of 31" or "No audio yet"
+  for the game on the TV, in the game list and in each game's preview. A clue whose audio isn't
+  ready plays silently; the game never waits.
+- **AI assistants:** `update_settings(read_aloud, voice_speed, open_after_reading)`,
+  `host_action(read_replay | read_stop)`, and `game_audio` (local only) for status. Writing a game
+  needs nothing new; see `say` below.
+
+All three settings are off by default.
+
+## Pronunciation: `say`
+
+The hub fixes the usual trivia trouble before reading: blanks (`____` → "blank"), `&`, `%`, `$5`,
+`#1`, `°F`/`°C`, years ("1969" → "nineteen sixty-nine", "1800s" → "eighteen hundreds", "'80s"),
+quotes and emphasis marks, parentheses (a short pause), and abbreviations (U.S., Dr., St., Mt.,
+vs., etc.). For anything else, a clue (or the final) can carry its own `say`, read instead of the
+clue:
+
+```json
+{ "value": 400, "clue": "This Greek letter, π, starts 3.14…", "response": "What is pi?",
+  "say": "This Greek letter, pi, starts three point one four" }
+```
+
+Under 500 characters. Add it only where a name, symbol, formula or number would be misread.
+
+## How it works
+
+```
+game saved (MCP save_game, import) / loaded / found at startup
+  -> queue (the loaded game first, then games just saved, then the rest, newest first)
+  -> voice service (buzzard-tts.service, Piper, low priority)          text in, WAV out
+  -> <data>/tts/<key>.mp3 + <key>.json (length in ms)                  one file per reading
+clue opens -> hub puts game.read {key, url, ms, seq} in the state -> TV plays it
+```
+
+- **Files are named by content**: SHA-256 of the voice id, the voice file's hash, the speed and the
+  prepared text. Unchanged clues are never re-made, an edit re-makes only what changed, and the
+  files never change, so the TV caches them for a year. Unused files are deleted when the queue is
+  idle (at most once a day).
+- **MP3**, mono, 48 kbps, about 25 KB a clue; WAV if ffmpeg is missing. A quarter second of silence
+  is added at the end so the reading doesn't sound clipped.
+- **The queue pauses** while buzzing is open or a player is answering, and waits (retrying every
+  minute) if the voice service is down. Ready audio still plays.
+- **The TV** fetches the game's audio in the background when reading is on, and plays `game.read`
+  through Web Audio with the sound effects' volume and on/off. It stops when `read` goes away
+  (phase change, Stop, Off) and never starts a reading mid-clue after a reload.
+
+### The voice service (`software/tts`, GPL-3.0)
+
+Piper is GPL-3.0 and Buzzard is MIT, so the voice runs as its own program that the app only talks
+to over a Unix socket (`/run/buzzard-tts/tts.sock`): a JSON line in (`{"op": "say", "text",
+"length_scale"}` or `{"op": "info"}`), a JSON line plus WAV bytes out. `software/tts/` has its own
+`LICENSE` and its own lock file, installed into `/opt/buzzard/tts/venv`.
+
+`buzzard-tts.service` runs it as its own user (`buzzard-tts`, in the app's group so only the app
+can reach the socket) at `Nice=15`, idle I/O, one CPU core (`CPUQuota=100%`), `MemoryMax=400M`,
+with no network at all (`PrivateNetwork=yes`). Buzz timing can't be affected: presses are
+timestamped by the kernel.
+
+### Voices
+
+Provisioning downloads one voice from Hugging Face
+([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)) into `/opt/buzzard/voices`,
+checked against the SHA-256 pinned in `provision/site.yml` (`tts_voices`):
+
+| Voice | Recordings | Notes |
+| --- | --- | --- |
+| `en_US-ljspeech-medium` (default) | LJ Speech, public domain | US English, female |
+| `en_US-lessac-medium` | Blizzard 2013 Lessac licence (non-commercial) | US English, female; Piper's usual default. Fine for a family game |
+
+To try another, set `"tts_voice": "en_US-lessac-medium"` in `/etc/buzzard/secrets.json` and run
+`sudo buzzard-update`; all audio is re-made in the background. To add a voice, add it to
+`tts_voices` with its path and the SHA-256 from Hugging Face's file page, and check its
+`MODEL_CARD` licence. If the download fails (no internet, a changed file), read-aloud is skipped,
+the rest installs normally, `/diag` says the voice service isn't running, and the next update
+tries again.
+
+### Measuring on the Pi
+
+```bash
+sudo -u buzzard-tts /opt/buzzard/tts/venv/bin/python /opt/buzzard/app/software/tts/worker.py \
+  --voice /opt/buzzard/voices/en_US-ljspeech-medium.onnx --bench               # built-in games
+# add --threads 2 to compare; prints seconds per clue, real-time factor and CPU temperature
+```
+
+Targets (plan): a 31-clue game in under 3 minutes, under 75 °C in the case. If it's too slow or hot,
+raise or lower `BUZZARD_TTS_THREADS` in `/etc/buzzard/tts.env` (written by site.yml) or
+`CPUQuota` in the unit.
+
+### Developing without a voice
+
+`BUZZARD_TTS=beep python -m buzzard` uses a test tone instead of Piper (everything else is real:
+queue, files, TV playback, host controls). `BUZZARD_TTS=off` turns read-aloud off entirely. Tests
+use the beep voice (`tests/test_read_aloud.py`, `tests/test_tts_text.py`); `software/tts/test_worker.py`
+checks the socket protocol against the app's client with a stand-in voice.
+
+## Not yet
+
+- The Apple TV app doesn't play readings yet (the state carries `game.read`; see
+  [tv-protocol.md](tv-protocol.md)).
+- The LED ring doesn't mirror the reading countdown.
+- Responses are never read (the host-free mode may read them at the reveal).

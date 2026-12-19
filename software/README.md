@@ -13,6 +13,9 @@ python -m buzzard
 - **AI assistants:** MCP endpoint at http://localhost:8000/mcp, PIN shown at the bottom of the TV and in the log (set `BUZZARD_PIN=123456` to fix it while developing). See [../docs/mcp.md](../docs/mcp.md).
 - **Host view:** http://localhost:8000/host (open on a phone on the same network with your computer's IP). Pick clues, mark answers right or wrong, rename players, adjust scores, switch games.
 
+Read clues aloud without a voice installed: `BUZZARD_TTS=beep python -m buzzard` plays a test tone
+instead of Piper (see [../docs/read-aloud.md](../docs/read-aloud.md)).
+
 Logs: `$BUZZARD_DATA/logs/buzzard.log` (default `~/.buzzard/logs/buzzard.log`). Saved games, players, results and
 settings live in the same `~/.buzzard` folder.
 
@@ -43,6 +46,7 @@ pytest
 | `buzzard/hub.py` | Running hub: current game, `ACTIONS`, `do()` and `handle_press()`, the single path for web, MCP and (later) GPIO |
 | `buzzard/server.py` | FastAPI app: pages, REST API, WebSocket live state, mounts `/mcp` |
 | `buzzard/mcp_server.py` | MCP tools for AI assistants (PIN-protected) |
+| `buzzard/tts.py` | Read clues aloud: text preparation, audio cache, the queue that asks the voice service (`tts/`, GPL-3.0, its own program) for audio |
 | `buzzard/storage.py` | Game library: built-in games + saved games in `$BUZZARD_DATA` (default `~/.buzzard`), stars, validation |
 | `buzzard/static/` | `tv.html`, `host.html`, `shared.js`, `sounds.js`, `theme.css` (palette), `img/` (mascot, logo, stage, icons), `fonts/` (Lilita One + Nunito, bundled for offline use, SIL Open Font License) |
 | `buzzard/games/*.json` | Built-in games (Family Starter, Middle School Challenge). Games made via MCP are saved to `$BUZZARD_DATA/games` |

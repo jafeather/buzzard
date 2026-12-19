@@ -51,7 +51,7 @@ See `v1-spec.md` for the full v1 feature list.
 
 ## Future
 - Pi HAT PCB to replace the perfboard: concept v0.3 in `hardware/hat/` (all through-hole, 30 mm CPU fan, DRC clean; not ordered or tested)
-- Optional AI voice that reads clues aloud (local text-to-speech on the Pi, or a cloud voice); Whisper-style speech recognition to check spoken answers
+- ~~Optional AI voice that reads clues aloud~~ (done 2026-12-19, [read-aloud.md](read-aloud.md)); Whisper-style speech recognition to check spoken answers
 - **HTTPS with a real certificate (no Tailscale dependency).** **Done 2026-12-16** (`deploy.md` §6b): running on the first hub. As built:
   - Each hub gets a permanent random ID at setup and the name `<id>.buzzard.example.com`; random so public
     DNS records and certificate logs reveal nothing about where a hub is.
@@ -136,10 +136,13 @@ See `v1-spec.md` for the full v1 feature list.
 
 ## Next (added 2026-12-18)
 
-- [ ] **Read clues aloud (Piper)**, the next build. Audio is made ahead of time when a game is
-  saved, and there's an on/off switch on the host page (before and during a game). Full plan, in
-  7 phases: [plans/read-aloud.md](plans/read-aloud.md). Decide first: GPL folder vs separate repo
-  for the Piper worker, which voice (check its license), normal or slower speed for kids.
+- [x] **Read clues aloud (Piper)**: built 2026-12-19, [read-aloud.md](read-aloud.md). Host page
+  switch, Replay/Stop, voice speed, and buzzing that opens when the reading ends with a countdown
+  on the TV. Decided: GPL worker in `software/tts/` (own LICENSE), default voice
+  `en_US-ljspeech-medium` (public domain), normal speed by default (Slower on the host page).
+  - [ ] On the Pi: time it (`worker.py --bench`), listen on the TV, pick the voice (`tts_voice`).
+  - [ ] Apple TV app: play `game.read` (the state already carries it) and draw the `opens_at` countdown.
+  - [ ] LED ring mirrors the reading countdown.
 - [ ] **Play without a host.** The TV reads the clue and the buzzers open when it finishes. After an
   answer the TV shows the response, and the other players press to challenge within 5 s (majority
   overrules; the host button, if held, overrides). A wrong answer doesn't reopen the clue (a setting

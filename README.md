@@ -29,6 +29,7 @@ docs/
   v1-spec.md           v1 features, AI interface, 10-foot UI, buzzing rules, stack
   mcp.md               connect an AI assistant (Claude, Copilot, ChatGPT): setup, tools, game format
   themes.md            seasonal looks (classic, christmas) and how to add one
+  read-aloud.md        the TV reads clues aloud (Piper voice on the Pi): using it, voices, how it works
   game-writing.md      how to write a good game (ages, difficulty, sources) + a prompt for any AI
   cloud.md             cloud assistants (claude.ai, Claude app, ChatGPT) through the relay: setup, linking
   cloud-relay.md       how the relay works: architecture, security, decisions
@@ -47,6 +48,7 @@ hardware/hat/          concept PCB: Pi HAT for the buttons + ring (KiCad, Gerber
   case_lens.stl        print flange-down in white/natural filament
   *.png                renders
 software/              the app: game engine, web pages (TV, host, /diag), MCP server, buttons, LED ring
+software/tts/          the voice service that reads clues aloud (Piper; GPL-3.0, its own program and LICENSE)
 skills/                Claude skill: buzzard-game-writer (writes and saves games)
 cloud/relay/           Cloudflare Worker that lets cloud AI assistants reach hubs (OAuth, hub connections)
 provision/             Raspberry Pi setup: README.md (step-by-step from Pi Imager), bootstrap.sh, site.yml, systemd units, update.sh
@@ -57,10 +59,12 @@ provision/             Raspberry Pi setup: README.md (step-by-step from Pi Image
 
 - Case printed; Pi and perfboard fit. Lid fixed for reprint (screw holes were mirrored).
 - Software: Jeopardy with Daily Doubles and Final, TV + host phone pages, MCP for AI assistants,
-  simulator mode (`python -m buzzard`).
+  clues read aloud on the TV (`docs/read-aloud.md`), simulator mode (`python -m buzzard`).
 - Hardware drivers (buttons, LED ring), `/diag` page and Pi provisioning written; first install on
   the real Pi still to do (`docs/deploy.md`).
 
 ## License
 
 MIT. Free for anyone to use, change and share, including the hardware files and docs. See [LICENSE](LICENSE).
+The one exception is `software/tts/`, the voice service, which uses Piper and is GPL-3.0
+([software/tts/LICENSE](software/tts/LICENSE)); the app only talks to it over a socket.

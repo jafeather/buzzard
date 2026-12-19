@@ -1,6 +1,10 @@
 # Read clues aloud: Piper build plan
 
-Written 2026-12-18. Status: **not started**. Next build after read-aloud: phase 1 (measure on the Pi).
+Written 2026-12-18. Status: **built 2026-12-19** (phases 2–7; see [../read-aloud.md](../read-aloud.md) for
+how it works as built). Still to do by hand on the Pi: phase 1 (time it with `worker.py --bench`,
+listen on the TV, pick the voice). Changes from this plan: the worker answers with the WAV bytes
+over the socket (not a file path), so the two services share no writable folder; the default
+voice is `en_US-ljspeech-medium` (public-domain recordings), with `lessac` one setting away.
 A copy of this plan also lives as a Claude doc; this file is the one the build works from.
 
 ## Summary

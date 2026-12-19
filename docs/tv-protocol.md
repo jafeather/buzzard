@@ -29,8 +29,9 @@ nothing else. TV clients send nothing (the simulator's `{"press": …}` is for t
 
 ## The state (fields a TV uses)
 
-Top level: `game`, `theme`, `network`, `leaderboard`, `boot`, `sim`. Other fields (`games`,
-`cloud`, `wifi_job`, `idle_s`) are for the host page; ignore them. Unknown fields may appear at
+Top level: `game`, `theme`, `network`, `leaderboard`, `boot`, `sim`, `audio`. Other fields (`games`,
+`cloud`, `wifi_job`, `idle_s`) are for the host page; ignore them. `audio.urls` (when reading
+aloud is on) lists the game's readings, for fetching them ahead of time. Unknown fields may appear at
 any time, so decoders must ignore them.
 
 `game`:
@@ -49,6 +50,8 @@ any time, so decoders must ignore them.
 | `winner` | Player id who buzzed in (during `answering`) |
 | `wager` | Daily Double wager |
 | `deadline` | Unix time when the buzz window closes (`open`), for a countdown bar |
+| `read` | Read aloud ([read-aloud.md](read-aloud.md)): `{key, url, ms, seq, started}` while the TV should be reading the clue (or final category / clue) aloud, else `null`. Fetch `url` from the hub and play it once per `seq` (Replay bumps it); stop when it goes `null` or changes. Don't start one already in progress when you connect |
+| `opens_at` | Unix time when buzzing opens by itself (`reading`, with `settings.open_after_reading`), for a countdown; else `null` |
 | `final` | `{category, clue, response, finalists[], wagers{}, results{}}`; show the category in `final_wager`, the clue in `final_clue` |
 | `leaders[]` | Player ids in the lead (`done`) |
 | `event` | `{type, player?, seq}`: what just happened, for sounds and animations. `seq` increases, so play each once |
@@ -85,3 +88,4 @@ leave it out of the Connect card (the Connect page gets cloud assistants a code 
 The web TV page makes its sounds itself (`static/sounds.js`: tones and bells, nothing to download)
 from `event.type`. An app plays its own equivalents, at `game.settings.volume` (0–100) unless
 `game.settings.sound_on` is false. `game.settings.buzz_timeout_s` is the buzz window length.
+Clue readings (`game.read`) are MP3 (or WAV) files from the hub, played at the same volume.
