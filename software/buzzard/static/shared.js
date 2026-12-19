@@ -74,3 +74,44 @@ export const BUTTONS = [
   { id: "B", label: "Blue", color: "#1e88e5", key: "b" },
   { id: "Y", label: "Yellow", color: "#fdd835", key: "y" },
 ];
+
+// Copy to the clipboard. navigator.clipboard only exists on HTTPS (or localhost) pages, so on
+// http://buzzard.local it's missing: fall back to the older copy command, which still works from a
+// button press. If both fail, select `selectEl`'s text so ⌘C / Ctrl+C copies it. Resolves true if copied.
+export async function copyText(text, selectEl = null) {
+  try {
+    if (window.isSecureContext && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* try the fallback */ }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);           // iOS Safari
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  ta.remove();
+  if (!ok && selectEl) {
+    const r = document.createRange();
+    r.selectNodeContents(selectEl);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  }
+  return ok;
+}
+
+// Show "Copied" (or how to copy by hand) on a copy button for a moment.
+export async function copyButton(btn, text, selectEl = null) {
+  const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
+  const ok = await copyText(text, selectEl);
+  btn.textContent = ok ? "Copied" : (/Mac|iPhone|iPad/.test(navigator.platform) ? "Press ⌘C" : "Press Ctrl+C");
+  clearTimeout(btn._t);
+  btn._t = setTimeout(() => (btn.textContent = label), ok ? 1500 : 4000);
+  return ok;
+}
+window.copyButton = copyButton;                   // for pages with classic scripts (connect.html)

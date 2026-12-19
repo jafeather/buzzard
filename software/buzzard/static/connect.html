@@ -114,9 +114,9 @@ $("pair").onclick = async () => {
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const block = (text) => `<pre><button onclick="copy(this)">Copy</button>${esc(text)}</pre>`;
 window.copy = (b) => {
-  const t = b.parentElement.textContent.replace(/^Copy|Copied$/, "");
-  navigator.clipboard?.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1500); },
-    () => { const r = document.createRange(); r.selectNodeContents(b.parentElement); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  // The block's text without the button's own label ("Copy" / "Copied" / "Press ⌘C").
+  const t = [...b.parentElement.childNodes].filter((n) => n !== b).map((n) => n.textContent).join("");
+  window.copyButton(b, t, b.parentElement);       // shared.js: works on http:// pages too
 };
 
 window.getExtension = async (btn) => {

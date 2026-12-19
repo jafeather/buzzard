@@ -226,7 +226,7 @@
 <input type="file" id="avatar-file" accept="image/*" class="hide">
 
 <script type="module">
-import { connect, act, esc, asset } from "/static/shared.js";
+import { connect, act, esc, asset, copyButton } from "/static/shared.js";
 const $ = (id) => document.getElementById(id);
 const money = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString();
 
@@ -439,8 +439,7 @@ async function loadCloud() {
     loadCloud();
   });
 }
-$("cloud-copy").onclick = () => navigator.clipboard && navigator.clipboard.writeText($("cloud-url").textContent)
-  .then(() => ($("cloud-copy").textContent = "Copied"));
+$("cloud-copy").onclick = () => copyButton($("cloud-copy"), $("cloud-url").textContent.trim(), $("cloud-url"));
 $("cloud-link").onclick = async () => {
   $("cloud-err").textContent = "";
   const r = await fetch("/api/cloud/link-code", { method: "POST" });

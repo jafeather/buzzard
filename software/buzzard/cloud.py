@@ -164,8 +164,11 @@ class CloudLink:
         headers = self._headers(method, path, body)
         if payload is not None:
             headers["Content-Type"] = "application/json"
-        async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.request(method, cfg["relay_url"] + path, content=body or None, headers=headers)
+        try:
+            async with httpx.AsyncClient(timeout=15) as c:
+                r = await c.request(method, cfg["relay_url"] + path, content=body or None, headers=headers)
+        except httpx.HTTPError as e:            # offline / relay unreachable: a message, not a 500
+            raise RuntimeError(f"relay unreachable: {type(e).__name__}") from e
         try:
             j = r.json()
         except ValueError:
