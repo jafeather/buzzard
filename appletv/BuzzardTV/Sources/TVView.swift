@@ -7,6 +7,7 @@ import SwiftUI
 /// (a score, who buzzed, the answer) update in place.
 struct TVView: View {
     @Environment(\.colors) private var t
+    @Environment(\.colorSchemeContrast) private var contrast
     let frame: TVFrame
     @Environment(\.hubBase) private var base
 
@@ -28,7 +29,7 @@ struct TVView: View {
                         ScoresStrip(scores: frame.scores).padding(.top, 18)
                     }
                     Text("Host: **\(addresses.shown)/host**   ·   Connect an AI: **\(addresses.shown)/connect**")
-                        .font(.body(19)).foregroundStyle(t.muted).padding(.top, 10)
+                        .font(.body(19)).foregroundStyle(contrast == .increased ? t.cream : t.muted).padding(.top, 10)
                 }
                 .transition(.opacity)
             }

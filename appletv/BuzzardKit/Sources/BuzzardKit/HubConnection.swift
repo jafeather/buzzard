@@ -25,9 +25,14 @@ public final class HubConnection: @unchecked Sendable {
     /// An asset path from the state (e.g. "/static/img/logo.webp") as a full URL on this hub.
     public func url(_ path: String) -> URL? { URL(string: path, relativeTo: base)?.absoluteURL }
 
-    public enum Update: Sendable { case state(HubState), disconnected(String) }
+    /// A state, a drop (while it reconnects), or a ping's round trip.
+    public enum Update: Sendable { case state(HubState), disconnected(String), roundTrip(TimeInterval) }
 
-    /// Every state the hub sends, plus a `.disconnected` while it's reconnecting.
+    /// How often to ping the hub, for `Latency`.
+    public var pingEvery: TimeInterval = 5
+
+    /// Every state the hub sends, a `.disconnected` for each failed try while it reconnects, and
+    /// a `.roundTrip` every `pingEvery` seconds.
     public func states() -> AsyncStream<Update> {
         AsyncStream { cont in
             let loop = Task { [weak self] in
@@ -36,6 +41,16 @@ public final class HubConnection: @unchecked Sendable {
                     let t = self.session.webSocketTask(with: self.socketURL)
                     self.task = t
                     t.resume()
+                    let every = self.pingEvery
+                    let pinger = Task {
+                        while !Task.isCancelled {
+                            try? await Task.sleep(nanoseconds: UInt64(every * 1_000_000_000))
+                            let start = Date()
+                            t.sendPing { error in
+                                if error == nil { cont.yield(.roundTrip(Date().timeIntervalSince(start))) }
+                            }
+                        }
+                    }
                     do {
                         while true {
                             let msg = try await t.receive()
@@ -53,6 +68,7 @@ public final class HubConnection: @unchecked Sendable {
                     } catch {
                         cont.yield(.disconnected(error.localizedDescription))
                     }
+                    pinger.cancel()
                     t.cancel(with: .goingAway, reason: nil)
                     try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
                     delay = min(delay * 2, 10)

@@ -122,7 +122,7 @@ previews that load the matching fixture.
 - The ring: a 16-dot ring drawn from `game.ring` (off, dim, pulse; the Christmas twinkle cycles
   through the theme's ring colors).
 
-## Section 5: polish for a TV
+## Section 5: polish for a TV (built; real-TV test to do)
 
 ### Here
 

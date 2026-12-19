@@ -20,8 +20,10 @@ extension Font {
     /// Lilita One, the web TV's display font.
     static func display(_ size: CGFloat) -> Font { .custom("LilitaOne", fixedSize: size) }
     /// Nunito. The TTFs (converted from the hub's WOFF2) carry these PostScript names.
+    /// With Bold Text on (Settings → Accessibility), everything uses the heaviest face.
     static func body(_ size: CGFloat, bold: Bool = false) -> Font {
-        .custom(bold ? "NunitoExtraLight-Black" : "NunitoExtraLight-Bold", fixedSize: size)
+        .custom(bold || UIAccessibility.isBoldTextEnabled ? "NunitoExtraLight-Black" : "NunitoExtraLight-Bold",
+                fixedSize: size)
     }
 }
 
@@ -30,6 +32,7 @@ extension Font {
 struct StageBackground: View {
     @Environment(\.colors) private var t
     @Environment(\.art) private var art
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let v = Color(hex: t.palette.vignette)
@@ -40,7 +43,9 @@ struct StageBackground: View {
             } else {
                 Image("Stage").resizable().scaledToFill()
             }
-            RadialGradient(colors: [v.opacity(0.8), v.opacity(0.4), .clear],
+            // Increase Contrast: a darker stage behind the text.
+            let more = contrast == .increased
+            RadialGradient(colors: [v.opacity(more ? 0.95 : 0.8), v.opacity(more ? 0.8 : 0.4), more ? v.opacity(0.5) : .clear],
                            center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: 1100)
         }
         .ignoresSafeArea()
@@ -50,9 +55,11 @@ struct StageBackground: View {
 /// The dark glow behind clue, Daily Double, Final and game-over screens (the web's .overlay).
 struct OverlayBackground: View {
     @Environment(\.colors) private var t
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        RadialGradient(colors: [Color(hex: t.palette.overlay.0).opacity(0.95), Color(hex: t.palette.overlay.1).opacity(0.96)],
+        let o = contrast == .increased ? 1.0 : 0.95
+        RadialGradient(colors: [Color(hex: t.palette.overlay.0).opacity(o), Color(hex: t.palette.overlay.1).opacity(o)],
                        center: .center, startRadius: 0, endRadius: 1300)
             .ignoresSafeArea()
     }

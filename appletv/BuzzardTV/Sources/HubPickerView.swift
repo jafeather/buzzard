@@ -70,7 +70,7 @@ struct HubPickerView: View {
         Task {
             let url = await HubDiscovery.resolve(hub)
             resolving = nil
-            if let url { onChoose(SavedHub(name: hub.name, url: url)) }
+            if let url { onChoose(SavedHub(name: hub.name, url: url, id: hub.txt["id"])) }
             else { failed = "Couldn't reach \(hub.name). Try again, or enter its address." }
         }
     }

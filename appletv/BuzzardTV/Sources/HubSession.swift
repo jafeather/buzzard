@@ -7,6 +7,9 @@ import Observation
 struct SavedHub: Codable, Equatable {
     var name: String            // "Buzzard on buzzard", or the address typed in
     var url: URL                // http(s)://<hub>
+    /// The hub's Bonjour TXT `id`, when it was picked from the list: lets the TV follow it to a
+    /// new address. Nil for an address typed by hand.
+    var id: String? = nil
 
     private static let key = "hub"
 
@@ -45,18 +48,26 @@ struct SavedHub: Codable, Equatable {
     }
 }
 
-/// One hub connection: the latest frame (screen, header, scores), and whether the socket is up.
+/// One hub connection: the latest frame (screen, header, scores), whether the socket is up,
+/// and what the debug overlay shows. While the hub can't be reached, the last frame stays on
+/// screen under a banner, and Bonjour looks for the same hub at a new address.
 @MainActor @Observable
 final class HubSession {
-    let hub: SavedHub
+    private(set) var hub: SavedHub
     private(set) var frame: TVFrame?
     private(set) var connected = false
     private(set) var problem: String?
-
+    private(set) var policy = ReconnectPolicy()
+    private(set) var latency = Latency()
+    private(set) var statesReceived = 0
+    private(set) var lastState: Date?
     let art = ThemeArt()
+
     @ObservationIgnored private let events = EventPlayer { SoundBank.shared.play($0) }
     @ObservationIgnored private var connection: HubConnection?
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var discovery: HubDiscovery?
+    @ObservationIgnored private var preview = false
 
     init(hub: SavedHub) { self.hub = hub }
 
@@ -65,10 +76,20 @@ final class HubSession {
         self.hub = hub
         frame = TVFrame.from(state)
         connected = true
+        preview = true
+    }
+
+    /// A game is on (started, not over): keep the screensaver away.
+    var gameRunning: Bool {
+        guard connected, let frame else { return false }
+        switch frame.screen {
+        case .title, .done: return false
+        default: return true
+        }
     }
 
     func start() {
-        guard task == nil, !connected else { return }
+        guard task == nil, !preview else { return }
         let conn = HubConnection(base: hub.url)
         connection = conn
         task = Task { [weak self] in
@@ -81,10 +102,18 @@ final class HubSession {
                     self.art.update(theme: s.theme, boot: s.boot, base: self.hub.url)
                     self.connected = true
                     self.problem = nil
+                    self.policy.connected()
+                    self.statesReceived += 1
+                    self.lastState = Date()
+                    self.stopLooking()
                 case .disconnected(let why):
                     self.events.reset()                 // no replaying the last sound on reconnect
                     self.connected = false
                     self.problem = why
+                    self.policy.failed()
+                    self.lookForMovedHub()
+                case .roundTrip(let rtt):
+                    self.latency.add(rtt)
                 }
             }
         }
@@ -95,5 +124,33 @@ final class HubSession {
         task = nil
         connection?.stop()
         connection = nil
+        stopLooking()
+    }
+
+    /// Bonjour, while disconnected: the same hub (by id) at another address?
+    private func lookForMovedHub() {
+        guard discovery == nil, hub.id != nil else { return }
+        let d = HubDiscovery()
+        discovery = d
+        d.start { [weak self] list in
+            Task { @MainActor in await self?.check(list) }
+        }
+    }
+
+    private func check(_ list: [HubDiscovery.Found]) async {
+        guard !connected, let id = hub.id, let f = list.first(where: { $0.txt["id"] == id }) else { return }
+        var url = f.preferredURL
+        if url == nil { url = await HubDiscovery.resolve(f) }
+        guard !connected, let new = ReconnectPolicy.moved(id: id, current: hub.url, found: [(id, url)]) else { return }
+        stop()
+        hub.url = new
+        SavedHub.save(hub)
+        policy = ReconnectPolicy()
+        start()
+    }
+
+    private func stopLooking() {
+        discovery?.stop()
+        discovery = nil
     }
 }

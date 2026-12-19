@@ -37,12 +37,8 @@ struct RootView: View {
         ZStack {
             StageBackground()
             if let session {
-                GameView(session: session)
+                GameView(session: session) { choose(nil) }
                     .id(ObjectIdentifier(session))
-                    // Menu only reaches a view that holds focus; the game has no buttons.
-                    .focusable()
-                    .focusEffectDisabled()
-                    .onExitCommand { choose(nil) }
             } else {
                 HubPickerView { choose($0) }
             }
@@ -59,22 +55,112 @@ struct RootView: View {
     }
 }
 
-/// "Connecting to …" until the hub's first state arrives (or after a drop), then the game.
+/// "Connecting to …" until the hub's first state arrives, then the game. After a drop the last
+/// frame stays up under a "Reconnecting" banner. Remote: Menu goes back to the hub picker (after
+/// a confirm while connected), Play/Pause shows the connection details.
 struct GameView: View {
     let session: HubSession
+    let leave: () -> Void
+    @State private var confirmLeave = false
+    @State private var details = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
         Group {
-            if session.connected, let frame = session.frame {
+            if let frame = session.frame {
                 TVView(frame: frame)
                     .environment(\.hubBase, session.hub.url)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("game")
+                    .overlay(alignment: .top) {
+                        if !session.connected { ReconnectBanner(hub: session.hub, offerPicker: session.policy.offerPicker) }
+                    }
+                    .onChange(of: frame.key) { announce(frame.screen) }
             } else {
                 ConnectingView(hub: session.hub, problem: session.problem)
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if details { DetailsOverlay(session: session).padding(30) }
+        }
+        .animation(.easeInOut(duration: 0.25), value: session.connected)
+        // Menu and Play/Pause only reach a view that holds focus; the game has no buttons.
+        .focusable()
+        .focusEffectDisabled()
+        .onExitCommand {
+            if details { details = false }
+            else if session.connected { confirmLeave = true }
+            else { leave() }
+        }
+        .onPlayPauseCommand { details.toggle() }
+        .alert("Choose another hub?", isPresented: $confirmLeave) {
+            Button("Choose another hub", role: .destructive, action: leave)
+            Button("Keep playing", role: .cancel) {}
+        } message: {
+            Text("The game keeps going on \(session.hub.name).")
+        }
         .task { session.start() }
+        // Keep the screensaver off during a game (started, not over).
+        .onChange(of: session.gameRunning, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    /// VoiceOver reads each new clue (the TV has no focusable text to read on its own).
+    private func announce(_ screen: Screen) {
+        guard voiceOver else { return }
+        let text: String? = switch screen {
+        case let .clue(category, value, _, text, _, _, _, _): "\(category), \(value) dollars. \(text)"
+        case let .finalClue(category, text): "Final round, \(category). \(text)"
+        case .dailyDouble: "Daily Double"
+        default: nil
+        }
+        if let text { AccessibilityNotification.Announcement(text).post() }
+    }
+}
+
+/// A slim bar across the top while the connection is down; the last screen stays visible.
+private struct ReconnectBanner: View {
+    let hub: SavedHub
+    let offerPicker: Bool
+
+    var body: some View {
+        HStack(spacing: 18) {
+            ProgressView()
+            Text("Reconnecting to \(hub.name)…").font(.body(28, bold: true))
+            if offerPicker {
+                Text("Press Menu to choose another hub").font(.body(24)).opacity(0.75)
+            }
+        }
+        .foregroundStyle(Color.cream)
+        .padding(.horizontal, 30).padding(.vertical, 12)
+        .background(Color.ink.opacity(0.92), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.coral, lineWidth: 3))
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
+/// Play/Pause: the hub address, connection state and round-trip times.
+private struct DetailsOverlay: View {
+    let session: HubSession
+
+    var body: some View {
+        let ms = { (t: TimeInterval?) in t.map { "\(Int(($0 * 1000).rounded())) ms" } ?? "–" }
+        VStack(alignment: .leading, spacing: 8) {
+            Text(session.hub.name).font(.body(28, bold: true))
+            Text(session.hub.url.absoluteString).font(.body(24))
+            Text(session.connected ? "Connected" : "Reconnecting (\(session.policy.failures) tries)")
+                .font(.body(24)).foregroundStyle(session.connected ? Color.zap : Color.coral)
+            Text("Round trip: median \(ms(session.latency.median)), p95 \(ms(session.latency.p95))"
+                 + " (\(session.latency.samples.count) pings)").font(.body(24))
+            TimelineView(.periodic(from: .now, by: 1)) { tl in
+                Text("States: \(session.statesReceived), last \(session.lastState.map { "\(Int(tl.date.timeIntervalSince($0)))s ago" } ?? "never")")
+                    .font(.body(24))
+            }
+            Text("Play/Pause to close").font(.body(20)).opacity(0.6)
+        }
+        .foregroundStyle(Color.cream)
+        .padding(26)
+        .background(Color.ink.opacity(0.97), in: RoundedRectangle(cornerRadius: 18))
     }
 }
 
@@ -86,7 +172,7 @@ struct GameView: View {
             ZStack {
                 StageBackground()
                 if let state = Fixtures.load(name) {
-                    GameView(session: HubSession(hub: Fixtures.hub, state: state))
+                    GameView(session: HubSession(hub: Fixtures.hub, state: state)) {}
                 }
             }
             .tabItem { Text(name) }

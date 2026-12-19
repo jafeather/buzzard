@@ -1,6 +1,6 @@
 # Apple TV app: build plan
 
-Status: **sections 1–4 done** (2026-12-19). Sections 5 and 6 remain, each a working stopping point.
+Status: **sections 1–4 done, section 5 built** (2026-12-19); section 5's real-TV measurements and section 6 remain.
 
 Goal: the board on the TV without an HDMI cable from the Pi. The Pi stays on the network with the
 buttons plugged in, and an Apple TV app shows the game. Buzz timing stays on the Pi (it
@@ -80,12 +80,23 @@ fraction of a second late.
    - Checked live against a simulator hub: the Christmas look, a theme switch to classic and
      back, and the sounds each event triggers (from the app's log, `dev.buzzard.tv`/`sound`).
    - Not measured yet: CPU on an Apple TV HD with the snow (section 5's real-device test).
-5. **Polish for a TV.**
-   - Keep the screen awake during a game (`isIdleTimerDisabled`).
-   - Top Shelf image, app icon layers.
-   - Siri Remote: Menu returns to the hub picker; no other input needed.
-   - Reconnect banner.
-   - Test on a real Apple TV 4K over Wi-Fi, and measure state-to-screen latency.
+5. **Polish for a TV (built; real-TV measurements to do).**
+   - BuzzardKit: `Latency` (WebSocket ping round trips, median and p95; the state has no hub
+     timestamp, so this measures the connection) and `ReconnectPolicy` (offer the picker after
+     3 failed tries; follow the same hub, by its Bonjour `id`, to a new address). HubConnection
+     pings every 5 s.
+   - The screensaver stays off while a game runs (started, not over).
+   - Remote: Menu on the game asks before going back to the picker (straight back while
+     disconnected); Play/Pause shows the hub address, connection state, round trips and states.
+   - Reconnect banner over the last screen, which stays visible; "Press Menu to choose another
+     hub" after 3 failed tries. A hub picked from the Bonjour list is followed to a new address.
+   - Bold Text uses the heaviest Nunito; Increase Contrast darkens the stage and overlays and
+     brightens the small text. VoiceOver announces each new clue.
+   - Checked in the Simulator: the banner with the hub stopped and the reconnect when it came
+     back, the details overlay, and the Menu confirm (the UI test now covers both).
+   - **To do on the real TV:** play a game next to the Pi's own screen and film both at 240 fps
+     (target: under 150 ms behind); note the Play/Pause round trips; check the snow's CPU, the
+     Top Shelf image and the icon parallax.
 6. **Distribution.** Sideloading from Xcode first (free Apple ID; the app expires after 7 days
    unless the account is paid). Then TestFlight for family devices, and possibly the App Store,
    with a privacy note (local network only, no data collected).
