@@ -44,3 +44,16 @@ Run `xcodegen` again after adding files or changing `project.yml`.
 3. In the project, BuzzardTV target → Signing & Capabilities: pick your team. A free account
    may need a unique bundle id (change `dev.buzzard.tv` locally; don't commit your team).
 4. Choose the Apple TV as the run destination and press Run.
+
+**Reinstalling every 7 days** (free account), from the command line once the team is set up:
+
+```
+cd appletv/BuzzardTV && xcodegen
+xcrun devicectl list devices                     # the Apple TV's identifier
+xcodebuild -project BuzzardTV.xcodeproj -scheme BuzzardTV -destination "id=<device id>" \
+  -derivedDataPath build -allowProvisioningUpdates DEVELOPMENT_TEAM=<your team id> build
+xcrun devicectl device install app --device <device id> build/Build/Products/Debug-appletvos/Buzzard.app
+```
+
+The team id is in Xcode → Settings → Accounts (or the generated project after picking a team);
+keep it out of `project.yml`.

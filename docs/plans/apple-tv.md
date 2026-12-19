@@ -97,15 +97,18 @@ fraction of a second late.
    - **To do on the real TV:** play a game next to the Pi's own screen and film both at 240 fps
      (target: under 150 ms behind); note the Play/Pause round trips; check the snow's CPU, the
      Top Shelf image and the icon parallax.
-6. **Distribution.** Sideloading from Xcode first (free Apple ID; the app expires after 7 days
-   unless the account is paid). Then TestFlight for family devices, and possibly the App Store,
-   with a privacy note (local network only, no data collected).
+6. **Distribution: free Apple ID for now (decided 2026-12-19).** Installed from Xcode onto the
+   Apple TV; a free account's install expires after 7 days, so reinstall weekly
+   ([README](../../appletv/BuzzardTV/README.md#install-on-an-apple-tv)). TestFlight for family
+   devices and the App Store (with a demo mode and a privacy note: local network only, no data
+   collected) wait for a paid account.
 
 ## What's needed from Jason
 
 - A Mac with Xcode 16 or later, the Apple TV on the same network, and the Apple ID to sign with
   (for section 2 onward). Everything before that runs in CI.
-- Later: whether to pay for the Apple Developer Program (TestFlight, App Store).
+- Decided: a free Apple ID for now. Paying for the Apple Developer Program (TestFlight, App
+  Store) can come later.
 
 ## Risks
 
