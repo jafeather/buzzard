@@ -105,14 +105,17 @@ a prompt to paste into any assistant without the connection: [game-writing.md](g
 Asked for a game without much detail ("make us a game for tonight"), an assistant calls **`plan_game`**
 first. That tool works out what's missing and returns up to three questions to ask in one message:
 
-- who's playing and how old
+- who's playing and how old, and who has which buzzer color (or a check of the names already set)
 - which categories (with the assistant's own related suggestions to pick from)
 - an angle for broad ones like "Science"
 - repeats of categories already in the library
 - difficulty
 - anything personal to work in
 
-The assistant asks, then calls `plan_game` again with the answers. After two rounds, or when the user
+It also offers, once and as optional, a picture for anyone who has none yet: the user describes it and
+the assistant draws it (`set_player_avatar`). The assistant asks, then calls `plan_game` again with the
+answers, and names the buzzers with `set_players`. From the cloud that needs hosting allowed;
+otherwise it points the user to the host page. After two rounds, or when the user
 says "you choose", the tool fills the gaps with stated defaults. The conversation stays in the
 assistant; the hub stores nothing until `save_game`.
 A Claude skill with the same guidance: [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).

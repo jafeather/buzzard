@@ -206,14 +206,20 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     things to avoid). you_choose: the user said to pick for them. rounds_asked: how many times
     you've already asked the user (it stops asking after 2 and fills gaps with defaults).
 
-    Returns ready. If not ready: ask_user (up to 3 questions to put to the user in one message) and
-    next (how to ask, including how many related categories to suggest). If ready: the brief, any
+    Returns ready, and seats: who's on which buzzer color now and who has a picture. If not ready:
+    ask_user (up to 3 questions to put to the user in one message, including who has which color
+    when no names are set) and next (how to ask, how many related categories to suggest, and an
+    optional offer of player pictures for anyone without one). If ready: the brief, any
     assumptions, avoid_categories (already in the library) and next steps. Nothing is saved.
     """
-    names = [n for p, n in hub.game.names.items() if n != COLOR_NAMES[p]]
+    from . import avatars
+    seats = [{"color": COLOR_NAMES[p].lower(), "name": n, "named": n != COLOR_NAMES[p],
+              "avatar": n != COLOR_NAMES[p] and bool(avatars.url_for(n))} for p, n in hub.game.names.items()]
+    can_name = CALLER.get()["kind"] != "cloud" or "set_players" in cloud_allowed()
     return game_plan.plan(request=request, audience=audience, categories=categories,
                           difficulty=difficulty, size=size, final=final, notes=notes,
-                          you_choose=you_choose, rounds_asked=rounds_asked, players=names)
+                          you_choose=you_choose, rounds_asked=rounds_asked, seats=seats,
+                          can_set_players=can_name)
 
 
 @tool

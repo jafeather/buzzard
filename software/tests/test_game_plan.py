@@ -61,9 +61,41 @@ def test_library_repeats_and_duplicates_are_flagged(monkeypatch):
     assert q["categories"] == ["space"]
 
 
-def test_player_names_help_the_audience_question():
-    r = plan("game", players=["Dad", "Emma"])
-    assert "Dad, Emma" in r["ask_user"][0]["ask"]
+SEATS_DEFAULT = [{"color": c, "name": c.title(), "named": False, "avatar": False}
+                 for c in ("red", "green", "blue", "yellow")]
+SEATS_NAMED = [{"color": "red", "name": "Dad", "named": True, "avatar": True},
+               {"color": "green", "name": "Emma", "named": True, "avatar": False},
+               {"color": "blue", "name": "Blue", "named": False, "avatar": False},
+               {"color": "yellow", "name": "Yellow", "named": False, "avatar": False}]
+
+
+def test_no_names_asks_who_has_which_color():
+    r = plan("game", seats=SEATS_DEFAULT)
+    q = r["ask_user"][0]
+    assert q["about"] == "audience" and q["seats"] is True and "which color" in q["ask"]
+    assert "set_players" in r["next"]
+    # audience known, buzzers still unnamed: a separate, non-blocking question
+    r = plan("game", audience="adults", seats=SEATS_DEFAULT)
+    assert "seats" in abouts(r) and abouts(r).index("seats") < abouts(r).index("categories")
+    six = ["A", "B", "C", "D", "E", "F"]
+    assert plan("game", audience="adults", categories=six, seats=SEATS_DEFAULT)["ready"] is True
+
+
+def test_named_seats_are_confirmed_and_pictures_offered():
+    r = plan("game", seats=SEATS_NAMED)
+    q = r["ask_user"][0]
+    assert "Dad on red, Emma on green" in q["ask"] and q["seats"] is False
+    assert r["offer_avatars"]["without_picture"] == ["Emma"]
+    assert "no picture yet for Emma" in r["next"] and "set_player_avatar" in r["next"]
+    assert "optional" in r["next"]
+    # only offered on the first round, and again when it's time to write
+    assert "set_player_avatar" not in plan("game", seats=SEATS_NAMED, rounds_asked=1)["next"]
+    assert "set_player_avatar" in plan("game", seats=SEATS_NAMED, you_choose=True)["next"]
+
+
+def test_cloud_without_hosting_points_to_the_host_page():
+    r = plan("game", seats=SEATS_DEFAULT, can_set_players=False)
+    assert "host page" in r["next"] and "set_players" not in r["next"]
 
 
 def test_tool_is_available_and_allowed_from_the_cloud():

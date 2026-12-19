@@ -47,7 +47,7 @@ def _recent_categories(limit_games: int = 8) -> list[str]:
 def plan(request: str = "", audience: str | None = None, categories: list[str] | None = None,
          difficulty: str | None = None, size: str | None = None, final: bool | None = None,
          notes: str | None = None, you_choose: bool = False, rounds_asked: int = 0,
-         players: list[str] | None = None) -> dict:
+         seats: list[dict] | None = None, can_set_players: bool = True) -> dict:
     """See mcp_server.plan_game for the meaning of each argument."""
     categories = [c.strip() for c in (categories or []) if c and c.strip()]
     dupes = sorted({c for c in categories if sum(_norm(c) == _norm(x) for x in categories) > 1})
@@ -65,11 +65,22 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     broad = [c for c in categories if _norm(c) in BROAD]
     out_of_questions = you_choose or rounds_asked >= MAX_ROUNDS
 
+    # seats: [{"color": "red", "name": "Dad", "named": True, "avatar": False}, ...] from the hub
+    seats = seats or []
+    named = [s for s in seats if s.get("named")]
+    seated = ", ".join(f"{s['name']} on {s['color']}" for s in named)
     questions: list[dict] = []
     if not known["audience"]:
-        who = f" ({', '.join(players)} are set up on the buzzers)" if players else ""
-        questions.append({"about": "audience", "ask": f"Who's playing, and roughly how old?{who} "
-                          "I'll pitch the easy clues to the youngest and the hard ones to the adults."})
+        if named:
+            ask = (f"Who's playing, and roughly how old? The buzzers have {seated}: still right? "
+                   "I'll pitch the easy clues to the youngest and the hard ones to the adults.")
+        else:
+            ask = ("Who's playing, and who has which color (red, green, blue, yellow)? And roughly "
+                   "how old? I'll pitch the easy clues to the youngest and the hard ones to the adults.")
+        questions.append({"about": "audience", "ask": ask, "seats": not named})
+    elif seats and not named:
+        questions.append({"about": "seats", "ask": "Who's on which color (red, green, blue, yellow)? "
+                          "I'll put the names on the buzzers and the TV."})
     if len(categories) < want:
         need = want - len(categories)
         if categories:
@@ -108,17 +119,32 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
         if len(categories) < want:
             assumed["categories"] = (f"you pick the other {want - len(categories)}, related to the "
                                      "request and the categories given, and not in avoid_categories")
+    no_pic = [s["name"] for s in named if not s.get("avatar")]
     out: dict = {
         "ready": ready,
         "brief": known,
+        "seats": seats,
         "assumed": assumed,
         "avoid_categories": recent,
         "duplicates_in_request": dupes,
     }
+    set_names = ("When the user says who has which color, call set_players with those names."
+                 if can_set_players else
+                 "When the user says who has which color, tell them to type the names on the host "
+                 "page (Players): this connection can't change them.")
+    avatars = ""
+    if rounds_asked == 0 or ready:
+        avatars = (" Also mention, once and as optional: "
+                   + (f"no picture yet for {', '.join(no_pic)}; " if no_pic else "")
+                   + "anyone can get a picture for the buzzers and scoreboard (or change theirs) by "
+                   "describing it, like 'a dinosaur in a party hat'; draw it as an SVG and call "
+                   "set_player_avatar.")
+    out["offer_avatars"] = {"without_picture": no_pic,
+                            "how": "describe one; you draw an SVG and call set_player_avatar"}
     if ready:
         out["next"] = ("Write the game now: get_game_format, then save_game with audience and "
                        "difficulty set (load=true if they want to play now). Tell the user the title "
-                       "and categories, and mention any assumptions, but never the answers.")
+                       "and categories, and mention any assumptions, but never the answers." + avatars)
     else:
         ask = questions[:MAX_QUESTIONS]
         out["ask_user"] = ask
@@ -130,5 +156,6 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
                "what they asked for and the categories they gave (same interests, era or theme), "
                "each with a few words on what it would cover; leave out avoid_categories." if sug else "")
             + f" Then call plan_game again with everything you know and rounds_asked={rounds_asked + 1}."
-            " If the user says 'you choose' or 'surprise us', call it with you_choose=true.")
+            " If the user says 'you choose' or 'surprise us', call it with you_choose=true. "
+            + set_names + avatars)
     return out
