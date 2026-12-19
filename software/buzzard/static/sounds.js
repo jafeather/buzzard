@@ -67,3 +67,24 @@ export function play(event) {
   if (f) f(event.player);
 }
 export { PITCH };
+
+// Clue readings (docs/read-aloud.md): audio the hub made ahead of time, played through the same
+// volume and on/off as the sound effects. One at a time; a new one or stopClip() cuts it off.
+let clipSrc = null, clipToken = 0;
+export function stopClip() {
+  clipToken++;
+  if (clipSrc) { try { clipSrc.stop(); } catch { /* already ended */ } clipSrc = null; }
+}
+export async function playClip(bytes) {
+  stopClip();
+  const my = clipToken;
+  if (muted || !soundReady()) return;
+  const buf = await ctx.decodeAudioData(bytes.slice(0));   // decoding detaches the buffer: keep the cached copy
+  if (my !== clipToken) return;                             // stopped (or replaced) while decoding
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(master);
+  clipSrc = src;
+  await new Promise((done) => { src.onended = done; src.start(); });
+  if (clipSrc === src) clipSrc = null;
+}

@@ -118,6 +118,16 @@
     <button class="hide" id="fix-btn" style="grid-column:1/-1;font-size:14px;padding:9px">Fix this result…</button>
   </div>
 
+  <!-- Read clues aloud (docs/read-aloud.md): on/off any time, Replay/Stop while a clue is up -->
+  <div id="read-box" class="hide">
+    <div class="row" style="margin-bottom:2px">🔊 Read clues aloud
+      <span class="seg" style="margin-left:auto"><button id="ra-on">On</button><button id="ra-off">Off</button></span></div>
+    <div class="btns hide" id="read-btns" style="margin-top:4px">
+      <button id="ra-replay" style="font-size:14px;padding:9px">↻ Replay</button>
+      <button id="ra-stop" style="font-size:14px;padding:9px">■ Stop reading</button></div>
+    <div class="sub" id="read-status"></div>
+  </div>
+
   <div id="dd" class="hide">
     <div class="row"><select id="dd-player"></select></div>
     <div class="row"><input type="number" id="dd-amount" inputmode="numeric" placeholder="Wager">
@@ -161,6 +171,11 @@
     <div class="row">Volume
       <input type="range" id="volume" min="0" max="100" step="5"><span id="volume-v" class="s"></span></div>
     <p class="sub" style="margin:0">The TV plays a chime when you change the volume.</p>
+    <div class="row">Voice speed
+      <span class="seg" style="margin-left:auto"><button id="vs-normal">Normal</button><button id="vs-slower">Slower</button></span></div>
+    <div class="row">Open buzzing when the clue has been read
+      <span class="seg" style="margin-left:auto"><button id="oar-on">On</button><button id="oar-off">Off</button></span></div>
+    <p class="sub" style="margin:0">With this on, the TV counts down while the clue is read (or for a time worked out from its length when reading aloud is off), then opens buzzing by itself. You can still open early.</p>
     <div class="row">Theme <select id="theme" style="flex:1;margin-left:auto"></select></div>
     <p class="sub" style="margin:0" id="theme-note"></p>
   </div>
@@ -255,7 +270,8 @@ const gameMeta = (x) => [x.audience, x.difficulty, `${x.categories.length} categ
 function gameItem(x, current) {
   return `<div class="gitem ${x.id === current ? "on" : ""}">
     <div class="t">${x.starred ? "★ " : ""}${x.made_by ? "✨ " : ""}${esc(x.title)}
-      ${x.id === current ? `<span class="tag">on the TV</span>` : ""} ${x.has_sources ? `<span class="tag">sources</span>` : ""}</div>
+      ${x.id === current ? `<span class="tag">on the TV</span>` : ""} ${x.has_sources ? `<span class="tag">sources</span>` : ""}
+      ${S.audio && S.audio.voice && audioText(S.audio.games?.[x.id], true) ? `<span class="tag">${esc(audioText(S.audio.games[x.id], true))}</span>` : ""}</div>
     <div class="m">${gameMeta(x)}</div>
     <div class="b">${x.archived
       ? `<button class="grow" data-pv="${esc(x.id)}">Preview</button><button data-arch="${esc(x.id)}" data-v="0">Restore</button>`
@@ -272,7 +288,7 @@ function wireGames(box) {
 }
 function renderGames() {
   if (!S || $("game-panel").classList.contains("hide")) return;
-  const key = JSON.stringify([S.games, S.game.game_id]);
+  const key = JSON.stringify([S.games, S.game.game_id, S.audio && S.audio.games]);
   if ($("glist").dataset.key !== key) {
     $("glist").dataset.key = key;
     $("glist").innerHTML = S.games.map((x) => gameItem(x, S.game.game_id)).join("") || `<p class="sub">No games.</p>`;
@@ -336,14 +352,15 @@ async function openPreview(id) {
   if (!r.ok) return alert("Couldn't open that game.");
   const g = await r.json();
   const info = [...S.games, ...(await (await fetch("/api/games?archived=true")).json())].find((x) => x.id === id) || {};
-  let warn = [];
+  let warn = [], audio = null;
   try { warn = (await (await fetch("/api/games/" + encodeURIComponent(id) + "/check")).json()).warnings || []; } catch { /* none */ }
+  try { audio = await (await fetch("/api/games/" + encodeURIComponent(id) + "/audio")).json(); } catch { /* none */ }
   openSheet(`<h3>${esc(g.title)}</h3><div class="sub">${esc(g.audience || "")}${g.made_by ? " · by " + esc(g.made_by) : ""}
-      · answers shown: keep this screen from the players</div>` +
+      · answers shown: keep this screen from the players${audio && audio.available && audio.voice ? " · " + esc(audioText(audio)) : ""}</div>` +
     (warn.length ? `<div class="refs" style="border-color:#f5a623"><b>Problems in this game</b>${warn.map((w) => `<div>${esc(w.replace(/ Change one so.*$/, ""))}</div>`).join("")}
       <div class="sub">Ask your AI to "fix the problems in this game" (it can read this list too).</div></div>` : "") +
     g.categories.map((c) => `<h4>${esc(c.name)}</h4>` + c.clues.map((q) => `<div class="pq"><span class="v">$${esc(q.value)}</span>${esc(q.clue)}
-        ${q.daily_double ? `<span class="tag">Daily Double</span>` : ""}<div class="a">${esc(q.response)}</div>${refsHtml(q, false)}</div>`).join("")).join("") +
+        ${q.daily_double ? `<span class="tag">Daily Double</span>` : ""}<div class="a">${esc(q.response)}</div>${q.say ? `<div class="sub">🔊 Read aloud as: ${esc(q.say)}</div>` : ""}${refsHtml(q, false)}</div>`).join("")).join("") +
     (g.final ? `<h4>Final: ${esc(g.final.category)}</h4><div class="pq">${esc(g.final.clue)}<div class="a">${esc(g.final.response)}</div>${refsHtml(g.final, false)}</div>` : "") +
     `<div class="btns" style="margin-top:14px"><button data-close="1">Close</button>${info.archived
       ? `<button data-arch-sheet="0">Restore</button>` : `<button class="gold" data-play-sheet="1">Play this game</button>`}</div>`);
@@ -380,6 +397,36 @@ $("snd-on").onclick = () => act("settings", { sound_on: true });
 $("snd-off").onclick = () => act("settings", { sound_on: false });
 $("volume").oninput = (e) => ($("volume-v").textContent = e.target.value + "%");
 $("volume").onchange = (e) => act("settings", { volume: +e.target.value });
+$("ra-on").onclick = () => act("settings", { read_aloud: true });
+$("ra-off").onclick = () => act("settings", { read_aloud: false });
+$("ra-replay").onclick = () => act("read_replay");
+$("ra-stop").onclick = () => act("read_stop");
+$("vs-normal").onclick = () => act("settings", { voice_speed: "normal" });
+$("vs-slower").onclick = () => act("settings", { voice_speed: "slower" });
+$("oar-on").onclick = () => act("settings", { open_after_reading: true });
+$("oar-off").onclick = () => act("settings", { open_after_reading: false });
+
+// Read-aloud audio for a game, in words: "Audio ready", "Making audio… 12 of 31", "No audio yet".
+function audioText(st, short) {
+  if (!st || !st.total) return short ? "" : "No audio yet";
+  if (st.ready >= st.total) return short ? "🔊 audio" : "Audio ready";
+  if (st.making) return `Making audio… ${st.ready} of ${st.total}`;
+  return st.ready ? `${short ? "audio" : "Audio not ready"} ${st.ready}/${st.total}` : (short ? "" : "No audio yet");
+}
+function renderRead(g) {
+  const a = S.audio || {};
+  $("read-box").classList.toggle("hide", !a.available);
+  if (!a.available) return;
+  const on = !!g.settings.read_aloud;
+  $("ra-on").className = on ? "on r" : ""; $("ra-off").className = on ? "" : "on w";
+  const moment = ["reading", "answering", "final_wager", "final_clue"].includes(g.phase);
+  $("read-btns").classList.toggle("hide", !on || !moment);
+  $("ra-stop").disabled = !g.read;
+  $("read-status").textContent = !a.voice ? "The voice isn't installed yet (it comes with the next update; see /diag)."
+    : !a.up && !(a.game && a.game.ready) ? `Voice service not running: ${a.error || "starting…"}`
+    : audioText(a.game) + (on && moment && !g.read && g.started ? " · this clue plays silently" : "")
+      + (!a.up ? " · voice service not running (ready audio still plays)" : "");
+}
 
 async function importGame(load, allow = false) {
   $("err").textContent = "";
@@ -608,6 +655,7 @@ function render() {
   $("dd-max").textContent = ddp ? `${ddp.name} can wager 5 to ${money(ddp.max_wager)}` : "";
 
   renderFinal(g);
+  renderRead(g);
 
   // board
   const cats = g.categories, rows = Math.max(...cats.map((c) => c.clues.length));
@@ -671,6 +719,9 @@ function render() {
     const on = g.settings.sound_on !== false, vol = g.settings.volume ?? 80;
     $("snd-on").className = on ? "on r" : ""; $("snd-off").className = on ? "" : "on w";
     $("volume").value = vol; $("volume-v").textContent = vol + "%"; $("volume").disabled = !on;
+    const slow = g.settings.voice_speed === "slower", oar = !!g.settings.open_after_reading;
+    $("vs-normal").className = slow ? "" : "on"; $("vs-slower").className = slow ? "on" : "";
+    $("oar-on").className = oar ? "on r" : ""; $("oar-off").className = oar ? "" : "on w";
     const t = g.settings.buzz_timeout_s;
     $("timeout").value = t;
     $("timeout-v").textContent = +t ? `${t}s` : "no limit";

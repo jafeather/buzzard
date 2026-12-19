@@ -126,6 +126,17 @@
   #hint { text-align: center; font-size: 1.8vh; color: var(--muted); padding-bottom: .8vh; }
   #hint b { color: var(--cream); }
   .kiosk, .kiosk * { cursor: none !important; }
+  /* Read aloud: a speaker in the corner while the clue is being read; the reading countdown. */
+  #speaker { position: fixed; top: 13vh; right: 4vw; z-index: 3; width: 7vh; height: 7vh; color: var(--gold);
+    opacity: 0; transition: opacity .2s; pointer-events: none; filter: drop-shadow(0 0 1vh rgba(0,0,0,.6)); }
+  #speaker.on { opacity: 1; }
+  #speaker path.w1, #speaker path.w2 { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  #speaker.on path.w1 { animation: wave 1s infinite; } #speaker.on path.w2 { animation: wave 1s .25s infinite; }
+  @keyframes wave { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  .bar.read { background: linear-gradient(90deg, var(--gold), var(--zap)); }
+  .buzz-now { font-family: var(--display); font-size: 7vh; color: var(--gold); margin-top: 3vh; animation: pop .6s ease-out;
+    text-shadow: 0 0 2vh rgba(0,0,0,.5); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   #sound { position: fixed; right: 2vw; bottom: 2vh; z-index: 9; border: .3vh solid var(--ink); border-radius: 1.2vh; padding: 1vh 1.5vw;
            font-family: var(--display); font-size: 1.9vh; background: var(--gold); color: var(--ink); cursor: pointer; box-shadow: 0 .4vh 0 var(--ink); }
 </style>
@@ -142,10 +153,12 @@
 <div id="sim"></div>
 <div id="hint"></div>
 <button id="sound">Click for sound</button>
+<div id="speaker" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/>
+  <path class="w1" d="M15.5 8.5a5 5 0 0 1 0 7" /><path class="w2" d="M18.5 5.5a9 9 0 0 1 0 13" /></svg></div>
 
 <script type="module">
 import { connect, esc, BUTTONS, asset, themeReady } from "/static/shared.js";
-import { enableSound, soundReady, play, setSound, SOUNDS, setThemeSounds } from "/static/sounds.js";
+import { enableSound, soundReady, play, setSound, SOUNDS, setThemeSounds, playClip, stopClip } from "/static/sounds.js";
 
 const $ = (id) => document.getElementById(id);
 const ring = $("ring");
@@ -220,6 +233,7 @@ function render() {
   // sound effects (only for new events)
   if (lastEvent !== null && g.event.seq !== lastEvent) play(g.event);
   lastEvent = g.event.seq;
+  applyRead(g);
 
   // ring
   ring.className = g.ring.mode === "pulse" ? "pulse" : "";
@@ -260,6 +274,45 @@ function render() {
     </div>`).join("");
 }
 
+// Read clues aloud (docs/read-aloud.md). The hub made every clue's audio ahead of time and says
+// which one to play (game.read, with a seq that changes on Replay). The board's clues are fetched
+// in the background so a reading starts the moment its clue opens.
+const audioCache = new Map();               // url -> Promise<ArrayBuffer>, for the game on the TV
+function fetchAudio(url) {
+  if (!audioCache.has(url)) {
+    const p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))));
+    p.catch(() => audioCache.delete(url));
+    audioCache.set(url, p);
+  }
+  return audioCache.get(url);
+}
+let lastReadSeq, prefetchKey = "";
+function applyRead(g) {
+  const urls = (S.audio && S.audio.urls) || {};
+  const key = Object.values(urls).sort().join();
+  if (key !== prefetchKey) {
+    prefetchKey = key;
+    const want = new Set(Object.values(urls));
+    for (const u of [...audioCache.keys()]) if (!want.has(u)) audioCache.delete(u);
+    want.forEach(fetchAudio);
+  }
+  const r = g.read;
+  if (lastReadSeq === undefined) { lastReadSeq = r ? r.seq : null; return; }   // just loaded: don't start mid-clue
+  if (!r) {
+    if (lastReadSeq !== null) { stopClip(); $("speaker").classList.remove("on"); }
+    lastReadSeq = null;
+    return;
+  }
+  if (r.seq === lastReadSeq) return;
+  const seq = lastReadSeq = r.seq;
+  const done = () => { if (lastReadSeq === seq) $("speaker").classList.remove("on"); };
+  fetchAudio(r.url).then((bytes) => {
+    if (lastReadSeq !== seq) return;
+    if (soundReady() && g.settings.sound_on !== false) $("speaker").classList.add("on");
+    return playClip(bytes);
+  }).then(done, done);
+}
+
 // The TV itself loads http://localhost, so tell phones the hub's real address.
 function hubAddr() {
   const local = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -283,7 +336,7 @@ function qrSrc(endpoint) {
 const connectQr = () => qrSrc("/api/connect-qr.svg");
 const hostQr = () => qrSrc("/api/host-qr.svg");
 
-let ovKey = null;
+let ovKey = null, readKey = null, readTotal = 1;
 function setOverlay(ov, key, cls, html) {
   const wasShown = ov.classList.contains("show");
   ov.classList.toggle("show", !!key);
@@ -346,6 +399,8 @@ function renderOverlay(g) {
       html += `<div class="who" style="background:${w.color};color:${textOn(w.color)}">${w.avatar ? `<img src="${esc(w.avatar)}" alt="">` : ""}${esc(w.name)}</div>`;
     if (g.phase === "reveal" && g.answer_shown) html += `<div class="ov-resp">${esc(g.clue.response)}</div>`;
     if (g.phase === "open" && g.deadline) html += `<div class="bar" id="bar"></div>`;
+    if (g.phase === "reading" && g.opens_at) html += `<div class="bar read" id="rbar"></div>`;
+    if (g.phase === "open" && g.settings.open_after_reading) html += `<div class="buzz-now">BUZZ NOW!</div>`;
   } else if (g.phase === "final_wager" && g.final) {
     html = `<div class="ov-top">Final round</div><div class="ov-text">${esc(g.final.category)}</div>
             <div class="ov-resp">Tell the host your wager</div>`;
@@ -371,7 +426,16 @@ function renderOverlay(g) {
   setOverlay(ov, show ? key : null, cls, html);
 
   cancelAnimationFrame(timerRaf);
-  if (g.phase === "open" && g.deadline) {
+  if (g.phase === "reading" && g.opens_at) {        // reading countdown: empties, then buzzing opens
+    if (readKey !== g.opens_at) { readKey = g.opens_at; readTotal = Math.max(1, g.opens_at * 1000 - Date.now()); }
+    const tick = () => {
+      const bar = $("rbar"); if (!bar) return;
+      const left = Math.max(0, g.opens_at * 1000 - Date.now());
+      bar.style.width = `${Math.min(100, (left / readTotal) * 100)}%`;
+      if (left > 0) timerRaf = requestAnimationFrame(tick);
+    };
+    tick();
+  } else if (g.phase === "open" && g.deadline) {
     const total = g.settings.buzz_timeout_s * 1000;
     const tick = () => {
       const bar = $("bar"); if (!bar) return;
