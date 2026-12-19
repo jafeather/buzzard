@@ -145,6 +145,12 @@ See `v1-spec.md` for the full v1 feature list.
   overrules; the host button, if held, overrides). A wrong answer doesn't reopen the clue (a setting
   could switch to Jeopardy's rule). Daily Double and Final wagers by buttons (tap to raise, hold to
   lock). Builds on read-aloud.
+  - **On-screen reading countdown** (no host needed to see what's happening): while the clue is
+    up, the TV shows a bar or ring that empties over the reading time, then "BUZZ NOW!" and the
+    buzzers open. Reading time = the clue's audio length when read-aloud is on. Without audio it's
+    estimated from the clue (about 0.35 s a word + 1.5 s, between 3 and 10 s), with a setting for
+    slower readers. The box's LED ring mirrors it (a sweep that closes as time runs out, then the
+    "open" color). After an answer, the same bar times the 5 s challenge window.
 - [ ] **Answer by microphone (later).** Whisper (whisper.cpp) on the Pi with a USB conference mic.
   The buzz starts a 5 s recording, transcribed in about 1-3 s, then compared with the response and
   a new per-clue `accept` list the AI writes. When unsure, fall back to the challenge vote.

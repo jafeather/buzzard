@@ -103,6 +103,10 @@ Each phase ends working and tested, so the build can stop after any of them. Pha
    - The hub knows each clue’s audio length, so it opens buzzing itself at start + length + 0.3 s. The TV never has to report back.
    - The host’s Open button still works early. Stop cancels the timer.
    - This is the base for the host-free mode in the open items.
+    - With it on, the TV shows the reading countdown from the open items: a bar that empties over
+      the audio's length, then "BUZZ NOW!". Without audio, the length is estimated from the clue's
+      word count. The hub sends `opens_at` in the snapshot, so the TV draws the countdown without
+      asking anything back.
 
 ## Text preparation
 
