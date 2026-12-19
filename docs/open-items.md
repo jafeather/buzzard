@@ -169,7 +169,8 @@ See `v1-spec.md` for the full v1 feature list.
 - [ ] **Board on the TV without HDMI.** Don't stream video: the TV shows the board page and gets
   only game state from the Pi (buzz timing stays on the Pi, so lag can't make it unfair). Chromecast
   and Google TV via DashCast (pychromecast), with no app needed; Fire TV's Silk browser; Apple TV
-  needs a native app: in progress, see [plans/apple-tv.md](plans/apple-tv.md) (section 1 of 6 done).
+  needs a native app: in progress, see [plans/apple-tv.md](plans/apple-tv.md) (section 1 of 6 done) and
+  [plans/apple-tv-design.md](plans/apple-tv-design.md) (design for sections 3–6; art in `appletv/Art`).
 
 ## Later (hardware and software)
 
