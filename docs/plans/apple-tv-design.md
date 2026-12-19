@@ -1,7 +1,7 @@
 # Apple TV app: design for sections 3–6
 
 Companion to [apple-tv.md](apple-tv.md), which has the overview and the status. Section 2 (the
-Xcode project, the hub picker and the board) is being built on the Mac. This file designs the rest
+Xcode project, the hub picker and the board) is done. This file designs the rest
 in enough detail to build from.
 
 **Where each step runs:**
@@ -29,7 +29,7 @@ change.
 | Colors: `Night` `Plum` `Plum2` `Wing` `Coral` `Gold` `Cream` `Zap` | — | The classic palette, as `Color("Gold")` |
 | `Fonts/` | Lilita One (display), Nunito 400/700/900 (body) | The web TV's fonts as TTF, with their OFL licences. Register them with `UIAppFonts` |
 
-**Mac (do with section 2 or 3):** in `appletv/BuzzardTV/project.yml`, add `../Art/Assets.xcassets`
+**Mac (done in section 2):** in `appletv/BuzzardTV/project.yml`, add `../Art/Assets.xcassets`
 and the four `../Art/Fonts/*.ttf` as resources, list the fonts under `UIAppFonts`, and set
 `ASSETCATALOG_COMPILER_APPICON_NAME` to `App Icon & Top Shelf Image`. Set the launch screen with
 `UILaunchScreen` → `UIImageName: Launch`. Then check the icon's parallax (focus it on the home

@@ -1,0 +1,44 @@
+# BuzzardTV (the Apple TV app)
+
+SwiftUI, tvOS 17. The drawing only: the state, screen rules, connection and discovery live in
+[`../BuzzardKit`](../BuzzardKit). The plan is [docs/plans/apple-tv.md](../../docs/plans/apple-tv.md).
+
+## Build
+
+The Xcode project is generated from `project.yml` (and not committed):
+
+```
+brew install xcodegen
+cd appletv/BuzzardTV && xcodegen && open BuzzardTV.xcodeproj
+```
+
+Run `xcodegen` again after adding files or changing `project.yml`.
+
+- **Previews** load the real hub states in `appletv/Fixtures` (`BoardView`, `ConnectingView`,
+  `HubPickerView`, and "Every fixture" in `BuzzardTVApp.swift`).
+- **Without a hub:** run with the launch argument `-fixture 03-board` (Debug builds, Simulator).
+- **UI test against a hub:** enters the address with the remote, waits for the game, presses
+  Menu and checks the picker is back. Skipped unless an address is given:
+
+  ```
+  TEST_RUNNER_HUB_ADDRESS=https://buzzard.example.com xcodebuild test -project BuzzardTV.xcodeproj \
+    -scheme BuzzardTV -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation)'
+  ```
+
+  A local simulator hub works too: `cd software && BUZZARD_SIM=1 BUZZARD_PORT=8765 python -m buzzard`,
+  then `http://localhost:8765`.
+
+## Using it
+
+- First launch: the hubs Bonjour finds (`_buzzard._tcp`; the HTTPS name is used when the hub
+  has one), or **Enter address**: `buzzard.local`, an IP (both http), or a full name (https).
+- The choice is remembered. **Menu** on the game goes back to the picker.
+
+## Install on an Apple TV
+
+1. Xcode → Settings → Accounts: add your Apple ID (a free one works; apps expire after 7 days).
+2. Pair the Apple TV: on the TV, Settings → Remotes and Devices → Remote App and Devices; in
+   Xcode, Window → Devices and Simulators.
+3. In the project, BuzzardTV target → Signing & Capabilities: pick your team. A free account
+   may need a unique bundle id (change `dev.buzzard.tv` locally; don't commit your team).
+4. Choose the Apple TV as the run destination and press Run.

@@ -1,0 +1,77 @@
+# The Buzzard Apple TV app. XcodeGen makes BuzzardTV.xcodeproj (and Info.plist) from this file;
+# both are generated, so edit this instead:
+#   brew install xcodegen
+#   cd appletv/BuzzardTV && xcodegen && open BuzzardTV.xcodeproj
+name: BuzzardTV
+options:
+  bundleIdPrefix: dev.buzzard
+  deploymentTarget:
+    tvOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    # Set your own team here or in Xcode (Signing & Capabilities); it is per person.
+    DEVELOPMENT_TEAM: ""
+packages:
+  BuzzardKit:
+    path: ../BuzzardKit
+targets:
+  BuzzardTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: Sources
+      - path: ../Art/Assets.xcassets
+      - path: ../Art/Fonts
+        includes: ["*.ttf"]
+        buildPhase: resources
+    dependencies:
+      - package: BuzzardKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.tv
+        PRODUCT_NAME: Buzzard
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "3"
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Buzzard
+        UIRequiredDeviceCapabilities: [arm64]
+        UILaunchScreen:
+          UIImageName: Launch
+        UIAppFonts:
+          - LilitaOne-Regular.ttf
+          - Nunito-Regular.ttf
+          - Nunito-Bold.ttf
+          - Nunito-Black.ttf
+        NSLocalNetworkUsageDescription: Buzzard looks for your Buzzard hub on the local network to show the game.
+        NSBonjourServices: [_buzzard._tcp]
+        # Hubs without an HTTPS name are reached as http://buzzard.local or by IP.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  BuzzardTVUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [UITests]
+    dependencies:
+      - target: BuzzardTV
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.tv.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "3"
+schemes:
+  BuzzardTV:
+    build:
+      targets:
+        BuzzardTV: all
+    test:
+      targets: [BuzzardTVUITests]
+    run:
+      config: Debug

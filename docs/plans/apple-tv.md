@@ -1,6 +1,6 @@
 # Apple TV app: build plan
 
-Status: **section 1 done** (2026-12-19). Sections 2–6 remain, each a working stopping point.
+Status: **sections 1 and 2 done** (2026-12-19). Sections 3–6 remain, each a working stopping point.
 
 Goal: the board on the TV without an HDMI cable from the Pi. The Pi stays on the network with the
 buttons plugged in, and an Apple TV app shows the game. Buzz timing stays on the Pi (it
@@ -30,15 +30,26 @@ fraction of a second late.
      it), `Screen` (one case per screen; a response appears only after the reveal),
      `HubConnection` (reconnects with backoff) and `HubDiscovery` (Bonjour).
    - CI job `appletv` (macOS): `swift test`, plus a tvOS build of the package.
-2. **Xcode project and the first screen.**
-   - `appletv/BuzzardTV.xcodeproj`: tvOS 17 app target, depending on BuzzardKit through a local
-     package reference. Generate it with XcodeGen (`project.yml`), so the project file isn't
-     hand-edited.
-   - Hub picker on first launch (Bonjour list, plus "enter address" with the TV keyboard),
-     remembered in UserDefaults.
-   - Connection screen and status ("Connecting to Buzzard on buzzard…").
-   - The **board** screen, drawn from `Screen.board`, at 1920×1080 with safe-area margins.
-   - CI: `xcodebuild` for the tvOS Simulator.
+2. **Xcode project and the first screen (done).** `appletv/BuzzardTV` ([README](../../appletv/BuzzardTV/README.md)).
+   - `project.yml` for XcodeGen (the `.xcodeproj` and `Info.plist` are generated, not committed):
+     tvOS 17 app `dev.buzzard.tv`, BuzzardKit as a local package, `appletv/Art` wired in (asset
+     catalog, layered icon and Top Shelf, launch image, fonts in `UIAppFonts`). Info.plist has
+     `NSLocalNetworkUsageDescription`, `NSBonjourServices` and `NSAllowsLocalNetworking`.
+   - Hub picker on first launch: the Bonjour list (using the `https` TXT address when there is
+     one), plus "Enter address" with the TV keyboard. Remembered in UserDefaults; Menu on the game
+     returns to it.
+   - "Connecting to Buzzard on buzzard…" while the socket is down.
+   - The **board** from `Screen.board` (categories, values, used cells blank, the "<name> picks"
+     tag) in the classic colors and Lilita One, filling the TV safe area. Other screens show a
+     placeholder with their name until section 3.
+   - Previews from `appletv/Fixtures`; `-fixture <name>` shows one in the Simulator without a hub.
+     A UI test drives the remote against a hub given by `TEST_RUNNER_HUB_ADDRESS`.
+   - CI: XcodeGen, then `xcodebuild build-for-testing` for the tvOS Simulator (still not needed
+     by promote).
+   - Checked in the tvOS Simulator against a real hub over HTTPS (found by Bonjour and entered by
+     hand) and a local simulator hub over plain http.
+   - Note: the Nunito TTFs carry the PostScript names `NunitoExtraLight-Bold`/`-Black` (from the
+     hub's WOFF2); `Style.swift` uses those names.
 3. **All game screens.** The title (joined players, QR codes for `/host` and `/connect` made
    on the device with CoreImage), clue (countdown bar from `deadline`), answering (player color
    and name), reveal, Daily Double, the Final category and clue, and the results. Cross-fades
@@ -69,7 +80,7 @@ fraction of a second late.
 - **Local network permission:** tvOS asks the first time the app looks for the hub. The app's
   Info.plist needs `NSLocalNetworkUsageDescription` and `NSBonjourServices` (`_buzzard._tcp`).
 - **Plain http on the LAN:** connecting to `http://192.168.x.x` needs an App Transport Security
-  exception. Hubs with HTTPS (`s1.buzzard.f5r.dev`) don't; prefer the `https` TXT record.
+  exception. Hubs with HTTPS (`s1.buzzard.example.com`) don't; prefer the `https` TXT record.
 - **Latency over Wi-Fi:** expected under 100 ms for a state message. Section 5 measures it.
 - **Mac-only build:** the app can only be built on macOS (CI's macOS runner, or Jason's Mac). The
   hub side keeps working on Linux.

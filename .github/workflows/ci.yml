@@ -89,7 +89,8 @@ jobs:
           python3 test/e2e_stats.py || { tail -60 /tmp/wrangler.log; exit 1; }   # ~4 min (pulled-plug check)
 
   appletv:
-    # BuzzardKit (the Apple TV app's state, screen rules, connection) builds and passes its tests.
+    # BuzzardKit (the Apple TV app's state, screen rules, connection) passes its tests, and the
+    # app (appletv/BuzzardTV) builds for the tvOS Simulator.
     # Not needed by promote: a TV-app problem never holds back a hub update.
     runs-on: macos-latest
     timeout-minutes: 20
@@ -101,6 +102,16 @@ jobs:
       - name: BuzzardKit builds for tvOS
         working-directory: appletv/BuzzardKit
         run: xcodebuild -scheme BuzzardKit -destination 'generic/platform=tvOS' -quiet build
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: BuzzardTV app builds for the tvOS Simulator
+        # The project is generated from project.yml. build-for-testing also compiles the UI test,
+        # which only runs by hand against a real hub (appletv/BuzzardTV/README.md).
+        working-directory: appletv/BuzzardTV
+        run: |
+          xcodegen
+          xcodebuild -project BuzzardTV.xcodeproj -scheme BuzzardTV \
+            -destination 'generic/platform=tvOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build-for-testing
 
   relay-deploy:
     # Deploys the relay to Cloudflare when it changed on main (or on a manual run). Skipped until
