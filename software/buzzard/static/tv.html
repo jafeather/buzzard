@@ -332,7 +332,7 @@ function renderOverlay(g) {
             ? `<br>or <b>${esc(S.network.ip)}${location.port ? ":" + location.port : ""}/host</b>` : ""}</div></div></div>`}
       <div class="ai-card right"><img src="${connectQr()}" alt="">
         <div><div class="t1">CONNECT AN AI</div>
-          <div class="t2">Scan, or open <b>${esc(shownAddr())}/connect</b><br>on the computer your AI runs on</div>
+          <div class="t2">Claude, ChatGPT, Grok…: scan, or open<br><b>${esc(shownAddr())}/connect</b></div>
           ${PIN ? `<div class="code">${PIN}</div>` : `<div class="t2">Pairing code is on the TV</div>`}</div></div>`;
   } else if (g.phase === "dd_wager") {
     const pk = g.picker && P(g, g.picker);

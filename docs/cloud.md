@@ -67,6 +67,13 @@ that key works for that hub. The host page then shows a **Cloud AI** section, an
 
 ## 3. Connect an assistant
 
+**The easy way:** open the hub's **/connect** page (the TV's *Connect an AI* QR code, or the host
+page's **Connect Claude, ChatGPT, Grok…** button) and pick your app. It gets a link code
+automatically, opens Claude with Buzzard already filled in (a prefilled *Add custom connector*
+link), gives the exact steps for ChatGPT, Grok and other apps, and says **Connected** as soon as
+the app signs in. Microsoft Copilot (the consumer app) can't add custom tools; the page says so and
+offers alternatives. The steps below do the same by hand.
+
 On the host page, under **Cloud AI**, copy the address (`https://relay…/mcp`) and tap **Link an
 assistant (get a code)**. The code works once, for 10 minutes.
 

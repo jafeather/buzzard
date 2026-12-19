@@ -38,12 +38,45 @@
   .hidden { display: none; }
   ol { padding-left: 22px; }
   a { color: var(--zap); }
+  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .apps button { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 14px; background: var(--card); color: var(--cream);
+                 border: 2px solid var(--line); box-shadow: none; font-family: var(--body); }
+  .apps button b { font-family: var(--display); font-size: 18px; font-weight: 400; color: var(--zap); }
+  .apps button span { font-size: 13px; color: var(--soft); }
+  .apps button.on { border-color: var(--zap); background: #2e0a4d; }
+  .apps button.hidden { display: none; }
+  .step { display: flex; gap: 12px; margin: 14px 0; }
+  .step .n { flex: 0 0 30px; height: 30px; border-radius: 50%; background: var(--zap); color: var(--ink); font-family: var(--display);
+             display: flex; align-items: center; justify-content: center; }
+  .step .b { flex: 1; min-width: 0; }
+  .bigcode { font-family: var(--display); font-size: 34px; letter-spacing: .18em; color: var(--gold); margin: 4px 0; }
+  a.go { display: inline-block; text-decoration: none; font-family: var(--display); background: var(--zap); color: var(--ink);
+         padding: 11px 16px; border-radius: 12px; border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); margin: 4px 6px 4px 0; }
+  .done { color: #5fe08b; font-weight: 800; font-size: 18px; }
 </style>
 </head>
 <body data-page="connect">
 <div class="top"><img data-asset="logo" src="/static/img/logo.webp" alt="Buzzard"><b>Connect an AI assistant</b></div>
 <div class="wrap">
+  <h2>Which AI app do you use?</h2>
+  <div class="apps" id="apps">
+    <button data-app="claude"><b>Claude</b><span>claude.ai, Claude app</span></button>
+    <button data-app="chatgpt"><b>ChatGPT</b><span>web, desktop, phone</span></button>
+    <button data-app="grok"><b>Grok</b><span>grok.com</span></button>
+    <button data-app="copilot"><b>Microsoft Copilot</b><span>Windows, Edge, phone</span></button>
+    <button data-app="other"><b>Another app</b><span>Le Chat, Gemini…</span></button>
+    <button data-app="local" id="app-local"><b>On this computer</b><span>Claude Desktop, Claude Code, VS Code, Cursor</span></button>
+  </div>
+  <p class="muted" id="apps-hint">Pick one: this page walks you through it, with a code ready to use.</p>
 
+  <div id="panel" class="hidden">
+    <div class="card" id="cloud-panel">
+      <div id="cloud-steps"></div>
+      <div id="waiting" class="muted hidden"></div>
+    </div>
+  </div>
+
+  <div id="local" class="hidden">
   <section id="step1">
     <h2>1 · Pair</h2>
     <div class="card">
@@ -82,12 +115,6 @@
     </div>
   </section>
 
-  <h2 id="cloud-h">ChatGPT, claude.ai and phone apps</h2>
-  <div class="card" id="cloud-card">
-    <p>These run in the cloud and can't reach your home network, so they connect through your
-       Buzzard relay instead of the pairing above. No TV code or key needed: they sign in with a
-       one-time link code.</p>
-    <div id="cloud-body" class="muted">Checking the relay…</div>
   </div>
 </div>
 
@@ -178,77 +205,149 @@ function show(id) {
   $("howto").innerHTML = CLIENTS[id][1]();
 }
 
-// --- cloud assistants (through the relay): ChatGPT and claude.ai --------------------------------
-let RELAY = "";
-const linkCodeHtml = () => `<p><button class="go" onclick="getLinkCode(this)">Get a link code</button> <span id="lc"></span></p>`;
-window.getLinkCode = async (btn) => {
-  btn.disabled = true;
+// --- choose your app -----------------------------------------------------------------------------
+// Cloud apps (Claude, ChatGPT, Grok…) connect through the Buzzard relay: add the address in the app,
+// then sign in on the Buzzard page with a one-time link code. Apps on this computer pair over the
+// home network instead (the "On this computer" panel).
+let RELAY = "", CLOUD = { configured: false }, code = null, codeTimer = null, poll = null, known = null;
+const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+const step = (n, html) => `<div class="step"><div class="n">${n}</div><div class="b">${html}</div></div>`;
+const codeBox = () => `<div id="codebox">${code ? `<div class="bigcode">${esc(code.code)}</div>
+    <div class="muted" id="codetime"></div>` : `<span class="muted">Getting a code…</span>`}
+    <button class="alt" style="font-size:13px;padding:6px 10px;margin-top:6px" onclick="newCode()">New code</button></div>`;
+const tryIt = `<p class="muted" style="margin-top:14px">Then ask it: <b>"Make us a Buzzard game for tonight"</b>. It asks who's playing,
+  suggests categories and puts the game on the TV.</p>`;
+
+const APPS = {
+  claude: () => [
+    step(1, `<a class="go" target="_blank" rel="noopener"
+       href="https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Buzzard&connectorUrl=${encodeURIComponent(RELAY)}">Open Claude with Buzzard filled in</a>
+       <div class="muted">Opens Claude's <b>Add custom connector</b> box with the name and address already in. Press <b>Add</b>.
+       (Or add it by hand: <b>Customize → Connectors → Add custom connector</b> and paste the address below.)</div>${block(RELAY)}`),
+    step(2, `Press <b>Connect</b>. A Buzzard sign-in page opens: type this code there, then <b>Connect</b>.${codeBox()}`),
+    step(3, `That's it. It also works in the Claude phone and desktop apps.${tryIt}`)],
+  chatgpt: () => [
+    MOBILE ? `<p class="err">ChatGPT only lets you add Buzzard on chatgpt.com in a computer's web browser. Do it there once;
+       afterwards it works in the ChatGPT phone app too.</p>` : "",
+    step(1, `Copy the address:${block(RELAY)}
+       <a class="go" target="_blank" rel="noopener" href="https://chatgpt.com/plugins">Open ChatGPT plugins</a>
+       <div class="muted">Press <b>+</b>, then <b>Add custom MCP server</b>. (Older layout: <b>Settings → Apps → Advanced settings</b>,
+       turn on <b>Developer mode</b>, then <b>Create app</b>.)</div>`),
+    step(2, `Name it <b>Buzzard</b> and paste the address as the <b>Server URL</b>. Authentication: <b>OAuth</b>, with the client ID and
+       secret left empty. Accept the warning, press <b>Create</b>, then <b>Install</b> if asked.`),
+    step(3, `A Buzzard sign-in page opens: type this code there, then <b>Connect</b>.${codeBox()}`),
+    step(4, `In a new chat, turn on <b>Buzzard</b> from the <b>+</b> menu. ChatGPT asks you to approve anything that changes the game
+       (saving one, setting names); tick "remember" to stop it asking for that chat.${tryIt}`),
+    `<p class="muted">Don't paste the address or code into a chat: add Buzzard as above. Which ChatGPT plans can add servers, and save
+       with them, is up to OpenAI and your workspace admin.</p>`],
+  grok: () => [
+    step(1, `Copy the address:${block(RELAY)}
+       <a class="go" target="_blank" rel="noopener" href="https://grok.com/connectors">Open Grok connectors</a>
+       <div class="muted">Press <b>New Connector</b>, then <b>Custom</b>, and paste the address.</div>`),
+    step(2, `A Buzzard sign-in page opens: type this code there, then <b>Connect</b>.${codeBox()}`),
+    step(3, `In a Grok chat, ask it to use Buzzard.${tryIt}
+       <p class="muted">Custom connectors need a paid Grok plan. Adding one is on grok.com; check your phone app for it too.</p>`)],
+  copilot: () => [
+    `<p><b>Microsoft Copilot</b> (the Windows app, Edge and the phone app) can't add your own tools like Buzzard yet: Microsoft only
+       allows that in Copilot Studio and for company Microsoft 365 accounts.</p>
+     <p>What works instead:</p>
+     <ul><li><b>Claude</b> or <b>ChatGPT</b>: both have Windows and phone apps. Pick one above.</li>
+         <li><b>GitHub Copilot in VS Code</b> on this computer: <a href="#" onclick="pick('local');return false">On this computer</a>.</li>
+         <li>Any AI: ask it to write a game in Buzzard's format and paste it into the host page's import box.</li></ul>`],
+  other: () => [
+    `<p>Most AI apps that support <b>MCP</b> call it a <b>custom connector</b>, <b>integration</b> or <b>MCP server</b> in their settings.</p>`,
+    step(1, `Add a custom connector with this address (type "Streamable HTTP" or "remote" if it asks):${block(RELAY)}`),
+    step(2, `Choose <b>OAuth</b> sign-in. On the Buzzard sign-in page that opens, type this code:${codeBox()}`),
+    step(3, `If the app only asks for an API key or header instead, it can't sign in; use
+       <a href="#" onclick="pick('local');return false">On this computer</a> if it runs here.${tryIt}`)],
+};
+
+window.pick = (id) => {
+  for (const b of $("apps").children) b.classList.toggle("on", b.dataset.app === id);
+  $("apps-hint").classList.add("hidden");
+  const local = id === "local";
+  $("local").classList.toggle("hidden", !local);
+  $("panel").classList.toggle("hidden", local);
+  history.replaceState(null, "", "#" + id);
+  if (local) { $("local").scrollIntoView({ behavior: "smooth" }); return; }
+  if (!CLOUD.configured) {
+    $("cloud-steps").innerHTML = `<p>Cloud apps reach your Buzzard through its relay, which isn't set up on this hub yet
+      (<b>docs/cloud.md</b>: whoever installed Buzzard does it once).</p>
+      <p>Meanwhile: <a href="#" onclick="pick('local');return false">connect an app on this computer</a>, or ask any AI for a game in
+      Buzzard's format and paste it into the host page's import box.</p>`;
+    $("waiting").classList.add("hidden");
+    return;
+  }
+  render(id);
+  if (id !== "copilot") ensureCode().then(() => render(id));
+  $("panel").scrollIntoView({ behavior: "smooth" });
+};
+let current = null;
+function render(id) {
+  current = id;
+  $("cloud-steps").innerHTML = (CLOUD.connected ? "" : `<p class="err">The hub can't reach the relay right now (${esc(CLOUD.error || "connecting")}).
+     Codes and sign-in need it online.</p>`) + APPS[id]().join("");
+  tickCode();
+}
+async function ensureCode() {
+  if (code && code.expires - Date.now() > 60_000) return;
+  await newCode(false);
+}
+window.newCode = async (rerender = true) => {
   try {
     const r = await fetch("/api/cloud/link-code", { method: "POST" });
     const j = await r.json();
     if (!r.ok) throw new Error(j.detail);
-    const mins = Math.max(1, Math.round((j.expires - Date.now()) / 60000));
-    $("lc").innerHTML = `<span class="key" style="display:inline-block;padding:4px 10px">${esc(j.code)}</span>
-      <span class="muted">works once, for ${mins} min</span>`;
-  } catch (e) { $("lc").innerHTML = `<span class="err">${esc(e.message || "Couldn't get a code")}</span>`; }
-  btn.disabled = false;
+    code = j;
+    startWatching();
+  } catch (e) { code = null; $("codebox") && ($("codebox").innerHTML = `<span class="err">Couldn't get a code: ${esc(e.message || "relay offline")}</span>`); }
+  if (rerender && current) render(current);
 };
-const CLOUD = {
-  "chatgpt": ["ChatGPT", () => `
-    <p class="err" style="font-weight:600">Don't paste the address or code into a ChatGPT chat: it will
-      try to reach the relay from its own sandbox and fail. Add Buzzard as a server in settings, as
-      below; the code goes on the sign-in page that opens.</p>
-    <ol>
-      <li>On <b>chatgpt.com in a web browser</b> (adding a server isn't in the phone app), open
-          <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">chatgpt.com/plugins</a>,
-          press <b>+</b> and choose <b>Add custom MCP server</b>.
-          <span class="muted">Older layout: <b>Settings → Apps → Advanced settings</b>, turn on
-          <b>Developer mode</b>, then <b>Create app</b>.</span></li>
-      <li>Name it <b>Buzzard</b>. For the <b>Server URL</b> paste:${block(RELAY)}</li>
-      <li><b>Authentication: OAuth.</b> Leave the client ID and secret empty: ChatGPT registers itself.</li>
-      <li>Accept the warning about custom servers, then <b>Create</b> (and <b>Install</b> if asked).</li>
-      <li>A Buzzard sign-in page opens. Type a link code from here:${linkCodeHtml()}
-          Name the connection (e.g. "Mom's ChatGPT") and press <b>Connect</b>.</li>
-      <li>In a new chat, turn on <b>Buzzard</b> from the <b>+</b> (tools) menu, then ask for a game.</li>
-    </ol>
-    <p class="muted">ChatGPT asks you to approve each tool that changes something (saving a game,
-      setting names). Reading tools run without asking. Tick "remember" to stop it asking for the rest
-      of that chat. Which ChatGPT plans can add custom servers, and whether they can use tools that
-      save, is up to OpenAI and your workspace admin: if Buzzard can read games but saving is
-      blocked, that's the plan, not the hub.</p>
-    <p class="muted">Once added on the web it also works in the ChatGPT phone and desktop apps.</p>`],
-  "claude": ["claude.ai / Claude app", () => `
-    <ol>
-      <li>On <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a>:
-          <b>Customize → Connectors → Add custom connector</b>.</li>
-      <li>Name it <b>Buzzard</b> and paste:${block(RELAY)}</li>
-      <li>Press <b>Add</b>, then <b>Connect</b> (the code goes on the sign-in page, never in a chat). On the Buzzard sign-in page type a link code from here:
-          ${linkCodeHtml()}</li>
-    </ol>
-    <p class="muted">Connectors added on the web also show up in the Claude phone and desktop apps.</p>`],
-};
-async function loadCloud() {
-  let st = {};
-  try { st = (await (await fetch("/api/cloud?links=false")).json()).status || {}; } catch { /* offline */ }
-  if (!st.configured) {
-    $("cloud-body").innerHTML = `This hub isn't set up with a relay yet, so cloud assistants can't reach it.
-      Setup is in <b>docs/cloud.md</b> (whoever installed Buzzard does it once). Until then, ask the
-      assistant for a game in Buzzard's format and paste it into the host page's import box.`;
-    return;
-  }
-  RELAY = st.mcp_url;
-  $("cloud-body").classList.remove("muted");
-  $("cloud-body").innerHTML = `<div class="tabs" id="ctabs"></div><div id="chowto"></div>
-    ${st.connected ? "" : `<p class="err">The hub is offline from the relay right now (${esc(st.error || "connecting")}). Codes need it online.</p>`}`;
-  for (const [id, [label]] of Object.entries(CLOUD)) {
-    const b = document.createElement("button"); b.textContent = label; b.dataset.id = id;
-    b.onclick = () => showCloud(id); $("ctabs").appendChild(b);
-  }
-  showCloud("chatgpt");
+function tickCode() {
+  clearInterval(codeTimer);
+  const t = () => {
+    if (!code || !$("codetime")) return;
+    const s = Math.max(0, Math.round((code.expires - Date.now()) / 1000));
+    $("codetime").textContent = s ? `Works once, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left` : "Expired: press New code";
+  };
+  t(); codeTimer = setInterval(t, 1000);
 }
-function showCloud(id) {
-  for (const b of $("ctabs").children) b.classList.toggle("on", b.dataset.id === id);
-  $("chowto").innerHTML = CLOUD[id][1]();
+// Watch for the new connection, so the page can say when it worked.
+async function linkIds() {
+  const j = await (await fetch("/api/cloud")).json();
+  return j.links || [];
+}
+async function startWatching() {
+  if (poll) return;
+  try { known = new Set((await linkIds()).map((l) => l.id)); } catch { known = new Set(); }
+  $("waiting").classList.remove("hidden");
+  $("waiting").textContent = "Waiting for your app to sign in…";
+  const until = Date.now() + 15 * 60_000;
+  poll = setInterval(async () => {
+    if (Date.now() > until) { clearInterval(poll); poll = null; $("waiting").textContent = ""; return; }
+    try {
+      const fresh = (await linkIds()).filter((l) => !known.has(l.id));
+      if (fresh.length) {
+        clearInterval(poll); poll = null;
+        const l = fresh[0];
+        $("waiting").innerHTML = `<div class="done">✓ Connected: ${esc(l.name || l.client || "your AI app")}</div>
+          <div class="muted">Ask it: "Make us a Buzzard game for tonight". You can see and remove connections on the host page (Cloud AI).</div>`;
+      }
+    } catch { /* hub busy; try again */ }
+  }, 4000);
+}
+
+async function loadCloud() {
+  try { CLOUD = (await (await fetch("/api/cloud?links=false")).json()).status || { configured: false }; } catch { CLOUD = { configured: false }; }
+  RELAY = CLOUD.mcp_url || "";
+  if (MOBILE) $("app-local").classList.add("hidden");          // phones: cloud apps only
+  for (const b of $("apps").children) b.onclick = () => pick(b.dataset.app);
+  const want = location.hash.slice(1);
+  if (frag.get("code") && !MOBILE)                             // came from the TV's QR code on a computer
+    $("apps-hint").innerHTML = `Pick your app. Pairing one that runs on this computer? Choose <b>On this computer</b>: the TV's code is filled in.`;
+  if (APPS[want] || want === "local") pick(want);
+  else if (!CLOUD.configured && !MOBILE) pick("local");
 }
 loadCloud();
 
