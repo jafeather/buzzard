@@ -1,0 +1,137 @@
+import BuzzardKit
+import SwiftUI
+
+/// One frame of the game, laid out like the web TV: the header (logo, game title, the gold
+/// message), the screen in the middle, the scores strip and the address hint. The title screen
+/// has the whole TV to itself. A new screen cross-fades in (0.3 s); changes within a screen
+/// (a score, who buzzed, the answer) update in place.
+struct TVView: View {
+    let frame: TVFrame
+    @Environment(\.hubBase) private var base
+
+    var body: some View {
+        let addresses = Addresses(network: frame.network, base: base ?? URL(string: "http://buzzard.local")!)
+        ZStack {
+            if overlay { OverlayBackground().transition(.opacity) }
+            if case let .title(game, joined, everyone) = frame.screen {
+                TitleView(game: game, joined: joined, everyone: everyone, addresses: addresses)
+                    .transition(.opacity)
+            } else {
+                VStack(spacing: 0) {
+                    Header(title: frame.title, message: frame.message)
+                    middle
+                        .padding(.top, 14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if !frame.scores.isEmpty {
+                        ScoresStrip(scores: frame.scores).padding(.top, 18)
+                    }
+                    Text("Host: **\(addresses.shown)/host**   ·   Connect an AI: **\(addresses.shown)/connect**")
+                        .font(.body(19)).foregroundStyle(Color.muted).padding(.top, 10)
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: frame.key)
+        .animation(.easeInOut(duration: 0.3), value: overlay)
+    }
+
+    /// Everything but the board sits on the dark overlay.
+    private var overlay: Bool {
+        switch frame.screen {
+        case .board, .title: false
+        default: true
+        }
+    }
+
+    @ViewBuilder private var middle: some View {
+        Group {
+            switch frame.screen {
+            case let .board(categories, picker):
+                BoardView(categories: categories, picker: picker)
+            case let .clue(category, value, dailyDouble, text, open, deadline, answering, response):
+                ClueView(category: category, value: value, dailyDouble: dailyDouble, text: text,
+                         open: open, deadline: deadline, answering: answering, response: response,
+                         window: frame.buzzWindow)
+            case let .dailyDouble(category, player):
+                DailyDoubleView(category: category, player: player)
+            case let .finalCategory(category):
+                OverlayText(top: "Final round", text: category, below: "Tell the host your wager")
+            case let .finalClue(category, text):
+                OverlayText(top: "Final round · \(category)", text: text)
+            case let .done(standings, winners, finalResponse):
+                DoneView(standings: standings, winners: winners, finalResponse: finalResponse,
+                         message: frame.message, leaderboard: frame.leaderboard)
+            case .title:
+                EmptyView()
+            }
+        }
+        .id(frame.key)
+        .transition(.opacity)
+    }
+}
+
+/// Small logo and game title on the left, the host's message in gold across the middle.
+private struct Header: View {
+    let title: String
+    let message: String
+
+    var body: some View {
+        ZStack {
+            HStack(spacing: 22) {
+                Image("Logo").resizable().scaledToFit().frame(height: 70)
+                Text(title).font(.display(30)).foregroundStyle(Color.soft).lineLimit(1)
+                Spacer()
+            }
+            Text(message).font(.display(42)).foregroundStyle(Color.gold).inkShadow()
+                .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: 1000)
+        }
+        .frame(height: 76)
+    }
+}
+
+/// One card per player: avatar, name, score. Dimmed after a wrong answer, raised while answering.
+struct ScoresStrip: View {
+    let scores: [TVFrame.Score]
+
+    var body: some View {
+        HStack(spacing: 26) {
+            ForEach(scores) { s in
+                HStack(spacing: 18) {
+                    if s.player.avatar != nil {
+                        Avatar(path: s.player.avatar, color: s.player.color, size: 80)
+                    }
+                    VStack(spacing: 0) {
+                        Text(s.player.name).font(.display(31)).foregroundStyle(Color.soft).lineLimit(1)
+                        Text(Money.format(s.player.score)).font(.display(50))
+                            .foregroundStyle(s.player.score < 0 ? Color.coral : Color.cream)
+                            .contentTransition(.numericText())
+                    }
+                }
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+                .background(Color.plum, in: RoundedRectangle(cornerRadius: 15))
+                .overlay(alignment: .top) {
+                    UnevenRoundedRectangle(topLeadingRadius: 15, topTrailingRadius: 15)
+                        .fill(Color(hex: s.player.color)).frame(height: 11)
+                }
+                .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.ink, lineWidth: 4))
+                .background(RoundedRectangle(cornerRadius: 15).fill(Color.ink).offset(y: 6))
+                .opacity(s.out ? 0.35 : 1)
+                .scaleEffect(s.hot ? 1.04 : 1)
+                .offset(y: s.hot ? -11 : 0)
+                .animation(.easeOut(duration: 0.2), value: s.hot)
+                .animation(.easeOut(duration: 0.2), value: s.out)
+            }
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Board with header and scores (03)") {
+    ZStack {
+        StageBackground()
+        if let s = Fixtures.load("board") { TVView(frame: TVFrame.from(s)) }
+    }
+}
+
+#endif

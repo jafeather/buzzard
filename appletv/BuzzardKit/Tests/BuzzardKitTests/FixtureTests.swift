@@ -41,15 +41,15 @@ final class FixtureTests: XCTestCase {
     }
 
     func testClueFlow() throws {
-        guard case let .clue(cat, value, text, open, _, who, resp) = Screen.from(try load("reading")) else { return XCTFail() }
+        guard case let .clue(cat, value, dd, text, open, _, who, resp) = Screen.from(try load("reading")) else { return XCTFail() }
         XCTAssertEqual([cat, text], ["Space", "The planet we live on"])
         XCTAssertEqual(value, 200)
-        XCTAssertFalse(open); XCTAssertNil(who); XCTAssertNil(resp)
-        guard case let .clue(_, _, _, open2, deadline, _, _) = Screen.from(try load("open")) else { return XCTFail() }
+        XCTAssertFalse(open); XCTAssertFalse(dd); XCTAssertNil(who); XCTAssertNil(resp)
+        guard case let .clue(_, _, _, _, open2, deadline, _, _) = Screen.from(try load("open")) else { return XCTFail() }
         XCTAssertTrue(open2); XCTAssertNotNil(deadline)
-        guard case let .clue(_, _, _, _, _, who3, _) = Screen.from(try load("answering")) else { return XCTFail() }
+        guard case let .clue(_, _, _, _, _, _, who3, _) = Screen.from(try load("answering")) else { return XCTFail() }
         XCTAssertEqual(who3?.name, "Emma")
-        guard case let .clue(_, _, _, _, _, _, resp4) = Screen.from(try load("reveal")) else { return XCTFail() }
+        guard case let .clue(_, _, _, _, _, _, _, resp4) = Screen.from(try load("reveal")) else { return XCTFail() }
         XCTAssertEqual(resp4, "What is Earth?")
     }
 
@@ -63,8 +63,9 @@ final class FixtureTests: XCTestCase {
     func testDailyDoubleAndFinal() throws {
         guard case let .dailyDouble(cat, _) = Screen.from(try load("daily-double")) else { return XCTFail() }
         XCTAssertEqual(cat, "Space")
-        guard case let .clue(_, value, _, _, _, _, _) = Screen.from(try load("daily-double-clue")) else { return XCTFail() }
+        guard case let .clue(_, value, dd, _, _, _, _, _) = Screen.from(try load("daily-double-clue")) else { return XCTFail() }
         XCTAssertEqual(value, 300)                 // the wager, not the board value
+        XCTAssertTrue(dd)
         guard case let .finalCategory(fc) = Screen.from(try load("final-wager")) else { return XCTFail() }
         XCTAssertEqual(fc, "Oceans")
         guard case let .finalClue(_, text) = Screen.from(try load("final-clue")) else { return XCTFail() }

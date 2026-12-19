@@ -94,19 +94,11 @@ private struct PickerTag: View {
         let color = Color(hex: player.color)
         Text("\(player.name) picks")
             .font(.display(30))
-            .foregroundStyle(Self.textOn(player.color))
+            .foregroundStyle(textOn(player.color))
             .padding(.horizontal, 26)
             .padding(.vertical, 6)
             .background(color, in: RoundedRectangle(cornerRadius: 11))
             .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.ink, lineWidth: 3))
-    }
-
-    /// Dark text on light player colors (yellow), light text otherwise, like the web's textOn().
-    static func textOn(_ hex: String) -> Color {
-        let s = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
-        guard s.count == 6, let v = UInt32(s, radix: 16) else { return .cream }
-        let lum = 0.299 * Double(v >> 16 & 0xff) + 0.587 * Double(v >> 8 & 0xff) + 0.114 * Double(v & 0xff)
-        return lum > 160 ? .ink : .white
     }
 }
 

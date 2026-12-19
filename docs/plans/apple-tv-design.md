@@ -37,7 +37,7 @@ screen in the Simulator and swipe on the remote). Xcode may rewrite the asset ca
 `Contents.json` files when it opens them; that's fine, commit what it writes. If actool rejects
 the icon stack, the fix belongs in `make_art.py`, so re-running it keeps working.
 
-## Section 3: all game screens
+## Section 3: all game screens (done)
 
 ### Here (BuzzardKit)
 

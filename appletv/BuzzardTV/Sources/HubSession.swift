@@ -45,11 +45,11 @@ struct SavedHub: Codable, Equatable {
     }
 }
 
-/// One hub connection: the latest screen, and whether the socket is up.
+/// One hub connection: the latest frame (screen, header, scores), and whether the socket is up.
 @MainActor @Observable
 final class HubSession {
     let hub: SavedHub
-    private(set) var screen: Screen?
+    private(set) var frame: TVFrame?
     private(set) var connected = false
     private(set) var problem: String?
 
@@ -61,7 +61,7 @@ final class HubSession {
     /// A session that never connects and shows `state`, for previews.
     init(hub: SavedHub, state: HubState) {
         self.hub = hub
-        screen = Screen.from(state)
+        frame = TVFrame.from(state)
         connected = true
     }
 
@@ -74,7 +74,7 @@ final class HubSession {
                 guard let self else { return }
                 switch update {
                 case .state(let s):
-                    self.screen = Screen.from(s)
+                    self.frame = TVFrame.from(s)
                     self.connected = true
                     self.problem = nil
                 case .disconnected(let why):

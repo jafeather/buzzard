@@ -8,7 +8,8 @@ public enum Screen: Equatable, Sendable {
     case title(game: String, joined: [Player], everyone: [Player])
     case board(categories: [Category], picker: Player?)
     /// A clue on screen. `buzzersOpen` while players can buzz, `answering` once someone has.
-    case clue(category: String, value: Int, text: String, buzzersOpen: Bool, deadline: Date?,
+    /// On a Daily Double, `value` is the wager.
+    case clue(category: String, value: Int, dailyDouble: Bool, text: String, buzzersOpen: Bool, deadline: Date?,
               answering: Player?, response: String?)
     case dailyDouble(category: String, player: Player?)
     case finalCategory(category: String)
@@ -29,7 +30,8 @@ public enum Screen: Equatable, Sendable {
         case .reading, .open, .answering, .reveal:
             guard let c = g.clue else { return .board(categories: g.categories, picker: g.player(g.picker)) }
             let base = c.value ?? cellValue(g)
-            return .clue(category: category, value: c.dailyDouble ? (g.wager ?? base) : base, text: c.clue,
+            return .clue(category: category, value: c.dailyDouble ? (g.wager ?? base) : base,
+                         dailyDouble: c.dailyDouble, text: c.clue,
                          buzzersOpen: g.phase == .open,
                          deadline: g.phase == .open ? g.deadline.map { Date(timeIntervalSince1970: $0) } : nil,
                          answering: g.phase == .answering ? g.player(g.winner ?? (c.dailyDouble ? g.picker : nil)) : nil,
@@ -41,7 +43,8 @@ public enum Screen: Equatable, Sendable {
         case .finalClue:
             return .finalClue(category: g.final?.category ?? "", text: g.final?.clue ?? "")
         case .done:
-            let playing = g.players.filter { $0.playing && !$0.excluded }
+            // Everyone who played, even if they were wrong on the last clue (excluded).
+            let playing = g.players.filter(\.playing)
             let standings = playing.sorted { $0.score > $1.score }
             return .done(standings: standings, winners: playing.filter { g.leaders.contains($0.id) },
                          finalResponse: g.final?.response)
@@ -59,7 +62,7 @@ public enum Screen: Equatable, Sendable {
     /// The text a view may show as "the answer", if any. Used by tests to prove nothing leaks.
     public var visibleResponse: String? {
         switch self {
-        case .clue(_, _, _, _, _, _, let r): return r
+        case .clue(_, _, _, _, _, _, _, let r): return r
         case .done(_, _, let r): return r
         default: return nil
         }

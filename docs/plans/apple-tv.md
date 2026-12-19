@@ -1,6 +1,6 @@
 # Apple TV app: build plan
 
-Status: **sections 1 and 2 done** (2026-12-19). Sections 3–6 remain, each a working stopping point.
+Status: **sections 1–3 done** (2026-12-19). Sections 4–6 remain, each a working stopping point.
 
 Goal: the board on the TV without an HDMI cable from the Pi. The Pi stays on the network with the
 buttons plugged in, and an Apple TV app shows the game. Buzz timing stays on the Pi (it
@@ -50,10 +50,22 @@ fraction of a second late.
      hand) and a local simulator hub over plain http.
    - Note: the Nunito TTFs carry the PostScript names `NunitoExtraLight-Bold`/`-Black` (from the
      hub's WOFF2); `Style.swift` uses those names.
-3. **All game screens.** The title (joined players, QR codes for `/host` and `/connect` made
-   on the device with CoreImage), clue (countdown bar from `deadline`), answering (player color
-   and name), reveal, Daily Double, the Final category and clue, and the results. Cross-fades
-   between screens like the web TV. Snapshot tests per fixture, if they prove cheap on CI.
+3. **All game screens (done).**
+   - BuzzardKit: `TVFrame` (header title and gold message, the scores strip, the transition
+     key), `Addresses` (the shown address and the `/host` and `/connect` URLs), `Countdown`,
+     `Money`; the state now reads `ring`, `leaderboard` and the real `network`
+     (`{host, ip, https, hotspot}`; the fixtures had a made-up shape, fixed in
+     `tv_fixtures.py`). Game-over standings keep a player who was wrong on the last clue.
+   - Views: the title (join slots, QR cards made with CoreImage, the hotspot line), the board
+     with header and scores, clue (countdown bar, the answering player's pill with avatar, the
+     response only after the reveal), Daily Double, the Final category and clue, and game over
+     (podium and all-time table). 0.3 s cross-fade when the screen changes, in place otherwise.
+     Avatars come from the hub (WebP) through a disk `URLCache`.
+   - Previews for every fixture. Checked all 14 in the Simulator, and live against a local
+     simulator hub (countdown, avatars, scores).
+   - Not done: snapshot tests (CI only builds the app; running a Simulator there isn't worth
+     it yet). The AI pairing code isn't shown: the hub serves it only to its own browser.
+     Theme art from the hub (logo, mascot, stage) is section 4; the bundled classic art is used.
 4. **Theme and sound.**
    - Stage, logo and mascot from the hub, cached, reloaded when `theme.id` or `boot` changes.
    - Color palettes for `classic` and `christmas`.

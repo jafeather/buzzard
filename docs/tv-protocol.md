@@ -66,8 +66,19 @@ unknown types as no sound.
 hub (`/static/themes/christmas/logo.webp`). `css` is for the web page; apps use the assets and
 their own colors per theme id.
 
-`network`: `{ip, fqdn, hostname, …}`, used for the host and connect addresses on the title screen
-(`https://<fqdn>/host`, `/connect`).
+`network`: `{host, ip, hotspot, https}`: how phones reach the hub, for the addresses and QR codes
+on the title screen. `host` is the mDNS name (`buzzard.local`), `https` the hub's HTTPS address or
+`null`, and `hotspot` is `{ssid, password, url}` while the hub runs its own setup hotspot (else
+`null`). Show `https://<https host>/host` and `/connect` when there's an HTTPS address and no
+hotspot; on the hotspot, `10.42.0.1`; otherwise `host` or `ip`.
+
+`leaderboard[]`: all-time `{name, avatar, games, wins, best}`, best first, for the game-over
+screen.
+
+`game.ring`: `{mode, color}`, the LED ring (`off`, `dim`, `solid`, `pulse`, …).
+
+The AI pairing code (`/api/pin`) is only served to the hub's own browser, so other TV clients
+leave it out of the Connect card (the Connect page gets cloud assistants a code of its own).
 
 ## Sounds
 

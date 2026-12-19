@@ -7,8 +7,21 @@ public struct HubState: Decodable, Equatable, Sendable {
     public var game: GameState
     public var theme: Theme?
     public var network: Network?
+    public var leaderboard: [LeaderRow]
     public var boot: String?
     public var sim: Bool?
+
+    enum CodingKeys: String, CodingKey { case game, theme, network, leaderboard, boot, sim }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        game = try c.decode(GameState.self, forKey: .game)
+        theme = try? c.decode(Theme.self, forKey: .theme)
+        network = try? c.decode(Network.self, forKey: .network)
+        leaderboard = (try? c.decode([LeaderRow].self, forKey: .leaderboard)) ?? []
+        boot = try? c.decode(String.self, forKey: .boot)
+        sim = try? c.decode(Bool.self, forKey: .sim)
+    }
 
     public static func decode(_ data: Data) throws -> HubState {
         try JSONDecoder().decode(HubState.self, from: data)
@@ -33,10 +46,11 @@ public struct GameState: Decodable, Equatable, Sendable {
     public var event: Event?
     public var message: String?
     public var settings: Settings
+    public var ring: Ring?
 
     enum CodingKeys: String, CodingKey {
         case title, started, phase, categories, current, clue, players, picker, winner, wager, deadline
-        case final, leaders, event, message, settings
+        case final, leaders, event, message, settings, ring
         case answerShown = "answer_shown"
     }
 
@@ -59,6 +73,7 @@ public struct GameState: Decodable, Equatable, Sendable {
         event = try? c.decode(Event.self, forKey: .event)
         message = try? c.decode(String.self, forKey: .message)
         settings = (try? c.decode(Settings.self, forKey: .settings)) ?? Settings()
+        ring = try? c.decode(Ring.self, forKey: .ring)
     }
 
     public func player(_ id: String?) -> Player? { players.first { $0.id == id } }
@@ -186,8 +201,55 @@ public struct Theme: Decodable, Equatable, Sendable {
     }
 }
 
+/// How phones reach the hub (diag.network() on the hub).
 public struct Network: Decodable, Equatable, Sendable {
+    public var host: String?            // "buzzard.local"
     public var ip: String?
-    public var fqdn: String?
-    public var hostname: String?
+    public var https: String?           // "https://s1.example.com", or nil
+    public var hotspot: Hotspot?        // while the hub runs its own setup Wi-Fi
+
+    public struct Hotspot: Decodable, Equatable, Sendable {
+        public var ssid: String
+        public var password: String?
+    }
+
+    enum CodingKeys: String, CodingKey { case host, ip, https, hotspot }
+
+    public init(host: String? = nil, ip: String? = nil, https: String? = nil, hotspot: Hotspot? = nil) {
+        self.host = host; self.ip = ip; self.https = https; self.hotspot = hotspot
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        host = try? c.decode(String.self, forKey: .host)
+        ip = try? c.decode(String.self, forKey: .ip)
+        https = try? c.decode(String.self, forKey: .https)
+        hotspot = try? c.decode(Hotspot.self, forKey: .hotspot)
+    }
+}
+
+/// The LED ring on the hub's lid: `mode` is off, dim, solid, pulse, …
+public struct Ring: Decodable, Equatable, Sendable {
+    public var mode: String
+    public var color: String
+}
+
+/// One row of the all-time table on the game-over screen.
+public struct LeaderRow: Decodable, Equatable, Sendable {
+    public var name: String
+    public var avatar: String?
+    public var games: Int
+    public var wins: Int
+    public var best: Int
+
+    enum CodingKeys: String, CodingKey { case name, avatar, games, wins, best }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        name = (try? c.decode(String.self, forKey: .name)) ?? ""
+        avatar = try? c.decode(String.self, forKey: .avatar)
+        games = (try? c.decode(Int.self, forKey: .games)) ?? 0
+        wins = (try? c.decode(Int.self, forKey: .wins)) ?? 0
+        best = (try? c.decode(Int.self, forKey: .best)) ?? 0
+    }
 }

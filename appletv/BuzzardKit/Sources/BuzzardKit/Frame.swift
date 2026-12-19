@@ -1,0 +1,54 @@
+import Foundation
+
+/// Everything around the screen, as on the web TV: the header (game title and the gold
+/// message), the scores strip and the ring. A view draws `screen` in the middle.
+public struct TVFrame: Equatable, Sendable {
+    public var screen: Screen
+    public var title: String
+    /// The gold banner ("Emma picks", "Buzz in!"). Empty when there's nothing to say.
+    public var message: String
+    /// The scores strip: empty before the start and at game over (that screen has a podium).
+    public var scores: [Score]
+    public var ring: Ring?
+    /// How long the buzz window lasts (settings.buzz_timeout_s), for the countdown bar.
+    public var buzzWindow: Double
+    /// For the title screen's addresses (`Addresses(network:base:)`).
+    public var network: Network?
+    /// The all-time table for the game-over screen (top 5).
+    public var leaderboard: [LeaderRow]
+    /// Which screen this is, for transitions: a new key cross-fades, the same key updates in
+    /// place (a score change, who buzzed, the answer). Mirrors the key in tv.html's renderOverlay.
+    public var key: String
+
+    public struct Score: Equatable, Sendable, Identifiable {
+        public var player: Player
+        /// Answered wrong on this clue, so can't buzz again: drawn dimmed.
+        public var out: Bool
+        /// Answering right now: raised.
+        public var hot: Bool
+        public var id: String { player.id }
+    }
+
+    public static func from(_ s: HubState) -> TVFrame {
+        let g = s.game
+        let showScores = g.started && g.phase != .done
+        let scores = showScores ? g.players.filter(\.playing).map {
+            Score(player: $0, out: $0.excluded, hot: g.phase == .answering && g.winner == $0.id)
+        } : []
+        let current = g.current.map { $0.map(String.init).joined(separator: ",") } ?? ""
+        let key: String = {
+            if !g.started { return "title" }
+            switch g.phase {
+            case .done: return "done"
+            case .finalWager: return "final_wager"
+            case .finalClue: return "final_clue"
+            case .ddWager: return "dd" + current
+            case .reading, .open, .answering, .reveal: return g.clue == nil ? "board" : "clue" + current
+            case .board, .unknown: return "board"
+            }
+        }()
+        return TVFrame(screen: Screen.from(s), title: g.title, message: g.message ?? "", scores: scores,
+                       ring: g.ring, buzzWindow: g.settings.buzzTimeoutS, network: s.network,
+                       leaderboard: Array(s.leaderboard.prefix(5)), key: key)
+    }
+}

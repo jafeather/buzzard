@@ -195,11 +195,10 @@
  "idle_s": 0,
  "leaderboard": [],
  "network": {
-  "fqdn": "s1.buzzard.example.com",
-  "hostname": "buzzard",
-  "ip": "192.168.1.20",
-  "mode": "client",
-  "ssid": null
+  "host": "buzzard.local",
+  "hotspot": null,
+  "https": "https://s1.buzzard.example.com",
+  "ip": "192.168.1.20"
  },
  "sim": true,
  "theme": {

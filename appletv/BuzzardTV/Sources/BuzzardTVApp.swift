@@ -3,6 +3,11 @@ import SwiftUI
 
 @main
 struct BuzzardTVApp: App {
+    init() {
+        // Avatars come from the hub; keep them on disk so a reconnect doesn't refetch them.
+        URLCache.shared = URLCache(memoryCapacity: 20 << 20, diskCapacity: 100 << 20)
+    }
+
     var body: some Scene {
         WindowGroup { RootView() }
     }
@@ -17,6 +22,11 @@ struct RootView: View {
         // `-fixture 03-board` shows a fixture without a hub (Simulator screenshots).
         if let name = UserDefaults.standard.string(forKey: "fixture"), let state = Fixtures.load(name) {
             _session = State(initialValue: HubSession(hub: Fixtures.hub, state: state))
+            return
+        }
+        // `-connect http://localhost:8765` goes straight to a hub (a local simulator hub).
+        if let typed = UserDefaults.standard.string(forKey: "connect"), let hub = SavedHub.from(typed: typed) {
+            _session = State(initialValue: HubSession(hub: hub))
             return
         }
         #endif
@@ -47,14 +57,15 @@ struct RootView: View {
     }
 }
 
-/// "Connecting to …" until the hub's first state arrives (or after a drop), then the screen.
+/// "Connecting to …" until the hub's first state arrives (or after a drop), then the game.
 struct GameView: View {
     let session: HubSession
 
     var body: some View {
         Group {
-            if session.connected, let screen = session.screen {
-                ScreenView(screen: screen)
+            if session.connected, let frame = session.frame {
+                TVView(frame: frame)
+                    .environment(\.hubBase, session.hub.url)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("game")
             } else {
@@ -62,47 +73,6 @@ struct GameView: View {
             }
         }
         .task { session.start() }
-    }
-}
-
-struct ScreenView: View {
-    let screen: Screen
-
-    var body: some View {
-        switch screen {
-        case let .board(categories, picker):
-            BoardView(categories: categories, picker: picker)
-        default:
-            PlaceholderView(name: screen.name)
-        }
-    }
-}
-
-extension Screen {
-    /// The screen's name, for the placeholder until section 3 draws them all.
-    var name: String {
-        switch self {
-        case .title: "Title"
-        case .board: "Board"
-        case .clue: "Clue"
-        case .dailyDouble: "Daily Double"
-        case .finalCategory: "Final category"
-        case .finalClue: "Final clue"
-        case .done: "Game over"
-        }
-    }
-}
-
-struct PlaceholderView: View {
-    let name: String
-
-    var body: some View {
-        VStack(spacing: 30) {
-            Image("Logo").resizable().scaledToFit().frame(width: 500)
-            Text(name.uppercased()).font(.display(90)).foregroundStyle(Color.gold).inkShadow(6)
-            Text("This screen is coming soon. The board is ready.")
-                .font(.body(32)).foregroundStyle(Color.cream.opacity(0.8))
-        }
     }
 }
 

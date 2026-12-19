@@ -14,9 +14,10 @@ cd appletv/BuzzardTV && xcodegen && open BuzzardTV.xcodeproj
 
 Run `xcodegen` again after adding files or changing `project.yml`.
 
-- **Previews** load the real hub states in `appletv/Fixtures` (`BoardView`, `ConnectingView`,
-  `HubPickerView`, and "Every fixture" in `BuzzardTVApp.swift`).
+- **Previews** load the real hub states in `appletv/Fixtures`: one per fixture next to each
+  screen's view, plus "Every fixture" in `BuzzardTVApp.swift`.
 - **Without a hub:** run with the launch argument `-fixture 03-board` (Debug builds, Simulator).
+  `-connect http://localhost:8765` goes straight to a hub without the picker.
 - **UI test against a hub:** enters the address with the remote, waits for the game, presses
   Menu and checks the picker is back. Skipped unless an address is given:
 

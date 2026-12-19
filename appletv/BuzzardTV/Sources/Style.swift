@@ -6,6 +6,7 @@ extension Color {
     static let night = Color("Night"), plum = Color("Plum"), plum2 = Color("Plum2"), wing = Color("Wing")
     static let coral = Color("Coral"), gold = Color("Gold"), cream = Color("Cream"), zap = Color("Zap")
     static let ink = Color(hex: "#2b142a")
+    static let soft = Color(hex: "#e5dcf7"), muted = Color(hex: "#b7a8d9")
     static let usedCell = Color(hex: "#1a0a2e")
 
     /// "#rrggbb" (a player's color from the hub). Anything else is grey.
@@ -38,7 +39,29 @@ struct StageBackground: View {
     }
 }
 
+/// The dark glow behind clue, Daily Double, Final and game-over screens (the web's .overlay).
+struct OverlayBackground: View {
+    var body: some View {
+        RadialGradient(colors: [Color(hex: "#351056").opacity(0.95), Color.night.opacity(0.96)],
+                       center: .center, startRadius: 0, endRadius: 1300)
+            .ignoresSafeArea()
+    }
+}
+
 /// Text with the cartoon drop shadow the web uses (`text-shadow: .35vh .35vh 0 var(--ink)`).
 extension View {
     func inkShadow(_ r: CGFloat = 4) -> some View { shadow(color: .ink, radius: 0, x: r, y: r) }
 }
+
+extension View {
+    /// A thick ink outline plus drop shadow, for the big DAILY DOUBLE lettering
+    /// (`-webkit-text-stroke` on the web).
+    func inkOutline(_ w: CGFloat, drop: CGFloat) -> some View {
+        self.shadow(color: .ink, radius: 0, x: w, y: 0).shadow(color: .ink, radius: 0, x: -w, y: 0)
+            .shadow(color: .ink, radius: 0, x: 0, y: w).shadow(color: .ink, radius: 0, x: 0, y: -w)
+            .shadow(color: .ink, radius: 0, x: drop, y: drop)
+    }
+}
+
+/// Dark text on yellow, white on the other player colors (tv.html's textOn()).
+func textOn(_ hex: String) -> Color { hex.lowercased() == "#fdd835" ? .black : .white }

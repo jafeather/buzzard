@@ -36,8 +36,9 @@ def clean(state: dict) -> dict:
     """Stable, sanitized: no addresses, ids or timings that change between runs."""
     s = json.loads(json.dumps(state))
     s["boot"] = "fixture"
-    s["network"] = {"ip": "192.168.1.20", "fqdn": "s1.buzzard.example.com", "hostname": "buzzard",
-                    "ssid": None, "mode": "client"}
+    # The shape diag.network() sends, with example addresses.
+    s["network"] = {"host": "buzzard.local", "ip": "192.168.1.20", "hotspot": None,
+                    "https": "https://s1.buzzard.example.com"}
     s["cloud"] = None
     s["idle_s"] = 0
     g = s.get("game") or {}
