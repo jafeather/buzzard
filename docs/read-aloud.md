@@ -14,11 +14,12 @@ and everything works offline. Built from [plans/read-aloud.md](plans/read-aloud.
   is: …"), then the clue.
 - **Settings → Voice speed:** Normal or Slower (for young kids). Changing it re-makes the audio in
   the background; until then clues play silently.
-- **Settings → Open buzzing when the clue has been read:** the TV shows a countdown bar while the
-  clue is read, then "BUZZ NOW!" and buzzing opens by itself (0.3 s after the reading ends). With
-  reading aloud off, the time comes from the clue's length (0.35 s a word + 1.5 s, 3 to 10 s). The
-  host can still open early; **Stop reading** cancels it. This is the first step toward playing
-  without a host.
+- **Buzzing opens by itself when the reading ends**, 0.3 s after, as if the host pressed the host
+  button: the buzz-in timer starts and the TV shows "BUZZ NOW!". A countdown bar shows while the
+  clue is read. The host can still open early; **Stop reading** leaves opening to the host.
+- **Settings → Open buzzing by itself when clues aren't read aloud:** the same for clues that
+  aren't read (reading off, or that clue's audio not ready), timed from the clue's length (0.35 s a
+  word + 1.5 s, 3 to 10 s). This is the first step toward playing without a host.
 - **Audio state:** the host page shows "Audio ready", "Making audio… 12 of 31" or "No audio yet"
   for the game on the TV, in the game list and in each game's preview. A clue whose audio isn't
   ready plays silently; the game never waits.
@@ -26,7 +27,7 @@ and everything works offline. Built from [plans/read-aloud.md](plans/read-aloud.
   `host_action(read_replay | read_stop)`, and `game_audio` (local only) for status. Writing a game
   needs nothing new; see `say` below.
 
-All three settings are off by default.
+All three settings are off by default (and with reading off, the host opens buzzing as before).
 
 ## Pronunciation: `say`
 

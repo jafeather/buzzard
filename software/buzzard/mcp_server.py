@@ -675,11 +675,12 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     stats_on: send health stats (up, version, hardware OK, games played; never game content or
     names) to the owner's dashboard through the relay (default on). Only change when the host asks.
     read_aloud: read each clue aloud on the TV in a natural voice (audio is made on the hub when a
-    game is saved; see game_audio). Turning it on starts from the next clue; off stops at once.
+    game is saved; see game_audio). Buzzing opens by itself when the reading ends (the host can
+    still open early). Turning it on starts from the next clue; off stops at once.
     voice_speed: "normal" or "slower" (for young kids; the audio is re-made in the background).
-    open_after_reading: open buzzing by itself when the clue has been read (a countdown shows on
-    the TV); without audio, after a time worked out from the clue's length. The host can still
-    open early.
+    open_after_reading: also open buzzing by itself for clues that aren't read aloud (read_aloud
+    off, or that clue's audio not ready), after a time worked out from the clue's length. A
+    countdown shows on the TV. The host can still open early.
     """
     await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume,
                  cloud_on=cloud_on, cloud_can_host=cloud_can_host, hub_name=hub_name, theme=theme,

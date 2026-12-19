@@ -44,7 +44,7 @@ ACTIONS = {
     "handicap": "Slow a player's buzzer to level the field: needs player and ms (0-500).",
     "read_replay": "Read the clue on screen aloud again (needs read_aloud on and its audio ready).",
     "read_stop": "Stop reading the clue aloud (also cancels opening buzzing when the reading ends).",
-    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic or christmas), read_aloud (read each clue aloud on the TV), voice_speed (normal or slower), open_after_reading (open buzzing by itself when the clue has been read; without audio, after a time worked out from the clue's length).",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic or christmas), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
@@ -224,10 +224,11 @@ class Hub:
         return True
 
     def _schedule_open(self, text: str) -> None:
-        """open_after_reading: open buzzing when the reading ends (+0.3 s). Without audio the
-        time is worked out from the clue's length. The TV draws the countdown from opens_at."""
+        """Open buzzing by itself (as if the host pressed the host button) 0.3 s after the clue
+        has been read aloud. With open_after_reading, also for a clue that isn't read aloud, after
+        a time worked out from its length. The TV draws the countdown from opens_at."""
         g = self.game
-        if not (self.settings.get("open_after_reading") and g.phase == "reading"):
+        if not (g.phase == "reading" and (self.read or self.settings.get("open_after_reading"))):
             self.opens_at = None
             return
         if self.read:
@@ -428,9 +429,11 @@ class Hub:
                 self.settings["read_aloud"] = bool(read_aloud)
                 if not read_aloud:
                     self.read = None
+                    if not self.settings.get("open_after_reading"):
+                        self.opens_at = None             # the host opens this one
             if open_after_reading is not None:
                 self.settings["open_after_reading"] = bool(open_after_reading)
-                if not open_after_reading:
+                if not open_after_reading and not self.read:
                     self.opens_at = None
             if stats_on is not None and bool(stats_on) != self.settings.get("stats_on", True):
                 self.settings["stats_on"] = bool(stats_on)

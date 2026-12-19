@@ -400,7 +400,7 @@ function renderOverlay(g) {
     if (g.phase === "reveal" && g.answer_shown) html += `<div class="ov-resp">${esc(g.clue.response)}</div>`;
     if (g.phase === "open" && g.deadline) html += `<div class="bar" id="bar"></div>`;
     if (g.phase === "reading" && g.opens_at) html += `<div class="bar read" id="rbar"></div>`;
-    if (g.phase === "open" && g.settings.open_after_reading) html += `<div class="buzz-now">BUZZ NOW!</div>`;
+    if (g.phase === "open" && (g.settings.open_after_reading || g.settings.read_aloud)) html += `<div class="buzz-now">BUZZ NOW!</div>`;
   } else if (g.phase === "final_wager" && g.final) {
     html = `<div class="ov-top">Final round</div><div class="ov-text">${esc(g.final.category)}</div>
             <div class="ov-resp">Tell the host your wager</div>`;

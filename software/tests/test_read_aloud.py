@@ -241,9 +241,10 @@ def test_say_is_validated():
 
 
 # --- opening buzzing when the reading ends (phase 7) -------------------------------------------
-def test_open_after_reading(voice):
+def test_buzzing_opens_when_the_reading_ends(voice):
+    """Reading aloud alone is enough: no open_after_reading needed."""
     async def go():
-        await hub.do("settings", read_aloud=True, open_after_reading=True)
+        await hub.do("settings", read_aloud=True)
         await hub.do("select", category=0, clue=0)
         ms = hub.read["ms"]
         snap = hub.snapshot()
@@ -256,12 +257,20 @@ def test_open_after_reading(voice):
                 break
         assert hub.game.phase == "open"
         assert hub.snapshot()["opens_at"] is None
+        assert hub.snapshot()["deadline"]           # the buzz-in timer started, as with the host button
+    run(go())
+
+
+def test_no_auto_open_without_reading(voice):
+    async def go():
+        await hub.do("select", category=0, clue=0)   # reading off, open_after_reading off
+        assert hub.snapshot()["opens_at"] is None
     run(go())
 
 
 def test_open_after_reading_cancelled(voice):
     async def go():
-        await hub.do("settings", read_aloud=True, open_after_reading=True)
+        await hub.do("settings", read_aloud=True)
         await hub.do("select", category=0, clue=0)
         await hub.do("read_stop")                    # Stop cancels the timer
         await asyncio.sleep(hub.tts.find("The planet we live on.")["ms"] / 1000 + 0.5)
