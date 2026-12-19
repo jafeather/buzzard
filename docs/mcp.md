@@ -97,6 +97,10 @@ selecting a clue leaves it. Phases reported by `get_status`: `board` → `readin
 Daily Double: `board` → `dd_wager` → `answering` → `reveal`. After the last clue: `final_wager` → `final_clue` → `done`
 (or straight to `done` if the game has no final). `picker` is who chooses the next clue (last correct answer).
 
+Read-only tools (`READ_ONLY` in `mcp_server.py`: status, games, planning, history, diagnostics)
+carry the MCP `readOnlyHint` annotation. Apps like ChatGPT then run them without asking the user to
+approve each call, and still ask before anything that changes the hub.
+
 ## Writing games
 
 The MCP prompt **`write_game`** (topics, players, difficulty) walks an assistant through writing a good

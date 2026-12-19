@@ -244,3 +244,13 @@ def test_desktop_extension_bridge_speaks_mcp():
                          env={"BUZZARD_URL": "http://127.0.0.1:9", "BUZZARD_KEY": "x", "PATH": "/usr/bin:/bin:/usr/local/bin"})
     msg = _json.loads(out.stdout.strip().splitlines()[0])
     assert msg["id"] == 7 and "Can't reach the Buzzard hub" in msg["error"]["message"]
+
+
+def test_read_only_tools_are_marked():
+    """ChatGPT asks to approve every tool without readOnlyHint, so reading tools carry it."""
+    import asyncio
+    from buzzard import mcp_server
+    tools = {t.name: t for t in asyncio.run(mcp_server.mcp.list_tools())}
+    ro = {n for n, t in tools.items() if t.annotations and t.annotations.read_only_hint}
+    assert ro == mcp_server.READ_ONLY
+    assert not ro & {"save_game", "set_players", "host_action", "add_wifi", "delete_game", "update_settings"}

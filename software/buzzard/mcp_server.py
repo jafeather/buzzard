@@ -76,6 +76,12 @@ def _gate(name: str) -> None:
         raise ToolError(f"{name} isn't available to cloud assistants: {why}.")
 
 
+# Tools that only read. Marked readOnlyHint so apps like ChatGPT don't ask the user to confirm
+# each call (they treat any tool without the hint as a write action).
+READ_ONLY = {"get_status", "plan_game", "get_game_format", "list_games", "get_game", "list_actions",
+             "get_diagnostics", "list_ai_connections", "wifi_status", "get_history"}
+
+
 def tool(fn):
     """Register an MCP tool whose expected errors reach the AI as readable messages."""
     if inspect.iscoroutinefunction(fn):
@@ -94,7 +100,9 @@ def tool(fn):
                 return fn(*a, **kw)
             except _EXPECTED as e:
                 raise ToolError(str(e)) from e
-    return mcp.tool()(wrapper)
+    from mcp.types import ToolAnnotations
+    ann = ToolAnnotations(readOnlyHint=True) if fn.__name__ in READ_ONLY else None
+    return mcp.tool(annotations=ann)(wrapper)
 
 
 _list_all_tools = mcp.list_tools

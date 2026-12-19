@@ -75,9 +75,19 @@ connector**. Paste the address, add it, then **Connect**. A Buzzard page opens. 
 optionally rename the connection (for example "Mom's Claude"), then **Connect**. Connectors added on
 the web also show up in the Claude phone and desktop apps.
 
-**ChatGPT** (needs developer mode, Plus/Pro on the web): **Settings → Apps → Advanced settings →
-Developer mode**, then **Create app**. Paste the address, choose OAuth, and sign in with a code the
-same way.
+**ChatGPT** (on the web): open **chatgpt.com/plugins**, press **+**, then **Add custom MCP
+server**. On the older layout it's **Settings → Apps → Advanced settings → Developer mode**, then
+**Create app**. Paste the address, choose **OAuth** with the client ID and secret left empty, accept
+the warning, and **Create**. Then sign in with a code the same way. In a chat, turn on Buzzard from
+the **+** menu. ChatGPT asks before each tool that changes something; reading tools are marked
+read-only, so they don't ask. Which plans can add custom servers, and use tools that save, is set
+by OpenAI and your workspace admin.
+The hub's setup page (`/connect`) shows these steps with the address filled in and a **Get a link
+code** button.
+
+**Never paste the address or the code into a chat.** The assistant then tries to reach the relay
+from its own sandbox, which can't, and reports an error such as `ENOTFOUND`. The address goes in
+the app's connector settings, and the code goes on the sign-in page that opens.
 
 **Other MCP clients** that support remote servers with OAuth work the same way.
 

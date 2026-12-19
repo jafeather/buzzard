@@ -82,10 +82,12 @@
     </div>
   </section>
 
-  <h2>Not listed?</h2>
-  <div class="card muted">
-    <p><b>ChatGPT, claude.ai, phone apps:</b> these run in the cloud and can't reach your home network.
-       Ask them for a game in Buzzard's format and paste it into the host page's import box.</p>
+  <h2 id="cloud-h">ChatGPT, claude.ai and phone apps</h2>
+  <div class="card" id="cloud-card">
+    <p>These run in the cloud and can't reach your home network, so they connect through your
+       Buzzard relay instead of the pairing above. No TV code or key needed: they sign in with a
+       one-time link code.</p>
+    <div id="cloud-body" class="muted">Checking the relay…</div>
   </div>
 </div>
 
@@ -175,6 +177,80 @@ function show(id) {
   for (const b of tabs.children) b.classList.toggle("on", b.dataset.id === id);
   $("howto").innerHTML = CLIENTS[id][1]();
 }
+
+// --- cloud assistants (through the relay): ChatGPT and claude.ai --------------------------------
+let RELAY = "";
+const linkCodeHtml = () => `<p><button class="go" onclick="getLinkCode(this)">Get a link code</button> <span id="lc"></span></p>`;
+window.getLinkCode = async (btn) => {
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/cloud/link-code", { method: "POST" });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail);
+    const mins = Math.max(1, Math.round((j.expires - Date.now()) / 60000));
+    $("lc").innerHTML = `<span class="key" style="display:inline-block;padding:4px 10px">${esc(j.code)}</span>
+      <span class="muted">works once, for ${mins} min</span>`;
+  } catch (e) { $("lc").innerHTML = `<span class="err">${esc(e.message || "Couldn't get a code")}</span>`; }
+  btn.disabled = false;
+};
+const CLOUD = {
+  "chatgpt": ["ChatGPT", () => `
+    <p class="err" style="font-weight:600">Don't paste the address or code into a ChatGPT chat: it will
+      try to reach the relay from its own sandbox and fail. Add Buzzard as a server in settings, as
+      below; the code goes on the sign-in page that opens.</p>
+    <ol>
+      <li>On <b>chatgpt.com in a web browser</b> (adding a server isn't in the phone app), open
+          <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">chatgpt.com/plugins</a>,
+          press <b>+</b> and choose <b>Add custom MCP server</b>.
+          <span class="muted">Older layout: <b>Settings → Apps → Advanced settings</b>, turn on
+          <b>Developer mode</b>, then <b>Create app</b>.</span></li>
+      <li>Name it <b>Buzzard</b>. For the <b>Server URL</b> paste:${block(RELAY)}</li>
+      <li><b>Authentication: OAuth.</b> Leave the client ID and secret empty: ChatGPT registers itself.</li>
+      <li>Accept the warning about custom servers, then <b>Create</b> (and <b>Install</b> if asked).</li>
+      <li>A Buzzard sign-in page opens. Type a link code from here:${linkCodeHtml()}
+          Name the connection (e.g. "Mom's ChatGPT") and press <b>Connect</b>.</li>
+      <li>In a new chat, turn on <b>Buzzard</b> from the <b>+</b> (tools) menu, then ask for a game.</li>
+    </ol>
+    <p class="muted">ChatGPT asks you to approve each tool that changes something (saving a game,
+      setting names). Reading tools run without asking. Tick "remember" to stop it asking for the rest
+      of that chat. Which ChatGPT plans can add custom servers, and whether they can use tools that
+      save, is up to OpenAI and your workspace admin: if Buzzard can read games but saving is
+      blocked, that's the plan, not the hub.</p>
+    <p class="muted">Once added on the web it also works in the ChatGPT phone and desktop apps.</p>`],
+  "claude": ["claude.ai / Claude app", () => `
+    <ol>
+      <li>On <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a>:
+          <b>Customize → Connectors → Add custom connector</b>.</li>
+      <li>Name it <b>Buzzard</b> and paste:${block(RELAY)}</li>
+      <li>Press <b>Add</b>, then <b>Connect</b> (the code goes on the sign-in page, never in a chat). On the Buzzard sign-in page type a link code from here:
+          ${linkCodeHtml()}</li>
+    </ol>
+    <p class="muted">Connectors added on the web also show up in the Claude phone and desktop apps.</p>`],
+};
+async function loadCloud() {
+  let st = {};
+  try { st = (await (await fetch("/api/cloud?links=false")).json()).status || {}; } catch { /* offline */ }
+  if (!st.configured) {
+    $("cloud-body").innerHTML = `This hub isn't set up with a relay yet, so cloud assistants can't reach it.
+      Setup is in <b>docs/cloud.md</b> (whoever installed Buzzard does it once). Until then, ask the
+      assistant for a game in Buzzard's format and paste it into the host page's import box.`;
+    return;
+  }
+  RELAY = st.mcp_url;
+  $("cloud-body").classList.remove("muted");
+  $("cloud-body").innerHTML = `<div class="tabs" id="ctabs"></div><div id="chowto"></div>
+    ${st.connected ? "" : `<p class="err">The hub is offline from the relay right now (${esc(st.error || "connecting")}). Codes need it online.</p>`}`;
+  for (const [id, [label]] of Object.entries(CLOUD)) {
+    const b = document.createElement("button"); b.textContent = label; b.dataset.id = id;
+    b.onclick = () => showCloud(id); $("ctabs").appendChild(b);
+  }
+  showCloud("chatgpt");
+}
+function showCloud(id) {
+  for (const b of $("ctabs").children) b.classList.toggle("on", b.dataset.id === id);
+  $("chowto").innerHTML = CLOUD[id][1]();
+}
+loadCloud();
 
 $("test").onclick = async () => {
   $("testres").textContent = "…";
