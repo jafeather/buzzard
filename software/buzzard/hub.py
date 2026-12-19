@@ -15,7 +15,7 @@ import secrets
 import time
 from collections import deque
 
-from . import diag, history, storage, wifi
+from . import diag, history, storage, tts, wifi
 from .metrics import metrics
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
 from .jeopardy import DEFAULT_SETTINGS, Game
@@ -42,7 +42,9 @@ ACTIONS = {
     "adjust": "Change a player's score: needs player and delta (e.g. -200).",
     "name": "Set a player's display name: needs player and name. Loads their saved handicap.",
     "handicap": "Slow a player's buzzer to level the field: needs player and ms (0-500).",
-    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic or christmas).",
+    "read_replay": "Read the clue on screen aloud again (needs read_aloud on and its audio ready).",
+    "read_stop": "Stop reading the clue aloud (also cancels opening buzzing when the reading ends).",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic or christmas), read_aloud (read each clue aloud on the TV), voice_speed (normal or slower), open_after_reading (open buzzing by itself when the clue has been read; without audio, after a time worked out from the clue's length).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
@@ -84,6 +86,20 @@ class Hub:
         self.ring = None                           # ring.RingDriver (NullStrip in the simulator)
         self.cloud = None                          # cloud.CloudLink (cloud AI assistants via the relay)
         self.wifi = wifi.make(SIM, on_change=self._wifi_changed)
+        # Read clues aloud (docs/read-aloud.md). BUZZARD_TTS=beep: a test tone instead of a voice
+        # (simulator), off: no read-aloud at all.
+        mode = os.environ.get("BUZZARD_TTS", "voice")
+        self.tts = None if mode == "off" else tts.Maker(
+            *((tts.beep_synth, tts.beep_info) if mode == "beep" else (tts.socket_synth, tts.socket_info)),
+            paused=lambda: self.game.phase in ("open", "answering"))
+        if self.tts:
+            self.tts.set_speed(self.settings.get("voice_speed"))
+            self.tts.order.clear()
+            storage.on_save(lambda gid: self.tts and self.tts.queue(gid))
+        self.read: dict | None = None              # the clue the TV is reading aloud right now
+        self.opens_at: float | None = None         # open_after_reading: when buzzing opens by itself
+        self._read_target = None                   # what's on screen that could be read
+        self._read_seq = 0
 
     # --- views ---------------------------------------------------------------
     def snapshot(self) -> dict:
@@ -92,6 +108,8 @@ class Hub:
         snap = self.game.snapshot()
         for p in snap["players"]:
             p["avatar"] = avatars.url_for(p["name"])
+        snap["read"] = self.read
+        snap["opens_at"] = self.opens_at if self.game.phase == "reading" else None
         return snap
 
     async def set_avatar(self, player: str, image: bytes | None = None, svg: str | None = None,
@@ -125,7 +143,24 @@ class Hub:
                 "game": self.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "idle_s": int(time.monotonic() - self.last_activity),
-                "leaderboard": history.leaderboard(self.game.game_type)}
+                "leaderboard": history.leaderboard(self.game.game_type),
+                "audio": self.audio_state()}
+
+    def audio_state(self) -> dict:
+        """Read-aloud: the voice service, and how much of each game's audio is ready."""
+        if not self.tts:
+            return {"available": False}
+        g = self.game
+        out = {"available": True, **self.tts.view(),
+               "game": self.tts.status(g.game_id, g.data),
+               "games": {x["id"]: self.tts.status(x["id"]) for x in storage.list_all()}}
+        if g.settings.get("read_aloud") and self.tts.voice:   # TV prefetches the board's clues
+            out["urls"] = {}
+            for name, text in tts.game_texts(g.data).items():
+                f = self.tts.find(text)
+                if f:
+                    out["urls"][name] = f["url"]
+        return out
 
     async def _wifi_changed(self) -> None:
         diag.forget_network_cache()
@@ -166,8 +201,71 @@ class Hub:
             except Exception:
                 self.clients.discard(ws)
 
+    # --- reading clues aloud (docs/read-aloud.md) ------------------------------
+    def _read_now(self) -> tuple | None:
+        """(target, text) for what's on screen and could be read aloud, or None.
+        Target identifies the moment, so a reading starts once per clue, not on every change."""
+        g = self.game
+        final = g.data.get("final")
+        if g.phase == "reading" and g.current:
+            return (id(g), "clue", tuple(g.current)), tts.speech_text(g.clue())
+        if g.phase == "answering" and g.current in g.daily_doubles and g.wager is not None:
+            return (id(g), "clue", tuple(g.current)), tts.speech_text(g.clue())
+        if g.phase == "final_wager" and final:
+            return (id(g), "final_category"), tts.final_category_text(final)
+        if g.phase == "final_clue" and final:
+            return (id(g), "final"), tts.speech_text(final)
+        return None
+
+    def _start_read(self, text: str) -> bool:
+        found = self.tts.find(text) if self.tts else None
+        if not found:
+            self.read = None
+            return False
+        self._read_seq += 1
+        self.read = {"key": found["key"], "url": found["url"], "ms": found["ms"],
+                     "seq": self._read_seq, "started": time.time()}
+        return True
+
+    def _schedule_open(self, text: str) -> None:
+        """open_after_reading: open buzzing when the reading ends (+0.3 s). Without audio the
+        time is worked out from the clue's length. The TV draws the countdown from opens_at."""
+        g = self.game
+        if not (self.settings.get("open_after_reading") and g.phase == "reading"):
+            self.opens_at = None
+            return
+        if self.read:
+            secs = self.read["ms"] / 1000
+        else:
+            words = len(text.split())
+            secs = min(10.0, max(3.0, 0.35 * words + 1.5)) * tts.SPEEDS.get(
+                self.settings.get("voice_speed") or "normal", 1.0)
+        self.opens_at = time.time() + secs + 0.3
+        target, at = self._read_target, self.opens_at
+        asyncio.get_running_loop().create_task(self._auto_open(g, target, at))
+
+    async def _auto_open(self, game: Game, target, at: float) -> None:
+        await asyncio.sleep(max(0.0, at - time.time()))
+        if (game is self.game and self._read_target == target and self.opens_at == at
+                and game.phase == "reading"):
+            self.opens_at = None
+            game.open_buzzers()
+            await self.broadcast()
+
+    def _update_read(self) -> None:
+        now = self._read_now()
+        target = now and now[0]
+        if target == self._read_target:
+            return
+        self._read_target, self.read, self.opens_at = target, None, None
+        if now:
+            if self.settings.get("read_aloud"):
+                self._start_read(now[1])
+            self._schedule_open(now[1])
+
     def _after_change(self) -> None:
         """Start the buzz-in timer when buzzing opens; save results when a game ends."""
+        self._update_read()
         g = self.game
         if g.started and self._started_for is not g:
             self._started_for = g
@@ -236,7 +334,9 @@ class Hub:
                  results: dict | None = None, sound_on: bool | None = None,
                  volume: int | None = None, cloud_on: bool | None = None,
                  cloud_can_host: bool | None = None, hub_name: str | None = None,
-                 theme: str | None = None, stats_on: bool | None = None) -> None:
+                 theme: str | None = None, stats_on: bool | None = None,
+                 read_aloud: bool | None = None, voice_speed: str | None = None,
+                 open_after_reading: bool | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -302,9 +402,40 @@ class Hub:
                 raise ValueError("handicap must be 0 to 500 ms")
             g.buzzer.set_handicap(p, ms)
             history.save_player(g.names[p], handicap_ms=ms)
+        elif action in ("read_replay", "read_stop"):
+            now = self._read_now()
+            if action == "read_stop":
+                self.read, self.opens_at = None, None
+            elif not now:
+                raise ValueError("there's no clue on screen to read")
+            elif not self.settings.get("read_aloud"):
+                raise ValueError("reading clues aloud is off (settings: read_aloud)")
+            elif not self._start_read(now[1]):
+                raise ValueError("this clue's audio isn't ready yet")
+            elif self.opens_at:
+                self._schedule_open(now[1])
         elif action == "settings":
-            if all(v is None for v in (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme, stats_on)):
-                raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme or stats_on")
+            vals = (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme, stats_on,
+                    read_aloud, voice_speed, open_after_reading)
+            if all(v is None for v in vals):
+                raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, "
+                                 "hub_name, theme, stats_on, read_aloud, voice_speed or open_after_reading")
+            if voice_speed is not None:
+                if voice_speed not in tts.SPEEDS:
+                    raise ValueError(f"voice_speed must be one of {', '.join(tts.SPEEDS)}")
+                self.settings["voice_speed"] = voice_speed
+                if self.tts:
+                    self.tts.set_speed(voice_speed)
+                    self.tts.queue(g.game_id, front=True)
+            if read_aloud is not None:
+                # On: from the next clue (not the one on screen). Off: stop at once.
+                self.settings["read_aloud"] = bool(read_aloud)
+                if not read_aloud:
+                    self.read = None
+            if open_after_reading is not None:
+                self.settings["open_after_reading"] = bool(open_after_reading)
+                if not open_after_reading:
+                    self.opens_at = None
             if stats_on is not None and bool(stats_on) != self.settings.get("stats_on", True):
                 self.settings["stats_on"] = bool(stats_on)
                 metrics.set_on(bool(stats_on))
@@ -347,6 +478,8 @@ class Hub:
             # Keep who's playing: the same people usually play the next game.
             new.joined = set(g.active if g.started and set(g.active) != set(PLAYERS) else g.joined)
             self.game = new
+            if self.tts:
+                self.tts.queue(game_id, front=True)      # its audio first
         await self.broadcast()
 
 

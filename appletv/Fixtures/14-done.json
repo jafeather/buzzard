@@ -1,4 +1,7 @@
 {
+ "audio": {
+  "available": false
+ },
  "boot": "fixture",
  "cloud": null,
  "game": {
@@ -88,6 +91,7 @@
    "R"
   ],
   "message": "Dad wins!",
+  "opens_at": null,
   "phase": "done",
   "picker": "R",
   "players": [
@@ -140,14 +144,18 @@
     "score": 0
    }
   ],
+  "read": null,
   "ring": {
    "color": "#e53935",
    "mode": "pulse"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "open_after_reading": false,
+   "read_aloud": false,
    "sound_on": true,
    "theme": "classic",
+   "voice_speed": "normal",
    "volume": 80
   },
   "started": true,

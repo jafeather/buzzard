@@ -1,4 +1,7 @@
 {
+ "audio": {
+  "available": false
+ },
  "boot": "fixture",
  "cloud": null,
  "game": {
@@ -52,6 +55,7 @@
   "game_type": "jeopardy",
   "leaders": [],
   "message": "Emma is in!",
+  "opens_at": null,
   "phase": "board",
   "picker": null,
   "players": [
@@ -104,14 +108,18 @@
     "score": 0
    }
   ],
+  "read": null,
   "ring": {
    "color": "#000000",
    "mode": "off"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "open_after_reading": false,
+   "read_aloud": false,
    "sound_on": true,
    "theme": "classic",
+   "voice_speed": "normal",
    "volume": 80
   },
   "started": false,

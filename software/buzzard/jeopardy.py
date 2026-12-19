@@ -12,7 +12,9 @@ import random
 
 from .engine import COLOR_NAMES, COLORS, PLAYERS, Buzzer
 
-DEFAULT_SETTINGS = {"buzz_timeout_s": 5, "sound_on": True, "volume": 80}
+DEFAULT_SETTINGS = {"buzz_timeout_s": 5, "sound_on": True, "volume": 80,
+                    # Read clues aloud on the TV (docs/read-aloud.md); off until the host turns it on.
+                    "read_aloud": False, "voice_speed": "normal", "open_after_reading": False}
 
 
 def refs(q: dict) -> dict:

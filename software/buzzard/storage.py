@@ -104,6 +104,14 @@ def _validate_refs(q: dict, where: str) -> None:
         raise ValueError(f"{where}: 'note' must be text under 600 characters")
 
 
+def _validate_say(q: dict, where: str) -> None:
+    """Optional `say`: what to read aloud instead of the clue (pronunciation fixes)."""
+    say = q.get("say")
+    if say is not None and (not isinstance(say, str) or not say.strip() or len(say) > 500):
+        raise ValueError(f"{where}: 'say' must be text under 500 characters (what to read aloud "
+                         "instead of the clue, e.g. numbers and symbols spelled out)")
+
+
 DIFFICULTIES = ("easy", "medium", "hard", "mixed")
 
 
@@ -286,12 +294,14 @@ def validate(data: dict) -> None:
             except (TypeError, ValueError):
                 raise ValueError(f"{c['name']!r} clue {i + 1}: 'value' must be a positive number")
             _validate_refs(q, f"{c['name']!r} clue {i + 1}")
+            _validate_say(q, f"{c['name']!r} clue {i + 1}")
     final = data.get("final")
     if final is not None:
         if not isinstance(final, dict) or not all(str(final.get(k, "")).strip()
                                                   for k in ("category", "clue", "response")):
             raise ValueError("'final' needs 'category', 'clue' and 'response'")
         _validate_refs(final, "final")
+        _validate_say(final, "final")
     dd = data.get("daily_doubles", 1)
     if not isinstance(dd, int) or not 0 <= dd <= 3:
         raise ValueError("'daily_doubles' must be 0 to 3")
@@ -355,7 +365,21 @@ def save(data: dict, game_id: str | None = None, overwrite: bool = False) -> str
             game_id = f"{base}-{n}"
             path, n = user_dir() / f"{game_id}.json", n + 1
     path.write_text(json.dumps(data, indent=2))
+    for fn in list(_on_save):
+        try:
+            fn(game_id)
+        except Exception:                       # noqa: BLE001 - a listener never stops a save
+            pass
     return game_id
+
+
+# Called with the game id after every save (MCP save_game, the host page's import, edits).
+# The read-aloud queue (tts.py) listens here.
+_on_save: list = []
+
+
+def on_save(fn) -> None:
+    _on_save.append(fn)
 
 
 def delete(game_id: str) -> None:

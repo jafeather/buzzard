@@ -48,6 +48,11 @@ async def lifespan(app):
              storage.data_dir() / "logs" / "buzzard.log")
     await start_hardware()
     net_watch = asyncio.create_task(hub.watch_network())
+    if hub.tts:                                # read clues aloud: make missing audio in the background
+        hub.tts.on_progress = hub.broadcast
+        hub.tts.queue_all()
+        hub.tts.queue(hub.game.game_id, front=True)
+        hub.tts.start()
     from . import cloud
     from .mcp_server import mcp_asgi
     from .metrics import ErrorCounter, metrics
@@ -64,6 +69,8 @@ async def lifespan(app):
     finally:
         net_watch.cancel()
         stats.cancel()
+        if hub.tts:
+            await hub.tts.stop()
         if hub.cloud.connected:
             try:
                 await asyncio.wait_for(metrics.send_now(hub, hub.cloud.send_metrics, "shutdown"), 3)
@@ -409,6 +416,9 @@ class Action(BaseModel):
     hub_name: str | None = None
     theme: str | None = None
     stats_on: bool | None = None
+    read_aloud: bool | None = None
+    voice_speed: str | None = None
+    open_after_reading: bool | None = None
 
 
 @app.post("/api/action")
@@ -509,6 +519,29 @@ def avatar_file(fname: str):
     # URLs carry ?v=<version>, so the picture can be cached for good.
     return FileResponse(avatars.folder() / fname, media_type="image/webp",
                         headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@app.get("/tts/{fname}")
+def tts_file(fname: str):
+    """A clue's reading (docs/read-aloud.md). Named by its content, so it never changes."""
+    from . import tts
+    p = tts.file_for(fname)
+    if not p:
+        raise HTTPException(404, "no such audio")
+    return FileResponse(p, media_type="audio/mpeg" if p.suffix == ".mp3" else "audio/wav",
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@app.get("/api/games/{game_id}/audio")
+def game_audio(game_id: str):
+    """How much of a game's read-aloud audio is ready: {ready, total, making, voice}."""
+    if not hub.tts:
+        return {"ready": 0, "total": 0, "making": False, "voice": None, "available": False}
+    try:
+        storage.find(game_id)
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(404, str(e))
+    return {**hub.tts.status(game_id), "available": True}
 
 
 @app.get("/api/themes")

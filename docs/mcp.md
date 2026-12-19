@@ -75,12 +75,13 @@ the code from the TV.
 | `set_player_avatar` ☁ | A player's picture (TV score row, buzz-in, leaderboard), saved with their name: `svg` (a drawing the AI writes; best for "a cartoon dog with sunglasses"), `image_base64` (PNG/JPEG/WebP/GIF) or `image_url` (public https); `remove: true`. Player = color or saved name; needs a real name |
 | `set_players` ☁ | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
 | `adjust_score` ☁· | Add or subtract points for a player |
-| `host_action` ☁· | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board` |
+| `host_action` ☁· | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board`, `read_replay` / `read_stop` (read the clue aloud again, or stop; see [read-aloud.md](read-aloud.md)) |
 | `daily_double_wager` ☁· | Daily Double (phase `dd_wager`): player + amount, then `host_action` correct/wrong |
 | `fix_result` ☁· | Fix a judgement after the fact (host tapped the wrong button): `category` + `clue` + `results` (`{"red": false, "blue": true}`; `{}` = nobody), optional `wager` for a Daily Double; or `final_player` + `final_correct` after the game. Scores move by the difference; a finished game's leaderboard entry is re-saved |
 | `final_jeopardy` ☁· | `wager` (player, amount) per finalist → `show_clue` → `judge` (player, correct) per finalist |
 | `set_handicap` ☁· | Slow one player's buzzer by 0–500 ms; saved with their name |
-| `update_settings` | Any of: `buzz_timeout_s` (seconds to buzz in after opening, 0 = no limit), `sound_on` (TV sound effects), `volume` (TV volume 0–100; the TV plays a chime at the new level), `theme` (`auto` = by date, or `classic`, `christmas`…; see [themes.md](themes.md)), `stats_on` (send health stats, never game content, to the owner's dashboard through the relay; see [fleet-metrics.md](fleet-metrics.md)) |
+| `update_settings` | Any of: `buzz_timeout_s` (seconds to buzz in after opening, 0 = no limit), `sound_on` (TV sound effects), `volume` (TV volume 0–100; the TV plays a chime at the new level), `theme` (`auto` = by date, or `classic`, `christmas`…; see [themes.md](themes.md)), `stats_on` (send health stats, never game content, to the owner's dashboard through the relay; see [fleet-metrics.md](fleet-metrics.md)), `read_aloud` (read each clue aloud on the TV), `voice_speed` (`normal` or `slower`), `open_after_reading` (open buzzing by itself when the reading ends, with a countdown on the TV); see [read-aloud.md](read-aloud.md) |
+| `game_audio` | Read-aloud audio for a game (default: the one on the TV): `status` (readings ready out of total, voice service up, queue) or `make` (move it to the front of the queue). The hub makes audio by itself when a game is saved, so this is rarely needed. Local only |
 | `get_history` ☁ | All-time leaderboard (games, wins, best score), saved players, recent results |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
 | `list_ai_connections` | Paired AI assistants: id, name, when paired, when last used |
@@ -153,6 +154,9 @@ A Claude skill with the same guidance: [`skills/buzzard-game-writer`](../skills/
   *Check answer* button shows them during the clue, and the game preview lists them. `sources`: up to 6
   links (`{url, title}` or just a URL); `image`: a picture URL; `note`: a short explainer (under 600 characters).
   AIs should add 1–3 real sources per clue and never invent links.
+- `say` (optional, on any clue or the final): what the TV's voice reads instead of the clue, for names,
+  symbols or numbers it would misread (clue "π starts 3.14…", say "Pi starts three point one four").
+  Under 500 characters. Plain clues need nothing ([read-aloud.md](read-aloud.md)).
 
 1–6 categories, 1–10 clues each (standard: 6 × 5 with values 200–1000). `get_game_format` returns the
 full schema and tips.

@@ -1,0 +1,462 @@
+"""Read clues aloud: audio made ahead of time, played by the TV (docs/read-aloud.md).
+
+The voice itself (Piper) runs as its own program, buzzard-tts.service (software/tts/, GPL-3.0),
+and this module talks to it over a Unix socket. It only ever sends text and gets WAV back, so the
+app stays MIT and never imports Piper.
+
+    game saved / loaded / found at startup -> queue -> voice service -> <data>/tts/<key>.mp3
+
+Files are named by content (voice, voice file hash, speed, prepared text), so an unchanged clue is
+never made twice and an edit only re-makes what changed. Nothing is made while a clue waits: the
+hub only tells the TV which file to play (Hub.read). If the voice service is down, the queue waits
+and retries; the game never notices.
+"""
+from __future__ import annotations
+
+import array
+import asyncio
+import hashlib
+import io
+import json
+import logging
+import math
+import os
+import re
+import shutil
+import time
+import wave
+from pathlib import Path
+from typing import Awaitable, Callable
+
+from . import storage
+
+log = logging.getLogger("buzzard.tts")
+
+SOCKET = os.environ.get("BUZZARD_TTS_SOCK", "/run/buzzard-tts/tts.sock")
+SPEEDS = {"normal": 1.0, "slower": 1.15}           # Piper length_scale per voice_speed setting
+END_PAD_S = 0.25                                    # silence after the clue, so it isn't clipped
+RETRY_S = 60.0                                      # voice service down: try again this often
+
+
+# --- text preparation ---------------------------------------------------------------------
+_ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+         "fifteen sixteen seventeen eighteen nineteen").split()
+_TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def _two(n: int) -> str:
+    if n < 20:
+        return _ONES[n]
+    return _TENS[n // 10] + (f"-{_ONES[n % 10]}" if n % 10 else "")
+
+
+def year_words(y: int) -> str:
+    """1969 -> nineteen sixty-nine, 1205 -> twelve oh five, 1900 -> nineteen hundred,
+    2005 -> two thousand five, 2024 -> twenty twenty-four."""
+    if 2000 <= y <= 2009:
+        return "two thousand" + (f" {_ONES[y - 2000]}" if y > 2000 else "")
+    hi, lo = divmod(y, 100)
+    if lo == 0:
+        return f"{_two(hi)} hundred"
+    if lo < 10:
+        return f"{_two(hi)} oh {_ONES[lo]}"
+    return f"{_two(hi)} {_two(lo)}"
+
+
+def _plural(word: str) -> str:
+    return word[:-1] + "ies" if word.endswith("y") else word + "s"
+
+
+def decade_words(y: int) -> str:
+    """1800s -> eighteen hundreds, 1960s -> nineteen sixties, 2000s -> two thousands."""
+    if y == 2000:
+        return "two thousands"
+    hi, lo = divmod(y, 100)
+    return f"{_two(hi)} hundreds" if lo == 0 else f"{_two(hi)} {_plural(_two(lo))}"
+
+
+_ABBR = [(r"\bU\.\s?S\.(?=\s|$|[,;:!?])", "U S"), (r"\bU\.\s?S\.\s?A\.", "U S A"),
+         (r"\bU\.\s?K\.", "U K"), (r"\bD\.\s?C\.", "D C"),
+         (r"\bDr\.", "Doctor"), (r"\bSt\.", "Saint"), (r"\bMt\.", "Mount"), (r"\bMr\.", "Mister"),
+         (r"\bMrs\.", "Missus"), (r"\bJr\.", "Junior"), (r"\bvs\.?(?=\s)", "versus"),
+         (r"\betc\.", "et cetera"), (r"\be\.g\.", "for example"), (r"\bi\.e\.", "that is")]
+_BIG = r"(?:\s*(thousand|million|billion|trillion))?"
+_YEAR = r"(?<![\d.,$#'])\b(1[1-9]\d\d|20\d\d)\b(?![\d]|[.,]\d|\s*%)"
+
+
+def prepare(text: str) -> str:
+    """Clue text -> what the voice should say. Fixes trivia's usual suspects that espeak misreads.
+    A clue's own `say` field (see speech_text) wins over all of this."""
+    t = " ".join(str(text).split())
+    t = re.sub(r"_{2,}", " blank ", t)
+    for pat, rep in _ABBR:                          # before quote/punctuation clean-up
+        t = re.sub(pat, rep, t)
+    t = re.sub(r"\s*&\s*", " and ", t)
+    t = re.sub(r"\$\s?(\d[\d,]*(?:\.\d+)?)" + _BIG,
+               lambda m: f"{m[1]} {m[2] + ' ' if m[2] else ''}dollar{'' if m[1] == '1' and not m[2] else 's'}", t)
+    t = re.sub(r"(\d)\s?%", r"\1 percent", t)
+    t = re.sub(r"#\s?(\d+)", r"number \1", t)
+    t = re.sub(r"\s?°\s?F\b", " degrees Fahrenheit", t)
+    t = re.sub(r"\s?°\s?C\b", " degrees Celsius", t)
+    t = re.sub(r"\s?°", " degrees", t)
+    t = re.sub(r"(?<![\d'])\b(1[1-9]\d0|2000)s\b", lambda m: decade_words(int(m[1])), t)
+    t = re.sub(r"[‘’']([2-9]0)s\b", lambda m: _plural(_two(int(m[1]))), t)
+    t = re.sub(_YEAR, lambda m: year_words(int(m[1])), t)
+    t = re.sub(r"[\"“”«»*]|(?<!\w)_|_(?!\w)", "", t)
+    t = re.sub(r"\s*\(\s*([^()]*?)\s*\)\s*", lambda m: f", {m[1]}, " if m[1] else " ", t)
+    t = re.sub(r"\s+([,.;:!?])", r"\1", t)
+    t = re.sub(r",\s*([,.;:!?])", r"\1", t)
+    t = " ".join(t.split()).strip(" ,")
+    if t and t[-1] not in ".!?":
+        t += "."
+    return t
+
+
+def speech_text(item: dict, field: str = "clue") -> str:
+    """What to read for a clue (or the final): its `say` when given, else the prepared clue."""
+    if field == "clue" and str(item.get("say") or "").strip():
+        return " ".join(str(item["say"]).split())
+    return prepare(item.get(field, ""))
+
+
+def final_category_text(final: dict) -> str:
+    return prepare(f"The final category is: {final.get('category', '')}")
+
+
+def game_texts(data: dict) -> dict[str, str]:
+    """Everything a game may read: {"c<col>-<row>": text, "final_category": …, "final": …}."""
+    out = {f"c{ci}-{qi}": speech_text(q)
+           for ci, c in enumerate(data.get("categories", [])) for qi, q in enumerate(c.get("clues", []))}
+    if data.get("final"):
+        out["final_category"] = final_category_text(data["final"])
+        out["final"] = speech_text(data["final"])
+    return out
+
+
+# --- cache ------------------------------------------------------------------------------
+def cache_dir() -> Path:
+    d = storage.data_dir() / "tts"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def key(voice: dict, speed: float, text: str) -> str:
+    """The cache file name for one reading. Changes with the voice, its file, the speed or the text."""
+    raw = json.dumps([voice.get("id"), voice.get("sha256"), round(float(speed), 3), text])
+    return hashlib.sha256(raw.encode()).hexdigest()[:40]
+
+
+def lookup(k: str) -> dict | None:
+    """{"key", "ms", "ext", "url"} for a finished file, or None."""
+    try:
+        meta = json.loads((cache_dir() / f"{k}.json").read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    if not (cache_dir() / f"{k}.{meta.get('ext', 'mp3')}").exists():
+        return None
+    ext = meta.get("ext", "mp3")
+    return {"key": k, "ms": int(meta.get("ms", 0)), "ext": ext, "url": f"/tts/{k}.{ext}"}
+
+
+def file_for(name: str) -> Path | None:
+    """The audio file for a /tts/<name> request (only <hex key>.mp3 / .wav)."""
+    if not re.fullmatch(r"[0-9a-f]{40}\.(mp3|wav)", name or ""):
+        return None
+    p = cache_dir() / name
+    return p if p.exists() else None
+
+
+def _pad_wav(wav: bytes, seconds: float) -> tuple[bytes, int]:
+    """Add silence at the end; returns (wav, length in ms)."""
+    with wave.open(io.BytesIO(wav)) as r:
+        params, frames = r.getparams(), r.readframes(r.getnframes())
+    pad = b"\0" * (int(params.framerate * seconds) * params.sampwidth * params.nchannels)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setparams(params)
+        w.writeframes(frames + pad)
+    n = (len(frames) + len(pad)) // (params.sampwidth * params.nchannels)
+    return out.getvalue(), round(n * 1000 / params.framerate)
+
+
+async def _encode_mp3(wav: bytes) -> bytes | None:
+    """WAV -> mono 48 kbps MP3 with ffmpeg; None if ffmpeg is missing or fails."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return None
+    proc = await asyncio.create_subprocess_exec(
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "wav", "-i", "pipe:0",
+        "-ac", "1", "-b:a", "48k", "-f", "mp3", "pipe:1",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    out, err = await proc.communicate(wav)
+    if proc.returncode != 0 or not out:
+        log.warning("ffmpeg failed (%s): %s", proc.returncode, err.decode(errors="replace")[:200])
+        return None
+    return out
+
+
+async def store(k: str, wav: bytes) -> dict:
+    """Save one reading (MP3 if ffmpeg works, else WAV) with its length."""
+    wav, ms = _pad_wav(wav, END_PAD_S)
+    mp3 = await _encode_mp3(wav)
+    ext, data = ("mp3", mp3) if mp3 else ("wav", wav)
+    d = cache_dir()
+    tmp = d / f".{k}.{ext}.part"
+    tmp.write_bytes(data)
+    tmp.replace(d / f"{k}.{ext}")
+    (d / f"{k}.json").write_text(json.dumps({"ms": ms, "ext": ext, "made": int(time.time())}))
+    return lookup(k)
+
+
+# --- the voice service ----------------------------------------------------------------------
+class VoiceDown(Exception):
+    """The voice service isn't running (or isn't installed)."""
+
+
+async def _ask(req: dict, timeout: float = 120.0) -> tuple[dict, bytes]:
+    """One request to the voice service: a JSON line out, a JSON line (+ N bytes) back."""
+    try:
+        reader, writer = await asyncio.wait_for(asyncio.open_unix_connection(SOCKET), 3)
+    except (OSError, asyncio.TimeoutError) as e:
+        raise VoiceDown(f"voice service not reachable at {SOCKET}: {e}") from e
+    try:
+        writer.write(json.dumps(req).encode() + b"\n")
+        await writer.drain()
+        head = json.loads(await asyncio.wait_for(reader.readline(), timeout))
+        if not head.get("ok"):
+            raise RuntimeError(head.get("error") or "voice service error")
+        body = await asyncio.wait_for(reader.readexactly(int(head.get("bytes", 0))), timeout)
+        return head, body
+    except (OSError, asyncio.IncompleteReadError, ValueError, asyncio.TimeoutError) as e:
+        raise VoiceDown(f"voice service failed: {e}") from e
+    finally:
+        writer.close()
+
+
+async def socket_info() -> dict:
+    head, _ = await _ask({"op": "info"}, timeout=10)
+    return {k: head.get(k) for k in ("id", "sha256", "name", "license", "threads")}
+
+
+async def socket_synth(text: str, length_scale: float) -> bytes:
+    _, wav = await _ask({"op": "say", "text": text, "length_scale": length_scale})
+    return wav
+
+
+# --- the queue ----------------------------------------------------------------------------
+class Maker:
+    """Works through games in priority order and makes any reading that's missing.
+
+    Order: the loaded game, then games just saved, then everything else (newest first).
+    synth/info are swappable for tests (a fake voice that answers with a beep)."""
+
+    def __init__(self, synth: Callable[[str, float], Awaitable[bytes]] = socket_synth,
+                 info: Callable[[], Awaitable[dict]] = socket_info,
+                 paused: Callable[[], bool] = lambda: False):
+        self.synth, self.info, self.paused = synth, info, paused
+        self.voice: dict | None = self._saved_voice()
+        self.up = False                    # the voice service answered last time we asked
+        self.error = ""
+        self.speed = 1.0
+        self.order: list[str] = []         # game ids still to check, first = next
+        self.current: str | None = None    # game being worked on
+        self.made = 0                      # readings made since start (/diag)
+        self._wake = asyncio.Event()
+        self._task: asyncio.Task | None = None
+        self._status: dict[tuple, dict] = {}
+        self.on_progress: Callable[[], Awaitable[None]] | None = None   # e.g. tell the host page
+
+    # voice identity is remembered, so ready audio still plays while the service is down
+    def _saved_voice(self) -> dict | None:
+        try:
+            v = json.loads((cache_dir() / "voice.json").read_text())
+            return v if v.get("id") else None
+        except (FileNotFoundError, ValueError):
+            return None
+
+    def _set_voice(self, v: dict) -> None:
+        if v != self.voice:
+            self.voice = v
+            self._status.clear()
+            (cache_dir() / "voice.json").write_text(json.dumps(v))
+            log.info("voice: %s", v.get("id"))
+
+    def set_speed(self, setting: str | None) -> None:
+        s = SPEEDS.get(setting or "normal", 1.0)
+        if s != self.speed:
+            self.speed = s
+            self._status.clear()
+            self.queue_all()
+
+    # what's ready
+    def find(self, text: str) -> dict | None:
+        return lookup(key(self.voice, self.speed, text)) if self.voice else None
+
+    def status(self, game_id: str, data: dict | None = None) -> dict:
+        """{"ready", "total", "making"} for one game (cached until something changes)."""
+        if not self.voice:
+            return {"ready": 0, "total": 0, "making": False, "voice": None}
+        try:
+            data = data or storage.load(game_id)
+        except (ValueError, FileNotFoundError):
+            return {"ready": 0, "total": 0, "making": False, "voice": self.voice.get("id")}
+        texts = game_texts(data)
+        sig = (game_id, self.speed, hashlib.sha1(json.dumps(texts, sort_keys=True).encode()).hexdigest())
+        if sig not in self._status:
+            ready = sum(1 for t in texts.values() if self.find(t))
+            self._status[sig] = {"ready": ready, "total": len(texts)}
+        return {**self._status[sig], "making": self.current == game_id,
+                "voice": self.voice.get("id")}
+
+    # queueing
+    def queue(self, game_id: str, front: bool = False) -> None:
+        if game_id in self.order:
+            self.order.remove(game_id)
+        if front:
+            self.order.insert(0, game_id)
+        else:                               # after the front game (the loaded one), before the rest
+            self.order.insert(1 if self.order else 0, game_id)
+        self._wake.set()
+
+    def queue_all(self) -> None:
+        """Every game in the library, newest file first (the loaded game is bumped separately)."""
+        items = storage.list_all(include_archived=False)
+        def mtime(g):
+            try:
+                return storage.find(g["id"])[0].stat().st_mtime
+            except (OSError, ValueError):
+                return 0
+        for g in sorted(items, key=mtime, reverse=True):
+            if g["id"] not in self.order:
+                self.order.append(g["id"])
+        self._wake.set()
+
+    # the worker loop
+    def start(self) -> None:
+        if not self._task:
+            self._task = asyncio.get_running_loop().create_task(self.run())
+
+    async def stop(self) -> None:
+        if self._task:
+            self._task.cancel()
+            try:
+                await self._task
+            except (asyncio.CancelledError, Exception):
+                pass
+            self._task = None
+
+    async def connect(self) -> bool:
+        try:
+            self._set_voice(await self.info())
+            self.up, self.error = True, ""
+        except Exception as e:              # noqa: BLE001 - service missing, starting, crashed
+            if self.up or not self.error:
+                log.info("read-aloud waiting for the voice service: %s", e)
+            self.up, self.error = False, str(e)[:200]
+        return self.up
+
+    async def run(self) -> None:
+        while True:
+            if not self.order:
+                self._wake.clear()
+                await self._wake.wait()
+                continue
+            if not self.up and not await self.connect():
+                await self._sleep(RETRY_S)
+                continue
+            game_id = self.order[0]
+            self.current = game_id
+            try:
+                done = await self.make_game(game_id)
+            except VoiceDown as e:
+                log.info("voice service went away: %s", e)
+                self.up, self.error = False, str(e)[:200]
+                done = False
+            except Exception:               # noqa: BLE001 - one bad game mustn't stop the queue
+                log.exception("making audio for %s failed", game_id)
+                done = True
+            finally:
+                self.current = None
+            if done and self.order and self.order[0] == game_id:
+                self.order.pop(0)
+            self._status = {k: v for k, v in self._status.items() if k[0] != game_id}
+            if self.on_progress:
+                await self.on_progress()
+
+    async def _sleep(self, seconds: float) -> None:
+        self._wake.clear()
+        try:
+            await asyncio.wait_for(self._wake.wait(), seconds)
+        except asyncio.TimeoutError:
+            pass
+
+    async def make_game(self, game_id: str) -> bool:
+        """Make every missing reading of one game. Returns False if it was interrupted to let a
+        more urgent game go first (it stays in the queue)."""
+        try:
+            data = storage.load(game_id)
+        except (ValueError, FileNotFoundError):
+            return True
+        for text in game_texts(data).values():
+            while self.paused():
+                await asyncio.sleep(0.5)
+            if self.order and self.order[0] != game_id:
+                return False                # something more urgent arrived
+            if not text or self.find(text):
+                continue
+            k = key(self.voice, self.speed, text)
+            wav = await self.synth(text, self.speed)
+            await store(k, wav)
+            self.made += 1
+            self._status = {s: v for s, v in self._status.items() if s[0] != game_id}
+            if self.on_progress:
+                await self.on_progress()
+        return True
+
+    def collect_garbage(self) -> int:
+        """Delete readings no saved game (archived ones included) uses any more."""
+        if not self.voice:
+            return 0
+        keep = set()
+        for g in storage.list_all(include_archived=True):
+            try:
+                texts = game_texts(storage.load(g["id"]))
+            except (ValueError, FileNotFoundError):
+                continue
+            for speed in set(SPEEDS.values()):
+                keep |= {key(self.voice, speed, t) for t in texts.values()}
+        n = 0
+        for p in cache_dir().iterdir():
+            k = p.name.split(".")[0]
+            if re.fullmatch(r"[0-9a-f]{40}", k) and k not in keep:
+                p.unlink(missing_ok=True)
+                n += p.suffix == ".json"
+        return n
+
+    def view(self) -> dict:
+        """For /diag and the host page."""
+        return {"up": self.up, "voice": self.voice and self.voice.get("id"),
+                "voice_name": self.voice and self.voice.get("name"),
+                "license": self.voice and self.voice.get("license"),
+                "error": self.error, "queue": len(self.order), "making": self.current,
+                "made": self.made, "speed": self.speed}
+
+
+def beep_wav(text: str, length_scale: float = 1.0, rate: int = 22050) -> bytes:
+    """A stand-in voice for tests and the simulator: a short tone, longer for longer text."""
+    secs = min(4.0, 0.2 + 0.01 * len(text)) * length_scale
+    n = int(rate * secs)
+    samples = array.array("h", (int(4000 * math.sin(2 * math.pi * 440 * i / rate)) for i in range(n)))
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(rate)
+        w.writeframes(samples.tobytes())
+    return out.getvalue()
+
+
+async def beep_synth(text: str, length_scale: float) -> bytes:
+    return beep_wav(text, length_scale)
+
+
+async def beep_info() -> dict:
+    return {"id": "beep", "sha256": "0", "name": "Test beep (no voice installed)", "license": "n/a"}

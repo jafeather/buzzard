@@ -14,6 +14,7 @@ import tempfile
 os.environ.setdefault("BUZZARD_DATA", tempfile.mkdtemp(prefix="bz-fixtures-"))
 os.environ.setdefault("BUZZARD_SIM", "1")
 os.environ.setdefault("BUZZARD_CLOUD_CONFIG", "/nonexistent")
+os.environ.setdefault("BUZZARD_TTS", "off")            # no voice service: "audio" is {"available": false}
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from buzzard import storage  # noqa: E402

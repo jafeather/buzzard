@@ -1,4 +1,7 @@
 {
+ "audio": {
+  "available": false
+ },
  "boot": "fixture",
  "cloud": null,
  "game": {
@@ -67,6 +70,7 @@
   "game_type": "jeopardy",
   "leaders": [],
   "message": "Dad wagers 300",
+  "opens_at": null,
   "phase": "answering",
   "picker": null,
   "players": [
@@ -119,14 +123,18 @@
     "score": 0
    }
   ],
+  "read": null,
   "ring": {
    "color": "#e53935",
    "mode": "solid"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "open_after_reading": false,
+   "read_aloud": false,
    "sound_on": true,
    "theme": "classic",
+   "voice_speed": "normal",
    "volume": 80
   },
   "started": true,

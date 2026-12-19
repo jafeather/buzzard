@@ -1,4 +1,7 @@
 {
+ "audio": {
+  "available": false
+ },
  "boot": "fixture",
  "cloud": null,
  "game": {
@@ -73,6 +76,7 @@
   "game_type": "jeopardy",
   "leaders": [],
   "message": "Emma \u2212200. Anyone else?",
+  "opens_at": null,
   "phase": "open",
   "picker": null,
   "players": [
@@ -125,14 +129,18 @@
     "score": 0
    }
   ],
+  "read": null,
   "ring": {
    "color": "#ffffff",
    "mode": "pulse"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "open_after_reading": false,
+   "read_aloud": false,
    "sound_on": true,
    "theme": "classic",
+   "voice_speed": "normal",
    "volume": 80
   },
   "started": true,

@@ -138,10 +138,13 @@ GAME_FORMAT = {
                 "image": "optional URL of a picture that helps the host check the answer (host only)",
                 "note": "optional short explainer for the host (under 600 chars): why the answer is right, "
                         "common wrong answers to accept or reject",
+                "say": "optional: what the TV's voice reads instead of the clue, when a name, symbol or "
+                       "number would be misread (e.g. clue 'π starts 3.14…', say 'Pi starts three point "
+                       "one four'). Leave it out otherwise; never put the answer in it",
             }],
         }],
         "daily_doubles": "optional 0-3, how many random Daily Doubles when none are flagged (default 1)",
-        "final": "optional {category, clue, response, sources?, image?, note?}: Final Jeopardy after the board",
+        "final": "optional {category, clue, response, sources?, image?, note?, say?}: Final Jeopardy after the board",
     },
     "limits": "1-6 categories, 1-10 clues each. A standard board is 6 categories x 5 clues plus a final.",
     "tips": [
@@ -158,6 +161,8 @@ GAME_FORMAT = {
         "Before saving, check every clue: (1) none of the answer's words appear in it, (2) it reads as "
         "one clear sentence, (3) exactly one answer fits, (4) it's true, (5) no other clue on the "
         "board is about the same thing.",
+        "Clues may be read aloud by the TV. Add 'say' only where a name, symbol, formula or number would "
+        "be misread; plain clues need nothing.",
         "Add 1-3 sources per clue (an encyclopedia page, an official or reputable site) so the host can "
         "fact-check on their phone. Only use URLs you are confident exist; never invent links.",
     ],
@@ -433,7 +438,7 @@ async def adjust_score(player: str, delta: int) -> list[dict]:
 # --- hosting ----------------------------------------------------------------
 @tool
 async def host_action(action: Literal["join", "leave", "start", "select", "open", "correct", "wrong",
-                                      "reveal", "board"],
+                                      "reveal", "board", "read_replay", "read_stop"],
                       category: int | None = None, clue: int | None = None,
                       player: str | None = None) -> dict:
     """Run the game as the host. See list_actions for details.
@@ -443,6 +448,8 @@ async def host_action(action: Literal["join", "leave", "start", "select", "open"
     start leaves the title screen (a new game opens on it). select needs category and clue
     (0-based column and row on the board).
     Typical loop: select -> open -> (a player buzzes) -> correct or wrong -> board.
+    read_replay / read_stop: read the clue on screen aloud again, or stop reading it (when
+    read_aloud is on; see update_settings).
     Returns the new status.
     """
     await hub.do(action, category=category, clue=clue, player=player)
@@ -650,7 +657,10 @@ async def set_handicap(player: str, ms: int) -> list[dict]:
 async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | None = None,
                           volume: int | None = None, cloud_on: bool | None = None,
                           cloud_can_host: bool | None = None, hub_name: str | None = None,
-                          theme: str | None = None, stats_on: bool | None = None) -> dict:
+                          theme: str | None = None, stats_on: bool | None = None,
+                          read_aloud: bool | None = None,
+                          voice_speed: Literal["normal", "slower"] | None = None,
+                          open_after_reading: bool | None = None) -> dict:
     """Change hub settings (saved). Pass only what changes.
 
     buzz_timeout_s: seconds players have to buzz in after buzzing opens (0 = no limit).
@@ -664,10 +674,17 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     classic) or a theme id; the result lists the themes and which one is showing.
     stats_on: send health stats (up, version, hardware OK, games played; never game content or
     names) to the owner's dashboard through the relay (default on). Only change when the host asks.
+    read_aloud: read each clue aloud on the TV in a natural voice (audio is made on the hub when a
+    game is saved; see game_audio). Turning it on starts from the next clue; off stops at once.
+    voice_speed: "normal" or "slower" (for young kids; the audio is re-made in the background).
+    open_after_reading: open buzzing by itself when the clue has been read (a countdown shows on
+    the TV); without audio, after a time worked out from the clue's length. The host can still
+    open early.
     """
     await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume,
                  cloud_on=cloud_on, cloud_can_host=cloud_can_host, hub_name=hub_name, theme=theme,
-                 stats_on=stats_on)
+                 stats_on=stats_on, read_aloud=read_aloud, voice_speed=voice_speed,
+                 open_after_reading=open_after_reading)
     from . import themes
     return {**hub.settings, "themes": [t["id"] for t in themes.public_list()],
             "theme_showing": themes.active(hub.settings)["id"]}
@@ -680,6 +697,25 @@ def get_history(game_type: str = "jeopardy") -> dict:
             "recent": history.recent(10)}
 
 
+@tool
+async def game_audio(game_id: str | None = None, action: Literal["status", "make"] = "status") -> dict:
+    """Read-aloud audio for a game (the TV reads clues aloud when the read_aloud setting is on).
+
+    The hub makes the audio by itself when a game is saved, so this is rarely needed.
+    status: how many of the game's readings are ready, and the voice service's state.
+    make: move the game to the front of the queue (the loaded game is always first).
+    game_id: default the game on the TV.
+    """
+    if not hub.tts:
+        raise ValueError("read-aloud is turned off on this hub (BUZZARD_TTS=off)")
+    gid = game_id or hub.game.game_id
+    storage.find(gid)
+    if action == "make":
+        hub.tts.queue(gid, front=gid == hub.game.game_id or not hub.tts.order)
+    return {"game_id": gid, **hub.tts.status(gid), "service": hub.tts.view(),
+            "read_aloud": bool(hub.settings.get("read_aloud"))}
+
+
 # Tools that cover each hub action (checked by tests/test_mcp.py).
 ACTION_COVERAGE = {
     "join": "host_action", "leave": "host_action", "start": "host_action", "select": "host_action", "open": "host_action", "correct": "host_action",
@@ -689,6 +725,7 @@ ACTION_COVERAGE = {
     "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",
     "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
     "handicap": "set_handicap", "settings": "update_settings",
+    "read_replay": "host_action", "read_stop": "host_action",
 }
 
 # --- HTTP app with PIN check -------------------------------------------------

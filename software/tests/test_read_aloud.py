@@ -1,0 +1,296 @@
+"""Reading clues aloud (docs/read-aloud.md), with a fake voice that answers with a beep."""
+import asyncio
+import time
+
+import pytest
+
+from buzzard import storage, tts
+from buzzard.hub import hub
+
+GAME = {"title": "Read Aloud Test", "daily_doubles": 0, "categories": [
+    {"name": "Space", "clues": [
+        {"value": 200, "clue": "The planet we live on", "response": "What is Earth?"},
+        {"value": 400, "clue": "This Greek letter, π, starts 3.14", "response": "What is pi?",
+         "say": "This Greek letter, pi, starts three point one four"},
+        {"value": 600, "clue": "The closest star", "response": "What is the Sun?", "daily_double": True}]},
+    {"name": "Animals", "clues": [
+        {"value": 200, "clue": "The largest land animal", "response": "What is the elephant?"}]}],
+    "final": {"category": "Oceans", "clue": "The largest ocean", "response": "What is the Pacific?"}}
+
+
+class CountingVoice:
+    def __init__(self):
+        self.calls = []
+
+    async def synth(self, text, speed):
+        self.calls.append((text, speed))
+        return tts.beep_wav(text, speed)
+
+
+@pytest.fixture
+def voice():
+    """A fresh beep voice on the hub, a saved test game with all its audio made, loaded on the TV."""
+    old_tts, old_settings = hub.tts, dict(hub.settings)
+    v = CountingVoice()
+    hub.tts = tts.Maker(v.synth, tts.beep_info)
+
+    async def setup():
+        assert await hub.tts.connect()
+        gid = storage.save(dict(GAME), "read-aloud-test", overwrite=True)
+        await hub.tts.make_game(gid)
+        await hub.do("load", game_id=gid)
+        await hub.do("start")
+        return gid
+    v.gid = asyncio.run(setup())
+    hub.tts.order.clear()
+    yield v
+    hub.tts = old_tts
+    hub.settings.clear()
+    hub.settings.update(old_settings)
+    hub.game.settings = hub.settings
+    hub.read = hub.opens_at = None
+    storage.save_settings(hub.settings)
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+# --- cache ---------------------------------------------------------------------------------
+def test_cache_keys():
+    v = {"id": "a", "sha256": "1"}
+    assert tts.key(v, 1.0, "Hello.") == tts.key(v, 1.0, "Hello.")
+    assert tts.key(v, 1.0, "Hello.") != tts.key(v, 1.0, "Hello!")
+    assert tts.key(v, 1.0, "Hello.") != tts.key(v, 1.15, "Hello.")
+    assert tts.key(v, 1.0, "Hello.") != tts.key({"id": "b", "sha256": "1"}, 1.0, "Hello.")
+    assert tts.key(v, 1.0, "Hello.") != tts.key({"id": "a", "sha256": "2"}, 1.0, "Hello.")
+
+
+def test_unchanged_clues_are_not_made_again(voice):
+    n = len(voice.calls)
+    assert n == 6                                   # 4 clues + the final category + the final clue
+    assert ("This Greek letter, pi, starts three point one four", 1.0) in voice.calls   # `say`, not the clue
+    run(hub.tts.make_game(voice.gid))
+    assert len(voice.calls) == n                    # nothing new
+    edited = dict(GAME, categories=[dict(GAME["categories"][0]), GAME["categories"][1]])
+    edited["categories"][0]["clues"] = [dict(GAME["categories"][0]["clues"][0], clue="Our home planet")] + \
+        GAME["categories"][0]["clues"][1:]
+    storage.save(edited, voice.gid, overwrite=True)
+    run(hub.tts.make_game(voice.gid))
+    assert voice.calls[n:] == [("Our home planet.", 1.0)]
+    st = hub.tts.status(voice.gid)
+    assert st["ready"] == st["total"] == 6
+
+
+def test_files_are_stored_with_their_length(voice):
+    found = hub.tts.find("The planet we live on.")
+    assert found and found["ms"] > 400 and found["url"].startswith("/tts/")
+    assert tts.file_for(found["url"].rsplit("/", 1)[1]).exists()
+    assert tts.file_for("../settings.json") is None and tts.file_for("abc.mp3") is None
+
+
+def test_queue_order():
+    m = tts.Maker(tts.beep_synth, tts.beep_info)
+    m.queue("saved-1")
+    m.queue("loaded", front=True)
+    m.queue("saved-2")                               # after the loaded game, before older ones
+    m.queue("saved-1")                               # no duplicates
+    assert m.order == ["loaded", "saved-1", "saved-2"]
+
+
+def test_saving_a_game_queues_it(voice):
+    hub.tts.queue("x-loaded", front=True)
+    gid = storage.save(dict(GAME, title="Queued On Save"))
+    assert hub.tts.order[:2] == ["x-loaded", gid]
+    storage.delete(gid)
+
+
+def test_garbage_collection(voice):
+    (tts.cache_dir() / ("f" * 40 + ".json")).write_text('{"ms": 1, "ext": "mp3"}')
+    (tts.cache_dir() / ("f" * 40 + ".mp3")).write_bytes(b"x")
+    assert hub.tts.collect_garbage() >= 1
+    assert not (tts.cache_dir() / ("f" * 40 + ".mp3")).exists()
+    assert hub.tts.find("The planet we live on.")    # still used: kept
+
+
+# --- reading during a game ----------------------------------------------------------------
+def test_read_only_when_on_and_ready(voice):
+    async def go():
+        await hub.do("select", category=0, clue=0)
+        assert hub.snapshot()["read"] is None        # read_aloud is off
+        await hub.do("open")
+        await hub.do("reveal")
+        await hub.do("board")
+        await hub.do("settings", read_aloud=True)
+        await hub.do("select", category=1, clue=0)
+        r = hub.snapshot()["read"]
+        assert r and r["url"] == hub.tts.find("The largest land animal.")["url"] and r["ms"] > 0
+        await hub.do("open")                         # phase changes: reading stops
+        assert hub.snapshot()["read"] is None
+    run(go())
+
+
+def test_not_ready_plays_silently(voice):
+    async def go():
+        await hub.do("settings", read_aloud=True)
+        for p in tts.cache_dir().glob("*"):
+            if p.name != "voice.json":
+                p.unlink()
+        await hub.do("select", category=0, clue=0)
+        assert hub.snapshot()["read"] is None and hub.game.phase == "reading"
+    run(go())
+
+
+def test_stop_replay_and_switching_off(voice):
+    async def go():
+        await hub.do("settings", read_aloud=True)
+        await hub.do("select", category=0, clue=0)
+        seq = hub.read["seq"]
+        await hub.do("read_replay")
+        assert hub.read["seq"] == seq + 1
+        await hub.do("read_stop")
+        assert hub.read is None
+        await hub.do("read_replay")
+        assert hub.read
+        await hub.do("settings", read_aloud=False)
+        assert hub.read is None
+        with pytest.raises(ValueError):
+            await hub.do("read_replay")
+    run(go())
+
+
+def test_turning_on_mid_clue_waits_for_the_next(voice):
+    async def go():
+        await hub.do("select", category=0, clue=0)
+        await hub.do("settings", read_aloud=True)
+        assert hub.read is None                      # not over the host
+        await hub.do("reveal")
+        await hub.do("board")
+        await hub.do("select", category=0, clue=1)
+        assert hub.read and hub.read["url"] == hub.tts.find(
+            "This Greek letter, pi, starts three point one four")["url"]
+    run(go())
+
+
+def test_daily_double_and_final(voice):
+    async def go():
+        await hub.do("settings", read_aloud=True)
+        await hub.do("select", category=0, clue=2)   # Daily Double: read after the wager
+        assert hub.game.phase == "dd_wager" and hub.read is None
+        await hub.do("dd_wager", player="red", amount=500)
+        assert hub.read and hub.read["url"] == hub.tts.find("The closest star.")["url"]
+        await hub.do("correct")
+        assert hub.read is None
+        await hub.do("board")
+        for ci, qi in ((0, 0), (0, 1), (1, 0)):
+            await hub.do("select", category=ci, clue=qi)
+            await hub.do("reveal")
+            await hub.do("board")
+        assert hub.game.phase == "final_wager"
+        assert hub.read["url"] == hub.tts.find("The final category is: Oceans.")["url"]
+        await hub.do("final_clue")
+        assert hub.read["url"] == hub.tts.find("The largest ocean.")["url"]
+    run(go())
+
+
+def test_voice_service_down_never_stops_the_game():
+    async def go():
+        m = tts.Maker()                              # the real socket client, nothing listening
+        tts.SOCKET, old = "/nonexistent/tts.sock", tts.SOCKET
+        try:
+            assert not await m.connect() and "not reachable" in m.error
+        finally:
+            tts.SOCKET = old
+    run(go())
+
+
+def test_queue_resumes_when_the_service_comes_back(voice):
+    async def go():
+        up = {"ok": False}
+
+        async def info():
+            if not up["ok"]:
+                raise tts.VoiceDown("not yet")
+            return await tts.beep_info()
+        m = tts.Maker(voice.synth, info)
+        old = tts.RETRY_S
+        tts.RETRY_S = 0.05
+        try:
+            m.queue(voice.gid)
+            m.start()
+            await asyncio.sleep(0.15)
+            assert not m.up and m.order == [voice.gid]
+            up["ok"] = True
+            for _ in range(50):
+                await asyncio.sleep(0.05)
+                if not m.order:
+                    break
+            assert m.up and not m.order
+        finally:
+            tts.RETRY_S = old
+            await m.stop()
+    run(go())
+
+
+def test_say_is_validated():
+    bad = dict(GAME, categories=[{"name": "A", "clues": [{"value": 1, "clue": "c", "response": "r", "say": 5}]}])
+    with pytest.raises(ValueError, match="say"):
+        storage.validate(bad)
+    with pytest.raises(ValueError, match="say"):
+        storage.validate(dict(GAME, final={**GAME["final"], "say": "x" * 501}))
+
+
+# --- opening buzzing when the reading ends (phase 7) -------------------------------------------
+def test_open_after_reading(voice):
+    async def go():
+        await hub.do("settings", read_aloud=True, open_after_reading=True)
+        await hub.do("select", category=0, clue=0)
+        ms = hub.read["ms"]
+        snap = hub.snapshot()
+        assert abs(snap["opens_at"] - (hub.read["started"] + ms / 1000 + 0.3)) < 0.05
+        await asyncio.sleep(ms / 1000 + 0.15)
+        assert hub.game.phase == "reading"           # not yet: +0.3 s
+        await asyncio.sleep(0.3)
+        assert hub.game.phase == "open"
+        assert hub.snapshot()["opens_at"] is None
+    run(go())
+
+
+def test_open_after_reading_cancelled(voice):
+    async def go():
+        await hub.do("settings", read_aloud=True, open_after_reading=True)
+        await hub.do("select", category=0, clue=0)
+        await hub.do("read_stop")                    # Stop cancels the timer
+        await asyncio.sleep(hub.tts.find("The planet we live on.")["ms"] / 1000 + 0.5)
+        assert hub.game.phase == "reading"
+        await hub.do("open")                         # the host's Open still works
+        assert hub.game.phase == "open"
+    run(go())
+
+
+def test_open_after_reading_without_audio_uses_the_clue_length(voice):
+    async def go():
+        await hub.do("settings", open_after_reading=True)       # read_aloud off
+        t = time.time()
+        await hub.do("select", category=0, clue=0)
+        assert hub.read is None
+        assert 3.55 <= hub.snapshot()["opens_at"] - t <= 3.65     # 5 words x 0.35 s + 1.5 s, + 0.3 s
+        await hub.do("settings", open_after_reading=False)
+        assert hub.snapshot()["opens_at"] is None
+    run(go())
+
+
+# --- web ------------------------------------------------------------------------------------
+def test_audio_routes(client, voice):
+    found = hub.tts.find("The planet we live on.")
+    r = client.get(found["url"])
+    assert r.status_code == 200 and "immutable" in r.headers["cache-control"]
+    assert r.headers["content-type"] in ("audio/mpeg", "audio/wav")
+    assert client.get("/tts/" + "0" * 40 + ".mp3").status_code == 404
+    j = client.get(f"/api/games/{voice.gid}/audio").json()
+    assert j["ready"] == j["total"] == 6 and j["voice"] == "beep"
+    assert client.get("/api/games/nope-not-here/audio").status_code == 404
+    s = client.get("/api/state").json()
+    assert s["audio"]["available"] and s["audio"]["games"][voice.gid]["ready"] == 6
+    r = client.post("/api/action", json={"action": "settings", "voice_speed": "fast"})
+    assert r.status_code == 400
