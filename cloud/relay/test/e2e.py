@@ -165,7 +165,7 @@ def check_stats(sink: Sink) -> None:
     h = sink.headers[-1]
     assert h["cf-access-client-id"] == "dev-client-id" and h["cf-access-client-secret"] == "dev-client-secret", h
     text = json.dumps(sink.items)
-    assert "Sky" not in text and "Jason" not in text and "127.0.0.1" not in text
+    assert "sunny day" not in text and "Jason" not in text and "127.0.0.1" not in text
     ok("health heartbeat forwarded to the ingest: stamped hub id, service token, no game content")
 
 
@@ -195,7 +195,7 @@ def main() -> None:
         assert not names & {"add_wifi", "host_action", "delete_game", "cloud_assistants", "test_ring"}, names
         ok(f"cloud sees {len(names)} tools; Wi-Fi, hosting, admin hidden")
 
-        game = {"title": "Cloud Test", "categories": [{"name": "Sky", "clues": [
+        game = {"title": "Cloud Test", "categories": [{"name": "Look Up", "clues": [
             {"value": 200, "clue": "It's blue on a sunny day", "response": "What is the sky?"}]}],
             "made_by": "someone else"}
         res = call(token, "save_game", {"game": game})
