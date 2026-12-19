@@ -84,7 +84,18 @@ def main():
     if not token or not domain:
         print("HTTPS not configured (cloudflare_api_token / https_domain in secrets.json)")
         return 0
-    fqdn = f"{json.load(open(DEVICE))['id']}.{domain}"
+    dev = json.load(open(DEVICE))
+    fqdn = dev.get("fqdn") or f"{dev['id']}.{domain}"     # site.yml writes fqdn (https_name or the id)
+    if sys.argv[1:2] == ["--delete"]:                       # after a rename: drop the old name's record
+        old = sys.argv[2] if len(sys.argv) > 2 else ""
+        if not old.endswith("." + domain) or old == fqdn:
+            print(f"not deleting {old!r}")
+            return 0
+        zone = find_zone(token, domain)
+        for r in api(token, "GET", f"/zones/{zone}/dns_records?type=A&name={old}"):
+            api(token, "DELETE", f"/zones/{zone}/dns_records/{r['id']}")
+            print(f"deleted {old}")
+        return 0
     status = {"name": fqdn, "at": int(time.time())}
     try:
         ip = local_ip()

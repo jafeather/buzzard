@@ -316,7 +316,8 @@
 
     # ------------------------------------------------------------------ HTTPS (optional)
     # On only when secrets.json has both cloudflare_api_token and https_domain (e.g. buzzard.example.com).
-    # The hub is then https://<id>.<https_domain>: its own DNS record (pointing at its LAN IP), its own
+    # The hub is then https://<name>.<https_domain>, where <name> is secrets.json's https_name (a short
+    # name you pick, e.g. s1) or else the random hub ID: its own DNS record (pointing at its LAN IP), its own
     # Let's Encrypt certificate via the DNS challenge, and nginx serving HTTPS in front of the app.
     - name: Hub ID (random and permanent; also announced over Bonjour)
       ansible.builtin.shell: |
@@ -338,9 +339,21 @@
         https_enabled: "{{ (secrets.cloudflare_api_token | default('') | length > 0)
                            and (secrets.https_domain | default('') | length > 0) }}"
 
-    - name: The hub's HTTPS name
+    - name: The hub's HTTPS name (https_name in secrets.json, else the hub ID)
       ansible.builtin.set_fact:
-        fqdn: "{{ device.id }}.{{ secrets.https_domain | default('') }}"
+        https_label: "{{ (secrets.https_name | default('', true) | string | trim | lower) or device.id }}"
+        old_fqdn: "{{ device.fqdn | default('') }}"
+
+    - name: The HTTPS name must be one DNS label (letters, digits, dashes)
+      ansible.builtin.assert:
+        that: https_label is match('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$')
+        fail_msg: "https_name '{{ https_label }}' isn't a valid DNS name: use letters, digits and dashes, e.g. s1"
+      when: https_enabled | bool
+
+    - name: The hub's full HTTPS name
+      ansible.builtin.set_fact:
+        fqdn: "{{ https_label }}.{{ secrets.https_domain | default('') }}"
+        renamed: "{{ https_enabled | bool and (device.fqdn | default('')) not in ['', https_label ~ '.' ~ (secrets.https_domain | default(''))] }}"
 
     - name: Tell the app its HTTPS name (or that there isn't one)
       ansible.builtin.copy:
@@ -419,9 +432,9 @@
       ansible.builtin.command: >
         certbot certonly --non-interactive --agree-tos --register-unsafely-without-email
         --dns-cloudflare --dns-cloudflare-credentials /etc/buzzard/cloudflare.ini
-        --dns-cloudflare-propagation-seconds 30 --cert-name buzzard -d {{ fqdn }}
+        --dns-cloudflare-propagation-seconds 30 --cert-name {{ fqdn }} -d {{ fqdn }}
       args:
-        creates: "/etc/letsencrypt/live/buzzard/fullchain.pem"
+        creates: "/etc/letsencrypt/live/{{ fqdn }}/fullchain.pem"
       register: certbot_run
       failed_when: false
       when: https_enabled | bool
@@ -433,13 +446,25 @@
 
     - name: Is there a certificate?
       ansible.builtin.stat:
-        path: /etc/letsencrypt/live/buzzard/fullchain.pem
+        path: "/etc/letsencrypt/live/{{ fqdn }}/fullchain.pem"
       register: cert_file
 
-    - name: Give the app the public certificate (first time)
-      ansible.builtin.command: /etc/letsencrypt/renewal-hooks/deploy/buzzard.sh /etc/letsencrypt/live/buzzard
+    - name: Give the app the public certificate (first time, or after a rename)
+      ansible.builtin.command: /etc/letsencrypt/renewal-hooks/deploy/buzzard.sh /etc/letsencrypt/live/{{ fqdn }}
       args:
-        creates: /etc/buzzard/tls/cert.pem
+        creates: "{{ omit if renamed | bool or certbot_run.changed | default(false) else '/etc/buzzard/tls/cert.pem' }}"
+      when: https_enabled | bool and cert_file.stat.exists
+
+    - name: Renamed or older installs - remove the old certificate and DNS name (once the new one works)
+      ansible.builtin.shell: |
+        for c in buzzard {{ old_fqdn }}; do
+          [ -n "$c" ] && [ "$c" != "{{ fqdn }}" ] && [ -d "/etc/letsencrypt/live/$c" ] \
+            && certbot delete --non-interactive --cert-name "$c" && echo "deleted certificate $c"
+        done
+        {% if renamed | bool %}python3 /usr/local/lib/buzzard/dns-update.py --delete {{ old_fqdn }} || true{% endif %}
+        true
+      register: old_https
+      changed_when: "'deleted' in old_https.stdout"
       when: https_enabled | bool and cert_file.stat.exists
 
     - name: nginx must not take port 80 (the app has it)
@@ -459,8 +484,8 @@
           server {
               listen 443 ssl;
               server_name {{ fqdn }};
-              ssl_certificate     /etc/letsencrypt/live/buzzard/fullchain.pem;
-              ssl_certificate_key /etc/letsencrypt/live/buzzard/privkey.pem;
+              ssl_certificate     /etc/letsencrypt/live/{{ fqdn }}/fullchain.pem;
+              ssl_certificate_key /etc/letsencrypt/live/{{ fqdn }}/privkey.pem;
               location / {
                   proxy_pass http://127.0.0.1:80;
                   proxy_http_version 1.1;

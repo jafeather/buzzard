@@ -261,13 +261,16 @@ Turned on by two entries in `/etc/buzzard/secrets.json`: `https_domain` (e.g. `b
 and `cloudflare_api_token` (Cloudflare: *My Profile → API Tokens → Edit zone DNS* template, plus
 *Zone · Zone · Read*, for that one zone). Setup asks for both; they are never in this repo.
 
-- **Name:** each hub gets a permanent random ID (`/etc/buzzard/device.json`) and is
-  `https://<id>.<https_domain>`. Random so public DNS and certificate logs say nothing about where it is.
+- **Name:** `https://<name>.<https_domain>`. `<name>` is `https_name` in `secrets.json`, a short
+  label you choose (for example `s1`). It must be unique among your hubs, and use only letters,
+  digits and dashes. Without it, the name is the hub's permanent random ID
+  (`/etc/buzzard/device.json`). The ID stays the hub's identity at the relay and on the fleet
+  dashboard either way, so renaming changes only the web address.
 - **DNS:** `buzzard-dns.timer` (every 5 min) and a NetworkManager hook (on every network change) run
   `dns-update.py`, which keeps an **A record → the hub's LAN IP** (not proxied, TTL 120). It follows
   the hub to any network; on its own hotspot it leaves the record alone. Status: `/run/buzzard/dns.json`.
 - **Certificate:** certbot, Let's Encrypt, **DNS challenge** through Cloudflare (no ports opened, the
-  hub never needs to be reachable from the internet), certificate name `buzzard`. Debian's
+  hub never needs to be reachable from the internet), named after the hub's HTTPS name. Debian's
   `certbot.timer` renews it from 30 days before expiry; the deploy hook copies the public certificate
   for the app and reloads nginx.
 - **nginx** listens on 443 only and passes everything (pages, WebSocket, `/mcp`) to the app on port 80.
@@ -295,7 +298,14 @@ sudo ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
 | `/diag` says *no certificate yet* | `sudo certbot certificates`; re-run the playbook; look for `certbot:` in its output |
 | DNS record shows an error | `sudo systemctl start buzzard-dns && journalctl -u buzzard-dns -n 20` |
 | Name doesn't resolve at home | `dig +short <id>.buzzard.example.com` from a laptop; router DNS-rebinding protection |
-| Changed `https_domain` | `sudo certbot delete --cert-name buzzard`, then re-run the playbook |
+| Changed `https_domain` or `https_name` | Re-run the playbook. It gets a certificate for the new name, points it at the hub, then deletes the old certificate and DNS record |
+
+Renaming an existing hub (for example to `s1`):
+
+```bash
+sudo sh -c 'umask 077 && jq ".https_name = \"s1\"" /etc/buzzard/secrets.json > /etc/buzzard/secrets.json.new && mv /etc/buzzard/secrets.json.new /etc/buzzard/secrets.json'
+sudo ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
+```
 
 ## 7. Troubleshooting
 

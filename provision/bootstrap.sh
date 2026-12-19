@@ -50,11 +50,13 @@ if [ "$keep" != y ]; then
   echo "Fine-grained token, repo jafeather/buzzard, permission 'Commit statuses: read and write'."
   ask GHTOKEN "GitHub token (Enter to skip)" secret
   say "HTTPS (optional)"
-  echo "A real certificate for https://<hub-id>.<domain>, with the DNS hosted on Cloudflare."
+  echo "A real certificate for https://<name>.<domain>, with the DNS hosted on Cloudflare."
   echo "Cloudflare token: My Profile -> API Tokens -> 'Edit zone DNS' template, plus Zone:Zone:Read."
   ask HTTPS_DOMAIN "Domain for hubs, e.g. buzzard.example.com (Enter to skip)"
   CFTOKEN=""
+  HTTPS_NAME=""
   [ -n "$HTTPS_DOMAIN" ] && ask CFTOKEN "Cloudflare API token" secret
+  [ -n "$HTTPS_DOMAIN" ] && ask HTTPS_NAME "Short name for this hub, unique among yours, e.g. s1 (Enter for a random one)"
   say "Cloud AI assistants (optional)"
   echo "Lets claude.ai, ChatGPT and phone apps write games for this hub, through your relay (docs/cloud.md)."
   ask RELAY "Relay address, e.g. https://relay.buzzard.example.com (Enter to skip)"
@@ -64,10 +66,11 @@ if [ "$keep" != y ]; then
 
   umask 077
   jq -n --arg gh "$GHTOKEN" --arg hp "$HOTSPOT" --arg hd "$HTTPS_DOMAIN" --arg cf "$CFTOKEN" \
-        --arg ru "$RELAY" --arg et "$ENROLL" '{
+        --arg hn "$HTTPS_NAME" --arg ru "$RELAY" --arg et "$ENROLL" '{
     github_token: $gh,
     hotspot_password: $hp,
     https_domain: $hd,
+    https_name: $hn,
     cloudflare_api_token: $cf,
     cloud_relay_url: $ru,
     cloud_enroll_token: $et
