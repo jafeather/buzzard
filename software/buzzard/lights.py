@@ -85,11 +85,41 @@ def twinkle(colors: list[Pixel], t: float, brightness: float = 0.5) -> list[Pixe
     return out
 
 
+COUNTDOWN_S = 10.0     # one New Year's countdown, then the burst
+BURST_S = 2.0
+
+
+def countdown(colors: list[Pixel], t: float, brightness: float = 0.5) -> list[Pixel]:
+    """New Year's countdown: the ring starts full in the first colour and goes out LED by LED,
+    clockwise, over COUNTDOWN_S; then a BURST_S firework of all the colours; then again."""
+    phase = t % (COUNTDOWN_S + BURST_S)
+    if phase < COUNTDOWN_S:
+        left = 1 - phase / COUNTDOWN_S
+        lit = left * N
+        out = []
+        for i in range(N):
+            k = max(0.0, min(1.0, lit - (N - 1 - i)))      # the last LED of the sweep fades out smoothly
+            out.append(scale(colors[0], brightness * k))
+        return out
+    b = (phase - COUNTDOWN_S) / BURST_S                      # 0..1 through the burst
+    out = []
+    for i in range(N):
+        c = colors[(i * 3 + int(b * 12)) % len(colors)]
+        sparkle = 0.6 + 0.4 * math.sin(b * 40 + i * 2.3)
+        out.append(scale(c, min(1.0, brightness * 1.6) * (1 - b) * sparkle))
+    return out
+
+
+IDLES = ("rainbow", "twinkle", "countdown")
+
+
 def idle(theme_ring: dict | None, t: float) -> list[Pixel]:
     """What the ring does on the title screen, per theme (theme.json "ring")."""
     r = theme_ring or {}
     if r.get("idle") == "twinkle" and r.get("colors"):
         return twinkle([hex_rgb(c) for c in r["colors"]], t)
+    if r.get("idle") == "countdown" and r.get("colors"):
+        return countdown([hex_rgb(c) for c in r["colors"]], t)
     return rainbow(t, 0.35)
 
 
