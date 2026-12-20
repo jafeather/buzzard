@@ -6,7 +6,8 @@ pours ground on both layers, runs DRC and exports Gerbers.
     KICAD7_FOOTPRINT_DIR=/usr/share/kicad/footprints python3 make_hat.py finish
                                     # buzzard-hat.kicad_pcb: routes, ground pours, drc-report.txt
 
-Board: 65 x 56.5 mm, the Raspberry Pi HAT outline and mounting holes, with a 30 mm fan over the CPU. Coordinates below are mm
+Board: 65 x 56.5 mm, the Raspberry Pi HAT outline and mounting holes, with a 30 mm fan over the CPU and an
+input for 5 V from a UPS / battery board mounted beside the Pi (XT30 + I2C). Coordinates below are mm
 from the top-left corner, top view, 40-pin header along the top edge (the Pi's GPIO edge).
 """
 from __future__ import annotations
@@ -31,6 +32,7 @@ HDR_X0, HDR_Y = 8.37, 3.5          # pin 1 column; header centreline (same line 
 # Raspberry Pi 40-pin header: pin -> net (unused pins left unconnected)
 PI_PINS = {2: "+5V", 4: "+5V", 5: "SHUTDOWN", 12: "FAN_PWM", 19: "RING_DIN", 35: "GPIO_R", 33: "GPIO_G",
            31: "GPIO_B", 29: "GPIO_Y", 37: "GPIO_H",
+           15: "I2C6_SDA", 16: "I2C6_SCL", 17: "+3V3",     # GPIO22/23 = i2c6 (dtoverlay=i2c6,pins_22_23)
            **{p: "GND" for p in (6, 9, 14, 20, 25, 30, 34, 39)}}
 
 BUTTONS = [("H", "GPIO_H"), ("R", "GPIO_R"), ("G", "GPIO_G"), ("B", "GPIO_B"), ("Y", "GPIO_Y")]
@@ -263,6 +265,7 @@ def place():
         c = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", f"C{1 + i}", "100n",
                   x, 14.0, pads={1: gpio, 2: "GND"})
         c.Reference().SetVisible(False)
+        c.FindPadByNumber("2").SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)  # the 5 V trunk above leaves no room for spokes
         b.text(label, x - 1.9, 14.0, 0.8)
     b.text("BUTTONS: 1 = SIG, 2 = GND", 13.6, 28.0, 0.8, layer=pcbnew.B_SilkS, rot=90)
 
@@ -272,12 +275,12 @@ def place():
                pads={1: "GND", 2: "RING_DIN", 3: "RING_BUF", 4: "+5V", 5: "GND", 7: "GND",
                      9: "GND", 10: "+5V", 12: "GND", 13: "+5V", 14: "+5V"})
     small_ref(u1, 51.4, 25.0)
-    c6 = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", "C6", "100n", 59.2, 17.4, rot=270,
+    c6 = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", "C6", "100n", 59.2, 19.2, rot=270,
                pads={1: "+5V", 2: "GND"})
-    small_ref(c6, 61.6, 18.6)
+    small_ref(c6, 57.4, 20.45)
     r6 = b.add("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", "R6", "330",
                59.2, 25.0, rot=270, pads={1: "RING_BUF", 2: "RING_DATA"})
-    small_ref(r6, 62.2, 26.3)
+    small_ref(r6, 59.2, 29.4)
     j8 = b.add("Connector_JST", "JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "J8", "LED ring",
                24.0, 52.2, pads={1: "+5V_RING", 2: "RING_DATA", 3: "GND"})
     j8.Reference().SetVisible(False)
@@ -324,10 +327,12 @@ def place():
     b.text("+", 59.6, 31.6, 0.9); b.text("-", 59.6, 34.14, 0.9)
     b.text("FAN", 62.4, 36.3, 0.8)
 
-    # --- titles on the back (the front is busy) --------------------------------------------------
-    for txt, y, size in (("BUZZARD HAT", 9.0, 2.0), ("v0.3 THT - untested", 11.8, 0.8),
-                         ("jafeather/buzzard", 13.6, 0.8)):
-        b.text(txt, 54.0, y, size, layer=pcbnew.B_SilkS, bold=size > 1.5)
+    battery_input(b)
+
+    # --- titles on the back (the front is busy), in the band under the fan ------------------------
+    for txt, y, size in (("BUZZARD HAT v0.4", 46.9, 1.2), ("THT - untested - jafeather/buzzard", 48.4, 0.8),
+                         ("ON BATTERY: NO PI USB-C", 49.8, 0.8)):
+        b.text(txt, 29.5, y, size, layer=pcbnew.B_SilkS, bold=size > 1.0)
 
     ds = b.board.GetDesignSettings()
     ds.SetCopperLayerCount(2)
@@ -341,6 +346,52 @@ def place():
     pcbnew.ExportSpecctraDSN(b.board, DSN)
     widen_power_in_dsn()
     print("placed; wrote", UNROUTED, "and", DSN)
+
+
+TRUNK_W = 1.5      # mm; the battery feed carries the Pi's whole load (~3 A peak)
+
+
+def battery_input(b: Builder):
+    """5 V in from a UPS / battery board beside the Pi (Waveshare UPS HAT (E) or similar).
+
+    J10 (XT30, keyed, 15 A+) feeds the header's 5 V pins 2 and 4 through a hand-routed 1.2-1.5 mm
+    trunk (locked, so the autorouter leaves it alone): pin 2 -> round the left of pin 1 -> above J2
+    -> down between J2 and R5 -> along the gap between the filter resistors and caps -> J10.
+    J11 (JST-XH, 3 pin) is the battery monitor's I2C on the Pi's spare bus i2c6 (GPIO22/23; GPIO3
+    is the power button so I2C1 is out), with 4.7k pull-ups to 3.3 V (R9, R10)."""
+    # XT30 PCB male: pad 1 (square) is -, pad 2 is +. Turned 180 deg so + (pad 2) meets the trunk.
+    j10 = b.add("Connector_AMASS", "AMASS_XT30UPB-M_1x02_P5.0mm_Vertical", "J10", "XT30 5V in (battery)",
+                52.5, 12.0, rot=180, pads={1: "GND", 2: "+5V"})
+    for n in ("1", "2"):                   # high current: solid joins to the pour, no thermal spokes
+        j10.FindPadByNumber(n).SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+    for item in list(j10.GraphicalItems()):   # the footprint's own +/- marks clash with J11: redo below
+        if isinstance(item, pcbnew.FP_TEXT) and item.GetText() in ("+", "-"):
+            j10.Remove(item)
+    j10.Reference().SetVisible(False)
+    b.text("+", 47.5, 8.3, 0.9, bold=True); b.text("5V IN", 50.0, 8.3, 0.8); b.text("-", 52.5, 8.3, 0.9, bold=True)
+    j11 = b.add("Connector_JST", "JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "J11", "Battery monitor I2C",
+                59.7, 14.5, rot=90, pads={1: "GND", 2: "I2C6_SDA", 3: "I2C6_SCL"})
+    j11.Reference().SetVisible(False)
+    for k, txt in enumerate(("G", "D", "C")):
+        b.text(txt, 64.2, 14.5 - 2.5 * k, 0.8)
+    # pull-ups standing in the strip along the right edge, just below J11
+    for ref, net, y in (("R9", "I2C6_SDA", 19.0), ("R10", "I2C6_SCL", 24.7)):
+        r = b.add("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", ref, "4.7k",
+                  62.6, y, rot=270, pads={1: "+3V3", 2: net})
+        small_ref(r, 61.0, y + 2.8)              # angle 0 = along the part (it's turned 270)
+    # the trunk
+    w = TRUNK_W
+    for (a, c, width) in (((8.37, 2.23), (10.91, 2.23), w),     # pin 2 <-> pin 4
+                          ((8.37, 2.23), (6.0, 2.23), w),
+                          ((6.0, 2.23), (6.0, 7.4), 1.2),       # between H1 and pin 1
+                          ((6.0, 7.4), (11.8, 7.4), 1.2),       # above J2's pads
+                          ((11.8, 7.4), (12.4, 8.0), 1.2),
+                          ((12.4, 8.0), (12.4, 12.0), 1.2),     # between J2 and R5/C5
+                          ((12.4, 12.0), (47.5, 12.0), w)):     # between the 1k row and the 100n row
+        t = pcbnew.PCB_TRACK(b.board)
+        t.SetStart(mm(*a)); t.SetEnd(mm(*c)); t.SetLayer(pcbnew.F_Cu)
+        t.SetWidth(pcbnew.FromMM(width)); t.SetNet(b.net("+5V")); t.SetLocked(True)
+        b.board.Add(t)
 
 
 def widen_power_in_dsn():
@@ -424,6 +475,7 @@ def finish():
         z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
         z.SetThermalReliefGap(pcbnew.FromMM(0.4))
         z.SetThermalReliefSpokeWidth(pcbnew.FromMM(0.5))
+        z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)   # no floating copper scraps
         o = z.Outline()
         o.NewOutline()
         for x, y in ((0.5, 0.5), (W - 0.5, 0.5), (W - 0.5, H - 0.5), (0.5, H - 0.5)):
