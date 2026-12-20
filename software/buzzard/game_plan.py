@@ -12,6 +12,8 @@ assistant's app; nothing here is stored.
 """
 from __future__ import annotations
 
+import re
+
 from . import storage
 
 MAX_QUESTIONS = 3          # per round: one short message the user can answer at once
@@ -23,6 +25,26 @@ QUICK = {"categories": 3, "clues": 5}
 BROAD = {"science", "history", "sports", "music", "movies", "films", "geography", "animals", "food",
          "books", "literature", "art", "tv", "television", "math", "maths", "nature", "technology",
          "games", "video games", "pop culture", "religion", "space", "cars", "travel", "words"}
+
+
+# Words that pin down an age: numbers, school years, life stages ("kids 5 and 7", "1st grade",
+# "teens", "middle school"). Adult words alone count too, but not next to kids/family/class, where
+# the youngest players' ages still matter most.
+_AGE = re.compile(r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|"
+                  r"fourteen|fifteen|sixteen|seventeen|eighteen|first|second|third|fourth|fifth|sixth|"
+                  r"grade|graders?|kindergarten\w*|kinder|pre-?k|pre-?school\w*|nursery|toddlers?|"
+                  r"bab(y|ies)|teens?|teenagers?|tweens?|elementary|primary|middle school|high school|"
+                  r"secondary|college|university|year-?olds?|yo)\b", re.I)
+_ADULT = re.compile(r"\b(adults?|grown-?ups?|parents?|grandparents?|grandma|grandpa|seniors?|mom|dad|"
+                    r"mum|aunts?|uncles?|coworkers?|colleagues?)\b", re.I)
+_YOUNG = re.compile(r"\b(kids?|child|children|famil(y|ies)|class|students?|pupils?|little|"
+                    r"grandkids?|grandchildren|sons?|daughters?|boys?|girls?|cousins?|scouts?)\b", re.I)
+
+
+def has_ages(audience: str | None) -> bool:
+    """True when the audience says roughly how old the players are, so clues can be pitched."""
+    a = audience or ""
+    return bool(_AGE.search(a) or (_ADULT.search(a) and not _YOUNG.search(a)))
 
 
 def _norm(s: str) -> str:
@@ -70,17 +92,22 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     named = [s for s in seats if s.get("named")]
     seated = ", ".join(f"{s['name']} on {s['color']}" for s in named)
     questions: list[dict] = []
+    pitch = "I'll pitch every clue to their ages (easy ones for the youngest)."
     if not known["audience"]:
         if named:
-            ask = (f"Who's playing, and roughly how old? The buzzers have {seated}: still right? "
-                   "I'll pitch the easy clues to the youngest and the hard ones to the adults.")
+            ask = (f"Who's playing, and how old is each of them, roughly? The buzzers have {seated}: "
+                   f"still right? {pitch}")
         else:
-            ask = ("Who's playing, and who has which color (red, green, blue, yellow)? And roughly "
-                   "how old? I'll pitch the easy clues to the youngest and the hard ones to the adults.")
+            ask = ("Who's playing, and how old is each of them, roughly? And who has which color "
+                   f"(red, green, blue, yellow)? {pitch}")
         questions.append({"about": "audience", "ask": ask, "seats": not named})
-    elif seats and not named:
-        questions.append({"about": "seats", "ask": "Who's on which color (red, green, blue, yellow)? "
-                          "I'll put the names on the buzzers and the TV."})
+    else:
+        if not has_ages(known["audience"]):
+            questions.append({"about": "ages", "ask": f"How old are the players, roughly (for example "
+                              f"'kids 5 and 6' or 'ages 8-12 plus parents')? {pitch}"})
+        if seats and not named:
+            questions.append({"about": "seats", "ask": "Who's on which color (red, green, blue, "
+                              "yellow)? I'll put the names on the buzzers and the TV."})
     if len(categories) < want:
         need = want - len(categories)
         if categories:
@@ -106,7 +133,7 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
         questions.append({"about": "personal", "ask": "Anything personal to work in (a trip, a pet, "
                           "a favorite show, an inside joke), or anything to stay away from?"})
 
-    must = {"audience", "categories"}
+    must = {"audience", "ages", "categories"}
     blocking = [q for q in questions if q["about"] in must]
     ready = not blocking or out_of_questions
 
@@ -114,6 +141,8 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     if ready:
         if not known["audience"]:
             assumed["audience"] = "family, mixed ages (easy clues for kids, hard ones for adults)"
+        elif not has_ages(known["audience"]):
+            assumed["ages"] = "mixed ages (easy clues for the youngest, hard ones for adults)"
         if not difficulty:
             assumed["difficulty"] = "mixed"
         if len(categories) < want:
@@ -122,7 +151,7 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     no_pic = [s["name"] for s in named if not s.get("avatar")]
     out: dict = {
         "ready": ready,
-        "brief": known,
+        "brief": {**known, "ages_known": has_ages(known["audience"])},
         "seats": seats,
         "assumed": assumed,
         "avoid_categories": recent,

@@ -53,12 +53,32 @@ def test_you_choose_and_round_limit_stop_the_questions():
 def test_library_repeats_and_duplicates_are_flagged(monkeypatch):
     monkeypatch.setattr(game_plan.storage, "list_all",
                         lambda: [{"categories": ["Space", "Oceans"]}, {"categories": ["Pixar Movies"]}])
-    r = plan("rematch", audience="family", categories=["space", "Volcanoes", "Volcanoes"])
+    r = plan("rematch", audience="family, kids 6 and 9", categories=["space", "Volcanoes", "Volcanoes"])
     assert r["avoid_categories"] == ["Space", "Oceans", "Pixar Movies"]
     assert r["duplicates_in_request"] == ["Volcanoes"]     # merged into one, and reported
     assert r["brief"]["categories"] == ["space", "Volcanoes"]
     q = next(q for q in r["ask_user"] if q["about"] == "repeats")
     assert q["categories"] == ["space"]
+
+
+def test_audience_without_ages_asks_how_old():
+    for who in ("family", "the kids", "my class", "kids and parents", "the Smiths"):
+        r = plan("game", audience=who, categories=["A", "B", "C", "D", "E", "F"])
+        assert r["ready"] is False and abouts(r)[0] == "ages", who
+        assert "how old" in r["ask_user"][0]["ask"].lower()
+        assert r["brief"]["ages_known"] is False
+    for who in ("1st grade and kindergarten", "kids 5 and 7", "ages 8-12 plus parents", "adults",
+                "teens", "middle school", "grandparents and two 6-year-olds", "preschoolers"):
+        r = plan("game", audience=who, categories=["A", "B", "C", "D", "E", "F"])
+        assert "ages" not in abouts(r) and r["brief"]["ages_known"] is True, who
+    # after two rounds it stops asking and states the assumption
+    r = plan("game", audience="family", categories=list("ABCDEF"), rounds_asked=2)
+    assert r["ready"] is True and "ages" in r["assumed"]
+
+
+def test_ages_are_asked_with_who_is_playing():
+    assert "how old" in plan("make a game")["ask_user"][0]["ask"]
+    assert "how old" in plan("game", seats=SEATS_NAMED)["ask_user"][0]["ask"]
 
 
 SEATS_DEFAULT = [{"color": c, "name": c.title(), "named": False, "avatar": False}

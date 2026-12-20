@@ -15,7 +15,8 @@ three ways:
 
 "Make us a game" isn't enough to write a good one. Before writing, the assistant finds out:
 
-1. **Who's playing, how old, and who has which color.** Ages set how hard each value is. The
+1. **Who's playing, how old, and who has which color.** Ages set how hard each value is, so the
+   assistant always asks them when they're missing, even if it knows who's playing ("the kids"). The
    names go on the buzzers and the TV. Anyone without a picture can get one by describing it ("a
    dinosaur in a party hat"). That's optional, and offered once.
 2. **The categories.** If the user gives fewer than six, the assistant suggests related ones to

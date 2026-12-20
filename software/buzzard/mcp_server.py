@@ -33,9 +33,10 @@ Buzzard is a family game-show buzzer system (Jeopardy-style) running on a box co
 Four players have colored buttons: red, green, blue, yellow. A host button opens buzzing.
 
 Typical requests and how to handle them:
-- "Make a game about X, Y, Z" / "make us a new game": call plan_game with what the user said. If it
-  isn't ready, ask the user its questions in one short message (suggest related categories they can
-  pick from), then call plan_game again with the answers. When ready: get_game_format, write the
+- "Make a game about X, Y, Z" / "make us a new game": call plan_game with what the user said
+  (audience: who's playing and their ages, if they said). If it isn't ready, ask the user its
+  questions in one short message (always find out roughly how old the players are; suggest related
+  categories they can pick from), then call plan_game again with the answers. When ready: get_game_format, write the
   game, save_game (load=true to put it on the TV). Pitch clues to the audience; add 1-3 real sources
   per clue (and a short note) so the host can fact-check; never invent links.
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
@@ -227,8 +228,9 @@ Players / ages: {players or "ask me"}
 Difficulty: {difficulty or "ask me (easy, medium, hard or mixed)"}
 
 Steps: first call plan_game with what I've told you. While it isn't ready, ask me its questions in
-one short message: suggest categories related to what I asked for that I can pick from, ask what
-angle I want for broad topics, and ask about anything personal to work in. Then call plan_game
+one short message: ask how old the players are if I haven't said, suggest categories related to
+what I asked for that I can pick from, ask what angle I want for broad topics, and ask about
+anything personal to work in. Then call plan_game
 again with my answers. Once it's ready, call get_game_format, write the board, then save_game
 (load=true if I want to play now). If save_game returns warnings about repeated clues, replace
 those clues and save again with overwrite=true.
@@ -252,7 +254,8 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
               notes: str | None = None, you_choose: bool = False, rounds_asked: int = 0) -> dict:
     """Plan a new game with the user before writing it. Call this first when asked to make a game.
 
-    Pass what you know so far: request (the user's words), audience (who's playing and ages),
+    Pass what you know so far: request (the user's words), audience (who's playing and their ages,
+    e.g. "kindergarten and 1st grade" or "kids 7 and 10 plus parents"; it asks for ages if missing),
     categories (ones the user chose or agreed to, not your own unconfirmed ideas), difficulty,
     size (standard 6x5, quick 3x5), final (Final round; default yes), notes (angles, inside jokes,
     things to avoid). you_choose: the user said to pick for them. rounds_asked: how many times

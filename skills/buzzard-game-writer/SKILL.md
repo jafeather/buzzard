@@ -14,7 +14,8 @@ If the Buzzard tools are connected, call `plan_game` with what the user said. Wh
 `ready`, ask its `ask_user` questions in one short message, then call it again with the answers
 (`rounds_asked` + 1). Without the tools, do the same by hand:
 
-- **Who's playing:** ages (e.g. "kids 7 and 10 plus grandparents"), and who has which color
+- **Who's playing and how old:** always get rough ages (e.g. "kids 7 and 10 plus grandparents",
+  "kindergarten and 1st grade"); "the family" isn't enough. And who has which color
   (red, green, blue, yellow): `set_players`. Mention once, as optional, that anyone without a
   picture can describe one and you'll draw it (`set_player_avatar`).
 - **Categories:** six for a standard board. If they gave fewer, **suggest related ones** to pick
