@@ -17,7 +17,7 @@ RuntimeDirectoryMode=0750
 Nice=15
 IOSchedulingClass=idle
 CPUQuota=100%
-MemoryMax=400M
+MemoryMax=700M
 # Text in, WAV out, nothing else: no network, read-only system, no home folders.
 PrivateNetwork=yes
 RestrictAddressFamilies=AF_UNIX

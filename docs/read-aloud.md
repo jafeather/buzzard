@@ -89,10 +89,12 @@ checked against the SHA-256 pinned in `provision/site.yml` (`tts_voices`):
 
 | Voice | Recordings | Notes |
 | --- | --- | --- |
-| `en_US-ljspeech-medium` (default) | LJ Speech, public domain | US English, female |
+| `en_US-norman-medium` (default) | LibriVox, public domain | US English, male; a steady narrator's voice that suits a game-show host |
+| `en_US-ryan-high` | RyanSpeech, CC BY-NC-SA 4.0 (non-commercial) | US English, male; crisper, high quality. About 3× slower to make (made ahead, so games don't wait) and needs more memory. Fine for a family game |
+| `en_US-ljspeech-medium` | LJ Speech, public domain | US English, female; the default until 2026-12-19 |
 | `en_US-lessac-medium` | Blizzard 2013 Lessac licence (non-commercial) | US English, female; Piper's usual default. Fine for a family game |
 
-To try another, set `"tts_voice": "en_US-lessac-medium"` in `/etc/buzzard/secrets.json` and run
+To try another, set `"tts_voice": "en_US-ryan-high"` in `/etc/buzzard/secrets.json` and run
 `sudo buzzard-update`; all audio is re-made in the background. To add a voice, add it to
 `tts_voices` with its path and the SHA-256 from Hugging Face's file page, and check its
 `MODEL_CARD` licence. If the download fails (no internet, a changed file), read-aloud is skipped,
@@ -103,7 +105,7 @@ tries again.
 
 ```bash
 sudo -u buzzard-tts /opt/buzzard/tts/venv/bin/python /opt/buzzard/app/software/tts/worker.py \
-  --voice /opt/buzzard/voices/en_US-ljspeech-medium.onnx --bench               # built-in games
+  --voice /opt/buzzard/voices/en_US-norman-medium.onnx --bench               # built-in games
 # add --threads 2 to compare; prints seconds per clue, real-time factor and CPU temperature
 ```
 

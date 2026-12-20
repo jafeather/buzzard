@@ -18,7 +18,7 @@ Loads one voice once, then answers requests on a Unix socket, one at a time:
 
 Runs as buzzard-tts.service (provision/systemd): low priority, limited CPU and memory, no network.
 
-    python3 worker.py --voice /opt/buzzard/voices/en_US-ljspeech-medium.onnx --socket /tmp/tts.sock
+    python3 worker.py --voice /opt/buzzard/voices/en_US-norman-medium.onnx --socket /tmp/tts.sock
     python3 worker.py --voice ... --bench [--threads 2]     # time a whole game (docs/read-aloud.md)
 """
 from __future__ import annotations

@@ -140,8 +140,10 @@ See `v1-spec.md` for the full v1 feature list.
 - [x] **Read clues aloud (Piper)**: built 2026-12-19, [read-aloud.md](read-aloud.md). Host page
   switch, Replay/Stop, voice speed, and buzzing that opens when the reading ends with a countdown
   on the TV. Decided: GPL worker in `software/tts/` (own LICENSE), default voice
-  `en_US-ljspeech-medium` (public domain), normal speed by default (Slower on the host page).
-  - [ ] On the Pi: time it (`worker.py --bench`), listen on the TV, pick the voice (`tts_voice`).
+  `en_US-norman-medium` (male, public domain; was `ljspeech` until 2026-12-19, changed for a more
+  game-show-host sound), normal speed by default (Slower on the host page).
+  - [ ] On the Pi: listen to `norman` on the TV; if it's not right, try `"tts_voice": "en_US-ryan-high"`
+    and time it (`worker.py --bench`).
   - [ ] Apple TV app: play `game.read` (the state already carries it) and draw the `opens_at` countdown.
   - [ ] LED ring mirrors the reading countdown.
 - [ ] **Play without a host.** The TV reads the clue and the buzzers open when it finishes. After an
