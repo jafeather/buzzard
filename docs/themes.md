@@ -6,7 +6,7 @@ A theme changes how Buzzard looks and sounds: TV, host page and lid ring. Three 
 |---|---|---|
 | `classic` | Any day no other theme claims (the fallback) | The original purple stage |
 | `christmas` | Dec 1–26 | Christmas stage with ornaments, Santa-hat Buzzard (logo and mascot), "Christmas Edition" banner, string lights, falling snow, gift-box board with snow-capped categories, candy-cane timer and score cards, sleigh-bell sounds ("Jingle Bells" when someone wins), red/green/white/gold twinkle on the ring |
-| `newyear` | Dec 31 – Jan 1 | Midnight-blue and gold stage with a city skyline and fireworks, party-hat Buzzard (logo and mascot), "New Year's Edition" banner, falling confetti, fireworks bursts (often on the title screen, now and then during play), gold-framed board with gold category banners, gold streamer timer and score cards, party-horn and firework sounds ("Auld Lang Syne" when someone wins), a countdown on the ring: gold LEDs go out one by one over 10 s, then a burst of colour |
+| `newyear` | Dec 31 – Jan 1 | Purple and gold stage with teal ribbons and fireworks, top-hat Buzzard with a gold bow tie (logo and mascot), "New Year's Edition" banner, falling confetti, fireworks bursts (often on the title screen, now and then during play), gold-framed purple board with gold category banners, gold streamer timer and score cards, party-horn and firework sounds ("Auld Lang Syne" when someone wins), a countdown on the ring: gold LEDs go out one by one over 10 s, then a burst of colour |
 
 **Choosing:** host page → Settings → **Theme**: *Automatic (by date)* (the default) or a specific
 theme. AI assistants use `update_settings(theme=...)`. Changes reach the TV and phones at once (they

@@ -122,9 +122,8 @@ See `v1-spec.md` for the full v1 feature list.
 - **More seasonal themes** (`themes.md` shows how): design each with its own stage, logo and mascot art,
   palette, effect and sounds, plus a ring pattern.
   - [x] *New Year's* (Dec 31 – Jan 1): **built 2026-12-20** as `newyear` ([themes.md](themes.md)):
-    midnight-blue and gold, confetti and fireworks, a countdown sweep on the ring (`"idle": "countdown"`),
-    party horns and "Auld Lang Syne", Buzzard in a party hat. The art (logo, mascot, stage) is drawn by
-    `themes/newyear/make_assets.py`; swap in hand-made art like Christmas's if wanted.
+    purple and gold with Jason's art (top-hat Buzzard, ribbon-and-fireworks stage), confetti and
+    fireworks, a countdown sweep on the ring (`"idle": "countdown"`), party horns and "Auld Lang Syne".
     - [ ] Apple TV app: a `newyear` palette in `Palette.swift` (it shows classic colors and the
       New Year's art until then) and its sounds in `Sounds.swift`.
   - *Valentine's* (Feb 10–14): pinks and reds, floating hearts.

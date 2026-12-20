@@ -1,7 +1,7 @@
 {
   "id": "newyear",
   "label": "New Year's",
-  "description": "Midnight-blue and gold stage with fireworks, falling confetti, party-hat Buzzard, party horns, a countdown on the ring.",
+  "description": "Purple and gold stage with ribbons and fireworks, top-hat Buzzard, falling confetti, party horns, a countdown on the ring.",
   "dates": [
     {
       "from": "12-31",
@@ -21,7 +21,7 @@
     "colors": [
       "#ffd35a",
       "#ffffff",
-      "#7fd8ff",
+      "#3fc9b4",
       "#ff6f91",
       "#bfa2ff"
     ]

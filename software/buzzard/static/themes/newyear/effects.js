@@ -3,7 +3,7 @@
 // sound effects in /static/sounds.js.
 import { tone, bell, PITCH, SOUNDS } from "/static/sounds.js";
 
-const COLORS = ["#ffd35a", "#fff6e0", "#7fd8ff", "#ff6f91", "#bfa2ff", "#ffb13b"];
+const COLORS = ["#ffd35a", "#fff6e0", "#3fc9b4", "#ff6f91", "#bfa2ff", "#ffb13b"];
 
 export function start({ page }) {
   if (page !== "tv") return;
