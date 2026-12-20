@@ -2,6 +2,8 @@
 
 **Status (2026-12-19): on hold.** Only built if the TV apps (Apple TV first) succeed and test well.
 Until then the hub runs from a long USB-C cable into the Pi's own USB-C port.
+If the box drops HDMI, a Pi Zero 2 W with one cell is likely the better route: see
+[hardware-v2.md](hardware-v2.md).
 
 ## Requirements
 
