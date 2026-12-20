@@ -204,7 +204,7 @@ Pi: buzzard-update.timer (every 5 min) ─── git fetch deploy ◀───�
   on the Pi (unsafe for a public repo).
 - **Secrets** stay in `/etc/buzzard/secrets.json`; a deploy never needs them in GitHub.
 
-- **A failed commit isn't retried:** it's recorded in `/var/lib/buzzard-update/failed`; the next push gets a fresh try.
+- **A failed commit isn't retried:** it's recorded in `/var/lib/buzzard-update/failed`; the next push gets a fresh try. To retry the same commit now (say, after fixing `secrets.json`): `sudo rm /var/lib/buzzard-update/failed && sudo buzzard-update`.
 - **CI** (`.github/workflows/ci.yml`): app tests, shellcheck, playbook syntax check, systemd unit check;
   on `main` it then fast-forwards `deploy`.
 

@@ -7,6 +7,7 @@
 #        unhealthy -> go back to the previous commit, re-run, restart, report "failure"
 #
 # Force one now and watch it:  sudo buzzard-update      Logs:  journalctl -u buzzard-update
+# Retry a commit that failed:  sudo rm /var/lib/buzzard-update/failed && sudo buzzard-update
 # The whole script is one function, so bash has read all of it before git changes this file.
 set -euo pipefail
 
