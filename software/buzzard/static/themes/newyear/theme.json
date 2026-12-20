@@ -1,0 +1,29 @@
+{
+  "id": "newyear",
+  "label": "New Year's",
+  "description": "Purple and gold stage with ribbons and fireworks, top-hat Buzzard, falling confetti, party horns, a countdown on the ring.",
+  "dates": [
+    {
+      "from": "12-31",
+      "to": "01-01"
+    }
+  ],
+  "priority": 10,
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": {
+    "stage": "stage.jpg",
+    "mascot": "mascot.webp",
+    "logo": "logo.webp"
+  },
+  "ring": {
+    "idle": "countdown",
+    "colors": [
+      "#ffd35a",
+      "#ffffff",
+      "#3fc9b4",
+      "#ff6f91",
+      "#bfa2ff"
+    ]
+  }
+}
