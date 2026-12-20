@@ -318,8 +318,7 @@ class CloudLink:
         else:
             links.touch(link_id)
             self.calls += 1
-            headers = {k: v for k, v in (msg.get("headers") or {}).items()
-                       if k.lower() in ("content-type", "accept", "mcp-protocol-version")}
+            headers = {k: v for k, v in (msg.get("headers") or {}).items() if _forwarded(k)}
             headers.setdefault("accept", "application/json, text/event-stream")
             headers.setdefault("content-type", "application/json")
             headers.update({"x-buzzard-cloud": INTERNAL_SECRET, "x-buzzard-link": link_id,
@@ -336,6 +335,16 @@ class CloudLink:
             await ws.send(json.dumps(result))
         except Exception:
             log.warning("cloud: couldn't send a reply (connection dropped)")
+
+
+# MCP headers passed to the local server. Clients on MCP 2026-07-28 (ChatGPT) send Mcp-Method,
+# Mcp-Name and Mcp-Param-*, and the server rejects their requests (400) without them.
+_FORWARD = ("content-type", "accept", "mcp-protocol-version", "mcp-method", "mcp-name")
+
+
+def _forwarded(header: str) -> bool:
+    h = header.lower()
+    return h in _FORWARD or h.startswith("mcp-param-")
 
 
 def _rpc_error(body: str, message: str) -> str:

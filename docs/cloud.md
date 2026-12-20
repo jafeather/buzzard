@@ -135,6 +135,7 @@ get a clear "the hub is offline" answer. The host page shows how many games are 
 | *clock skew* | The Pi's clock is off (it signs each request with the time). `timedatectl` |
 | The assistant says "The Buzzard hub is offline" | The hub is off or has no internet. The relay answers for it |
 | The code isn't accepted | Codes work once and last 10 minutes. Get a new one. Too many wrong tries locks that address for 10 minutes |
+| ChatGPT takes the code, then says it failed to connect | The relay or the hub predates MCP 2026-07-28 support (they must pass on the `Mcp-Method` and `Mcp-Name` headers). Update both: the relay redeploys from `main`, the hub with its usual update. Claude still works then because it falls back to the older handshake |
 | Assistant says a tool "isn't available to cloud assistants" | By design. Turn on "They can also run a game" if that's what you want |
 
 Relay logs: Cloudflare dashboard → Workers → `buzzard-relay` → Logs (metadata only, no game content).
