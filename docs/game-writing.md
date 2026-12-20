@@ -98,7 +98,11 @@ Bad clues, and how to fix them:
 | These baggy jeans worn low on the hips were a major fashion statement of the decade | What are baggy jeans (or JNCO jeans)? | Answer in the clue; alternatives in the response | Skater kids wore these extra-wide pants, often from JNCO, so long they dragged on the ground (note: Accept JNCOs) |
 | This temporary tattoo-like body art used sticky designs popular at malls and fairs | What are stick-on tattoos (or temporary tattoos)? | "Temporary tattoo" is in the clue | Kids pressed these on with a wet paper towel, and they washed off in a few days |
 | This 1993 Jurassic Park sequel's actual first film introduced audiences to living dinosaurs | What is Jurassic Park? | Answer in the clue, and it contradicts itself | Dinosaurs cloned from DNA in amber-trapped mosquitoes run loose in this 1993 Steven Spielberg film |
+| A word that sounds like "knight" but means after dark | What is night? | Read aloud, "knight" and "night" sound the same: the clue just says the answer | The dark hours between sunset and sunrise |
 - Short: the host reads it aloud. Under about 25 words.
+- Heard, not seen: no wordplay that needs the spelling (homophones, "sounds like", anagrams, silent
+  letters, "starts with the letter…"). The hub refuses a clue that names a word sounding like its
+  answer, and warns about other spelling-only clues.
 - Keep it fair: no trick questions, and nothing that dates fast ("this year's champion…").
 
 **Fact-check material** (strongly recommended for AI-written games):
@@ -138,7 +142,7 @@ Then reply with ONLY a JSON object:
 "sources": [{"url", "title"}], "note"}]}], "final": {"category", "clue", "response", "sources", "note"}}
 Rules: 6 categories x 5 clues worth 200, 400, 600, 800, 1000 unless I ask otherwise; each row clearly
 harder than the one above; clues are statements under 25 words, responses are questions ("What is
-Mars?"); exactly one right answer; never give the answer away in the clue or category; pitch every
+Mars?"); exactly one right answer; never give the answer away in the clue or category, in writing or out loud; pitch every
 clue to the ages I gave (for mixed ages: 200-400 for kids, 800-1000 for adults); add 1-3 real
 sources per clue (only URLs you are certain exist, never invented) and a one-line note for the host
 with answers to accept. No two clues with the same answer.

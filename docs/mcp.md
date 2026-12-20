@@ -66,7 +66,7 @@ the code from the TV.
 | `list_games` ☁ | Saved games (id, title, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
 | `list_actions` ☁ | Host actions and what each does |
-| `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV). Errors say what to fix |
+| `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV). Errors say what to fix. Refuses clues that give their answer away: the answer's words in the clue, or, since clues are read aloud, a word that sounds like the answer (“sounds like knight” → night). Warns about clues that only work on screen (spelling, anagrams, letters) |
 | `star_game` ☁ | Favorite / unfavorite a game |
 | `archive_game` ☁ | Archive a game (hidden from the lists, not deleted) or restore it (`archived: false`); built-ins too |
 | `delete_game` | Delete a user game (not built-ins). Ask the user first |
