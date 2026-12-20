@@ -19,6 +19,7 @@ Until then the hub runs from a long USB-C cable into the Pi's own USB-C port.
 | **Waveshare UPS HAT (E)** (4 × 21700, USB-C PD in/out up to 40 W, 5 V 6 A, fuel gauge on I2C, MCU auto-boot) | **Leading candidate:** meets USB-C charging and has more capacity (about 55–60 Wh with 4000 mAh cells, well over 5 h). But it mounts *under* the Pi on pogo pins, which raises the Pi and our HAT: the case needs a full redesign (port openings, height). |
 | Waveshare UPS HAT (B) (2 × 18650, 8.4 V charger, pogo pins) | No USB-C charging; same under-Pi mounting. |
 | Waveshare UPS Module Mini (5 V 2.5 A, 3 × 10440) | Too little current and capacity for a Pi 4 + ring. |
+| PiSugar 3 Plus (one 5000 mAh cell, USB-C in, 5 V 3 A out, pogo pins under the Pi, RTC, I2C 0x57/0x68) | **Too small:** about 18.5 Wh, so roughly 2.5–3 h on our hub (the 8–10 h claim is for a lightly loaded Pi 3B). 3 A is tight with the ring and fan at peak, its I2C sits on GPIO2/3 next to our GPIO3 button, and it raises the Pi. Meets USB-C, cheap, small. PiSugar 2 Plus / S Plus: same 5000 mAh, older. |
 | External USB-C power bank | No case work, but no monitoring or auto-shutdown; many banks can't hold 5 V 3 A. Fine as a stopgap. |
 
 Re-check the market when this is picked up; newer boards may sit beside the Pi with USB-C PD input.
