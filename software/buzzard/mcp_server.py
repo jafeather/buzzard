@@ -161,6 +161,10 @@ GAME_FORMAT = {
         "Before saving, check every clue: (1) none of the answer's words appear in it, (2) it reads as "
         "one clear sentence, (3) exactly one answer fits, (4) it's true, (5) no other clue on the "
         "board is about the same thing.",
+        "Clues are heard, not seen: the host or the TV reads them out loud. No wordplay that needs the "
+        "spelling (homophones, 'sounds like', anagrams, silent letters, 'starts with the letter'): read "
+        "aloud, 'a word that sounds like knight' just says the answer. save_game refuses clues that "
+        "name a sound-alike of their answer.",
         "Clues may be read aloud by the TV. Add 'say' only where a name, symbol, formula or number would "
         "be misread; plain clues need nothing.",
         "Add 1-3 sources per clue (an encyclopedia page, an official or reputable site) so the host can "
@@ -182,6 +186,10 @@ GAME_FORMAT = {
          "why_bad": "The answer is in the clue, and the sentence contradicts itself (a sequel that is the first film).",
          "better": {"clue": "Dinosaurs cloned from DNA in amber-trapped mosquitoes run loose in this 1993 Steven Spielberg film",
                     "response": "What is Jurassic Park?"}},
+        {"clue": "A word that sounds like \"knight\" but means after dark",
+         "response": "What is night?",
+         "why_bad": "Read aloud, 'knight' and 'night' sound the same, so the clue says the answer and makes no sense heard.",
+         "better": {"clue": "The dark hours between sunset and sunrise", "response": "What is night?"}},
     ],
     "example": {
         "title": "Family Starter",
@@ -230,7 +238,7 @@ ages (mixed ages: 200-400 for the youngest, 800-1000 for adults); clues are stat
 words read aloud by the host, responses are questions ("What is Mars?"); exactly one right answer,
 never given away in the clue or category (none of the answer's words may appear in the clue: save_game
 refuses those; see bad_examples in get_game_format); one clear, true sentence per clue (no
-contradictions); one response, other accepted answers in the note; no two clues about the same thing (same answer or same
+contradictions) that makes sense heard once (no spelling or sound-alike wordplay); one response, other accepted answers in the note; no two clues about the same thing (same answer or same
 subject, even reworded); for every clue add 1-3 real sources
 (only URLs you are certain exist, never invented) and a one-line note for the host with answers to
 accept; a Final round with one harder clue. Don't show me the answers unless I ask (players may be
@@ -328,8 +336,9 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
     storage.validate(game)
     bad, hints = storage.giveaways(game)
     if bad:
-        raise ValueError("Not saved: these clues give their answer away. Rewrite each so it describes "
-                         "the answer without using the answer's words (see bad_examples in "
+        raise ValueError("Not saved: these clues give their answer away (in writing, or out loud). Rewrite "
+                         "each so it describes the answer without using the answer's words or a word "
+                         "that sounds like it (see bad_examples in "
                          "get_game_format), then call save_game again.\n- " + "\n- ".join(bad))
     gid = storage.save(game, game_id, overwrite)
     from .metrics import metrics

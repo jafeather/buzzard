@@ -200,6 +200,24 @@ def test_good_rewrites_pass_and_hints_and_alternatives_warn():
     assert storage.giveaways(_game([("The closest star to Earth", "What is the Sun?")])) == ([], [])
 
 
+def test_clues_that_say_the_answer_out_loud_are_caught():
+    """Clues are read aloud: a sound-alike of the answer says it (docs/game-writing.md)."""
+    from buzzard import storage
+    bad, _ = storage.giveaways(_game([('A word that sounds like "knight" but means after dark', "What is night?"),
+                                      ("It sounds just like 'write' but means correct", "What is right?")]))
+    assert len(bad) == 2 and all("read aloud, the clue says the answer" in b for b in bad), bad
+    assert '"knight" sounds just like "night"' in bad[0]
+    # a sound-alike without "sounds like" only warns; spelling games warn too
+    bad, hints = storage.giveaways(_game([("A knight rides out after this falls", "What is night?"),
+                                          ("This word is spelled the same backwards", "What is a palindrome?")]))
+    assert bad == [] and len(hints) == 2, (bad, hints)
+    assert any('"knight" in the clue sounds like' in h for h in hints)
+    assert any("depends on spelling" in h for h in hints)
+    # words that only share consonants aren't sound-alikes; a plain "backwards" isn't spelling
+    assert storage.giveaways(_game([('The plural of "mouse"', "What is mice?"),
+                                    ("This bird can fly backwards", "What is the hummingbird?")])) == ([], [])
+
+
 def test_builtin_games_have_no_giveaways():
     from buzzard import storage
     for item in [g for g in storage.list_all(include_archived=True) if g.get("builtin")]:

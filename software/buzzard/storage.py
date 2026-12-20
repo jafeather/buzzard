@@ -180,13 +180,77 @@ def _answers(response: str) -> list[str]:
     return [p.strip(" ,.") for p in parts if p and p.strip(" ,.")]
 
 
+# Clues are heard, not just read: the TV (or the host) says them out loud.
+_SOUND_CUE = re.compile(r"\b(sounds? (just )?like|sound-?alike|homophones?|pronounced( like| the same)?)\b", re.I)
+_SPELLING = re.compile(r"\b(spell(ed|s|ing)?|silent letters?|anagrams?)\b"
+                       r"|\b(starts?|begins?|ends?) with the letter\b", re.I)
+
+
+def _sound(word: str) -> str:
+    """A rough sound key, so words that are said the same match: "knight" and "night" -> "nti",
+    "phone" and "foan" -> "fno". Silent letters go, spellings of one sound merge, and only the first
+    vowel is kept (vowels are spelled too many ways to compare more)."""
+    w = re.sub(r"[^a-z]", "", word.lower())
+    w = re.sub(r"^(kn|gn|pn)", "n", w)
+    w = re.sub(r"^wr", "r", w)
+    w = re.sub(r"^wh", "w", w)
+    w = re.sub(r"^ps", "s", w)
+    w = re.sub(r"^x", "s", w)
+    for a, b in (("tch", "ch"), ("sch", "sk"), ("ph", "f"), ("ck", "k"), ("dg", "j"), ("igh", "i"),
+                 ("gh", ""), ("mb$", "m"), ("c(?=[eiy])", "s"), ("c", "k"), ("q", "k"), ("x", "ks"),
+                 ("z", "s"), ("(?<=[^aeiou])h", ""), ("w(?![aeiou])", ""), ("y(?![aeiou])", "")):
+        w = re.sub(a, b, w)
+    w = re.sub(r"(.)\1+", r"\1", w)                  # "ll" -> "l"
+    first = "a" if w[:1] in ("a", "e", "i", "o", "u") else w[:1]   # a leading vowel still counts
+    vowel = re.search(r"[aeiouy]", w[1:])          # the first vowel, so "mouse" and "mice" differ
+    return first + re.sub(r"[aeiouy]", "", w[1:]) + (vowel.group() if vowel else "")
+
+
+def read_aloud_problems(data: dict) -> tuple[list[str], list[str]]:
+    """Clues that don't work when they're heard. Returns (errors, warnings).
+
+    Error: the clue says a word that sounds like the answer and points at how it sounds
+    ("A word that sounds like 'knight' but means after dark" -> night): out loud, the clue just
+    says the answer. Warning: a different word that sounds like the answer is in the clue, or the
+    clue depends on spelling or letters, which listeners can't see.
+    """
+    errors, warnings = [], []
+    clues = [(c["name"], q) for c in data.get("categories", []) for q in c.get("clues", [])]
+    if data.get("final"):
+        clues.append((data["final"].get("category", "Final"), data["final"]))
+    for cat, q in clues:
+        where = f"{cat} {q.get('value', '')}".strip()
+        clue = str(q.get("clue", ""))
+        heard = {_sound(w): w for w in re.findall(r"[a-z]+", clue.lower()) if len(w) >= 3}
+        hit = None
+        for alt in _answers(q.get("response", "")):
+            words = [w for w in re.findall(r"[a-z]+", alt.lower()) if w not in _STOP and len(w) >= 3]
+            if words and all(_sound(w) in heard for w in words):
+                said = [heard[_sound(w)] for w in words]
+                if said != words:                    # the same spelling is giveaways()' job
+                    hit = (alt, " ".join(said))
+                    break
+        if hit and _SOUND_CUE.search(clue):
+            errors.append(f"{where}: read aloud, the clue says the answer: \"{hit[1]}\" sounds just like "
+                          f"\"{hit[0]}\" (\"{clue[:80]}\"). Clues are heard, not seen: describe the answer "
+                          "instead of naming a word that sounds like it")
+        elif hit:
+            warnings.append(f"{where}: \"{hit[1]}\" in the clue sounds like the answer \"{hit[0]}\", so "
+                            "hearing the clue gives it away")
+        elif _SPELLING.search(clue) or _SOUND_CUE.search(clue):
+            warnings.append(f"{where}: the clue depends on spelling or how a word looks (\"{clue[:80]}\"), "
+                            "which doesn't work read aloud. Rewrite it so it makes sense heard once")
+    return errors, warnings
+
+
 def giveaways(data: dict) -> tuple[list[str], list[str]]:
     """Clues that give their answer away. Returns (errors, warnings).
 
     Error: every word of the answer (or of one of its alternatives) is in the clue or the category
     name, e.g. "These baggy jeans..." -> "baggy jeans". Warning: the answer's main word is in the
     clue ("This Jurassic sequel..." -> "Jurassic Park"), or alternatives are written into the
-    response instead of the note.
+    response instead of the note. Also includes read_aloud_problems(): clues that say the answer
+    when heard, or only work on screen.
     """
     errors, warnings = [], []
     clues = [(c["name"], q) for c in data.get("categories", []) for q in c.get("clues", [])]
@@ -219,7 +283,8 @@ def giveaways(data: dict) -> tuple[list[str], list[str]]:
         if len(alts) > 1:
             warnings.append(f"{where}: the response lists alternatives (\"{q.get('response', '')}\"). Give one "
                             "response, and put other answers to accept in the note (\"Accept ...\")")
-    return errors, warnings
+    heard_bad, heard_hints = read_aloud_problems(data)
+    return errors + heard_bad, warnings + heard_hints
 
 
 def problems(data: dict, game_id: str | None = None) -> list[str]:
