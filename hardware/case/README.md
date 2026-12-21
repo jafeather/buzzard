@@ -1,7 +1,8 @@
 # Hub case
 
 OpenSCAD source: `buzzer_hub_case.scad` (every dimension is a parameter at the top).
-Outside size about 155 × 105 × 47 mm (lid adds 3 mm). Interior 150 × 100 × 45 mm.
+Outside size about 155 × 105 × 47 mm (lid adds 3 mm). Interior 150 × 100 × 45 mm. A battery
+version is in the same file (`battery = true`, [below](#battery-version)).
 
 | File | Print | Notes |
 |---|---|---|
@@ -9,6 +10,40 @@ Outside size about 155 × 105 × 47 mm (lid adds 3 mm). Interior 150 × 100 × 4
 | `case_lid.stl` | plate down | 4 counterbored screw holes, vents over the Pi, hole for the lens |
 | `case_lens.stl` | flange down, **white** (or natural) filament | 1 mm over the LEDs; the 16-LED ring sits in its pocket |
 | `case_fit_test.stl` | as-is | bottom 30 mm of the base only: check ports and standoffs before the full print |
+
+### Battery version
+
+![Battery version, lid off (orange: the UPS board and cells; purple: the Buzzard HAT with its fan)](buzzer_hub_battery_preview.png)
+
+Set `battery = true` (or pass `-D battery=true`) for the build with a built-in battery: a
+**Waveshare UPS HAT (E)** with 4 × 21700 cells standing in a bay on the left, *beside* the Pi.
+It needs the Buzzard HAT v0.4+ (`hardware/hat`): the UPS feeds 5 V into the HAT's XT30 (J10) and its
+fuel gauge talks to the Pi over the HAT's I2C plug (J11).
+
+| File | Print | Notes |
+|---|---|---|
+| `case_base_battery.stl` | as-is (floor down) | UPS bay with a locating fence, the UPS's USB-C (CHARGE) and ON/OFF switch in the front wall, shutdown button moved to the front right, Pi's own USB-C closed |
+| `case_lid_battery.stl` | plate down | adds a grille over the HAT's fan and vents over the UPS board |
+| `case_fit_test_battery.stl` | as-is | bottom 30 mm: Pi ports, standoffs, the UPS fence |
+| `case_lens.stl` | as above | unchanged |
+
+- **Size:** outside about 202 × 105 × 64 mm (lid adds 3 mm), up from 155 × 105 × 47. Wider for the
+  UPS plus a 20 mm gap for the HAT's side-entry button plugs, taller because the cells sit two deep
+  under the UPS board (about 56 mm in all).
+- **Measure your UPS first.** Waveshare gives only the board's 88 × 56 mm outline, so `ups_board_z`
+  (board top above the floor, 47 mm here) and `ups_top` (its tallest part, 56 mm) are estimates from
+  photos. They set the height of the CHARGE and switch openings and the inside height. Print
+  `case_fit_test_battery.stl`, or just the front wall, before the whole base.
+- **The UPS sits with its ports edge against the front wall** (USB-C 1.5 mm behind it, the switch
+  knob just proud of the outside). The fence stops it sliding and the lid stops it lifting: add a
+  strip of foam on top if it rattles. Remove the four standoffs on top of the UPS board (they're for a
+  Pi on top).
+- **Charging:** plug a USB-C PD charger (Waveshare suggests 40 W, or the Pi's 27 W supply) into
+  CHARGE. The Pi's own USB-C is covered on purpose: on battery, power must only come through the HAT.
+- **Turning it off:** press the shutdown button, wait for the Pi to halt, then slide the UPS to OFF.
+  A halted Pi still drains the cells.
+- **Cells:** 4 matched 21700s (same brand and batch) from a reputable seller; print the base in PETG
+  or ASA rather than PLA, since the UPS board warms up while charging.
 
 PLA or PETG, 0.2 mm layers, 3–4 walls (the screw bosses and standoffs take load), 20% infill.
 No supports needed.

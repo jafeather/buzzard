@@ -1,8 +1,9 @@
-# Buzzard HAT (concept, v0.3, all through-hole)
+# Buzzard HAT (concept, v0.4, all through-hole)
 
 A board that plugs onto the Pi's 40-pin header and replaces the hand-wired perfboard: the five button
 inputs, the power button, the LED ring driver and a CPU fan, with a connector for each wire to the
-case's panel sockets. **Not for the current build. It hasn't been ordered or tested.**
+case's panel sockets. v0.4 adds a **battery input**: 5 V and I2C from a UPS board (Waveshare UPS HAT (E))
+mounted *beside* the Pi instead of under it (see [Battery input](#battery-input)). **Not for the current build. It hasn't been ordered or tested.**
 
 ![Top](render-top.png)
 
@@ -18,6 +19,7 @@ case's panel sockets. **Not for the current build. It hasn't been ordered or tes
 | **Power button** (J7) | Top-entry JST-XH. Straight to GPIO3 for `dtoverlay=gpio-shutdown` (no resistor: GPIO3's 1.8k pull-up needs a hard short) |
 | **LED ring** (J8: 5V, DIN, GND) | Top-entry JST-XH. GPIO10 → 74AHCT125 (DIP-14 in a socket, one of its 4 gates; the spare 3 are switched off) → 330 Ω → ring. The shifter is built in, so the flicker fallbacks in `docs/wiring.md` aren't needed. 5 V through a ~0.7 A resettable fuse, 470 µF bulk cap |
 | **CPU fan** (J9: +5V, −) | A 30 × 30 mm 5 V fan (3007 or 3010) screws on top, over a 27 mm hole, and blows straight down onto the Pi's CPU, the way the official PoE HAT's fan does. GPIO18 (pin 12) switches it through a PN2222A transistor (470 Ω base, 10 kΩ pull-down so it's off at boot), with a 1N5819 across the fan and 10 µF on 5 V. Put a jumper cap on **JP1** and it simply runs whenever the Pi is on (then Q1, R7, R8 can be left off) |
+| **Battery input** (J10: XT30; J11: GND, SDA, SCL) | Top-entry XT30 (keyed, so the plug can't go in backwards) at the top right, feeding header pins 2 + 4 through a hand-routed 1.2–1.5 mm 5 V trunk. Top-entry JST-XH for the battery monitor on the Pi's spare I2C bus (GPIO22/23 = header pins 15/16, `dtoverlay=i2c6,pins_22_23`), with 4.7 kΩ pull-ups (R9, R10) to 3.3 V (pin 17). Leave J10 empty to keep running from the Pi's own USB-C |
 | **Connectors** | JST-XH 2.5 mm, or solder the wires from the panel sockets straight into the holes |
 | **Board** | 65 × 56.5 mm Raspberry Pi HAT outline, 4 × M2.5 holes, 2 layers, ground pour on both, all parts on top except the 2×20 socket underneath. **All through-hole** (standing ¼ W resistors, disc ceramics, DIP socket, TO-92): nothing needs surface-mount tools. No copper within 1 mm of the fan hole |
 
@@ -52,6 +54,34 @@ Not a certified HAT: no ID EEPROM (pins 27/28 unused).
 - **Case:** today's lid vents sit beside the fan, not over it. If this HAT gets built, add a vent
   grille in the lid above the fan so it pulls in cooler air.
 
+## Battery input
+
+For a built-in battery ([docs/plans/battery.md](../../docs/plans/battery.md)): a UPS board with its own
+cells, charger and fuel gauge sits flat in a battery bay beside the Pi, and two short cables join it to
+the HAT. The first choice is the **Waveshare UPS HAT (E)** (4 × 21700 in series, USB-C PD charging up to
+40 W while playing, 5 V 6 A out, fuel gauge and auto-restart at I2C 0x2D). It's meant to sit *under* a Pi
+on pogo pins; used beside it, the pogo pins aren't used and the cables are soldered to its pads instead.
+
+| Cable | From the UPS board | To the HAT |
+|---|---|---|
+| Power: 16–18 AWG, about 15 cm, XT30 female on the HAT end | 5 V and GND pads (the pogo-pin / pin-header holes; Waveshare's FAQ suggests soldering a header there) | J10 (+ is the round pad on the left, marked on the silkscreen) |
+| Monitor: 3 thin wires, JST-XH 3-pin on the HAT end | GND, SDA, SCL pads | J11 (G, D, C from the bottom) |
+
+Then add `dtoverlay=i2c6,pins_22_23` to `config.txt`; the UPS should show at 0x2D with
+`sudo i2cdetect -y 6`. (Not I2C1: GPIO3 is the power button.)
+
+- **Never plug in the Pi's own USB-C while J10 is connected.** The two supplies would push against each
+  other. The case blocks the Pi's USB-C opening in the battery version; charge through the UPS board's USB-C.
+- **Check the UPS board's pads with a meter before connecting.** Waveshare doesn't publish a schematic,
+  so which pad carries 5 V, SDA and SCL must be confirmed on the real board, and so must the I2C pull-up
+  voltage (it has to be 3.3 V, or nothing, because the Pi's pins aren't 5 V tolerant).
+- **Current:** the Pi, ring and fan together peak around 3–3.5 A. The XT30 is good for 15 A+ and the
+  trunk is 1.5 mm wide (1.2 mm where it squeezes past pin 1 and J2), roughly 3.5–4 A for a 20 °C rise on
+  standard 1 oz copper (IPC-2221), so there's some margin. Ordering **2 oz copper** (a small extra at
+  JLCPCB/PCBWay) adds more.
+- Software: reading the battery level (for `/diag`, the host page and MCP) and the low-battery shutdown
+  aren't written yet.
+
 ## Fit in the case
 
 - **Orientation in the case:** the header edge faces the back wall (GX12 sockets), the bottom edge
@@ -59,6 +89,9 @@ Not a certified HAT: no ID EEPROM (pins 27/28 unused).
   USB/Ethernet stack. So the five button plugs come in from the **left**, from the open middle of the
   case, with nothing against a wall. Only the power-button and ring plugs (top entry) are near the
   front, and they plug in from above.
+- **J10 and J11** stand at the top right (the header edge); their cables run left across the HAT to
+  the UPS bay in the battery case (`hardware/case`, `battery = true`). A mated XT30 reaches about 16 mm above the HAT (about 37 mm from the case floor),
+  still under the 43 mm lid.
 - Through-hole leads stick out about 1.5 mm under the HAT; trim them close. A CPU heatsink under the
   fan hole should be no taller than about 8 mm.
 
@@ -72,7 +105,7 @@ Not a certified HAT: no ID EEPROM (pins 27/28 unused).
 
 1. Print `fit-check-1to1.pdf` at 100 % and check it against a real Pi 4: header holes and mounting holes.
 2. Check `bom.csv` footprints against the actual parts you buy (especially the fuse and the cap's
-   diameter and pin spacing).
+   diameter and pin spacing, and that your XT30 PCB male has the same polarity as the footprint).
 3. Open it in KiCad and look it over. The routing is the autorouter's; it's valid (DRC clean) but not
    hand-tuned.
 

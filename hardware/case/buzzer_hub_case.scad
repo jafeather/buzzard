@@ -5,18 +5,40 @@
 // powered through the Pi's own USB-C port (opening in the front wall), 16 mm safe-shutdown button,
 // 16-LED WS2812 "winner" ring under a light lens in the lid.
 //
+//
+// battery = true: the battery build. A Waveshare UPS HAT (E) with its 4 x 21700 cells (88 x 56 mm,
+// ~56 mm tall) stands in a bay on the left, beside the Pi (not under it); it needs the Buzzard HAT
+// (hardware/hat, v0.4+), which takes its 5 V on an XT30 and its I2C on a JST-XH. The case grows to
+// fit (wider and taller), the Pi's USB-C opening is closed (charge through the UPS board's USB-C in
+// the front wall), the shutdown button moves to the front right, and the lid gets a grille over the
+// HAT's fan and vents over the UPS board.
+//
 // Render one part at a time:  part = "base" | "lid" | "lens" | "fit" | "all"
+//   openscad -D 'part="base"' -D battery=true -o case_base_battery.stl buzzer_hub_case.scad
 // All dimensions in mm. Measure your parts and adjust the PARAMETERS block.
 
 part = "all";
+battery = false;   // true = battery build (see above)
 fit_h = 30;      // height of the fit-test print (mm)
 
 /* ---------------- PARAMETERS ---------------- */
 wall   = 2.4;     // side wall thickness
 floor_t = 2.4;    // floor thickness
-in_w   = 150;     // inside width  (X)
+// UPS board + cells (battery build). From Waveshare's drawing: board 88 x 56, ports on one long edge:
+// USB-C "POWER" 33.4 mm and the ON/OFF slide switch 73.7 mm from the left end (seen from above,
+// ports edge up), knob sticking out ~4.8 mm past the edge. Heights are estimates: MEASURE YOURS.
+ups_w = 88; ups_d = 56;
+ups_board_z = 47;      // top of the UPS board above the case floor (2 layers of 21700 + base plate)
+ups_top     = 56;      // tallest part on it (USB-A socket, switch)
+ups_x0 = 2.5;          // gap from inner left wall
+ups_y0 = 1.5;          // port edge to inner front wall (knob ~0.9 mm proud of the outside)
+ups_usbc_x = 88 - 33.4;   // along the case X (board turned ports-to-the-front)
+ups_sw_x   = 88 - 73.7;
+hat_plug_gap = 20;     // UPS to Pi: room for the HAT's side-entry button plugs + cable bends
+
+in_w   = battery ? ups_x0 + ups_w + hat_plug_gap + 85 + 1.5 : 150;   // inside width  (X)
 in_d   = 100;     // inside depth  (Y)
-in_h   = 45;      // inside height (Z), floor top to lid underside
+in_h   = battery ? 62 : 45;   // inside height (Z), floor top to lid underside
 corner_r = 4;
 
 // Lid
@@ -50,8 +72,10 @@ pb_x0 = 1.0;           // gap from inner left wall
 pb_y0 = 12;            // gap from inner front wall
 // Safe-shutdown momentary button (front wall, sits above the perfboard parts)
 sd_btn_d = 16.2;       // 16 mm panel pushbutton (same type as the buzzer handles)
-sd_btn_x = 26;         // inner X position
-sd_btn_zc = 28;        // centre height above floor top (keeps a ~22 mm nut clear of the lid lip)
+// classic: front left, above the perfboard. battery: front right, above the Pi's USB/Ethernet stack
+// (the UPS fills the front left), clear of the HAT's fan.
+sd_btn_x = battery ? in_w - 1.5 - 85 + 73 : 26;   // inner X position
+sd_btn_zc = battery ? 35 : 28;   // centre height above floor top (keeps a ~22 mm nut clear of the lid lip)
 
 // Button jacks (back wall)
 btn_jack_d = 12.2;     // GX12 (M12 thread). 3.5 mm panel jack = 6.2
@@ -87,19 +111,42 @@ pi_holes = [[3.5,3.5],[61.5,3.5],[3.5,52.5],[61.5,52.5]];
 pb_xa = wall + pb_x0;
 pb_ya = wall + pb_y0;
 
-// Lid post positions (avoid Pi ports + perfboard)
-posts = [
+// Lid post positions (avoid Pi ports + perfboard / UPS)
+posts = battery ? [
+  [wall+ups_x0+ups_w+0.6+post_d/2, wall+5],     // front, against the UPS fence (clear of the HAT's button plugs)
+  [wall+5,        wall+ups_y0+ups_d+6.5],        // left wall, just behind the UPS
+  [wall+5,        wall+in_d-5],     // back-left
+  [wall+in_w-5,   wall+in_d-5],     // back-right
+] : [
   [wall+5,        wall+5],          // front-left
   [wall+52.5,     wall+5],          // front-middle, between perfboard and Pi
   [wall+5,        wall+in_d-5],     // back-left
   [wall+in_w-5,   wall+in_d-5],     // back-right
 ];
 
+// UPS bay (outer coords) and the HAT's fan centre (HAT fan at HAT (29.5, 31) = Pi board (29.5, 25))
+ups_xa = wall + ups_x0;
+ups_ya = wall + ups_y0;
+fan_c = [pi_x0 + 29.5, pi_y0 + 25];
+
 ring_c = [out_w/2, out_d/2];
 
 /* ---------------- HELPERS ---------------- */
 module rbox(w, d, h, r) {
   hull() for (x=[r, w-r], y=[r, d-r]) translate([x,y,0]) cylinder(r=r, h=h);
+}
+
+module deboss_front(txt, x, z, size=6) {
+  translate([x, -0.01, z]) rotate([90,0,0]) mirror([0,0,1])
+    linear_extrude(0.81) text(txt, size=size, halign="center", valign="center");
+}
+
+module ups_fence() {
+  fh = 6; ft2 = 2; c = 0.6;   // height, thickness, clearance round the UPS
+  x0 = ups_xa - c; x1 = ups_xa + ups_w + c; y1 = ups_ya + ups_d + c;
+  translate([x0-ft2, ups_ya, 0]) cube([ft2, ups_d+c+ft2, ft+fh]);     // left (mostly the wall)
+  translate([x1, ups_ya, 0]) cube([ft2, ups_d+c+ft2, ft+fh]);         // right, towards the Pi
+  for (x = [x0-ft2, x1-18]) translate([x, y1, 0]) cube([18+ft2, ft2, ft+fh]);   // back corners
 }
 
 module deboss_back(txt, x, z, size=6) {
@@ -121,20 +168,37 @@ module base() {
       for (h = pi_holes) translate([pi_x0+h[0], pi_y0+h[1], 0])
         cylinder(d=pi_standoff_d, h=ft+pi_standoff_h);
       // perfboard standoffs
-      for (sx=[pb_hole_inset, pb_w-pb_hole_inset], sy=[pb_hole_inset, pb_d-pb_hole_inset])
-        translate([pb_xa+sx, pb_ya+sy, 0]) cylinder(d=5.5, h=ft+pb_standoff_h);
+      if (!battery)
+        for (sx=[pb_hole_inset, pb_w-pb_hole_inset], sy=[pb_hole_inset, pb_d-pb_hole_inset])
+          translate([pb_xa+sx, pb_ya+sy, 0]) cylinder(d=5.5, h=ft+pb_standoff_h);
+      // UPS bay: a low fence on the open sides (front = the wall); the lid stops it lifting
+      if (battery) ups_fence();
     }
 
     // heat-set insert holes
     for (p = posts) translate([p[0], p[1], base_h-insert_depth]) cylinder(d=insert_d, h=insert_depth+1);
     // standoff screw holes
     for (h = pi_holes) translate([pi_x0+h[0], pi_y0+h[1], 1]) cylinder(d=pi_screw_hole, h=ft+pi_standoff_h);
-    for (sx=[pb_hole_inset, pb_w-pb_hole_inset], sy=[pb_hole_inset, pb_d-pb_hole_inset])
-      translate([pb_xa+sx, pb_ya+sy, 1]) cylinder(d=pb_hole_d, h=ft+pb_standoff_h);
+    if (!battery)
+      for (sx=[pb_hole_inset, pb_w-pb_hole_inset], sy=[pb_hole_inset, pb_d-pb_hole_inset])
+        translate([pb_xa+sx, pb_ya+sy, 1]) cylinder(d=pb_hole_d, h=ft+pb_standoff_h);
 
-    // ---- FRONT wall: Pi USB-C power + micro-HDMI x2 (one slot, room for plug overmolds) + audio
+    // ---- FRONT wall: Pi USB-C power + micro-HDMI x2 (one slot, room for plug overmolds) + audio.
+    // Battery build: the Pi's USB-C stays covered (the UPS feeds the Pi through the HAT; two
+    // supplies at once would fight), so the slot starts at the first micro-HDMI.
     hdmi_zc = pi_pcb_top + 1.8;
-    translate([pi_x0+11.2-6, -1, hdmi_zc-5]) cube([(39.5+8) - (11.2-6), wall+2, 10]);
+    slot_x0 = battery ? 26 - 7 : 11.2 - 6;
+    translate([pi_x0+slot_x0, -1, hdmi_zc-5]) cube([(39.5+8) - slot_x0, wall+2, 10]);
+
+    // ---- FRONT wall (battery): the UPS board's USB-C charge port and its ON/OFF switch
+    if (battery) {
+      // USB-C: room for the plug's overmold (it has to reach ~1.5 mm in to the socket)
+      translate([ups_xa+ups_usbc_x-7, -1, ft+ups_board_z+1.6-4.5]) cube([14, wall+2, 9]);
+      // switch knob slot: knob plus its travel, a fingernail or pen moves it
+      translate([ups_xa+ups_sw_x-5, -1, ft+ups_board_z+3.5-3]) cube([10, wall+2, 6]);
+      deboss_front("CHARGE", ups_xa+ups_usbc_x, ft+ups_board_z-6, 4);
+      deboss_front("OFF   ON", ups_xa+ups_sw_x, ft+ups_board_z-6, 4);
+    }
     translate([pi_x0+53.5, -1, pi_pcb_top+3]) rotate([-90,0,0]) cylinder(d=8, h=wall+2);
 
     // ---- RIGHT wall: Pi USB x2 + Ethernet  [centre along the board, width, height]
@@ -185,6 +249,15 @@ module lid() {
     translate([ring_c[0], ring_c[1], -1]) cylinder(r=lens_hole_r, h=lid_t+2);
     // vent slots over the Pi side
     for (x = [out_w-38 : 6 : out_w-14]) translate([x, 18, -1]) cube([2.5, out_d-36, lid_t+2]);
+    if (battery) {
+      // round grille over the HAT's 30 mm fan, so it pulls in cool air
+      intersection() {
+        translate([fan_c[0], fan_c[1], -1]) cylinder(r=13, h=lid_t+2);
+        for (dx = [-12 : 4 : 12]) translate([fan_c[0]+dx-1, fan_c[1]-14, -2]) cube([2, 28, lid_t+4]);
+      }
+      // vents over the UPS board's charger and converter (they warm up while charging)
+      for (x = [ups_xa+10 : 6 : ups_xa+58]) translate([x, ups_ya+12, -1]) cube([2.5, 32, lid_t+2]);
+    }
   }
 }
 
@@ -202,6 +275,13 @@ module lens() {
       translate([0,0,-1]) cylinder(d=ring_id, h=total+2);
     }
   }
+}
+
+/* ---------------- CHECKS ---------------- */
+if (battery) {
+  assert(ups_top < in_h - lip_h - 1, "UPS too tall for the lid: raise in_h");
+  assert(norm([fan_c[0]-ring_c[0], fan_c[1]-ring_c[1]]) > lens_flange_r + 14, "fan grille hits the lens");
+  echo(str("battery build: outside ", out_w, " x ", out_d, " x ", base_h, " mm (+ lid ", lid_t, ")"));
 }
 
 /* ---------------- OUTPUT ---------------- */
