@@ -2,6 +2,9 @@
   (base_design "buzzard-hat")
   (placement
     (resolution um 10)
+    (component buzzard:Buzzard_Logo
+      (place LOGO1 506500 -477500 front 0)
+    )
     (component Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical
       (place R10 626000 -247000 front 270)
       (place R9 626000 -190000 front 270)

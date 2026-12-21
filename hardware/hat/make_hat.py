@@ -25,6 +25,7 @@ DSN = os.path.join(HERE, "build", "buzzard-hat.dsn")
 SES = os.path.join(HERE, "build", "buzzard-hat.ses")
 FP = "/usr/share/kicad/footprints"
 
+VERSION = "v0.4"
 W, H, R = 65.0, 56.5, 3.0
 HOLES = [(3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5)]
 HDR_X0, HDR_Y = 8.37, 3.5          # pin 1 column; header centreline (same line as the holes)
@@ -217,6 +218,64 @@ def fan(b: Builder):
     open(os.path.join(os.path.dirname(UNROUTED), "fp-lib-table"), "w").write(table.replace("${KIPRJMOD}", "${KIPRJMOD}/.."))
 
 
+LOGO_SRC = os.path.join(HERE, "..", "..", "software", "buzzard", "static", "img", "icon-512.png")
+LOGO_PX = 0.15           # mm per pixel: the board houses' finest silkscreen line
+LOGO_W = 49              # pixels across (7.35 mm)
+
+
+def logo(b: Builder, x, y):
+    """The Buzzard mascot's head as silkscreen line art, top-left corner at (x, y).
+
+    Traced from the app icon: its dark outlines (thickened a little) become silk, sampled at
+    LOGO_PX, and each run of pixels becomes one filled rectangle. Saved as buzzard:Buzzard_Logo."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = np.asarray(Image.open(LOGO_SRC).convert("RGB")).astype(int)
+    fg = np.abs(a - a[5, 5]).sum(axis=2) > 60             # anything that isn't the purple background
+    lines = fg & (a.mean(axis=2) <= 80)                     # the drawing's dark outlines
+    img = Image.fromarray((lines * 255).astype("uint8")).filter(ImageFilter.MaxFilter(7))
+    box = (30, 30, 500, 450)                                # the head, beak and collar
+    h = round(LOGO_W * (box[3] - box[1]) / (box[2] - box[0]))
+    px = np.asarray(img.crop(box).resize((LOGO_W, h), Image.BOX)) > 100
+    fp = pcbnew.FOOTPRINT(b.board)
+    fp.SetReference("LOGO1")
+    fp.SetValue("Buzzard logo")
+    fp.Reference().SetVisible(False)
+    fp.Value().SetVisible(False)
+    fp.SetPosition(mm(x, y))
+    b.board.Add(fp)
+    # pixel runs per row, then stack identical runs from row to row into taller rectangles
+    open_runs, rects = {}, []
+    for r in range(h + 1):
+        row = px[r] if r < h else np.zeros(LOGO_W, bool)
+        runs, c = set(), 0
+        while c < LOGO_W:
+            if row[c]:
+                c0 = c
+                while c < LOGO_W and row[c]:
+                    c += 1
+                runs.add((c0, c))
+            c += 1
+        for run in list(open_runs):
+            if run not in runs:
+                rects.append((run, open_runs.pop(run), r))
+        for run in runs:
+            open_runs.setdefault(run, r)
+    for (c0, c1), r0, r1 in rects:
+        sh = pcbnew.FP_SHAPE(fp)
+        sh.SetShape(pcbnew.SHAPE_T_RECT)
+        sh.SetStart0(mm(c0 * LOGO_PX, r0 * LOGO_PX))
+        sh.SetEnd0(mm(c1 * LOGO_PX, r1 * LOGO_PX))
+        sh.SetFilled(True)
+        sh.SetWidth(0)
+        sh.SetLayer(pcbnew.F_SilkS)
+        fp.Add(sh)
+        sh.SetDrawCoord()
+    fp.SetFPID(pcbnew.LIB_ID("buzzard", "Buzzard_Logo"))
+    pcbnew.FootprintSave(os.path.join(HERE, "buzzard.pretty"), fp)
+    return LOGO_W * LOGO_PX, h * LOGO_PX
+
+
 def small_ref(fp, x, y):
     r = fp.Reference()
     r.SetPosition(mm(x, y))
@@ -296,7 +355,7 @@ def place():
         b.text(txt, 24.0 + 2.5 * k, 48.4, 0.8)
     f1 = b.add("Fuse", "Fuse_Bourns_MF-RHT070", "F1", "PTC 0.7A hold", 44.0, 51.0,
                pads={1: "+5V", 2: "+5V_RING"})
-    small_ref(f1, 46.6, 55.0)
+    small_ref(f1, 46.5, 49.2)                    # above it: the band below holds the name
     c7 = b.add("Capacitor_THT", "CP_Radial_D8.0mm_P3.50mm", "C7", "470u 6.3V", 35.2, 51.4,
                pads={1: "+5V_RING", 2: "GND"})
     flat_ref(c7, 40.6, 47.6)                      # "+" on the footprint marks the long leg
@@ -337,8 +396,12 @@ def place():
 
     battery_input(b)
 
+    # --- name, version and the mascot, bottom right of the top side ------------------------------
+    lw, lh = logo(b, 50.65, 47.75)
+    b.text(f"BUZZARD HAT {VERSION}", 50.2, 55.15, 0.9, bold=True)
+
     # --- titles on the back (the front is busy), in the band under the fan ------------------------
-    for txt, y, size in (("BUZZARD HAT v0.4", 46.9, 1.2), ("THT - untested - jafeather/buzzard", 48.4, 0.8),
+    for txt, y, size in ((f"BUZZARD HAT {VERSION}", 46.9, 1.2), ("THT - untested - jafeather/buzzard", 48.4, 0.8),
                          ("ON BATTERY: NO PI USB-C", 49.8, 0.8)):
         b.text(txt, 29.5, y, size, layer=pcbnew.B_SilkS, bold=size > 1.0)
 
