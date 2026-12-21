@@ -5,7 +5,7 @@ import os
 import cairosvg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-W, H = 1620, 1420
+W, H = 1620, 1640
 INK, MUTED, RED, BLUE, PURPLE = "#1d1a22", "#6b6470", "#c62828", "#1565c0", "#5b2a86"
 F = "font-family:Helvetica,Arial,sans-serif"
 o = []
@@ -75,7 +75,7 @@ def label(x, y, s, color=BLUE, anchor="start"):
 o.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">')
 o.append(f'<rect width="{W}" height="{H}" fill="white"/>')
 t(40, 46, "Buzzard HAT v0.5 – schematic (all through-hole)", 26, INK, weight=800)
-t(40, 72, "Raspberry Pi 4 add-on: 8 button inputs (4-button controller + 4 remotes), power button, LED ring driver, CPU fan, battery input, optional NFC reader. Concept, not built or tested. "
+t(40, 72, "Raspberry Pi 4 add-on: 8 button inputs (controller + remotes), power button, LED ring driver, CPU fan, battery input, NFC reader, spare pins. Concept, not built or tested. "
           "Same circuit as buzzard-hat.kicad_pcb (made by make_hat.py).", 14, MUTED)
 
 # --- J1: the Pi header (left), joined to the rest by net names --------------------------------
@@ -87,8 +87,9 @@ pins = [("2, 4", "5V", "+5V", RED), ("37", "GPIO26", "GPIO_A", BLUE), ("36", "GP
         ("12", "GPIO18", "FAN_PWM", BLUE),
         ("15", "GPIO22", "SDA6", BLUE), ("16", "GPIO23", "SCL6", BLUE),
         ("8", "GPIO14 (TXD)", "UART_TXD", BLUE), ("10", "GPIO15 (RXD)", "UART_RXD", BLUE),
+        ("7", "GPIO4", "SPARE_4", BLUE), ("11", "GPIO17", "SPARE_17", BLUE), ("32", "GPIO12", "SPARE_12", BLUE),
         ("17", "3.3V", "+3V3", RED),
-        ("6 9 14 25 30 34 39", "GND", None, INK)]
+        ("6 9 14 20 25 30 34 39", "GND", None, INK)]
 o.append(f'<rect x="{hx}" y="{hy}" width="230" height="{len(pins)*52+16}" rx="8" fill="#eef4fb" stroke="{BLUE}" stroke-width="2"/>')
 t(hx + 115, hy - 24, "J1 – Raspberry Pi 40-pin header", 14, BLUE, "middle", 700)
 t(hx + 115, hy - 8, "2×20 socket on the HAT's underside", 12, MUTED, "middle")
@@ -231,8 +232,19 @@ for k, line in enumerate(("Same order as the module's 4-pin header,", "so a stra
                           "enable_uart=1, dtoverlay=miniuart-bt", "→ /dev/ttyAMA0 at 115200")):
     t(nx - 60, ys[3] + 36 + 17 * k, line, 12, MUTED)
 
+# --- spare pins ----------------------------------------------------------------------------------
+sx, sy0 = 760, 1250
+t(sx - 60, sy0 - 40, "Spare pins (J13, 2×3)", 16, INK, weight=700)
+ys = conn(sx, sy0 - 20, "J13", "for later add-ons", [(1, "5V"), (2, "3V3"), (3, "GND"), (4, "GPIO4"), (5, "GPIO12"), (6, "GPIO17")])
+for k, (net, col) in enumerate((("+5V", RED), ("+3V3", RED))):
+    ln((sx - 18, ys[k]), (sx - 40, ys[k])); label(sx - 46, ys[k] + 5, net, col, "end")
+ln((sx - 18, ys[2]), (sx - 70, ys[2])); gnd(sx - 70, ys[2])
+for k, net in enumerate(("SPARE_4", "SPARE_12", "SPARE_17")):
+    ln((sx - 18, ys[3 + k]), (sx - 40, ys[3 + k])); label(sx - 46, ys[3 + k] + 5, net, BLUE, "end")
+t(sx - 60, ys[5] + 36, "Buzzer (GPIO12 PWM), LEDs, 1-Wire sensor (GPIO4).", 12, MUTED)
+
 # --- notes ----------------------------------------------------------------------------------------
-ny = 1220
+ny = 1450
 t(40, ny, "Notes", 16, INK, weight=700)
 notes = [
     "• Power: from the Pi's USB-C supply, or from a UPS board into J10. On battery, never also plug in the Pi's USB-C: the two supplies would fight.",
@@ -258,6 +270,7 @@ BOM = [
     ("J8", 1, "JST-XH 3-pin top entry (B3B-XH-A)", "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "LED ring"),
     ("J10", 1, "XT30 PCB male, vertical (AMASS XT30UPB-M)", "Connector_AMASS:AMASS_XT30UPB-M_1x02_P5.0mm_Vertical", "5 V in from the UPS board; keyed, 15 A+"),
     ("J11", 1, "JST-XH 3-pin top entry (B3B-XH-A)", "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "Battery monitor I2C (GND, SDA, SCL)"),
+    ("J13", 1, "2×3 pin header 2.54 mm, straight", "Connector_PinHeader_2.54mm:PinHeader_2x03_P2.54mm_Vertical", "Spare pins: 5V, 3V3, GND, GPIO4, GPIO12, GPIO17; fit only if used"),
     ("J12", 1, "1×4 pin header 2.54 mm, straight", "buzzard:PinHeader_1x04_P2.54mm_NoPin1Mark", "Optional PN532 NFC reader (GND, 3V3, TX, RX); fit only if used"),
     ("J9, JP1", 2, "1×2 pin header 2.54 mm (+ 1 jumper cap for JP1)", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", "Fan plug; fan always-on jumper"),
     ("R1–R5, R11–R13", 8, "1 kΩ ¼ W", "Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)", "Button series"),

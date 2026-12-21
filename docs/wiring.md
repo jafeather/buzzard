@@ -21,7 +21,8 @@ Install, boot and updates: [deploy.md](deploy.md).
 The four-button host controller (planned, [plans/host-controller.md](plans/host-controller.md)) needs the
 HAT v0.5. It keeps A on GPIO26 and adds B, C, D on GPIO16, 20, 21 (pins 36, 38, 40); the perfboard
 wiring above doesn't change. The HAT v0.5 also has an optional PN532 NFC reader header on the UART,
-GPIO14/15 (pins 8, 10), see `hardware/hat/README.md`.
+GPIO14/15 (pins 8, 10), and a spare-pins header (J13: 5V, 3V3, GND, GPIO4, GPIO12, GPIO17), see
+`hardware/hat/README.md`.
 
 ## Button input protection (each of the 5 sockets)
 

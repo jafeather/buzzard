@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1420" viewBox="0 0 1620 1420">
-<rect width="1620" height="1420" fill="white"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1640" viewBox="0 0 1620 1640">
+<rect width="1620" height="1640" fill="white"/>
 <text x="40" y="46" font-size="26" fill="#1d1a22" text-anchor="start" font-weight="800" style="font-family:Helvetica,Arial,sans-serif">Buzzard HAT v0.5 – schematic (all through-hole)</text>
-<text x="40" y="72" font-size="14" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">Raspberry Pi 4 add-on: 8 button inputs (4-button controller + 4 remotes), power button, LED ring driver, CPU fan, battery input, optional NFC reader. Concept, not built or tested. Same circuit as buzzard-hat.kicad_pcb (made by make_hat.py).</text>
-<rect x="60" y="150" width="230" height="952" rx="8" fill="#eef4fb" stroke="#1565c0" stroke-width="2"/>
+<text x="40" y="72" font-size="14" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">Raspberry Pi 4 add-on: 8 button inputs (controller + remotes), power button, LED ring driver, CPU fan, battery input, NFC reader, spare pins. Concept, not built or tested. Same circuit as buzzard-hat.kicad_pcb (made by make_hat.py).</text>
+<rect x="60" y="150" width="230" height="1108" rx="8" fill="#eef4fb" stroke="#1565c0" stroke-width="2"/>
 <text x="175" y="126" font-size="14" fill="#1565c0" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J1 – Raspberry Pi 40-pin header</text>
 <text x="175" y="142" font-size="12" fill="#6b6470" text-anchor="middle" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2×20 socket on the HAT's underside</text>
 <text x="72" y="182" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 2, 4</text>
@@ -69,16 +69,28 @@
 <text x="72" y="979" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO15 (RXD)</text>
 <polyline points="290,968 330,968" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <text x="336" y="967" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">UART_RXD</text>
-<text x="72" y="1014" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 17</text>
-<text x="72" y="1031" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">3.3V</text>
+<text x="72" y="1014" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 7</text>
+<text x="72" y="1031" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO4</text>
 <polyline points="290,1020 330,1020" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
-<text x="336" y="1019" font-size="13" fill="#c62828" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+3V3</text>
-<text x="72" y="1066" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 6 9 14 25 30 34 39</text>
-<text x="72" y="1083" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<text x="336" y="1019" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SPARE_4</text>
+<text x="72" y="1066" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 11</text>
+<text x="72" y="1083" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO17</text>
 <polyline points="290,1072 330,1072" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
-<polyline points="318,1072 342,1072" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
-<polyline points="323,1077 337,1077" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
-<polyline points="327,1082 333,1082" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="1071" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SPARE_17</text>
+<text x="72" y="1118" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 32</text>
+<text x="72" y="1135" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO12</text>
+<polyline points="290,1124 330,1124" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="1123" font-size="13" fill="#1565c0" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SPARE_12</text>
+<text x="72" y="1170" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 17</text>
+<text x="72" y="1187" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">3.3V</text>
+<polyline points="290,1176 330,1176" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="336" y="1175" font-size="13" fill="#c62828" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+3V3</text>
+<text x="72" y="1222" font-size="11" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">pin 6 9 14 20 25 30 34 39</text>
+<text x="72" y="1239" font-size="14" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="290,1228 330,1228" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="318,1228 342,1228" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="323,1233 337,1233" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="327,1238 333,1238" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <text x="490" y="118" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Button inputs ×8   (Pi internal pull-ups on; pressed = low)</text>
 <rect x="728" y="154" width="92" height="144" rx="6" fill="#f6f1fb" stroke="#5b2a86" stroke-width="2"/>
 <text x="832" y="174" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J2</text>
@@ -521,12 +533,49 @@
 <text x="1270" y="1155" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">Module switches: HSU (both off).</text>
 <text x="1270" y="1172" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">enable_uart=1, dtoverlay=miniuart-bt</text>
 <text x="1270" y="1189" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">→ /dev/ttyAMA0 at 115200</text>
-<text x="40" y="1220" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Notes</text>
-<text x="40" y="1248" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Power: from the Pi's USB-C supply, or from a UPS board into J10. On battery, never also plug in the Pi's USB-C: the two supplies would fight.</text>
-<text x="40" y="1270" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• F1 protects the Pi's 5 V rail if the ring cable shorts; app caps ring brightness at ~50 % (~0.45 A). A 30 mm fan adds ~0.1–0.2 A.</text>
-<text x="40" y="1292" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Ring data: the 74AHCT125 lifts GPIO10's 3.3 V signal to 5 V (the 'fallback 2' level shifter in docs/wiring.md, built in). R6 damps the cable; C7 is the ring's bulk cap.</text>
-<text x="40" y="1314" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Not a certified HAT: no ID EEPROM (pins 27/28 unused). Pin 17 (3.3 V) feeds the I2C pull-ups and the optional NFC reader (~0.15 A).</text>
-<text x="40" y="1336" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Connectors: button sockets J2–J6 are JST-PH (2.0 mm, to fit five down the edge); the rest JST-XH (2.5 mm). Wires can also be soldered into the holes.</text>
-<text x="40" y="1358" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Fan: GPIO18 (pin 12) switches a 30 mm 5 V fan through Q1; a 27 mm hole under it lets the air reach the CPU.</text>
-<text x="40" y="1380" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Everything is through-hole. J2 (controller, 5 pin) and J3–J6 (remotes) are side-entry on the board's left edge. A stays on the old host pin (GPIO26).</text>
+<text x="700" y="1210" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Spare pins (J13, 2×3)</text>
+<rect x="760" y="1230" width="92" height="170" rx="6" fill="#f6f1fb" stroke="#5b2a86" stroke-width="2"/>
+<text x="864" y="1250" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">J13</text>
+<text x="864" y="1266" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">for later add-ons</text>
+<polyline points="742,1250 760,1250" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="768" y="1255" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">1</text>
+<text x="786" y="1255" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">5V</text>
+<polyline points="742,1276 760,1276" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="768" y="1281" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">2</text>
+<text x="786" y="1281" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">3V3</text>
+<polyline points="742,1302 760,1302" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="768" y="1307" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">3</text>
+<text x="786" y="1307" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GND</text>
+<polyline points="742,1328 760,1328" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="768" y="1333" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">4</text>
+<text x="786" y="1333" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO4</text>
+<polyline points="742,1354 760,1354" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="768" y="1359" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">5</text>
+<text x="786" y="1359" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO12</text>
+<polyline points="742,1380 760,1380" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="768" y="1385" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">6</text>
+<text x="786" y="1385" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">GPIO17</text>
+<polyline points="742,1250 720,1250" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="714" y="1249" font-size="13" fill="#c62828" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+5V</text>
+<polyline points="742,1276 720,1276" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="714" y="1275" font-size="13" fill="#c62828" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">+3V3</text>
+<polyline points="742,1302 690,1302" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="678,1302 702,1302" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="683,1307 697,1307" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="687,1312 693,1312" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="742,1328 720,1328" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="714" y="1327" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SPARE_4</text>
+<polyline points="742,1354 720,1354" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="714" y="1353" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SPARE_12</text>
+<polyline points="742,1380 720,1380" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
+<text x="714" y="1379" font-size="13" fill="#1565c0" text-anchor="end" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">SPARE_17</text>
+<text x="700" y="1416" font-size="12" fill="#6b6470" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">Buzzer (GPIO12 PWM), LEDs, 1-Wire sensor (GPIO4).</text>
+<text x="40" y="1450" font-size="16" fill="#1d1a22" text-anchor="start" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">Notes</text>
+<text x="40" y="1478" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Power: from the Pi's USB-C supply, or from a UPS board into J10. On battery, never also plug in the Pi's USB-C: the two supplies would fight.</text>
+<text x="40" y="1500" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• F1 protects the Pi's 5 V rail if the ring cable shorts; app caps ring brightness at ~50 % (~0.45 A). A 30 mm fan adds ~0.1–0.2 A.</text>
+<text x="40" y="1522" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Ring data: the 74AHCT125 lifts GPIO10's 3.3 V signal to 5 V (the 'fallback 2' level shifter in docs/wiring.md, built in). R6 damps the cable; C7 is the ring's bulk cap.</text>
+<text x="40" y="1544" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Not a certified HAT: no ID EEPROM (pins 27/28 unused). Pin 17 (3.3 V) feeds the I2C pull-ups and the optional NFC reader (~0.15 A).</text>
+<text x="40" y="1566" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Connectors: button sockets J2–J6 are JST-PH (2.0 mm, to fit five down the edge); the rest JST-XH (2.5 mm). Wires can also be soldered into the holes.</text>
+<text x="40" y="1588" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Fan: GPIO18 (pin 12) switches a 30 mm 5 V fan through Q1; a 27 mm hole under it lets the air reach the CPU.</text>
+<text x="40" y="1610" font-size="13" fill="#1d1a22" text-anchor="start" font-weight="400" style="font-family:Helvetica,Arial,sans-serif">• Everything is through-hole. J2 (controller, 5 pin) and J3–J6 (remotes) are side-entry on the board's left edge. A stays on the old host pin (GPIO26).</text>
 </svg>

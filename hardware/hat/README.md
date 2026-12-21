@@ -3,8 +3,9 @@
 A board that plugs onto the Pi's 40-pin header and replaces the hand-wired perfboard: the button
 inputs (a four-button A B C D controller in place of the host button, plus the four remotes), the power button, the LED ring driver and a CPU fan, with a connector for each wire to the
 case's panel sockets. v0.5 replaces the host button's 2-pin socket with a **5-pin controller socket** (J2) for
-the planned four-button controller ([docs/plans/host-controller.md](../../docs/plans/host-controller.md)), and an optional
-**NFC reader header** (J12) for a PN532 module. v0.4 added a **battery input**: 5 V and I2C from a UPS board (Waveshare UPS HAT (E))
+the planned four-button controller ([docs/plans/host-controller.md](../../docs/plans/host-controller.md)), an optional
+**NFC reader header** (J12) for a PN532 module, and a **spare-pins header** (J13). J13 took the mascot's spot, so the
+front no longer carries the logo; the board name is on the back. v0.4 added a **battery input**: 5 V and I2C from a UPS board (Waveshare UPS HAT (E))
 mounted *beside* the Pi instead of under it (see [Battery input](#battery-input)). **Not for the current build. It hasn't been ordered or tested.**
 
 ![Top](render-top.png)
@@ -24,17 +25,18 @@ mounted *beside* the Pi instead of under it (see [Battery input](#battery-input)
 | **CPU fan** (J9: +5V, −) | A 30 × 30 mm 5 V fan (3007 or 3010) screws on top, over a 27 mm hole, and blows straight down onto the Pi's CPU, the way the official PoE HAT's fan does. GPIO18 (pin 12) switches it through a PN2222A transistor (470 Ω base, 10 kΩ pull-down so it's off at boot), with a 1N5819 across the fan and 10 µF on 5 V. Put a jumper cap on **JP1** and it simply runs whenever the Pi is on (then Q1, R7, R8 can be left off) |
 | **Battery input** (J10: XT30; J11: GND, SDA, SCL) | Top-entry XT30 (keyed, so the plug can't go in backwards) at the top right, feeding header pins 2 + 4 through a hand-routed 1.2–1.5 mm 5 V trunk. Top-entry JST-XH for the battery monitor on the Pi's spare I2C bus (GPIO22/23 = header pins 15/16, `dtoverlay=i2c6,pins_22_23`), with 4.7 kΩ pull-ups (R9, R10) to 3.3 V (pin 17). Leave J10 empty to keep running from the Pi's own USB-C |
 | **NFC reader, optional** (J12: GND, 3V3, TX, RX) | 1×4 2.54 mm pin header in the left strip, for a PN532 module (e.g. the common red "NFC Module V3") on the Pi's UART: GPIO14 TXD (pin 8) and GPIO15 RXD (pin 10), which nothing used before, powered from 3.3 V (pin 17, ~0.15 A while reading). The pins are in the same order as the module's 4-pin header and TX/RX are named for the module's pins, so a straight female-female 4-wire Dupont lead fits (module TX → Pi RXD). Leave J12 unfitted if you don't use it. Details below |
+| **Spare pins, optional** (J13, 2×3: 5V, 3V3 / GND, GPIO4 / GPIO12, GPIO17) | 2.54 mm header at the bottom right for later add-ons: a buzzer or small speaker on GPIO12 (hardware PWM), status LEDs, a 1-Wire temperature sensor on GPIO4. Labels beside the pins. No resistors on these lines: add your own (e.g. a series resistor for an LED). GPIO27, 24 and 25 are also free on the Pi but didn't fit |
 | **Connectors** | Button sockets J2–J6 are **JST-PH 2.0 mm** (a 5-pin plus four 2-pin JST-XH don't fit down the 56 mm edge); the rest are JST-XH 2.5 mm. Or solder the wires from the panel sockets straight into the holes |
 | **Board** | 65 × 56.5 mm Raspberry Pi HAT outline, 4 × M2.5 holes, 2 layers, ground pour on both, all parts on top except the 2×20 socket underneath. **All through-hole** (standing ¼ W resistors, disc ceramics, DIP socket, TO-92): nothing needs surface-mount tools. No copper within 1 mm of the fan hole |
 
-Not a certified HAT: no ID EEPROM (pins 27/28 unused). Header pin 20 (GND) is left unconnected: the Pi joins all its ground pins, and the routes along the top edge box it in.
+Not a certified HAT: no ID EEPROM (pins 27/28 unused). A no-tracks strip on the bottom layer along the top edge keeps the ground pour joined to every GND pin on the header's edge row.
 
 ## Files
 
 | File | What |
 |---|---|
 | `buzzard-hat.kicad_pcb` / `.kicad_pro` | The board. Opens in KiCad 7, 8 or 9 |
-| `buzzard.pretty/`, `fp-lib-table` | The fan-mount footprint (4 holes on a 24 mm square, 27 mm air hole, 30 mm outline) and the silkscreen logo (the mascot's head, traced by `make_hat.py` from the app icon at 0.15 mm per pixel) |
+| `buzzard.pretty/`, `fp-lib-table` | The fan-mount footprint (4 holes on a 24 mm square, 27 mm air hole, 30 mm outline) the silkscreen logo (the mascot's head, traced from the app icon; not placed since v0.5, its spot went to J13) and the NFC header without its pin-1 corner mark |
 | `buzzard-hat-gerbers.zip` | Gerbers + drill files, ready to upload to JLCPCB, PCBWay, OSH Park… |
 | `fit-check-1to1.pdf` | Print at **100 % (actual size)** and lay it on the Pi: the 40 header holes and 4 mounting holes should line up, and the fan's round hole should sit over the CPU (the big square chip with the metal lid) |
 | `schematic.svg` / `.png` | The circuit (drawn by `make_schematic.py`; there's no KiCad schematic file) |
