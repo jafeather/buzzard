@@ -115,7 +115,7 @@ HASL or ENIG. Five boards are typically a few dollars plus shipping.
 ## Rebuilding
 
 ```bash
-sudo apt install kicad kicad-footprints        # KiCad 7+, with its Python module
+sudo apt install kicad kicad-footprints python3-pil python3-numpy   # KiCad 7+ with its Python module; Pillow + NumPy trace the logo
 python3 make_hat.py place
 java -jar freerouting-1.9.0.jar -de build/buzzard-hat.dsn -do build/buzzard-hat.ses -mp 40
 KICAD7_FOOTPRINT_DIR=/usr/share/kicad/footprints python3 make_hat.py finish
