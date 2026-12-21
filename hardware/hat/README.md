@@ -30,7 +30,7 @@ Not a certified HAT: no ID EEPROM (pins 27/28 unused).
 | File | What |
 |---|---|
 | `buzzard-hat.kicad_pcb` / `.kicad_pro` | The board. Opens in KiCad 7, 8 or 9 |
-| `buzzard.pretty/`, `fp-lib-table` | The fan-mount footprint (4 holes on a 24 mm square, 27 mm air hole, 30 mm outline) |
+| `buzzard.pretty/`, `fp-lib-table` | The fan-mount footprint (4 holes on a 24 mm square, 27 mm air hole, 30 mm outline) and the silkscreen logo (the mascot's head, traced by `make_hat.py` from the app icon at 0.15 mm per pixel) |
 | `buzzard-hat-gerbers.zip` | Gerbers + drill files, ready to upload to JLCPCB, PCBWay, OSH Park… |
 | `fit-check-1to1.pdf` | Print at **100 % (actual size)** and lay it on the Pi: the 40 header holes and 4 mounting holes should line up, and the fan's round hole should sit over the CPU (the big square chip with the metal lid) |
 | `schematic.svg` / `.png` | The circuit (drawn by `make_schematic.py`; there's no KiCad schematic file) |
