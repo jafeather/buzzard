@@ -50,10 +50,10 @@ Not a certified HAT: no ID EEPROM (pins 27/28 unused). A no-tracks strip on the 
 
 - **Position:** centred 29.5 mm from the left edge and 31 mm from the header edge, an estimate of the
   Pi 4's CPU position (not taken from a published drawing). An outside review against Raspberry Pi's
-  mechanical drawing puts the CPU centre about 7.5 mm away from that. The CPU still sits under the
-  27 mm hole, but not centred. Check with the 1:1 print on a real Pi. Moving it means moving the
-  left-edge filters, so check the case lid and the LED ring's lens at the same time. `FAN_C` in
-  `make_hat.py` sets it.
+  mechanical drawing put the CPU centre about 7.5 mm away; laid on a real Pi 4, the 1:1 print shows
+  it about 4 mm closer to the header than the hole's centre. That's well inside the 27 mm hole and
+  cools fine, so it stays. Centring it would push the fan into the R1–R5 / C1–C5 filter rows.
+  `FAN_C` in `make_hat.py` sets it.
 - **Fan:** any 30 × 30 mm 5 V fan, 7 mm (3007) or 10 mm (3010) thick, up to about 0.2 A. Mount it
   label side up so it blows down; screws M3 (or M2.5) through the corner holes with nuts underneath.
 - **Plug:** J9 is a 2-pin 2.54 mm header, which fits the Dupont plugs most Pi fans come with. Fans
