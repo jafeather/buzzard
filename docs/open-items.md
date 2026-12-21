@@ -51,6 +51,7 @@ See `v1-spec.md` for the full v1 feature list.
 
 ## Future
 - Built-in battery: **hardware designed 2026-12-20, not built** (Waveshare UPS HAT (E) beside the Pi, HAT v0.4 battery input, case `battery = true`). Next: measure a real UPS (E), build, then the software (battery level on `/diag`/host page/MCP, low-battery shutdown). Long USB-C cable for now. See [plans/battery.md](plans/battery.md)
+- Four-button host controller (A B C D) for a multiple-choice quiz game: **researched 2026-12-21, not built** (GX12-7 in the H hole, 30 mm clear buttons with addressable RGB LEDs, controller LEDs on spidev0.1 via the HAT's spare level-shifter gates; HAT v0.5). See [plans/host-controller.md](plans/host-controller.md)
 - Pi HAT PCB to replace the perfboard: concept v0.4 in `hardware/hat/` (all through-hole, 30 mm CPU fan, battery input, DRC clean; not ordered or tested)
 - ~~Optional AI voice that reads clues aloud~~ (done 2026-12-19, [read-aloud.md](read-aloud.md)); Whisper-style speech recognition to check spoken answers
 - **HTTPS with a real certificate (no Tailscale dependency).** **Done 2026-12-16** (`deploy.md` §6b): running on the first hub. As built:
