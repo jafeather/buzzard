@@ -35,10 +35,9 @@ PI_PINS = {2: "+5V", 4: "+5V", 5: "SHUTDOWN", 12: "FAN_PWM", 19: "RING_DIN", 35:
            31: "GPIO_B", 29: "GPIO_Y", 37: "GPIO_A",
            36: "GPIO_CB", 38: "GPIO_CC", 40: "GPIO_CD",   # controller B C D = GPIO16/20/21
            8: "UART_TXD", 10: "UART_RXD",                 # GPIO14/15: optional PN532 NFC reader (J12)
+           7: "SPARE_4", 11: "SPARE_17", 32: "SPARE_12",  # spare GPIO4/17/12 on J13
            15: "I2C6_SDA", 16: "I2C6_SCL", 17: "+3V3",     # GPIO22/23 = i2c6 (dtoverlay=i2c6,pins_22_23)
-           **{p: "GND" for p in (6, 9, 14, 25, 30, 34, 39)}}
-# Pin 20 (GND) is left unconnected: the routes along the top edge box it in, and the Pi joins all its
-# ground pins anyway.
+           **{p: "GND" for p in (6, 9, 14, 20, 25, 30, 34, 39)}}
 
 # Controller (J2, 5-pin: A B C D GND): A on the old host-button pin (GPIO26), B C D on GPIO16/20/21.
 CONTROLLER = [("A", "GPIO_A"), ("B", "GPIO_CB"), ("C", "GPIO_CC"), ("D", "GPIO_CD")]
@@ -423,7 +422,7 @@ def place():
         ("Diode_THT", "D_DO-41_SOD81_P2.54mm_Vertical_AnodeUp", "D1", "1N5819", 46.6, 43.4, 0,
          {1: "+5V", 2: "FAN_LOW"}, (47.9, 46.3)),                                 # pad 1 = cathode
         ("Capacitor_THT", "CP_Radial_D5.0mm_P2.00mm", "C8", "10u", 53.8, 43.4, 0,
-         {1: "+5V", 2: "GND"}, (54.8, 47.1)),
+         {1: "+5V", 2: "GND"}, (54.8, 46.8)),
     ]
     for lib, name, ref, val, x, y, rot, pads, rp in parts:
         f = b.add(lib, name, ref, val, x, y, rot=rot, pads=pads)
@@ -439,10 +438,18 @@ def place():
     b.text("FAN", 62.4, 36.3, 0.8)
 
     battery_input(b)
+    ground_strip(b)
 
     # --- name, version and the mascot, bottom right of the top side ------------------------------
-    lw, lh = logo(b, 50.65, 47.75)
-    b.text(f"BUZZARD HAT {VERSION}", 50.2, 55.15, 0.9, bold=True)
+    # --- spare pins (J13, 2x3, bottom right): GPIO4, GPIO17, GPIO12 + 5 V, 3.3 V, GND, for later
+    #     add-ons (a buzzer on GPIO12's PWM, status LEDs, a 1-Wire temperature sensor on GPIO4). They
+    #     took the mascot's spot; the name stays on the back --------------------------------------
+    j13 = b.add("Connector_PinHeader_2.54mm", "PinHeader_2x03_P2.54mm_Vertical", "J13", "Spare GPIO",
+                53.2, 48.7, pads={1: "+5V", 2: "+3V3", 3: "GND", 4: "SPARE_4", 5: "SPARE_12", 6: "SPARE_17"})
+    for k, (left, right) in enumerate((("5V", "3V3"), ("G", "4"), ("12", "17"))):
+        b.text(left, 51.0, 48.7 + 2.54 * k, 0.8)
+        b.text(right, 58.2, 48.7 + 2.54 * k, 0.8)
+    small_ref(j13, 51.0, 46.9)
 
     # --- titles on the back (the front is busy), in the band under the fan ------------------------
     for txt, y, size in ((f"BUZZARD HAT {VERSION}", 46.9, 1.2), ("THT - untested - jafeather/buzzard", 48.4, 0.8),
@@ -508,6 +515,26 @@ def battery_input(b: Builder):
         t.SetStart(mm(*a)); t.SetEnd(mm(*c)); t.SetLayer(pcbnew.F_Cu)
         t.SetWidth(pcbnew.FromMM(width)); t.SetNet(b.net("+5V")); t.SetLocked(True)
         b.board.Add(t)
+
+
+def ground_strip(b: Builder):
+    """No tracks or vias on the bottom layer between the header and the top edge, so the ground pour
+    runs along there and joins every edge-row GND pin (6, 14, 20, 30, 34); routes boxed them in."""
+    z = pcbnew.ZONE(b.board)
+    z.SetIsRuleArea(True)
+    z.SetDoNotAllowTracks(True)
+    z.SetDoNotAllowVias(True)
+    z.SetDoNotAllowCopperPour(False)
+    z.SetDoNotAllowPads(False)
+    z.SetDoNotAllowFootprints(False)
+    ls = pcbnew.LSET()
+    ls.AddLayer(pcbnew.B_Cu)
+    z.SetLayerSet(ls)
+    o = z.Outline()
+    o.NewOutline()
+    for x, y in ((6.5, 0.0), (58.5, 0.0), (58.5, 1.35), (6.5, 1.35)):
+        o.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+    b.board.Add(z)
 
 
 def widen_power_in_dsn():
