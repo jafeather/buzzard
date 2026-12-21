@@ -110,7 +110,7 @@
       (place R10 62600.000000 -24700.000000 front -90.000000 (PN 4.7k))
       (place R9 62600.000000 -19000.000000 front -90.000000 (PN 4.7k))
       (place R8 57800.000000 -37600.000000 front 0.000000 (PN 10k))
-      (place R7 52600.000000 -37600.000000 front 0.000000 (PN 470))
+      (place R7 52600.000000 -37600.000000 front 0.000000 (PN 330))
       (place R6 59200.000000 -25000.000000 front -90.000000 (PN 330))
       (place R13 10300.000000 -31400.000000 front -90.000000 (PN 1k))
       (place R12 10300.000000 -25400.000000 front -90.000000 (PN 1k))
@@ -138,8 +138,8 @@
     (component "Diode_THT:D_DO-41_SOD81_P2.54mm_Vertical_AnodeUp"
       (place D1 46600.000000 -43400.000000 front 0.000000 (PN 1N5819))
     )
-    (component "Package_TO_SOT_THT:TO-92_Inline"
-      (place Q1 46800.000000 -38400.000000 front 0.000000 (PN PN2222A))
+    (component "Package_TO_SOT_THT:TO-92"
+      (place Q1 47000.000000 -38400.000000 front 0.000000 (PN PN2222A))
     )
     (component "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"
       (place J7 15200.000000 -52200.000000 front 0.000000 (PN "Power button"))
@@ -530,7 +530,7 @@
       (pin Rect[A]Pad_2200x2200_um 1 0 0)
       (pin Oval[A]Pad_2200x2200_um 2 2540 0)
     )
-    (image "Package_TO_SOT_THT:TO-92_Inline"
+    (image "Package_TO_SOT_THT:TO-92"
       (outline (path signal 120  -530 -1850  3070 -1850))
       (outline (path signal 0  1582.65 2641.56  1890.96 2586.5  2190.67 2495.59  2477.61 2370.08
             2747.82 2211.71  2997.53 2022.68  3223.3 1805.61  3421.99 1563.51
@@ -557,10 +557,10 @@
             -1050.84 1299.73  -881.986 1563.51  -683.299 1805.61  -457.532 2022.68
             -207.817 2211.71  62.385 2370.08  349.328 2495.59  649.035 2586.51
             957.35 2641.56  1270 2660))
-      (outline (path signal 50  4000 -2010  -1460 -2010))
       (outline (path signal 50  -1460 2730  -1460 -2010))
-      (outline (path signal 50  4000 -2010  4000 2730))
       (outline (path signal 50  -1460 2730  4000 2730))
+      (outline (path signal 50  4000 -2010  -1460 -2010))
+      (outline (path signal 50  4000 -2010  4000 2730))
       (outline (path signal 100  -500 -1750  3000 -1750))
       (outline (path signal 0  1305.36 2515.36  1320 2480  1305.36 2444.64  1270 2430  969.427 2411.34
             673.47 2355.64  386.676 2263.77  113.448 2137.12  -142.017 1977.65
@@ -586,9 +586,9 @@
             3124.29 1570.51  2915.79 1787.81  2682.02 1977.65  2426.55 2137.12
             2153.32 2263.77  1866.53 2355.64  1570.57 2411.34  1270 2430
             1234.64 2444.64  1220 2480  1234.64 2515.36  1270 2530))
-      (pin Rect[A]Pad_1050x1500_um 1 0 0)
-      (pin Oval[A]Pad_1050x1500_um 2 1270 0)
-      (pin Oval[A]Pad_1050x1500_um 3 2540 0)
+      (pin Rect[A]Pad_1300x1300_um 1 0 0)
+      (pin Round[A]Pad_1300_um 2 1270 1270)
+      (pin Round[A]Pad_1300_um 3 2540 0)
     )
     (image "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"
       (outline (path signal 120  5050 200  4300 200))
@@ -1137,6 +1137,11 @@
       (pin Oval[A]Pad_1700x1700_um 39 0 -48260)
       (pin Oval[A]Pad_1700x1700_um 40 -2540 -48260)
     )
+    (padstack Round[A]Pad_1300_um
+      (shape (circle F.Cu 1300))
+      (shape (circle B.Cu 1300))
+      (attach off)
+    )
     (padstack Round[A]Pad_1600_um
       (shape (circle F.Cu 1600))
       (shape (circle B.Cu 1600))
@@ -1150,11 +1155,6 @@
     (padstack Round[A]Pad_3000_um
       (shape (circle F.Cu 3000))
       (shape (circle B.Cu 3000))
-      (attach off)
-    )
-    (padstack Oval[A]Pad_1050x1500_um
-      (shape (path F.Cu 1050  0 -225  0 225))
-      (shape (path B.Cu 1050  0 -225  0 225))
       (attach off)
     )
     (padstack Oval[A]Pad_1200x1750_um
@@ -1242,9 +1242,9 @@
       (shape (rect B.Cu -1500 -1500 1500 1500))
       (attach off)
     )
-    (padstack Rect[A]Pad_1050x1500_um
-      (shape (rect F.Cu -525 -750 525 750))
-      (shape (rect B.Cu -525 -750 525 750))
+    (padstack Rect[A]Pad_1300x1300_um
+      (shape (rect F.Cu -650 -650 650 650))
+      (shape (rect B.Cu -650 -650 650 650))
       (attach off)
     )
     (padstack Rect[A]Pad_1600x1600_um

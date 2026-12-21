@@ -11,16 +11,16 @@ J12,1,"1×4 pin header 2.54 mm, straight",buzzard:PinHeader_1x04_P2.54mm_NoPin1M
 "J9, JP1",2,1×2 pin header 2.54 mm (+ 1 jumper cap for JP1),Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Fan plug; fan always-on jumper
 "R1–R5, R11–R13",8,1 kΩ ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Button series
 R6,1,330 Ω ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Ring data
-R7,1,470 Ω ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Fan transistor base
+R7,1,330 Ω ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Fan transistor base
 "R9, R10",2,4.7 kΩ ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",I2C6 pull-ups to 3.3 V
 R8,1,10 kΩ ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Base pull-down (fan off at boot)
 "C1–C6, C9–C11",9,"100 nF ceramic, 2.5 mm lead spacing",Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm,Button filters + U1 decoupling
 C7,1,"470 µF 6.3 V+ electrolytic, 8 mm dia, 3.5 mm spacing",Capacitor_THT:CP_Radial_D8.0mm_P3.50mm,Ring bulk cap
 C8,1,"10 µF 10 V+ electrolytic, 5 mm dia, 2 mm spacing",Capacitor_THT:CP_Radial_D5.0mm_P2.00mm,Fan supply
 U1,1,74AHCT125N (DIP-14) + 14-pin socket,Package_DIP:DIP-14_W7.62mm_Socket,3.3→5 V buffer for the ring
-Q1,1,"PN2222A NPN (TO-92, pins E-B-C)",Package_TO_SOT_THT:TO-92_Inline,Fan switch
+Q1,1,"PN2222A NPN (TO-92, pins E-B-C; bend the middle leg back 1.27 mm)",Package_TO_SOT_THT:TO-92,Fan switch
 D1,1,"1N5819 Schottky (DO-41), standing",Diode_THT:D_DO-41_SOD81_P2.54mm_Vertical_AnodeUp,Fan flyback
-F1,1,"PTC resettable fuse, radial, ~0.7 A hold (e.g. Bourns MF-R075 / MF-RHT070)",Fuse:Fuse_Bourns_MF-RHT070,Ring 5 V
+F1,1,"PTC resettable fuse, radial: Bourns MF-RHT070 (0.7 A hold); MF-RHT100 (1.0 A) fits if the measured ring current is near 0.45 A","Fuse:Fuse_Bourns_MF-RHT070 (MF-RHT100 has the same pads, body 1.4 mm wider to the left)",Ring 5 V
 FAN1,1,"30 × 30 mm 5 V fan, 7 or 10 mm thick (3007 / 3010), ≤ 0.2 A",buzzard:Fan_30mm_Mount_CPU,"Mounted on top, label side up, blowing down"
 –,4,"M3 × 12 (3007) or × 16 (3010) screws + nuts, or M2.5",–,"Fan mounting, 24 mm hole square"
 –,4,M2.5 × 11 mm standoffs (Pi ↔ HAT) + M2.5 screws,–,With a standard 8.5 mm socket

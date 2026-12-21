@@ -395,7 +395,7 @@
 <polyline points="1060,780 1075,780" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <polyline points="1105,780 1120,780" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <rect x="1075" y="772" width="30" height="16" fill="white" stroke="#1d1a22" stroke-width="2"/>
-<text x="1090" y="766" font-size="12" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">R7 470</text>
+<text x="1090" y="766" font-size="12" fill="#1d1a22" text-anchor="middle" font-weight="700" style="font-family:Helvetica,Arial,sans-serif">R7 330</text>
 <polyline points="1120,780 1180,780" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
 <circle cx="1140" cy="780" r="4" fill="#1d1a22"/>
 <polyline points="1140,780 1140,795" fill="none" stroke="#1d1a22" stroke-width="2" stroke-linejoin="round"/>
