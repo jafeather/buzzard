@@ -25,20 +25,25 @@ DSN = os.path.join(HERE, "build", "buzzard-hat.dsn")
 SES = os.path.join(HERE, "build", "buzzard-hat.ses")
 FP = "/usr/share/kicad/footprints"
 
-VERSION = "v0.4"
+VERSION = "v0.5"
 W, H, R = 65.0, 56.5, 3.0
 HOLES = [(3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5)]
 HDR_X0, HDR_Y = 8.37, 3.5          # pin 1 column; header centreline (same line as the holes)
 
 # Raspberry Pi 40-pin header: pin -> net (unused pins left unconnected)
 PI_PINS = {2: "+5V", 4: "+5V", 5: "SHUTDOWN", 12: "FAN_PWM", 19: "RING_DIN", 35: "GPIO_R", 33: "GPIO_G",
-           31: "GPIO_B", 29: "GPIO_Y", 37: "GPIO_H",
+           31: "GPIO_B", 29: "GPIO_Y", 37: "GPIO_A",
+           36: "GPIO_CB", 38: "GPIO_CC", 40: "GPIO_CD",   # controller B C D = GPIO16/20/21
            15: "I2C6_SDA", 16: "I2C6_SCL", 17: "+3V3",     # GPIO22/23 = i2c6 (dtoverlay=i2c6,pins_22_23)
-           **{p: "GND" for p in (6, 9, 14, 20, 25, 30, 34, 39)}}
+           **{p: "GND" for p in (6, 9, 14, 25, 30, 34, 39)}}
+# Pin 20 (GND) is left unconnected: the routes along the top edge box it in, and the Pi joins all its
+# ground pins anyway.
 
-BUTTONS = [("H", "GPIO_H"), ("R", "GPIO_R"), ("G", "GPIO_G"), ("B", "GPIO_B"), ("Y", "GPIO_Y")]
+# Controller (J2, 5-pin: A B C D GND): A on the old host-button pin (GPIO26), B C D on GPIO16/20/21.
+CONTROLLER = [("A", "GPIO_A"), ("B", "GPIO_CB"), ("C", "GPIO_CC"), ("D", "GPIO_CD")]
+PLAYERS = [("R", "GPIO_R"), ("G", "GPIO_G"), ("B", "GPIO_B"), ("Y", "GPIO_Y")]
 POWER_NETS = ("GND", "+5V", "+5V_RING")
-FILTER_ORDER = ["Y", "B", "G", "R", "H"]     # header pins 29 31 33 35 37 (GPIO 5 6 13 19 26)
+FILTER_ORDER = ["Y", "B", "G", "R", "A"]     # header pins 29 31 33 35 37 (GPIO 5 6 13 19 26)
 
 
 def mm(x, y):
@@ -311,30 +316,49 @@ def place():
     fan(b)
 
     # Everything is through-hole (hand-solderable). Layout, top view, header along the top edge:
-    #   left edge   : 5 side-entry button connectors, openings facing the case's open middle
-    #   top band    : the 5 button filters (1k + 100 nF), between the header and the fan
+    #   left edge   : side-entry JST-PH button connectors, openings facing the case's open middle:
+    #                 J2 = the 4-button controller (5 pin), J3-J6 = the player remotes (2 pin)
+    #   left strip  : the controller's B C D filters, between the connectors and the fan
+    #   top band    : the other 5 filters (1k + 100 nF), between the header and the fan
     #   right column: level shifter (DIP-14 socket) and the fan switch
     #   bottom band : power-button and ring connectors (top entry), ring fuse and bulk cap
+    # JST-PH (2.0 mm), not XH: a 5-pin XH plus four 2-pin XH don't fit down the left edge.
 
-    # --- five button inputs: connector -> 1k series -> GPIO, 100 nF from GPIO to GND --------
+    # --- button inputs: connector -> 1k series -> GPIO, 100 nF from GPIO to GND --------------
     # (the Pi's internal pull-ups do the rest; 1k + 100 nF = clean edges, ESD protection)
-    for i, (label, gpio) in enumerate(BUTTONS):
-        y = 9.9 + i * 8.45
-        j = b.add("Connector_JST", "JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal", f"J{2 + i}", f"Button {label}",
-                  9.7, y, rot=270, pads={1: f"BTN_{label}", 2: "GND"})
-        b.text(label, 2.0, y + 1.25, 1.4, bold=True)  # the big H R G B Y, with the ref beside it
-        flat_ref(j, 4.7, y + 1.25)
-        # filters ordered like their header pins (Y B G R H, left to right) so the traces don't cross
+    jx = 6.8                                   # pad column: housings reach the board's left edge
+    j2 = b.add("Connector_JST", "JST_PH_S5B-PH-K_1x05_P2.00mm_Horizontal", "J2", "Controller A B C D",
+               jx, 9.5, rot=270, pads={1: "BTN_A", 2: "BTN_CB", 3: "BTN_CC", 4: "BTN_CD", 5: "GND"})
+    for k, txt in enumerate(("A", "B", "C", "D", "G")):
+        b.text(txt, 9.0, 9.5 + 2.0 * k, 0.8)      # pin names, right of the pads
+    b.text("CTRL", 1.6, 13.5, 1.1, rot=90, bold=True)
+    flat_ref(j2, 11.0, 9.5)
+    for i, (label, gpio) in enumerate(PLAYERS):
+        y = 22.8 + i * 7.25
+        j = b.add("Connector_JST", "JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal", f"J{3 + i}", f"Button {label}",
+                  jx, y, rot=270, pads={1: f"BTN_{label}", 2: "GND"})
+        b.text(label, 1.6, y + 2.8, 1.4, bold=True)  # the big R G B Y, with the ref beside it
+        flat_ref(j, 5.7, y + 3.5)
+    # filters for the header-side inputs, ordered like their header pins (Y B G R A, left to right)
+    for n, (label, gpio) in enumerate([CONTROLLER[0]] + PLAYERS):
         x = 15.2 + FILTER_ORDER.index(label) * 6.2
-        r = b.add("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", f"R{1 + i}", "1k",
+        r = b.add("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", f"R{1 + n}", "1k",
                   x, 10.0, pads={1: gpio, 2: f"BTN_{label}"})
         small_ref(r, x + 0.3, 12.0)           # R ref and C ref share the gap between the two rows
-        c = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", f"C{1 + i}", "100n",
+        c = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", f"C{1 + n}", "100n",
                   x, 14.0, pads={1: gpio, 2: "GND"})
         flat_ref(c, x + 2.6, 12.0)
         c.FindPadByNumber("2").SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)  # the 5 V trunk above leaves no room for spokes
         b.text(label, x - 1.9, 14.0, 0.8)
-    b.text("BUTTONS: 1 = SIG, 2 = GND", 13.6, 28.0, 0.8, layer=pcbnew.B_SilkS, rot=90)
+    # the controller's B C D filters, in the strip between the connectors and the fan
+    for n, (label, gpio) in enumerate(CONTROLLER[1:]):
+        y = 19.4 + n * 6.0
+        r = b.add("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", f"R{11 + n}", "1k",
+                  10.3, y, rot=270, pads={1: gpio, 2: f"BTN_C{label}"})
+        flat_ref(r, 9.9, y + 4.1)
+        c = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", f"C{9 + n}", "100n",
+                  13.0, y, rot=270, pads={1: gpio, 2: "GND"})
+        flat_ref(c, 12.8, y + 4.1)
 
     # --- LED ring: GPIO10 -> 74AHCT125 gate 1 (3.3 V -> 5 V) -> 330R -> DIN; spare gates
     #     disabled (OE high, inputs grounded); fused 5 V + bulk cap ----------------------------
@@ -342,6 +366,8 @@ def place():
                pads={1: "GND", 2: "RING_DIN", 3: "RING_BUF", 4: "+5V", 5: "GND", 7: "GND",
                      9: "GND", 10: "+5V", 12: "GND", 13: "+5V", 14: "+5V"})
     small_ref(u1, 51.4, 25.0)
+    for n in ("5", "9", "12"):               # tied-off inputs of the spare gates: no thermal spokes needed
+        u1.FindPadByNumber(n).SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
     c6 = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", "C6", "100n", 59.2, 19.2, rot=270,
                pads={1: "+5V", 2: "GND"})
     small_ref(c6, 57.4, 20.45)

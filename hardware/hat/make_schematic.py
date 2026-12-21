@@ -5,7 +5,7 @@ import os
 import cairosvg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-W, H = 1620, 1260
+W, H = 1620, 1420
 INK, MUTED, RED, BLUE, PURPLE = "#1d1a22", "#6b6470", "#c62828", "#1565c0", "#5b2a86"
 F = "font-family:Helvetica,Arial,sans-serif"
 o = []
@@ -74,19 +74,20 @@ def label(x, y, s, color=BLUE, anchor="start"):
 
 o.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">')
 o.append(f'<rect width="{W}" height="{H}" fill="white"/>')
-t(40, 46, "Buzzard HAT v0.4 – schematic (all through-hole)", 26, INK, weight=800)
-t(40, 72, "Raspberry Pi 4 add-on: 5 button inputs, power button, LED ring driver, CPU fan, battery input. Concept, not built or tested. "
+t(40, 46, "Buzzard HAT v0.5 – schematic (all through-hole)", 26, INK, weight=800)
+t(40, 72, "Raspberry Pi 4 add-on: 8 button inputs (4-button controller + 4 remotes), power button, LED ring driver, CPU fan, battery input. Concept, not built or tested. "
           "Same circuit as buzzard-hat.kicad_pcb (made by make_hat.py).", 14, MUTED)
 
 # --- J1: the Pi header (left), joined to the rest by net names --------------------------------
 hx, hy = 60, 150
-pins = [("2, 4", "5V", "+5V", RED), ("37", "GPIO26", "GPIO_H", BLUE), ("35", "GPIO19", "GPIO_R", BLUE),
+pins = [("2, 4", "5V", "+5V", RED), ("37", "GPIO26", "GPIO_A", BLUE), ("36", "GPIO16", "GPIO_CB", BLUE),
+        ("38", "GPIO20", "GPIO_CC", BLUE), ("40", "GPIO21", "GPIO_CD", BLUE), ("35", "GPIO19", "GPIO_R", BLUE),
         ("33", "GPIO13", "GPIO_G", BLUE), ("31", "GPIO6", "GPIO_B", BLUE), ("29", "GPIO5", "GPIO_Y", BLUE),
         ("5", "GPIO3 (SCL)", "PWR_BTN", BLUE), ("19", "GPIO10 (MOSI)", "RING_IN", BLUE),
         ("12", "GPIO18", "FAN_PWM", BLUE),
         ("15", "GPIO22", "SDA6", BLUE), ("16", "GPIO23", "SCL6", BLUE),
         ("17", "3.3V", "+3V3", RED),
-        ("6 9 14 20 25 30 34 39", "GND", None, INK)]
+        ("6 9 14 25 30 34 39", "GND", None, INK)]
 o.append(f'<rect x="{hx}" y="{hy}" width="230" height="{len(pins)*52+16}" rx="8" fill="#eef4fb" stroke="{BLUE}" stroke-width="2"/>')
 t(hx + 115, hy - 24, "J1 – Raspberry Pi 40-pin header", 14, BLUE, "middle", 700)
 t(hx + 115, hy - 8, "2×20 socket on the HAT's underside", 12, MUTED, "middle")
@@ -100,30 +101,40 @@ for i, (num, name, net, col) in enumerate(pins):
         gnd(hx + 270, py)
 
 # --- button channels (one row each) ----------------------------------------------------------------
-bx, by0, step = 480, 150, 92
-t(bx - 20, 118, "Button inputs ×5   (Pi internal pull-ups on; pressed = low)", 16, INK, weight=700)
-for i, (key, gp) in enumerate([("H", "GPIO26"), ("R", "GPIO19"), ("G", "GPIO13"), ("B", "GPIO6"), ("Y", "GPIO5")]):
+bx, by0, step = 510, 150, 70
+t(bx - 20, 118, "Button inputs ×8   (Pi internal pull-ups on; pressed = low)", 16, INK, weight=700)
+CHANNELS = [("A", "GPIO_A"), ("B", "GPIO_CB"), ("C", "GPIO_CC"), ("D", "GPIO_CD"),
+            ("R", "GPIO_R"), ("G", "GPIO_G"), ("B", "GPIO_B"), ("Y", "GPIO_Y")]
+REFS = [(1, 1), (11, 9), (12, 10), (13, 11), (2, 2), (3, 3), (4, 4), (5, 5)]    # (R, C) per channel
+jy = by0 + 4                                       # controller connector J2, pins 1-4 = A-D
+jys = conn(bx + 218, jy, "J2", "controller A B C D", [(1, "A"), (2, "B"), (3, "C"), (4, "D"), (5, "GND")])
+ln((bx + 200, jys[4]), (bx + 194, jys[4]), (bx + 194, jys[4] + 8)); gnd(bx + 194, jys[4] + 8)
+t(bx + 420, jys[1] + 5, "→ GX12-5 → controller", 13, MUTED)
+for i, (key, net) in enumerate(CHANNELS):
     y = by0 + i * step
-    label(bx - 20, y + 5, f"GPIO_{key}", BLUE, "end")
+    rn, cn = REFS[i]
+    label(bx - 20, y + 5, net, BLUE, "end")
     ln((bx - 14, y), (bx + 80, y)); dot(bx + 40, y)
-    cap(bx + 40, y, f"C{i+1}", "100n")
-    res(bx + 80, y, f"R{i+1}", "1k")
-    ln((bx + 140, y), (bx + 200, y))
-    ys = conn(bx + 218, y - 20, f"J{i+2}", f"button {key}", [(1, "SIG"), (2, "GND")])
-    ln((bx + 200, ys[1]), (bx + 186, ys[1]), (bx + 186, ys[1] + 8)); gnd(bx + 186, ys[1] + 8)
-    t(bx + 420, y + 5, f"→ GX12 {key} → remote", 13, MUTED)
-t(bx - 20, by0 + 5 * step - 6, "1k + 100 nF filter and protect each long remote cable; software debounces too.", 12, MUTED)
+    cap(bx + 40, y, f"C{cn}", "100n")
+    res(bx + 80, y, f"R{rn}", "1k")
+    if i < 4:                                      # jog to the controller connector's pin
+        xj = bx + 146 + 10 * i
+        ln((bx + 140, y), (xj, y), (xj, jys[i]), (bx + 200, jys[i]))
+    else:
+        ln((bx + 140, y), (bx + 200, y))
+        ys = conn(bx + 218, y - 20, f"J{i - 1}", f"button {key}", [(1, "SIG"), (2, "GND")])
+        ln((bx + 200, ys[1]), (bx + 186, ys[1]), (bx + 186, ys[1] + 8)); gnd(bx + 186, ys[1] + 8)
+        t(bx + 420, y + 5, f"→ GX12-2 {key} → remote", 13, MUTED)
+t(bx - 20, by0 + 8 * step - 6, "1k + 100 nF filter and protect each long cable; software debounces too.", 12, MUTED)
 
 # --- power button ------------------------------------------------------------------------------------
-y = by0 + 5 * step + 50
+y = by0 + 8 * step + 70
 t(bx - 20, y - 34, "Power button", 16, INK, weight=700)
 label(bx - 20, y + 5, "PWR_BTN", BLUE, "end")
 ln((bx - 14, y), (bx + 200, y))
-ys = conn(bx + 218, y - 20, "J7", "power button", [(1, "SW"), (2, "GND")])
+ys = conn(bx + 218, y - 20, "J7", "shutdown / wake", [(1, "SW"), (2, "GND")])
 ln((bx + 200, ys[1]), (bx + 186, ys[1]), (bx + 186, ys[1] + 8)); gnd(bx + 186, ys[1] + 8)
-t(bx + 420, y + 5, "→ front 16 mm button", 13, MUTED)
-t(bx + 420, y + 22, "(shutdown / wake)", 12, MUTED)
-t(bx - 20, y + 62, "No series resistor here: GPIO3 has a 1.8k pull-up, so a press must short it firmly.", 12, MUTED)
+t(bx - 20, y + 62, "J7 → front 16 mm button. No series resistor here: GPIO3 has a 1.8k pull-up, so a press must short it firmly.", 12, MUTED)
 
 # --- LED ring driver ----------------------------------------------------------------------------------
 rx, y = 1140, 380
@@ -185,7 +196,7 @@ t(1060, gy + 100, "Off at boot (R8 holds the base low). C8 10 µF on +5V next to
 t(1060, gy + 118, "Pi OS: dtoverlay=gpio-fan,gpiopin=18,temp=60000  (on above 60 °C)", 12, MUTED)
 
 # --- battery input ------------------------------------------------------------------------------
-bx2, y = 480, 830
+bx2, y = 480, 990
 t(bx2 - 20, y - 40, "Battery input (UPS board beside the Pi, e.g. Waveshare UPS HAT (E))", 16, INK, weight=700)
 ys = conn(bx2 + 218, y - 20, "J10", "XT30, 5 V in", [(2, "+5V"), (1, "GND")])
 ln((bx2 + 200, ys[0]), (bx2 - 14, ys[0])); label(bx2 - 20, ys[0] + 5, "+5V", RED, "end")
@@ -208,16 +219,16 @@ t(bx2 + 420, ys[1] + 5, "→ UPS I2C (0x2D)", 13, MUTED)
 t(bx2 + 420, ys[1] + 22, "dtoverlay=i2c6,pins_22_23  (I2C1 is out: GPIO3 = power button)", 12, MUTED)
 
 # --- notes ----------------------------------------------------------------------------------------
-ny = 1060
+ny = 1220
 t(40, ny, "Notes", 16, INK, weight=700)
 notes = [
     "• Power: from the Pi's USB-C supply, or from a UPS board into J10. On battery, never also plug in the Pi's USB-C: the two supplies would fight.",
     "• F1 protects the Pi's 5 V rail if the ring cable shorts; app caps ring brightness at ~50 % (~0.45 A). A 30 mm fan adds ~0.1–0.2 A.",
     "• Ring data: the 74AHCT125 lifts GPIO10's 3.3 V signal to 5 V (the 'fallback 2' level shifter in docs/wiring.md, built in). R6 damps the cable; C7 is the ring's bulk cap.",
     "• Not a certified HAT: no ID EEPROM (pins 27/28 unused). Pin 17 (3.3 V) only feeds the I2C pull-ups.",
-    "• Connectors: JST-XH (2.5 mm). Wires from the panel sockets can also be soldered straight into the holes.",
+    "• Connectors: button sockets J2–J6 are JST-PH (2.0 mm, to fit five down the edge); the rest JST-XH (2.5 mm). Wires can also be soldered into the holes.",
     "• Fan: GPIO18 (pin 12) switches a 30 mm 5 V fan through Q1; a 27 mm hole under it lets the air reach the CPU.",
-    "• Everything is through-hole. Button connectors J2–J6 are side-entry JST-XH on the board's left edge.",
+    "• Everything is through-hole. J2 (controller, 5 pin) and J3–J6 (remotes) are side-entry on the board's left edge. A stays on the old host pin (GPIO26).",
 ]
 for i, n in enumerate(notes):
     t(40, ny + 28 + 22 * i, n, 13, INK)
@@ -228,18 +239,19 @@ cairosvg.svg2png(bytestring=svg.encode(), write_to=os.path.join(HERE, "schematic
 
 BOM = [
     ("J1", 1, "2×20 female socket, 2.54 mm, 8.5 mm tall", "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical", "Underside; plugs onto the Pi"),
-    ("J2–J6", 5, "JST-XH 2-pin side entry (S2B-XH-A)", "Connector_JST:JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal", "Buttons H R G B Y, left edge"),
+    ("J2", 1, "JST-PH 5-pin side entry (S5B-PH-K)", "Connector_JST:JST_PH_S5B-PH-K_1x05_P2.00mm_Horizontal", "Controller A B C D + GND, left edge"),
+    ("J3–J6", 4, "JST-PH 2-pin side entry (S2B-PH-K)", "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal", "Remotes R G B Y, left edge"),
     ("J7", 1, "JST-XH 2-pin top entry (B2B-XH-A)", "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "Power button"),
     ("J8", 1, "JST-XH 3-pin top entry (B3B-XH-A)", "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "LED ring"),
     ("J10", 1, "XT30 PCB male, vertical (AMASS XT30UPB-M)", "Connector_AMASS:AMASS_XT30UPB-M_1x02_P5.0mm_Vertical", "5 V in from the UPS board; keyed, 15 A+"),
     ("J11", 1, "JST-XH 3-pin top entry (B3B-XH-A)", "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "Battery monitor I2C (GND, SDA, SCL)"),
     ("J9, JP1", 2, "1×2 pin header 2.54 mm (+ 1 jumper cap for JP1)", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", "Fan plug; fan always-on jumper"),
-    ("R1–R5", 5, "1 kΩ ¼ W", "Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)", "Button series"),
+    ("R1–R5, R11–R13", 8, "1 kΩ ¼ W", "Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)", "Button series"),
     ("R6", 1, "330 Ω ¼ W", "Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)", "Ring data"),
     ("R7", 1, "470 Ω ¼ W", "Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)", "Fan transistor base"),
     ("R9, R10", 2, "4.7 kΩ ¼ W", "Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)", "I2C6 pull-ups to 3.3 V"),
     ("R8", 1, "10 kΩ ¼ W", "Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)", "Base pull-down (fan off at boot)"),
-    ("C1–C6", 6, "100 nF ceramic, 2.5 mm lead spacing", "Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm", "Button filters + U1 decoupling"),
+    ("C1–C6, C9–C11", 9, "100 nF ceramic, 2.5 mm lead spacing", "Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm", "Button filters + U1 decoupling"),
     ("C7", 1, "470 µF 6.3 V+ electrolytic, 8 mm dia, 3.5 mm spacing", "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm", "Ring bulk cap"),
     ("C8", 1, "10 µF 10 V+ electrolytic, 5 mm dia, 2 mm spacing", "Capacitor_THT:CP_Radial_D5.0mm_P2.00mm", "Fan supply"),
     ("U1", 1, "74AHCT125N (DIP-14) + 14-pin socket", "Package_DIP:DIP-14_W7.62mm_Socket", "3.3→5 V buffer for the ring"),
@@ -249,7 +261,8 @@ BOM = [
     ("FAN1", 1, "30 × 30 mm 5 V fan, 7 or 10 mm thick (3007 / 3010), ≤ 0.2 A", "buzzard:Fan_30mm_Mount_CPU", "Mounted on top, label side up, blowing down"),
     ("–", 4, "M3 × 12 (3007) or × 16 (3010) screws + nuts, or M2.5", "–", "Fan mounting, 24 mm hole square"),
     ("–", 4, "M2.5 × 11 mm standoffs (Pi ↔ HAT) + M2.5 screws", "–", "With a standard 8.5 mm socket"),
-    ("–", "1 set", "JST-XH 2-pin and 3-pin housings + crimps", "–", "Cable side"),
+    ("–", "1 set", "JST-PH 2-pin and 5-pin housings + crimps (or pre-crimped PH leads)", "–", "Cable side, buttons"),
+    ("–", "1 set", "JST-XH 2-pin and 3-pin housings + crimps", "–", "Cable side, power button, ring, I2C"),
     ("–", 1, "XT30 female pigtail, 16–18 AWG, ~15 cm", "–", "UPS 5 V out → J10 (battery build only)"),
 ]
 with open(os.path.join(HERE, "bom.csv"), "w", newline="") as f:

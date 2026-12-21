@@ -18,6 +18,10 @@ Install, boot and updates: [deploy.md](deploy.md).
 | 5V out | — | 2 | To the ring's 5V (through the 1N4001 if fitted). The Pi itself is powered by its USB-C port |
 | GND | — | 6, 9, 14, 20, 25, 30, 34, 39 | |
 
+The four-button host controller (planned, [plans/host-controller.md](plans/host-controller.md)) needs the
+HAT v0.5. It keeps A on GPIO26 and adds B, C, D on GPIO16, 20, 21 (pins 36, 38, 40); the perfboard
+wiring above doesn't change.
+
 ## Button input protection (each of the 5 sockets)
 
 ```

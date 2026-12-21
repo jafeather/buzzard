@@ -1,8 +1,9 @@
-# Buzzard HAT (concept, v0.4, all through-hole)
+# Buzzard HAT (concept, v0.5, all through-hole)
 
-A board that plugs onto the Pi's 40-pin header and replaces the hand-wired perfboard: the five button
-inputs, the power button, the LED ring driver and a CPU fan, with a connector for each wire to the
-case's panel sockets. v0.4 adds a **battery input**: 5 V and I2C from a UPS board (Waveshare UPS HAT (E))
+A board that plugs onto the Pi's 40-pin header and replaces the hand-wired perfboard: the button
+inputs (a four-button A B C D controller in place of the host button, plus the four remotes), the power button, the LED ring driver and a CPU fan, with a connector for each wire to the
+case's panel sockets. v0.5 replaces the host button's 2-pin socket with a **5-pin controller socket** (J2) for
+the planned four-button controller ([docs/plans/host-controller.md](../../docs/plans/host-controller.md)). v0.4 added a **battery input**: 5 V and I2C from a UPS board (Waveshare UPS HAT (E))
 mounted *beside* the Pi instead of under it (see [Battery input](#battery-input)). **Not for the current build. It hasn't been ordered or tested.**
 
 ![Top](render-top.png)
@@ -15,15 +16,16 @@ mounted *beside* the Pi instead of under it (see [Battery input](#battery-input)
 
 | | |
 |---|---|
-| **Buttons H R G B Y** (J2–J6) | Side-entry JST-XH on the board's **left edge**, openings facing the open middle of the case (towards the GX12 sockets), not the front wall. 1 kΩ in series + 100 nF to ground per input, same as the perfboard design. GPIO 26, 19, 13, 6, 5 (header pins 37, 35, 33, 31, 29) |
+| **Controller A B C D** (J2: A, B, C, D, GND) | 5-pin side-entry JST-PH at the top of the **left edge**, wired to a GX12-5 socket in the case's old H hole. A is on the old host button's pin, **GPIO26** (pin 37); B, C, D are on **GPIO16, 20, 21** (pins 36, 38, 40), which nothing used before. 1 kΩ in series + 100 nF to ground per input (R1/C1 for A; R11–R13 / C9–C11 for B–D, in the strip beside the connectors) |
+| **Remotes R G B Y** (J3–J6) | 2-pin side-entry JST-PH on the left edge, openings facing the open middle of the case (towards the GX12 sockets), not the front wall. Same 1 kΩ + 100 nF per input as the perfboard design. GPIO 19, 13, 6, 5 (header pins 35, 33, 31, 29), unchanged |
 | **Power button** (J7) | Top-entry JST-XH. Straight to GPIO3 for `dtoverlay=gpio-shutdown` (no resistor: GPIO3's 1.8k pull-up needs a hard short) |
 | **LED ring** (J8: 5V, DIN, GND) | Top-entry JST-XH. GPIO10 → 74AHCT125 (DIP-14 in a socket, one of its 4 gates; the spare 3 are switched off) → 330 Ω → ring. The shifter is built in, so the flicker fallbacks in `docs/wiring.md` aren't needed. 5 V through a ~0.7 A resettable fuse, 470 µF bulk cap |
 | **CPU fan** (J9: +5V, −) | A 30 × 30 mm 5 V fan (3007 or 3010) screws on top, over a 27 mm hole, and blows straight down onto the Pi's CPU, the way the official PoE HAT's fan does. GPIO18 (pin 12) switches it through a PN2222A transistor (470 Ω base, 10 kΩ pull-down so it's off at boot), with a 1N5819 across the fan and 10 µF on 5 V. Put a jumper cap on **JP1** and it simply runs whenever the Pi is on (then Q1, R7, R8 can be left off) |
 | **Battery input** (J10: XT30; J11: GND, SDA, SCL) | Top-entry XT30 (keyed, so the plug can't go in backwards) at the top right, feeding header pins 2 + 4 through a hand-routed 1.2–1.5 mm 5 V trunk. Top-entry JST-XH for the battery monitor on the Pi's spare I2C bus (GPIO22/23 = header pins 15/16, `dtoverlay=i2c6,pins_22_23`), with 4.7 kΩ pull-ups (R9, R10) to 3.3 V (pin 17). Leave J10 empty to keep running from the Pi's own USB-C |
-| **Connectors** | JST-XH 2.5 mm, or solder the wires from the panel sockets straight into the holes |
+| **Connectors** | Button sockets J2–J6 are **JST-PH 2.0 mm** (a 5-pin plus four 2-pin JST-XH don't fit down the 56 mm edge); the rest are JST-XH 2.5 mm. Or solder the wires from the panel sockets straight into the holes |
 | **Board** | 65 × 56.5 mm Raspberry Pi HAT outline, 4 × M2.5 holes, 2 layers, ground pour on both, all parts on top except the 2×20 socket underneath. **All through-hole** (standing ¼ W resistors, disc ceramics, DIP socket, TO-92): nothing needs surface-mount tools. No copper within 1 mm of the fan hole |
 
-Not a certified HAT: no ID EEPROM (pins 27/28 unused).
+Not a certified HAT: no ID EEPROM (pins 27/28 unused). Header pin 20 (GND) is left unconnected: the Pi joins all its ground pins, and the routes along the top edge box it in.
 
 ## Files
 
@@ -86,7 +88,7 @@ Then add `dtoverlay=i2c6,pins_22_23` to `config.txt`; the UPS should show at 0x2
 
 - **Orientation in the case:** the header edge faces the back wall (GX12 sockets), the bottom edge
   sits over the Pi's HDMI and USB-C ports by the front wall, and the right edge is by the
-  USB/Ethernet stack. So the five button plugs come in from the **left**, from the open middle of the
+  USB/Ethernet stack. So the controller and remote plugs come in from the **left**, from the open middle of the
   case, with nothing against a wall. Only the power-button and ring plugs (top entry) are near the
   front, and they plug in from above.
 - **J10 and J11** stand at the top right (the header edge); their cables run left across the HAT to
