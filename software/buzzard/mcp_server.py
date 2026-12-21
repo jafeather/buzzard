@@ -682,8 +682,8 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     cloud_can_host: also let them run a game (host actions, scores); default off: they can only
     write, save and list games. Only change these when the host asks.
     hub_name: this hub's name (e.g. "Grandma's"), shown to a cloud assistant linked to several hubs.
-    theme: the look of the TV, host page and ring: "auto" (by date: Christmas Dec 1-26, otherwise
-    classic) or a theme id; the result lists the themes and which one is showing.
+    theme: the look of the TV, host page and ring: "auto" (by date: Christmas Dec 1-26,
+    New Year's Dec 31-Jan 1, otherwise classic) or a theme id; the result lists the themes and which one is showing.
     stats_on: send health stats (up, version, hardware OK, games played; never game content or
     names) to the owner's dashboard through the relay (default on). Only change when the host asks.
     read_aloud: read each clue aloud on the TV in a natural voice (audio is made on the hub when a

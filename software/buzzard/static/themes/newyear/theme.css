@@ -1,0 +1,88 @@
+/* New Year's theme (Dec 31 - Jan 1): deep purple and gold with teal ribbons (from Jason's stage
+   art), confetti and fireworks.
+   Loaded after each page's own styles, so plain selectors win. effects.js adds the confetti and
+   the fireworks. */
+
+:root {
+  --night: #0e0120;
+  --plum: #1c0838;     /* panels: deep purple */
+  --plum2: #2a0f4e;
+  --wing: #4a2a7a;
+  --coral: #ff6f91;
+  --gold: #ffd35a;
+  --cream: #fff6e0;
+  --zap: #3fc9b4;      /* ribbon teal */
+  --ink: #120414;
+  --soft: #efe4ff;
+  --muted: #b9a6d6;
+  --card: #1c0838;     /* host page / diag panels */
+  --line: #3a1e62;
+  --gold2: #b8862a;
+  --champagne: #f4e6c0;
+}
+
+/* ---------------------------------------------------------------- TV ------------------------- */
+body[data-page="tv"]::before {
+  background: radial-gradient(ellipse at 50% 45%, #0e0120c4 0%, #0e012055 70%, transparent 100%);
+}
+
+/* Board: deep purple tiles with a gold foil frame and a soft sheen. */
+body[data-page="tv"] .val {
+  position: relative;
+  background:
+    linear-gradient(115deg, transparent 0 38%, #ffffff14 44%, transparent 52%),
+    linear-gradient(180deg, #3a1866 0%, #1a0634 100%);
+  border-color: var(--ink);
+  box-shadow: 0 .6vh 0 var(--ink), inset 0 0 0 .35vh var(--gold2), inset 0 0 0 .6vh #ffd35a55;
+  text-shadow: .35vh .35vh 0 var(--ink), -.15vh -.15vh 0 var(--ink), .15vh -.15vh 0 var(--ink), -.15vh .15vh 0 var(--ink);
+}
+body[data-page="tv"] .val.used { background: #12021f; border-color: #12021f; box-shadow: none; }
+
+/* Categories: gold banners, dark lettering, a confetti fleck strip on top. */
+body[data-page="tv"] .cat {
+  position: relative;
+  background: linear-gradient(180deg, #ffe08a 0%, #e0a93a 55%, #b8862a 100%);
+  color: var(--ink);
+  text-shadow: 0 .15vh 0 #fff4c860;
+  padding-top: 1.6vh;
+}
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; left: 0; right: 0; top: .4vh; height: .8vh;
+  background:
+    radial-gradient(circle, #ff6f91 0 .25vh, transparent .3vh) 0 0 / 2.6vh .8vh repeat-x,
+    radial-gradient(circle, #3fc9b4 0 .25vh, transparent .3vh) .9vh 0 / 2.6vh .8vh repeat-x,
+    radial-gradient(circle, #2a0f4e 0 .25vh, transparent .3vh) 1.8vh 0 / 2.6vh .8vh repeat-x;
+}
+
+/* Clue screens: a warmer purple glow. */
+body[data-page="tv"] .overlay { background: radial-gradient(ellipse at center, #2e0f52f2 0%, #0e0120f5 75%); }
+body[data-page="tv"] .overlay.title { background: none; }
+/* Buzz timer: a gold and champagne streamer. */
+body[data-page="tv"] .bar { background: repeating-linear-gradient(-45deg, var(--gold) 0 1.6vh, var(--champagne) 1.6vh 3.2vh); }
+
+/* Title: a little banner under the logo. */
+body[data-page="tv"] .logo-big + .ov-text::before {
+  content: "✦  New Year's Edition  ✦"; display: block; font-size: 2.3vh; letter-spacing: .32em; color: var(--gold);
+  margin: -.6vh 0 .8vh;
+}
+
+/* Scores: a gold streamer under each name card. */
+body[data-page="tv"] .score { position: relative; }
+body[data-page="tv"] .score::after {
+  content: ""; position: absolute; left: 12%; right: 12%; bottom: -.9vh; height: .9vh; border-radius: 0 0 .6vh .6vh;
+  background: repeating-linear-gradient(-45deg, var(--gold) 0 .9vh, var(--wing) .9vh 1.8vh);
+}
+
+#ny-sky { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+
+body[data-page="tv"] .ai-card { background: #1a0634ee; }
+
+/* ---------------------------------------------------------------- host page --------------------- */
+body[data-page="host"] .top { background: #14032af5; border-bottom: 3px solid var(--gold); }
+body[data-page="host"] #board button.done { background: #12021f; }
+body[data-page="host"] h2 { color: var(--gold); }
+body[data-page="host"] .brand::after { content: "✦"; color: var(--gold); font-size: 18px; margin-left: 4px; opacity: .9; }
+
+@media (prefers-reduced-motion: reduce) {
+  #ny-sky { display: none; }
+}

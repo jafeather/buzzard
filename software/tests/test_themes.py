@@ -14,6 +14,12 @@ def test_christmas_by_date():
         ["classic", "christmas", "christmas", "christmas", "classic"]
 
 
+def test_new_year_by_date():
+    pick = lambda d: themes.for_date(dt.date.fromisoformat(d))["id"]
+    assert [pick(d) for d in ("2026-12-26", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02")] == \
+        ["christmas", "classic", "newyear", "newyear", "classic"]
+
+
 def test_windows_can_wrap_the_new_year():
     assert themes.in_window(dt.date(2027, 1, 1), "12-28", "01-02")
     assert themes.in_window(dt.date(2026, 12, 30), "12-28", "01-02")
@@ -23,8 +29,9 @@ def test_windows_can_wrap_the_new_year():
 def test_every_theme_folder_is_valid():
     """Each folder in static/themes loads, and the files it names exist."""
     found = themes.all_themes()
-    assert {"classic", "christmas"} <= set(found)
+    assert {"classic", "christmas", "newyear"} <= set(found)
     for t in found.values():
+        assert t["ring"].get("idle", "rainbow") in lights.IDLES, t["id"]
         for url in [t["css"], t["js"], *t["assets"].values()]:
             if url:
                 assert (themes.FOLDER.parent / url.removeprefix("/static/")).exists(), url
@@ -53,3 +60,16 @@ def test_ring_idle_follows_the_theme():
     # mostly the theme's colours, not a rainbow: red-ish first LED
     assert px[0][0] > px[0][1] and px[0][0] > px[0][2]
     assert lights.frame({"mode": "off"}, False, None, 9, 1.0, {}, theme_ring={"idle": "rainbow"}) == lights.rainbow(1.0, 0.35)
+
+
+def test_new_year_ring_counts_down_then_bursts():
+    ny = themes.all_themes()["newyear"]["ring"]
+    gold = lights.hex_rgb(ny["colors"][0])
+    lit = lambda t: sum(1 for c in lights.frame({"mode": "off"}, False, None, 9, t, {}, theme_ring=ny) if max(c) > 0)
+    assert lit(0.0) == lights.N                          # full at the start of the countdown
+    assert lit(lights.COUNTDOWN_S / 2) == lights.N // 2  # half way: half the LEDs
+    assert lit(lights.COUNTDOWN_S - 0.01) <= 1           # nearly out at zero
+    first = lights.countdown([gold], 0.0)[0]
+    assert first[0] > first[2]                            # gold, not white or blue
+    burst = lights.countdown([lights.hex_rgb(c) for c in ny["colors"]], lights.COUNTDOWN_S + 0.2)
+    assert len({c for c in burst if max(c) > 0}) > 2      # many colours in the burst

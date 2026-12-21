@@ -1,4 +1,4 @@
-# Built-in battery (on hold)
+# Built-in battery (designed, not built)
 
 **Status (2026-12-20): hardware designed, not built.** Chosen: a **Waveshare UPS HAT (E)** mounted
 *beside* the Pi (not under it on its pogo pins), wired to the Buzzard HAT v0.4, which got an XT30 5 V
@@ -8,6 +8,8 @@ input (J10) and an I2C plug for the fuel gauge (J11, GPIO22/23 = i2c6): see
 CHARGE and ON/OFF in the front wall, Pi USB-C closed. Still to do: measure a real UPS (E) and its
 pads, build, and the software (battery level on `/diag`, the host page and MCP; low-battery shutdown).
 Until it's built the hub runs from a long USB-C cable into the Pi's own USB-C port.
+If the box drops HDMI, a Pi Zero 2 W with one cell is likely the better route: see
+[hardware-v2.md](hardware-v2.md).
 
 Why beside, not under: copying the UPS (E) circuit onto our HAT was looked at and dropped. Its chips
 (Injoinic IP2368 PD charger, TI BQ4050 fuel gauge, an MCU, a 5 V 6 A buck) are all fine-pitch

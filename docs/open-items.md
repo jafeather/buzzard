@@ -121,8 +121,11 @@ See `v1-spec.md` for the full v1 feature list.
 ## Future (added 2026-12-17)
 - **More seasonal themes** (`themes.md` shows how): design each with its own stage, logo and mascot art,
   palette, effect and sounds, plus a ring pattern.
-  - *New Year's* (Dec 31 – Jan 1): midnight-blue and gold, confetti and fireworks, a countdown sweep on
-    the ring, party-horn sounds. Buzzard in a party hat.
+  - [x] *New Year's* (Dec 31 – Jan 1): **built 2026-12-20** as `newyear` ([themes.md](themes.md)):
+    purple and gold with Jason's art (top-hat Buzzard, ribbon-and-fireworks stage), confetti and
+    fireworks, a countdown sweep on the ring (`"idle": "countdown"`), party horns and "Auld Lang Syne".
+    - [ ] Apple TV app: a `newyear` palette in `Palette.swift` (it shows classic colors and the
+      New Year's art until then) and its sounds in `Sounds.swift`.
   - *Valentine's* (Feb 10–14): pinks and reds, floating hearts.
   - *St. Patrick's* (Mar 14–17): greens, shamrocks and gold coins, a pot-of-gold Daily Double.
   - *Fourth of July* (Jul 1–5): red, white and blue, star-spangled board, fireworks bursts, a red/white/blue ring chase.
@@ -144,7 +147,7 @@ See `v1-spec.md` for the full v1 feature list.
   game-show-host sound), normal speed by default (Slower on the host page).
   - [ ] On the Pi: listen to `norman` on the TV; if it's not right, try `"tts_voice": "en_US-ryan-high"`
     and time it (`worker.py --bench`).
-  - [ ] Apple TV app: play `game.read` (the state already carries it) and draw the `opens_at` countdown.
+  - [x] Apple TV app: play `game.read` (the state already carries it) and draw the `opens_at` countdown (done 2026-12-19).
   - [ ] LED ring mirrors the reading countdown.
 - [ ] **Play without a host.** The TV reads the clue and the buzzers open when it finishes. After an
   answer the TV shows the response, and the other players press to challenge within 5 s (majority
@@ -175,7 +178,7 @@ See `v1-spec.md` for the full v1 feature list.
 - [ ] **Board on the TV without HDMI.** Don't stream video: the TV shows the board page and gets
   only game state from the Pi (buzz timing stays on the Pi, so lag can't make it unfair). Chromecast
   and Google TV via DashCast (pychromecast), with no app needed; Fire TV's Silk browser; Apple TV
-  needs a native app: in progress, see [plans/apple-tv.md](plans/apple-tv.md) (section 1 of 6 done) and
+  needs a native app: in progress, see [plans/apple-tv.md](plans/apple-tv.md) (sections 1–5 of 6 built; section 5's real-TV measurements and section 6 remain) and
   [plans/apple-tv-design.md](plans/apple-tv-design.md) (design for sections 3–6; art in `appletv/Art`).
 
 ## Later (hardware and software)

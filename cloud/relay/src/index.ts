@@ -36,7 +36,10 @@ type Props = { linkId: string; name: string; hubId?: string };
 const SCOPE = "buzzard";
 
 // --- MCP endpoint (token already checked by the provider) ---------------------------------------
-const FORWARD_HEADERS = ["content-type", "accept", "mcp-protocol-version", "mcp-session-id"];
+// MCP 2026-07-28 clients (ChatGPT) also send Mcp-Method, Mcp-Name and Mcp-Param-* headers, and
+// servers reject a request whose headers are missing: pass them through.
+const FORWARD_HEADERS = ["content-type", "accept", "mcp-protocol-version", "mcp-session-id", "mcp-method", "mcp-name"];
+const FORWARD_PREFIX = "mcp-param-";
 
 const registry = (env: Env) => env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
 
@@ -85,7 +88,8 @@ const mcpHandler = {
 
     const current = rec.hubs.some((h) => h.id === rec!.current) ? rec.current : rec.hubs[0].id;
     const headers: Record<string, string> = {};
-    for (const k of FORWARD_HEADERS) { const v = request.headers.get(k); if (v) headers[k] = v; }
+    for (const [k, v] of request.headers)
+      if (FORWARD_HEADERS.includes(k) || k.startsWith(FORWARD_PREFIX)) headers[k] = v;
     const link: Link = { id: p.linkId, name: p.name };
     const r = await env.HUB.get(env.HUB.idFromName(current)).call(link, headers, body);
 

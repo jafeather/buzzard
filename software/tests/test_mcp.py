@@ -254,3 +254,36 @@ def test_read_only_tools_are_marked():
     ro = {n for n, t in tools.items() if t.annotations and t.annotations.read_only_hint}
     assert ro == mcp_server.READ_ONLY
     assert not ro & {"save_game", "set_players", "host_action", "add_wifi", "delete_game", "update_settings"}
+
+
+def test_cloud_relay_passes_modern_mcp_headers(client):
+    """ChatGPT speaks MCP 2026-07-28: its requests carry Mcp-Method/Mcp-Name headers, and the
+    server refuses them (400) if the hub's relay link drops those headers."""
+    import json
+    from buzzard import cloud
+    from buzzard.mcp_server import mcp_asgi
+
+    class WS:
+        sent: list = []
+
+        async def send(self, text):
+            self.sent.append(json.loads(text))
+
+    meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"},
+            "io.modelcontextprotocol/clientCapabilities": {}}
+    link, ws = cloud.CloudLink(mcp_asgi), WS()
+    for i, (method, params, name) in enumerate([
+            ("server/discover", {}, None), ("tools/list", {}, None),
+            ("tools/call", {"name": "list_games", "arguments": {}}, "list_games")]):
+        headers = {"content-type": "application/json", "accept": "application/json, text/event-stream",
+                   "mcp-protocol-version": "2026-07-28", "mcp-method": method}
+        if name:
+            headers["mcp-name"] = name
+        body = json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": {**params, "_meta": meta}})
+        client.portal.call(link._rpc, ws, {"t": "rpc", "id": i, "link": {"id": "link-1", "name": "T"},
+                                           "headers": headers, "body": body})
+        r = ws.sent[-1]
+        assert r["status"] == 200, r
+        assert "result" in json.loads(r["body"]), r["body"]
+    assert not cloud._forwarded("authorization") and cloud._forwarded("Mcp-Param-Region")
