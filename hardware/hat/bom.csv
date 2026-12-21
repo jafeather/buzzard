@@ -1,17 +1,19 @@
 Ref,Qty,Part,Footprint,Notes
 J1,1,"2×20 female socket, 2.54 mm, 8.5 mm tall",Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical,Underside; plugs onto the Pi
-J2–J6,5,JST-XH 2-pin side entry (S2B-XH-A),Connector_JST:JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal,"Buttons H R G B Y, left edge"
+J2,1,JST-PH 5-pin side entry (S5B-PH-K),Connector_JST:JST_PH_S5B-PH-K_1x05_P2.00mm_Horizontal,"Controller A B C D + GND, left edge"
+J3–J6,4,JST-PH 2-pin side entry (S2B-PH-K),Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal,"Remotes R G B Y, left edge"
 J7,1,JST-XH 2-pin top entry (B2B-XH-A),Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,Power button
 J8,1,JST-XH 3-pin top entry (B3B-XH-A),Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,LED ring
 J10,1,"XT30 PCB male, vertical (AMASS XT30UPB-M)",Connector_AMASS:AMASS_XT30UPB-M_1x02_P5.0mm_Vertical,"5 V in from the UPS board; keyed, 15 A+"
 J11,1,JST-XH 3-pin top entry (B3B-XH-A),Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,"Battery monitor I2C (GND, SDA, SCL)"
+J12,1,"1×4 pin header 2.54 mm, straight",buzzard:PinHeader_1x04_P2.54mm_NoPin1Mark,"Optional PN532 NFC reader (GND, 3V3, TX, RX); fit only if used"
 "J9, JP1",2,1×2 pin header 2.54 mm (+ 1 jumper cap for JP1),Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Fan plug; fan always-on jumper
-R1–R5,5,1 kΩ ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Button series
+"R1–R5, R11–R13",8,1 kΩ ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Button series
 R6,1,330 Ω ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Ring data
 R7,1,470 Ω ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Fan transistor base
 "R9, R10",2,4.7 kΩ ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",I2C6 pull-ups to 3.3 V
 R8,1,10 kΩ ¼ W,"Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)",Base pull-down (fan off at boot)
-C1–C6,6,"100 nF ceramic, 2.5 mm lead spacing",Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm,Button filters + U1 decoupling
+"C1–C6, C9–C11",9,"100 nF ceramic, 2.5 mm lead spacing",Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm,Button filters + U1 decoupling
 C7,1,"470 µF 6.3 V+ electrolytic, 8 mm dia, 3.5 mm spacing",Capacitor_THT:CP_Radial_D8.0mm_P3.50mm,Ring bulk cap
 C8,1,"10 µF 10 V+ electrolytic, 5 mm dia, 2 mm spacing",Capacitor_THT:CP_Radial_D5.0mm_P2.00mm,Fan supply
 U1,1,74AHCT125N (DIP-14) + 14-pin socket,Package_DIP:DIP-14_W7.62mm_Socket,3.3→5 V buffer for the ring
@@ -21,5 +23,7 @@ F1,1,"PTC resettable fuse, radial, ~0.7 A hold (e.g. Bourns MF-R075 / MF-RHT070)
 FAN1,1,"30 × 30 mm 5 V fan, 7 or 10 mm thick (3007 / 3010), ≤ 0.2 A",buzzard:Fan_30mm_Mount_CPU,"Mounted on top, label side up, blowing down"
 –,4,"M3 × 12 (3007) or × 16 (3010) screws + nuts, or M2.5",–,"Fan mounting, 24 mm hole square"
 –,4,M2.5 × 11 mm standoffs (Pi ↔ HAT) + M2.5 screws,–,With a standard 8.5 mm socket
-–,1 set,JST-XH 2-pin and 3-pin housings + crimps,–,Cable side
+–,1 set,JST-PH 2-pin and 5-pin housings + crimps (or pre-crimped PH leads),–,"Cable side, buttons"
+–,1 set,JST-XH 2-pin and 3-pin housings + crimps,–,"Cable side, power button, ring, I2C"
+–,1,"4-wire female–female Dupont lead, ~20 cm",–,J12 → PN532 module (NFC build only)
 –,1,"XT30 female pigtail, 16–18 AWG, ~15 cm",–,UPS 5 V out → J10 (battery build only)

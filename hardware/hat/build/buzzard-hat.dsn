@@ -111,6 +111,9 @@
       (place R8 57800.000000 -37600.000000 front 0.000000 (PN 10k))
       (place R7 52600.000000 -37600.000000 front 0.000000 (PN 470))
       (place R6 59200.000000 -25000.000000 front -90.000000 (PN 330))
+      (place R13 10300.000000 -31400.000000 front -90.000000 (PN 1k))
+      (place R12 10300.000000 -25400.000000 front -90.000000 (PN 1k))
+      (place R11 10300.000000 -19400.000000 front -90.000000 (PN 1k))
       (place R5 15200.000000 -10000.000000 front 0.000000 (PN 1k))
       (place R4 21400.000000 -10000.000000 front 0.000000 (PN 1k))
       (place R3 27600.000000 -10000.000000 front 0.000000 (PN 1k))
@@ -148,6 +151,9 @@
     )
     (component Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm
       (place C6 59200.000000 -19200.000000 front -90.000000 (PN 100n))
+      (place C11 13000.000000 -31400.000000 front -90.000000 (PN 100n))
+      (place C10 13000.000000 -25400.000000 front -90.000000 (PN 100n))
+      (place C9 13000.000000 -19400.000000 front -90.000000 (PN 100n))
       (place C5 15200.000000 -14000.000000 front 0.000000 (PN 100n))
       (place C4 21400.000000 -14000.000000 front 0.000000 (PN 100n))
       (place C3 27600.000000 -14000.000000 front 0.000000 (PN 100n))
@@ -157,12 +163,17 @@
     (component "Package_DIP:DIP-14_W7.62mm_Socket"
       (place U1 47600.000000 -17400.000000 front 0.000000 (PN 74AHCT125N))
     )
-    (component "Connector_JST:JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal"
-      (place J6 9700.000000 -43699.999000 front -90.000000 (PN "Button Y"))
-      (place J5 9700.000000 -35250.000000 front -90.000000 (PN "Button B"))
-      (place J4 9700.000000 -26799.999000 front -90.000000 (PN "Button G"))
-      (place J3 9700.000000 -18350.000000 front -90.000000 (PN "Button R"))
-      (place J2 9700.000000 -9900.000000 front -90.000000 (PN "Button H"))
+    (component buzzard:PinHeader_1x04_P2.54mm_NoPin1Mark
+      (place J12 10500.000000 -37000.000000 front 0.000000 (PN "NFC (PN532, UART)"))
+    )
+    (component "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal"
+      (place J6 6800.000000 -44550.000000 front -90.000000 (PN "Button Y"))
+      (place J5 6800.000000 -37300.000000 front -90.000000 (PN "Button B"))
+      (place J4 6800.000000 -30050.000000 front -90.000000 (PN "Button G"))
+      (place J3 6800.000000 -22800.000000 front -90.000000 (PN "Button R"))
+    )
+    (component "Connector_JST:JST_PH_S5B-PH-K_1x05_P2.00mm_Horizontal"
+      (place J2 6800.000000 -9500.000000 front -90.000000 (PN "Controller A B C D"))
     )
     (component buzzard:Fan_30mm_Mount_CPU
       (place FAN1 29500.000000 -31000.000000 front 0.000000 (PN "30x30 5V fan (3007/3010)"))
@@ -1071,46 +1082,115 @@
       (pin Oval[A]Pad_1600x1600_um 13 7620 -2540)
       (pin Oval[A]Pad_1600x1600_um 14 7620 0)
     )
-    (image "Connector_JST:JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal"
-      (outline (path signal 120  3640 2410  3640 -2090))
-      (outline (path signal 120  1250 -9310  -2560 -9310))
-      (outline (path signal 120  2750 -8700  2750 -3200))
-      (outline (path signal 120  -1140 2410  -1140 -2090))
-      (outline (path signal 120  -250 -3200  -250 -8700))
-      (outline (path signal 120  2750 -3200  2250 -3200))
-      (outline (path signal 120  -2560 -9310  -2560 2410))
-      (outline (path signal 120  3640 -2090  1250 -2090))
-      (outline (path signal 120  -1140 -2090  1250 -2090))
-      (outline (path signal 120  300 2100  0 1500))
-      (outline (path signal 120  1250 -9310  5060 -9310))
-      (outline (path signal 120  2250 -3200  2250 -8700))
-      (outline (path signal 120  2250 -8700  2750 -8700))
-      (outline (path signal 120  -250 -8700  250 -8700))
-      (outline (path signal 120  250 -3200  -250 -3200))
-      (outline (path signal 120  250 -8700  250 -3200))
-      (outline (path signal 120  5060 2410  3640 2410))
-      (outline (path signal 120  -300 2100  300 2100))
-      (outline (path signal 120  0 1500  -300 2100))
-      (outline (path signal 120  -2560 2410  -1140 2410))
-      (outline (path signal 120  5060 -9310  5060 2410))
-      (outline (path signal 50  -2950 2800  -2950 -9700))
-      (outline (path signal 50  -2950 -9700  5450 -9700))
-      (outline (path signal 50  5450 2800  -2950 2800))
-      (outline (path signal 50  5450 -9700  5450 2800))
-      (outline (path signal 100  3750 2300  3750 -2200))
-      (outline (path signal 100  3750 -2200  1250 -2200))
-      (outline (path signal 100  -1250 -2200  1250 -2200))
-      (outline (path signal 100  -2450 2300  -1250 2300))
-      (outline (path signal 100  1250 -9200  4950 -9200))
-      (outline (path signal 100  1250 -9200  -2450 -9200))
-      (outline (path signal 100  -1250 2300  -1250 -2200))
-      (outline (path signal 100  -2450 -9200  -2450 2300))
-      (outline (path signal 100  4950 -9200  4950 2300))
-      (outline (path signal 100  4950 2300  3750 2300))
-      (outline (path signal 100  0 -1200  625 -2200))
-      (outline (path signal 100  -625 -2200  0 -1200))
-      (pin RoundRect[A]Pad_1700x2000_250.951_um_0.000000_0 1 0 0)
-      (pin Oval[A]Pad_1700x2000_um 2 2500 0)
+    (image buzzard:PinHeader_1x04_P2.54mm_NoPin1Mark
+      (outline (path signal 120  1330 -1270  1330 -8950))
+      (outline (path signal 120  -1330 -8950  1330 -8950))
+      (outline (path signal 120  -1330 -1270  1330 -1270))
+      (outline (path signal 120  -1330 -1270  -1330 -8950))
+      (outline (path signal 50  1800 -9400  1800 1800))
+      (outline (path signal 50  -1800 -9400  1800 -9400))
+      (outline (path signal 50  -1800 1800  -1800 -9400))
+      (outline (path signal 50  1800 1800  -1800 1800))
+      (outline (path signal 100  -635 1270  1270 1270))
+      (outline (path signal 100  1270 -8890  -1270 -8890))
+      (outline (path signal 100  -1270 -8890  -1270 635))
+      (outline (path signal 100  1270 1270  1270 -8890))
+      (outline (path signal 100  -1270 635  -635 1270))
+      (pin Rect[A]Pad_1700x1700_um 1 0 0)
+      (pin Oval[A]Pad_1700x1700_um 2 0 -2540)
+      (pin Oval[A]Pad_1700x1700_um 3 0 -5080)
+      (pin Oval[A]Pad_1700x1700_um 4 0 -7620)
+    )
+    (image "Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal"
+      (outline (path signal 120  500 -6360  500 -2000))
+      (outline (path signal 120  -300 -4100  -300 -6360))
+      (outline (path signal 120  -300 -4100  -300 -2500))
+      (outline (path signal 120  -860 -140  -860 1075))
+      (outline (path signal 120  4060 -6360  4060 1460))
+      (outline (path signal 120  -2060 1460  -2060 -6360))
+      (outline (path signal 120  2300 -4100  2300 -2500))
+      (outline (path signal 120  4060 -140  3140 -140))
+      (outline (path signal 120  1500 -2000  1500 -6360))
+      (outline (path signal 120  3140 -140  2860 -140))
+      (outline (path signal 120  -2060 -6360  4060 -6360))
+      (outline (path signal 120  -1300 -4100  -300 -4100))
+      (outline (path signal 120  -800 -4100  -800 -6360))
+      (outline (path signal 120  -1140 1460  -2060 1460))
+      (outline (path signal 120  -300 -2500  -1300 -2500))
+      (outline (path signal 120  -1140 -140  -1140 1460))
+      (outline (path signal 120  -860 -140  -1140 -140))
+      (outline (path signal 120  3300 -4100  2300 -4100))
+      (outline (path signal 120  -1300 -2500  -1300 -4100))
+      (outline (path signal 120  500 -2000  1500 -2000))
+      (outline (path signal 120  -2060 -140  -1140 -140))
+      (outline (path signal 120  3300 -2500  3300 -4100))
+      (outline (path signal 120  2300 -2500  3300 -2500))
+      (outline (path signal 120  4060 1460  3140 1460))
+      (outline (path signal 120  3140 1460  3140 -140))
+      (outline (path signal 50  4450 -6750  4450 1850))
+      (outline (path signal 50  -2450 1850  -2450 -6750))
+      (outline (path signal 50  -2450 -6750  4450 -6750))
+      (outline (path signal 50  4450 1850  -2450 1850))
+      (outline (path signal 100  -1950 -6250  3950 -6250))
+      (outline (path signal 100  -500 -1375  500 -1375))
+      (outline (path signal 100  500 -1375  0 -875))
+      (outline (path signal 100  3250 1350  3250 -250))
+      (outline (path signal 100  -1250 1350  -1950 1350))
+      (outline (path signal 100  3250 -250  -1250 -250))
+      (outline (path signal 100  3950 1350  3250 1350))
+      (outline (path signal 100  -1950 1350  -1950 -6250))
+      (outline (path signal 100  0 -875  -500 -1375))
+      (outline (path signal 100  -1250 -250  -1250 1350))
+      (outline (path signal 100  3950 -6250  3950 1350))
+      (pin RoundRect[A]Pad_1200x1750_250.951_um_0.000000_0 1 0 0)
+      (pin Oval[A]Pad_1200x1750_um 2 2000 0)
+    )
+    (image "Connector_JST:JST_PH_S5B-PH-K_1x05_P2.00mm_Horizontal"
+      (outline (path signal 120  9140 -140  8860 -140))
+      (outline (path signal 120  10060 1460  9140 1460))
+      (outline (path signal 120  -300 -4100  -300 -2500))
+      (outline (path signal 120  500 -2000  7500 -2000))
+      (outline (path signal 120  9300 -4100  8300 -4100))
+      (outline (path signal 120  -2060 1460  -2060 -6360))
+      (outline (path signal 120  8300 -2500  9300 -2500))
+      (outline (path signal 120  9300 -2500  9300 -4100))
+      (outline (path signal 120  8300 -4100  8300 -2500))
+      (outline (path signal 120  7500 -2000  7500 -6360))
+      (outline (path signal 120  -860 -140  -1140 -140))
+      (outline (path signal 120  -1140 1460  -2060 1460))
+      (outline (path signal 120  -1300 -4100  -300 -4100))
+      (outline (path signal 120  -800 -4100  -800 -6360))
+      (outline (path signal 120  -2060 -6360  10060 -6360))
+      (outline (path signal 120  500 -6360  500 -2000))
+      (outline (path signal 120  -300 -4100  -300 -6360))
+      (outline (path signal 120  10060 -6360  10060 1460))
+      (outline (path signal 120  -1140 -140  -1140 1460))
+      (outline (path signal 120  -300 -2500  -1300 -2500))
+      (outline (path signal 120  10060 -140  9140 -140))
+      (outline (path signal 120  -860 -140  -860 1075))
+      (outline (path signal 120  -1300 -2500  -1300 -4100))
+      (outline (path signal 120  -2060 -140  -1140 -140))
+      (outline (path signal 120  9140 1460  9140 -140))
+      (outline (path signal 50  -2450 -6750  10450 -6750))
+      (outline (path signal 50  10450 1850  -2450 1850))
+      (outline (path signal 50  -2450 1850  -2450 -6750))
+      (outline (path signal 50  10450 -6750  10450 1850))
+      (outline (path signal 100  -500 -1375  500 -1375))
+      (outline (path signal 100  9950 1350  9250 1350))
+      (outline (path signal 100  -1950 1350  -1950 -6250))
+      (outline (path signal 100  -1950 -6250  9950 -6250))
+      (outline (path signal 100  9950 -6250  9950 1350))
+      (outline (path signal 100  500 -1375  0 -875))
+      (outline (path signal 100  0 -875  -500 -1375))
+      (outline (path signal 100  -1250 1350  -1950 1350))
+      (outline (path signal 100  -1250 -250  -1250 1350))
+      (outline (path signal 100  9250 1350  9250 -250))
+      (outline (path signal 100  9250 -250  -1250 -250))
+      (pin RoundRect[A]Pad_1200x1750_250.951_um_0.000000_0 1 0 0)
+      (pin Oval[A]Pad_1200x1750_um 2 2000 0)
+      (pin Oval[A]Pad_1200x1750_um 3 4000 0)
+      (pin Oval[A]Pad_1200x1750_um 4 6000 0)
+      (pin Oval[A]Pad_1200x1750_um 5 8000 0)
     )
     (image buzzard:Fan_30mm_Mount_CPU
       (outline (path signal 50  -15250 15250  15250 15250  15250 -15250  -15250 -15250))
@@ -1235,6 +1315,11 @@
       (shape (path B.Cu 1050  0 -225  0 225))
       (attach off)
     )
+    (padstack Oval[A]Pad_1200x1750_um
+      (shape (path F.Cu 1200  0 -275  0 275))
+      (shape (path B.Cu 1200  0 -275  0 275))
+      (attach off)
+    )
     (padstack Oval[A]Pad_1600x1600_um
       (shape (path F.Cu 1600  0 0  0 0))
       (shape (path B.Cu 1600  0 0  0 0))
@@ -1258,6 +1343,21 @@
     (padstack Oval[A]Pad_2200x2200_um
       (shape (path F.Cu 2200  0 0  0 0))
       (shape (path B.Cu 2200  0 0  0 0))
+      (attach off)
+    )
+    (padstack RoundRect[A]Pad_1200x1750_250.951_um_0.000000_0
+      (shape (polygon F.Cu 0  -600.951 625  -581.848 721.035  -527.449 802.449  -446.035 856.848
+            -349.999 875.95  350 875.951  446.035 856.848  527.449 802.449
+            581.848 721.035  600.95 624.999  600.951 -625  581.848 -721.035
+            527.449 -802.449  446.035 -856.848  349.999 -875.95  -350 -875.951
+            -446.035 -856.848  -527.449 -802.449  -581.848 -721.035  -600.95 -624.999
+            -600.951 625))
+      (shape (polygon B.Cu 0  -600.951 625  -581.848 721.035  -527.449 802.449  -446.035 856.848
+            -349.999 875.95  350 875.951  446.035 856.848  527.449 802.449
+            581.848 721.035  600.95 624.999  600.951 -625  581.848 -721.035
+            527.449 -802.449  446.035 -856.848  349.999 -875.95  -350 -875.951
+            -446.035 -856.848  -527.449 -802.449  -581.848 -721.035  -600.95 -624.999
+            -600.951 625))
       (attach off)
     )
     (padstack RoundRect[A]Pad_1700x1950_250.951_um_0.000000_0
@@ -1346,8 +1446,23 @@
     (net GPIO_Y
       (pins C5-1 R5-1 J1-29)
     )
-    (net GPIO_H
+    (net GPIO_A
       (pins C1-1 R1-1 J1-37)
+    )
+    (net GPIO_CB
+      (pins C9-1 R11-1 J1-36)
+    )
+    (net GPIO_CC
+      (pins C10-1 R12-1 J1-38)
+    )
+    (net GPIO_CD
+      (pins C11-1 R13-1 J1-40)
+    )
+    (net UART_TXD
+      (pins J12-4 J1-8)
+    )
+    (net UART_RXD
+      (pins J12-3 J1-10)
     )
     (net I2C6_SDA
       (pins R9-2 J11-2 J1-15)
@@ -1356,15 +1471,24 @@
       (pins R10-2 J11-3 J1-16)
     )
     (net +3V3
-      (pins R10-1 R9-1 J1-17)
+      (pins R10-1 R9-1 J12-2 J1-17)
     )
     (net GND
       (pins J11-1 J10-1 JP1-2 C8-2 R8-2 Q1-1 J7-2 C7-2 J8-3 C6-2 U1-1 U1-5 U1-7 U1-9
-        U1-12 C5-2 J6-2 C4-2 J5-2 C3-2 J4-2 C2-2 J3-2 C1-2 J2-2 J1-6 J1-9 J1-14 J1-20
-        J1-25 J1-30 J1-34 J1-39)
+        U1-12 J12-1 C11-2 C10-2 C9-2 C5-2 C4-2 C3-2 C2-2 C1-2 J6-2 J5-2 J4-2 J3-2
+        J2-5 J1-6 J1-9 J1-14 J1-25 J1-30 J1-34 J1-39)
     )
-    (net BTN_H
+    (net BTN_A
       (pins R1-2 J2-1)
+    )
+    (net BTN_CB
+      (pins R11-2 J2-2)
+    )
+    (net BTN_CC
+      (pins R12-2 J2-3)
+    )
+    (net BTN_CD
+      (pins R13-2 J2-4)
     )
     (net BTN_R
       (pins R2-2 J3-1)
@@ -1397,9 +1521,10 @@
       (circuit (use_via Via[0-1]_600:300_um))
       (rule (width 600) (clearance 250))
     )
-    (class kicad_default "" +3V3 BTN_B BTN_G BTN_H BTN_R BTN_Y
-      FAN_BASE FAN_LOW FAN_PWM GPIO_B GPIO_G GPIO_H GPIO_R GPIO_Y I2C6_SCL
-      I2C6_SDA RING_BUF RING_DATA RING_DIN SHUTDOWN
+    (class kicad_default "" +3V3 BTN_A BTN_B BTN_CB BTN_CC BTN_CD
+      BTN_G BTN_R BTN_Y FAN_BASE FAN_LOW FAN_PWM GPIO_A GPIO_B GPIO_CB
+      GPIO_CC GPIO_CD GPIO_G GPIO_R GPIO_Y I2C6_SCL I2C6_SDA RING_BUF RING_DATA
+      RING_DIN SHUTDOWN UART_RXD UART_TXD
       (circuit
         (use_via Via[0-1]_600:300_um)
       )
