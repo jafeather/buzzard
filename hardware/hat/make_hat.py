@@ -225,6 +225,14 @@ def small_ref(fp, x, y):
     r.SetTextAngleDegrees(0)
 
 
+def flat_ref(fp, x, y):
+    """Visible reference, horizontal on the board whatever the part's rotation (KiCad 7 counts a
+    footprint text's angle from the footprint's own)."""
+    small_ref(fp, x, y)
+    fp.Reference().SetVisible(True)
+    fp.Reference().SetTextAngleDegrees((-fp.GetOrientationDegrees()) % 360)
+
+
 def pin_labels(b, fp, labels, dx):
     """Silkscreen label beside each pad (to its right), taken from the real pad positions."""
     for num, txt in labels.items():
@@ -255,16 +263,16 @@ def place():
         y = 9.9 + i * 8.45
         j = b.add("Connector_JST", "JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal", f"J{2 + i}", f"Button {label}",
                   9.7, y, rot=270, pads={1: f"BTN_{label}", 2: "GND"})
-        j.Reference().SetVisible(False)        # the big H R G B Y label says which is which
-        b.text(label, 2.0, y + 1.25, 1.4, bold=True)
+        b.text(label, 2.0, y + 1.25, 1.4, bold=True)  # the big H R G B Y, with the ref beside it
+        flat_ref(j, 4.7, y + 1.25)
         # filters ordered like their header pins (Y B G R H, left to right) so the traces don't cross
         x = 15.2 + FILTER_ORDER.index(label) * 6.2
         r = b.add("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", f"R{1 + i}", "1k",
                   x, 10.0, pads={1: gpio, 2: f"BTN_{label}"})
-        small_ref(r, x + 1.27, 12.0)
+        small_ref(r, x + 0.3, 12.0)           # R ref and C ref share the gap between the two rows
         c = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", f"C{1 + i}", "100n",
                   x, 14.0, pads={1: gpio, 2: "GND"})
-        c.Reference().SetVisible(False)
+        flat_ref(c, x + 2.6, 12.0)
         c.FindPadByNumber("2").SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)  # the 5 V trunk above leaves no room for spokes
         b.text(label, x - 1.9, 14.0, 0.8)
     b.text("BUTTONS: 1 = SIG, 2 = GND", 13.6, 28.0, 0.8, layer=pcbnew.B_SilkS, rot=90)
@@ -283,7 +291,7 @@ def place():
     small_ref(r6, 59.2, 29.4)
     j8 = b.add("Connector_JST", "JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "J8", "LED ring",
                24.0, 52.2, pads={1: "+5V_RING", 2: "RING_DATA", 3: "GND"})
-    j8.Reference().SetVisible(False)
+    flat_ref(j8, 21.7, 48.4)
     for k, txt in enumerate(("5V", "D", "G")):
         b.text(txt, 24.0 + 2.5 * k, 48.4, 0.8)
     f1 = b.add("Fuse", "Fuse_Bourns_MF-RHT070", "F1", "PTC 0.7A hold", 44.0, 51.0,
@@ -291,14 +299,14 @@ def place():
     small_ref(f1, 46.6, 55.0)
     c7 = b.add("Capacitor_THT", "CP_Radial_D8.0mm_P3.50mm", "C7", "470u 6.3V", 35.2, 51.4,
                pads={1: "+5V_RING", 2: "GND"})
-    c7.Reference().SetVisible(False)              # the only big electrolytic: "+" marks the long leg
+    flat_ref(c7, 40.6, 47.6)                      # "+" on the footprint marks the long leg
 
     # --- shutdown / wake button: straight to GPIO3 (it has the Pi's 1.8k pull-up; a series
     #     resistor would stop a press from pulling it low enough) ----------------------------
     j7 = b.add("Connector_JST", "JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "J7", "Power button",
                15.2, 52.2, pads={1: "SHUTDOWN", 2: "GND"})
-    j7.Reference().SetVisible(False)
-    b.text("PWR", 16.4, 48.4, 0.8)
+    flat_ref(j7, 14.6, 48.4)
+    b.text("PWR", 17.6, 48.4, 0.8)
 
     # --- fan switch: GPIO18 -> 470R -> PN2222A (low side), 10k pull-down keeps it off at boot,
     #     1N5819 across the fan, jumper JP1 = always on -----------------------------------------
@@ -367,13 +375,14 @@ def battery_input(b: Builder):
     for item in list(j10.GraphicalItems()):   # the footprint's own +/- marks clash with J11: redo below
         if isinstance(item, pcbnew.FP_TEXT) and item.GetText() in ("+", "-"):
             j10.Remove(item)
-    j10.Reference().SetVisible(False)
-    b.text("+", 47.5, 8.3, 0.9, bold=True); b.text("5V IN", 50.0, 8.3, 0.8); b.text("-", 52.5, 8.3, 0.9, bold=True)
+    flat_ref(j10, 50.0, 8.3)
+    b.text("+", 47.5, 8.3, 0.9, bold=True); b.text("-", 52.5, 8.3, 0.9, bold=True)
+    b.text("BATT 5V IN", 50.0, 6.9, 0.8)
     j11 = b.add("Connector_JST", "JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "J11", "Battery monitor I2C",
                 59.7, 14.5, rot=90, pads={1: "GND", 2: "I2C6_SDA", 3: "I2C6_SCL"})
-    j11.Reference().SetVisible(False)
-    for k, txt in enumerate(("G", "D", "C")):
-        b.text(txt, 64.2, 14.5 - 2.5 * k, 0.8)
+    flat_ref(j11, 59.4, 5.6)
+    for k, txt in enumerate(("GND", "SDA", "SCL")):     # beside pins 1, 2, 3 (bottom to top)
+        b.text(txt, 64.2, 14.5 - 2.5 * k, 0.8, rot=90)
     # pull-ups standing in the strip along the right edge, just below J11
     for ref, net, y in (("R9", "I2C6_SDA", 19.0), ("R10", "I2C6_SCL", 24.7)):
         r = b.add("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", ref, "4.7k",

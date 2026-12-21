@@ -65,7 +65,7 @@ on pogo pins; used beside it, the pogo pins aren't used and the cables are solde
 | Cable | From the UPS board | To the HAT |
 |---|---|---|
 | Power: 16–18 AWG, about 15 cm, XT30 female on the HAT end | 5 V and GND pads (the pogo-pin / pin-header holes; Waveshare's FAQ suggests soldering a header there) | J10 (+ is the round pad on the left, marked on the silkscreen) |
-| Monitor: 3 thin wires, JST-XH 3-pin on the HAT end | GND, SDA, SCL pads | J11 (G, D, C from the bottom) |
+| Monitor: 3 thin wires, JST-XH 3-pin on the HAT end | GND, SDA, SCL pads | J11 (marked GND, SDA, SCL; GND is the square pad at the bottom) |
 
 Then add `dtoverlay=i2c6,pins_22_23` to `config.txt`; the UPS should show at 0x2D with
 `sudo i2cdetect -y 6`. (Not I2C1: GPIO3 is the power button.)
