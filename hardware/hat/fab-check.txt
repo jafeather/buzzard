@@ -1,0 +1,21 @@
+Buzzard HAT fab check: plated-hole copper ring (pad minus drill, per side)
+
+1 oz copper (min 0.180 mm): PASS
+2 oz copper (min 0.254 mm): 13 pads under
+  J2.1: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J2.2: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J2.3: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J2.4: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J2.5: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J3.1: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J3.2: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J4.1: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J4.2: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J5.1: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J5.2: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J6.1: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+  J6.2: 1.20 x 1.75 pad, 0.75 drill, ring 0.225 mm
+
+Narrowest component ring: J2.1 0.225 mm (146 plated pads)
+Vias: 22, 0.60 mm pad / 0.30 mm drill (JLCPCB min 0.3 drill, 0.15 ring)
+Order: 2 layers, 1.6 mm, 1 oz outer copper.

@@ -396,7 +396,7 @@ def place():
     flat_ref(j8, 21.7, 48.4)
     for k, txt in enumerate(("5V", "D", "G")):
         b.text(txt, 24.0 + 2.5 * k, 48.4, 0.8)
-    f1 = b.add("Fuse", "Fuse_Bourns_MF-RHT070", "F1", "PTC 0.7A hold", 44.0, 51.0,
+    f1 = b.add("Fuse", "Fuse_Bourns_MF-RHT070", "F1", "PTC 0.7A hold", 44.0, 51.0,   # MF-RHT100: same pads
                pads={1: "+5V", 2: "+5V_RING"})
     small_ref(f1, 46.5, 49.2)                    # above it: the band below holds the name
     c7 = b.add("Capacitor_THT", "CP_Radial_D8.0mm_P3.50mm", "C7", "470u 6.3V", 35.2, 51.4,
@@ -410,12 +410,13 @@ def place():
     flat_ref(j7, 14.6, 48.4)
     b.text("PWR", 17.6, 48.4, 0.8)
 
-    # --- fan switch: GPIO18 -> 470R -> PN2222A (low side), 10k pull-down keeps it off at boot,
+    # --- fan switch: GPIO18 -> 330R (~7.5 mA base, within the Pi's 8 mA default drive) ->
+    #     PN2222A (low side), 10k pull-down keeps it off at boot,
     #     1N5819 across the fan, jumper JP1 = always on -----------------------------------------
     parts = [
-        ("Package_TO_SOT_THT", "TO-92_Inline", "Q1", "PN2222A", 46.8, 38.4, 0,
+        ("Package_TO_SOT_THT", "TO-92", "Q1", "PN2222A", 47.0, 38.4, 0,   # staggered pads
          {1: "GND", 2: "FAN_BASE", 3: "FAN_LOW"}, (48.1, 35.0)),                 # E B C
-        ("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", "R7", "470", 52.6, 37.6, 0,
+        ("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", "R7", "330", 52.6, 37.6, 0,
          {1: "FAN_PWM", 2: "FAN_BASE"}, (53.9, 35.4)),
         ("Resistor_THT", "R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical", "R8", "10k", 57.8, 37.6, 0,
          {1: "FAN_BASE", 2: "GND"}, (59.1, 35.4)),
@@ -605,6 +606,57 @@ def import_ses(board):
     print(f"imported {n_tracks} track segments, {n_vias} vias")
 
 
+# Fab rules for plated holes (JLCPCB 2-layer): copper ring around each drill, per side.
+# 1 oz is what we order; the 2 oz column shows why 2 oz isn't a drop-in upgrade.
+RING_MIN = {"1 oz": 0.18, "2 oz": 0.254}
+
+
+def fab_check(board):
+    """Write fab-check.txt: the narrowest copper ring of every plated hole against RING_MIN."""
+    rows, worst = [], None
+    for fp in board.GetFootprints():
+        for pad in fp.Pads():
+            if pad.GetAttribute() != pcbnew.PAD_ATTRIB_PTH:
+                continue
+            sx, sy = (pcbnew.ToMM(v) for v in (pad.GetSize().x, pad.GetSize().y))
+            dx, dy = (pcbnew.ToMM(v) for v in (pad.GetDrillSize().x, pad.GetDrillSize().y))
+            ring = min(sx - dx, sy - dy) / 2
+            rows.append((ring, f"{fp.GetReference()}.{pad.GetNumber()}", sx, sy, dx))
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    rows.sort()
+    out = ["Buzzard HAT fab check: plated-hole copper ring (pad minus drill, per side)", ""]
+    for name, lim in RING_MIN.items():
+        bad = [r for r in rows if r[0] < lim - 1e-6]
+        out.append(f"{name} copper (min {lim:.3f} mm): {'PASS' if not bad else f'{len(bad)} pads under'}")
+        out += [f"  {n}: {sx:.2f} x {sy:.2f} pad, {d:.2f} drill, ring {r:.3f} mm" for r, n, sx, sy, d in bad]
+    out += ["", f"Narrowest component ring: {rows[0][1]} {rows[0][0]:.3f} mm ({len(rows)} plated pads)"]
+    if vias:
+        v = vias[0]
+        out.append(f"Vias: {len(vias)}, {pcbnew.ToMM(v.GetWidth()):.2f} mm pad / "
+                   f"{pcbnew.ToMM(v.GetDrillValue()):.2f} mm drill (JLCPCB min 0.3 drill, 0.15 ring)")
+    out.append("Order: 2 layers, 1.6 mm, 1 oz outer copper.")
+    with open(os.path.join(HERE, "fab-check.txt"), "w") as f:
+        f.write("\n".join(out) + "\n")
+    print("\n".join(out[:4]))
+
+
+def fit_check_pdf():
+    """fit-check-1to1.pdf: outline, silkscreen, part outlines, pads and real-size holes, 1:1 on A4,
+    moved in from the page corner so a printer's margin doesn't clip it."""
+    import subprocess
+    import tempfile
+    board = pcbnew.LoadBoard(PCB)
+    for z in list(board.Zones()):          # outline view: no copper pours
+        board.Remove(z)
+    board.Move(mm(40, 40))
+    tmp = os.path.join(tempfile.mkdtemp(), "fit-check.kicad_pcb")
+    board.Save(tmp)
+    subprocess.run(["kicad-cli", "pcb", "export", "pdf", "--black-and-white", "--include-border-title",
+                    "--layers", "Edge.Cuts,F.Silkscreen,F.Fab,F.Cu", "--drill-shape-opt", "2",
+                    "-o", os.path.join(HERE, "fit-check-1to1.pdf"), tmp], check=True, capture_output=True)
+    print("wrote fit-check-1to1.pdf")
+
+
 def finish():
     board = pcbnew.LoadBoard(UNROUTED)       # always start from the unrouted board
     import_ses(board)
@@ -627,6 +679,8 @@ def finish():
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     board.Save(PCB)
     pcbnew.WriteDRCReport(board, os.path.join(HERE, "drc-report.txt"), pcbnew.EDA_UNITS_MILLIMETRES, True)
+    fab_check(board)
+    fit_check_pdf()
     print("routed + poured; DRC report written")
 
 
