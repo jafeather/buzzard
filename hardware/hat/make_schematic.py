@@ -75,7 +75,7 @@ def label(x, y, s, color=BLUE, anchor="start"):
 o.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">')
 o.append(f'<rect width="{W}" height="{H}" fill="white"/>')
 t(40, 46, "Buzzard HAT v0.5 – schematic (all through-hole)", 26, INK, weight=800)
-t(40, 72, "Raspberry Pi 4 add-on: 8 button inputs (4-button controller + 4 remotes), power button, LED ring driver, CPU fan, battery input. Concept, not built or tested. "
+t(40, 72, "Raspberry Pi 4 add-on: 8 button inputs (4-button controller + 4 remotes), power button, LED ring driver, CPU fan, battery input, optional NFC reader. Concept, not built or tested. "
           "Same circuit as buzzard-hat.kicad_pcb (made by make_hat.py).", 14, MUTED)
 
 # --- J1: the Pi header (left), joined to the rest by net names --------------------------------
@@ -86,6 +86,7 @@ pins = [("2, 4", "5V", "+5V", RED), ("37", "GPIO26", "GPIO_A", BLUE), ("36", "GP
         ("5", "GPIO3 (SCL)", "PWR_BTN", BLUE), ("19", "GPIO10 (MOSI)", "RING_IN", BLUE),
         ("12", "GPIO18", "FAN_PWM", BLUE),
         ("15", "GPIO22", "SDA6", BLUE), ("16", "GPIO23", "SCL6", BLUE),
+        ("8", "GPIO14 (TXD)", "UART_TXD", BLUE), ("10", "GPIO15 (RXD)", "UART_RXD", BLUE),
         ("17", "3.3V", "+3V3", RED),
         ("6 9 14 25 30 34 39", "GND", None, INK)]
 o.append(f'<rect x="{hx}" y="{hy}" width="230" height="{len(pins)*52+16}" rx="8" fill="#eef4fb" stroke="{BLUE}" stroke-width="2"/>')
@@ -218,6 +219,18 @@ ln((bx2 + 60, iy - 80), (bx2 + 130, iy - 80)); label(bx2 + 136, iy - 75, "+3V3",
 t(bx2 + 420, ys[1] + 5, "→ UPS I2C (0x2D)", 13, MUTED)
 t(bx2 + 420, ys[1] + 22, "dtoverlay=i2c6,pins_22_23  (I2C1 is out: GPIO3 = power button)", 12, MUTED)
 
+# --- optional NFC reader -------------------------------------------------------------------------
+nx, ny0 = 1330, 990
+t(nx - 60, 950, "NFC reader (optional, PN532 on UART)", 16, INK, weight=700)
+ys = conn(nx, ny0 - 20, "J12", "1×4 pin header", [(1, "GND"), (2, "3V3"), (3, "TX"), (4, "RX")])
+ln((nx - 18, ys[0]), (nx - 70, ys[0])); gnd(nx - 70, ys[0])
+for k, (net, col) in enumerate((("+3V3", RED), ("UART_RXD", BLUE), ("UART_TXD", BLUE))):
+    ln((nx - 18, ys[1 + k]), (nx - 40, ys[1 + k])); label(nx - 46, ys[1 + k] + 5, net, col, "end")
+for k, line in enumerate(("Same order as the module's 4-pin header,", "so a straight 4-wire lead fits.",
+                          "TX/RX are the module's pins (its TX → Pi RXD).", "Module switches: HSU (both off).",
+                          "enable_uart=1, dtoverlay=miniuart-bt", "→ /dev/ttyAMA0 at 115200")):
+    t(nx - 60, ys[3] + 36 + 17 * k, line, 12, MUTED)
+
 # --- notes ----------------------------------------------------------------------------------------
 ny = 1220
 t(40, ny, "Notes", 16, INK, weight=700)
@@ -225,7 +238,7 @@ notes = [
     "• Power: from the Pi's USB-C supply, or from a UPS board into J10. On battery, never also plug in the Pi's USB-C: the two supplies would fight.",
     "• F1 protects the Pi's 5 V rail if the ring cable shorts; app caps ring brightness at ~50 % (~0.45 A). A 30 mm fan adds ~0.1–0.2 A.",
     "• Ring data: the 74AHCT125 lifts GPIO10's 3.3 V signal to 5 V (the 'fallback 2' level shifter in docs/wiring.md, built in). R6 damps the cable; C7 is the ring's bulk cap.",
-    "• Not a certified HAT: no ID EEPROM (pins 27/28 unused). Pin 17 (3.3 V) only feeds the I2C pull-ups.",
+    "• Not a certified HAT: no ID EEPROM (pins 27/28 unused). Pin 17 (3.3 V) feeds the I2C pull-ups and the optional NFC reader (~0.15 A).",
     "• Connectors: button sockets J2–J6 are JST-PH (2.0 mm, to fit five down the edge); the rest JST-XH (2.5 mm). Wires can also be soldered into the holes.",
     "• Fan: GPIO18 (pin 12) switches a 30 mm 5 V fan through Q1; a 27 mm hole under it lets the air reach the CPU.",
     "• Everything is through-hole. J2 (controller, 5 pin) and J3–J6 (remotes) are side-entry on the board's left edge. A stays on the old host pin (GPIO26).",
@@ -245,6 +258,7 @@ BOM = [
     ("J8", 1, "JST-XH 3-pin top entry (B3B-XH-A)", "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "LED ring"),
     ("J10", 1, "XT30 PCB male, vertical (AMASS XT30UPB-M)", "Connector_AMASS:AMASS_XT30UPB-M_1x02_P5.0mm_Vertical", "5 V in from the UPS board; keyed, 15 A+"),
     ("J11", 1, "JST-XH 3-pin top entry (B3B-XH-A)", "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "Battery monitor I2C (GND, SDA, SCL)"),
+    ("J12", 1, "1×4 pin header 2.54 mm, straight", "buzzard:PinHeader_1x04_P2.54mm_NoPin1Mark", "Optional PN532 NFC reader (GND, 3V3, TX, RX); fit only if used"),
     ("J9, JP1", 2, "1×2 pin header 2.54 mm (+ 1 jumper cap for JP1)", "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", "Fan plug; fan always-on jumper"),
     ("R1–R5, R11–R13", 8, "1 kΩ ¼ W", "Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)", "Button series"),
     ("R6", 1, "330 Ω ¼ W", "Resistor_THT:R_Axial_DIN0207 (standing, 2.54 mm)", "Ring data"),
@@ -263,6 +277,7 @@ BOM = [
     ("–", 4, "M2.5 × 11 mm standoffs (Pi ↔ HAT) + M2.5 screws", "–", "With a standard 8.5 mm socket"),
     ("–", "1 set", "JST-PH 2-pin and 5-pin housings + crimps (or pre-crimped PH leads)", "–", "Cable side, buttons"),
     ("–", "1 set", "JST-XH 2-pin and 3-pin housings + crimps", "–", "Cable side, power button, ring, I2C"),
+    ("–", 1, "4-wire female–female Dupont lead, ~20 cm", "–", "J12 → PN532 module (NFC build only)"),
     ("–", 1, "XT30 female pigtail, 16–18 AWG, ~15 cm", "–", "UPS 5 V out → J10 (battery build only)"),
 ]
 with open(os.path.join(HERE, "bom.csv"), "w", newline="") as f:

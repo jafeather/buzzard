@@ -3,7 +3,8 @@
 A board that plugs onto the Pi's 40-pin header and replaces the hand-wired perfboard: the button
 inputs (a four-button A B C D controller in place of the host button, plus the four remotes), the power button, the LED ring driver and a CPU fan, with a connector for each wire to the
 case's panel sockets. v0.5 replaces the host button's 2-pin socket with a **5-pin controller socket** (J2) for
-the planned four-button controller ([docs/plans/host-controller.md](../../docs/plans/host-controller.md)). v0.4 added a **battery input**: 5 V and I2C from a UPS board (Waveshare UPS HAT (E))
+the planned four-button controller ([docs/plans/host-controller.md](../../docs/plans/host-controller.md)), and an optional
+**NFC reader header** (J12) for a PN532 module. v0.4 added a **battery input**: 5 V and I2C from a UPS board (Waveshare UPS HAT (E))
 mounted *beside* the Pi instead of under it (see [Battery input](#battery-input)). **Not for the current build. It hasn't been ordered or tested.**
 
 ![Top](render-top.png)
@@ -22,6 +23,7 @@ mounted *beside* the Pi instead of under it (see [Battery input](#battery-input)
 | **LED ring** (J8: 5V, DIN, GND) | Top-entry JST-XH. GPIO10 → 74AHCT125 (DIP-14 in a socket, one of its 4 gates; the spare 3 are switched off) → 330 Ω → ring. The shifter is built in, so the flicker fallbacks in `docs/wiring.md` aren't needed. 5 V through a ~0.7 A resettable fuse, 470 µF bulk cap |
 | **CPU fan** (J9: +5V, −) | A 30 × 30 mm 5 V fan (3007 or 3010) screws on top, over a 27 mm hole, and blows straight down onto the Pi's CPU, the way the official PoE HAT's fan does. GPIO18 (pin 12) switches it through a PN2222A transistor (470 Ω base, 10 kΩ pull-down so it's off at boot), with a 1N5819 across the fan and 10 µF on 5 V. Put a jumper cap on **JP1** and it simply runs whenever the Pi is on (then Q1, R7, R8 can be left off) |
 | **Battery input** (J10: XT30; J11: GND, SDA, SCL) | Top-entry XT30 (keyed, so the plug can't go in backwards) at the top right, feeding header pins 2 + 4 through a hand-routed 1.2–1.5 mm 5 V trunk. Top-entry JST-XH for the battery monitor on the Pi's spare I2C bus (GPIO22/23 = header pins 15/16, `dtoverlay=i2c6,pins_22_23`), with 4.7 kΩ pull-ups (R9, R10) to 3.3 V (pin 17). Leave J10 empty to keep running from the Pi's own USB-C |
+| **NFC reader, optional** (J12: GND, 3V3, TX, RX) | 1×4 2.54 mm pin header in the left strip, for a PN532 module (e.g. the common red "NFC Module V3") on the Pi's UART: GPIO14 TXD (pin 8) and GPIO15 RXD (pin 10), which nothing used before, powered from 3.3 V (pin 17, ~0.15 A while reading). The pins are in the same order as the module's 4-pin header and TX/RX are named for the module's pins, so a straight female-female 4-wire Dupont lead fits (module TX → Pi RXD). Leave J12 unfitted if you don't use it. Details below |
 | **Connectors** | Button sockets J2–J6 are **JST-PH 2.0 mm** (a 5-pin plus four 2-pin JST-XH don't fit down the 56 mm edge); the rest are JST-XH 2.5 mm. Or solder the wires from the panel sockets straight into the holes |
 | **Board** | 65 × 56.5 mm Raspberry Pi HAT outline, 4 × M2.5 holes, 2 layers, ground pour on both, all parts on top except the 2×20 socket underneath. **All through-hole** (standing ¼ W resistors, disc ceramics, DIP socket, TO-92): nothing needs surface-mount tools. No copper within 1 mm of the fan hole |
 
@@ -83,6 +85,25 @@ Then add `dtoverlay=i2c6,pins_22_23` to `config.txt`; the UPS should show at 0x2
   JLCPCB/PCBWay) adds more.
 - Software: reading the battery level (for `/diag`, the host page and MCP) and the low-battery shutdown
   aren't written yet.
+
+## NFC reader (optional)
+
+For NFC cards that start a game (a card per topic, age group or school subject). Nothing in the software
+reads it yet.
+
+- **Why UART:** the Pi 4's I2C hardware has a clock-stretching bug that the PN532 trips over; its UART
+  is the dependable link (libnfc's `pn532_uart` driver, or Adafruit's CircuitPython PN532 library over
+  serial). The Pi's main I2C bus is out anyway (GPIO3 is the power button). If you'd rather try I2C,
+  the module can share the battery monitor's bus on J11 (`i2c6`, PN532 at 0x24, UPS at 0x2D).
+- **Module:** set its two interface switches to **HSU** (both off; check the silkscreen on yours) with
+  the module unpowered. Power it from 3.3 V (J12 pin 2), so its signals stay at 3.3 V like the Pi's.
+- **Pi OS** (`/boot/firmware/config.txt`): `enable_uart=1` and `dtoverlay=miniuart-bt` (Bluetooth moves
+  to the mini UART), then turn off the serial console (`raspi-config` > Interface > Serial: login
+  shell *no*, hardware *yes*). The reader is then `/dev/ttyAMA0` at 115200 baud.
+- **In the case:** the module's antenna has to sit right under a thin wall (about 2 mm or less of
+  plastic) where people tap cards, e.g. under the lid beside the ring. A plugged-in Dupont lead stands
+  about 14 mm above J12, about 35 mm above the case floor, under the 43 mm lid. A right-angle header
+  is lower if it's tight.
 
 ## Fit in the case
 

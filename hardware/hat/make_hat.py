@@ -34,6 +34,7 @@ HDR_X0, HDR_Y = 8.37, 3.5          # pin 1 column; header centreline (same line 
 PI_PINS = {2: "+5V", 4: "+5V", 5: "SHUTDOWN", 12: "FAN_PWM", 19: "RING_DIN", 35: "GPIO_R", 33: "GPIO_G",
            31: "GPIO_B", 29: "GPIO_Y", 37: "GPIO_A",
            36: "GPIO_CB", 38: "GPIO_CC", 40: "GPIO_CD",   # controller B C D = GPIO16/20/21
+           8: "UART_TXD", 10: "UART_RXD",                 # GPIO14/15: optional PN532 NFC reader (J12)
            15: "I2C6_SDA", 16: "I2C6_SCL", 17: "+3V3",     # GPIO22/23 = i2c6 (dtoverlay=i2c6,pins_22_23)
            **{p: "GND" for p in (6, 9, 14, 25, 30, 34, 39)}}
 # Pin 20 (GND) is left unconnected: the routes along the top edge box it in, and the Pi joins all its
@@ -359,6 +360,23 @@ def place():
         c = b.add("Capacitor_THT", "C_Disc_D3.0mm_W1.6mm_P2.50mm", f"C{9 + n}", "100n",
                   13.0, y, rot=270, pads={1: gpio, 2: "GND"})
         flat_ref(c, 12.8, y + 4.1)
+
+    # --- optional PN532 NFC reader (J12): the Pi's UART on GPIO14/15, 3.3 V. Same order as the
+    #     PN532 module's 4-pin header (GND VCC TXD RXD), so a straight 4-wire Dupont lead fits; TX and
+    #     RX are named for the module's pins (module TXD -> Pi RXD, module RXD <- Pi TXD) --------------
+    j12 = b.add("Connector_PinHeader_2.54mm", "PinHeader_1x04_P2.54mm_Vertical", "J12", "NFC (PN532, UART)",
+                10.5, 37.0, pads={1: "GND", 2: "+3V3", 3: "UART_RXD", 4: "UART_TXD"})
+    for k, txt in enumerate(("G", "3V3", "TX", "RX")):
+        b.text(txt, 13.3, 37.0 + 2.54 * k, 0.8)
+    b.text("NFC", 10.5, 47.2, 0.8, bold=True)
+    small_ref(j12, 13.4, 47.2)
+    # Drop the header's pin-1 corner mark (it runs into R13's ref; the "G" label marks pin 1) and keep
+    # that variant in the project library, so DRC's library check still matches.
+    for item in list(j12.GraphicalItems()):
+        if item.GetLayer() == pcbnew.F_SilkS and pcbnew.ToMM(item.GetBoundingBox().GetTop()) < 37.0 - 1.35:
+            j12.Remove(item)
+    j12.SetFPID(pcbnew.LIB_ID("buzzard", "PinHeader_1x04_P2.54mm_NoPin1Mark"))
+    pcbnew.FootprintSave(os.path.join(HERE, "buzzard.pretty"), j12)
 
     # --- LED ring: GPIO10 -> 74AHCT125 gate 1 (3.3 V -> 5 V) -> 330R -> DIN; spare gates
     #     disabled (OE high, inputs grounded); fused 5 V + bulk cap ----------------------------
