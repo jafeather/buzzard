@@ -144,8 +144,13 @@ public struct Player: Decodable, Equatable, Sendable, Identifiable {
     public var playing: Bool
     public var excluded: Bool
     public var avatar: String?
+    /// The automatic catch-up handicap: this player's buzzer delay right now (0: none, or an
+    /// older hub).
+    public var catchUpMs: Int
 
-    enum CodingKeys: String, CodingKey { case id, name, color, score, joined, playing, excluded, avatar }
+    enum CodingKeys: String, CodingKey {
+        case id, name, color, score, joined, playing, excluded, avatar, catchUpMs = "catch_up_ms"
+    }
 
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -157,6 +162,7 @@ public struct Player: Decodable, Equatable, Sendable, Identifiable {
         playing = (try? c.decode(Bool.self, forKey: .playing)) ?? true
         excluded = (try? c.decode(Bool.self, forKey: .excluded)) ?? false
         avatar = try? c.decode(String.self, forKey: .avatar)
+        catchUpMs = (try? c.decode(Int.self, forKey: .catchUpMs)) ?? 0
     }
 }
 

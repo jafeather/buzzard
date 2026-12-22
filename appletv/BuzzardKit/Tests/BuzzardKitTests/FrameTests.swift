@@ -20,6 +20,17 @@ final class FrameTests: XCTestCase {
         XCTAssertFalse(afterWrong.contains(where: \.hot))
     }
 
+    func testCatchUpHandicap() throws {
+        let json = #"""
+        {"game":{"title":"X","started":true,"players":[
+          {"id":"R","name":"Dad","score":3400,"playing":true,"catch_up_ms":200},
+          {"id":"G","name":"Emma","score":400,"playing":true,"catch_up_ms":0},
+          {"id":"B","name":"Sam","score":0,"playing":true}]}}
+        """#
+        let scores = TVFrame.from(try HubState.decode(Data(json.utf8))).scores
+        XCTAssertEqual(scores.map(\.player.catchUpMs), [200, 0, 0])      // missing (an older hub): 0
+    }
+
     func testHeaderAndExtras() throws {
         let open = try frame("open")
         XCTAssertEqual(open.title, "Fixture Night")

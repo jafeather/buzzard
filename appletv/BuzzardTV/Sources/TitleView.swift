@@ -27,7 +27,8 @@ struct TitleView: View {
                 ThemeImage(kind: .logo).frame(width: 760)
                     .shadow(color: .black.opacity(0.45), radius: 0, y: 11)
                 if let banner = t.palette.banner {
-                    Text(banner).font(.display(25)).tracking(8).foregroundStyle(t.zap).padding(.top, 2)
+                    Text(banner).font(.display(25)).tracking(8)
+                        .foregroundStyle(t.palette.bannerColor.map { Color(hex: $0) } ?? t.zap).padding(.top, 2)
                 }
                 Text(game.uppercased()).font(.display(54)).foregroundStyle(t.gold).inkShadow(5)
                     .lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)

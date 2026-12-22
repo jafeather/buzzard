@@ -43,6 +43,23 @@ final class ReadAloudTests: XCTestCase {
         XCTAssertFalse(TVFrame.from(try state(phase: "open", readAloud: false)).buzzNow)  // the host opened it
     }
 
+    func testRingCountdown() {
+        let start = Date(timeIntervalSince1970: 1000)
+        let c = ReadingCountdown(opensAt: start.addingTimeInterval(4), from: start)
+        let ring = { (t: Double) in
+            (0..<16).map { ReadingCountdown.ringOpacity(dot: $0, remaining: c.remaining(now: start.addingTimeInterval(t))) }
+        }
+        XCTAssertEqual(ring(0), [Double](repeating: 1, count: 16))                       // all lit
+        // Halfway: the first 8, clockwise from the top, are out.
+        XCTAssertEqual(ring(2), [Double](repeating: 0.08, count: 8) + [Double](repeating: 1, count: 8))
+        XCTAssertEqual(ring(0.125)[0], 0.5, accuracy: 1e-9)                              // the top one fades first
+        XCTAssertEqual(ring(0.125)[1], 1)
+        XCTAssertEqual(ring(4), [Double](repeating: 0.08, count: 16))                    // buzzing opens
+        XCTAssertEqual(ring(9), ring(4))
+        // A TV that connects at the very end: nothing left to count.
+        XCTAssertEqual(ReadingCountdown(opensAt: start, from: start).remaining(now: start), 0)
+    }
+
     func testReadPlayer() throws {
         var out: [ReadPlayer.Action] = []
         let rp = ReadPlayer { out.append($0) }

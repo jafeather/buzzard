@@ -34,7 +34,7 @@ final class SoundBank: @unchecked Sendable {
 
     /// Renders every theme's sounds ahead of time (a second or two, off the main thread).
     private func warm() {
-        for theme in ["classic", "christmas"] {
+        for theme in ["classic", "christmas", "newyear"] {
             for type in Sounds.types {
                 for player in Sounds.perPlayer.contains(type) ? ["R", "G", "B", "Y"] : [nil] {
                     _ = buffer(type, player, theme)

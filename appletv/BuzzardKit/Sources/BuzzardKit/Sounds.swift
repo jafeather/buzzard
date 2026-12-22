@@ -1,7 +1,7 @@
 import Foundation
 
 /// The sound for each `event.type`, as in static/sounds.js, plus each theme's replacements
-/// (the Christmas theme's sleigh bells, from themes/christmas/effects.js).
+/// (from themes/<id>/effects.js: Christmas's sleigh bells, New Year's horns and fireworks).
 public enum Sounds {
     /// Every event type that has a sound in some theme.
     public static let types: [String] = ["open", "joined", "left", "buzz", "correct", "wrong", "timeout", "early",
@@ -15,11 +15,14 @@ public enum Sounds {
     /// The sound for an event, or nil when it has none (play nothing). Unknown themes use the
     /// defaults.
     public static func render(_ type: String, player: String? = nil, theme: String? = nil) -> [Float]? {
-        guard let make = (theme == "christmas" ? christmas[type] : nil) ?? classic[type] ?? ladder[type] else { return nil }
+        guard let make = themed[theme ?? ""]?[type] ?? classic[type] ?? ladder[type] else { return nil }
         var s = Synth()
         make(&s, pitch[player ?? ""] ?? 784)
         return s.output
     }
+
+    /// Each theme's replacements for the classic sounds.
+    private static let themed = ["christmas": christmas, "newyear": newyear]
 
     static let classic: [String: Make] = [
         "open": { s, _ in s.tone(1320, 0, 0.08, .triangle, gain: 0.12) },
@@ -42,7 +45,8 @@ public enum Sounds {
 
     static let buzz: Make = { s, f in s.tone(f, 0, 0.12, .square, gain: 0.12); s.tone(f * 1.5, 0.1, 0.25, .triangle, gain: 0.2) }
 
-    static let note: [String: Double] = ["C5": 523, "D5": 587, "E5": 659, "G5": 784, "C6": 1047]
+    static let note: [String: Double] = ["F4": 349, "G4": 392, "A4": 440, "C5": 523, "D5": 587, "E5": 659, "F5": 698,
+                                         "G5": 784, "C6": 1047]
 
     static let christmas: [String: Make] = [
         "start": { s, _ in
@@ -70,6 +74,36 @@ public enum Sounds {
             var t = 0.0
             for (n, len) in tune { s.bell(note[n]! * 2, t, max(0.5, len * q * 2), gain: 0.13); t += len * q }
             s.sleigh(0, t, 50)
+        },
+    ]
+
+    static let newyear: [String: Make] = [
+        "start": { s, _ in s.horn(523, 0, 0.35); s.horn(698, 0.35, 0.6); s.firework(0.6) },
+        "open": { s, _ in s.bell(1760, 0, 0.5, gain: 0.1) },
+        "joined": { s, f in s.horn(f, 0, 0.25, gain: 0.06) },
+        "buzz": { s, f in buzz(&s, f); s.bell(f * 2, 0.05, 0.5, gain: 0.05) },
+        "correct": { s, _ in
+            for (i, f) in ([523, 698, 440 * 2, 523 * 2] as [Double]).enumerated() { s.bell(f, Double(i) * 0.07, 0.8, gain: 0.1) }
+            s.horn(698, 0.3, 0.3, gain: 0.05)
+        },
+        "daily_double": { s, _ in
+            s.firework(0)
+            s.firework(0.35)
+            for (i, f) in ([1568, 2093, 2637] as [Double]).enumerated() { s.bell(f, 0.9 + Double(i) * 0.08, 1, gain: 0.1) }
+        },
+        "final": { s, _ in for (i, f) in ([523, 698, 440 * 2] as [Double]).enumerated() { s.horn(f, Double(i) * 0.4, 0.6, gain: 0.06) } },
+        // The opening of "Auld Lang Syne" (traditional Scottish air: public domain), on bells,
+        // then fireworks.
+        "done": { s, _ in
+            let q = 0.3
+            let tune: [(String, Double)] = [("C5", 1), ("F5", 1.5), ("F5", 0.5), ("F5", 1), ("A4", 1), ("G4", 1.5),
+                                            ("F4", 0.5), ("G4", 1), ("A4", 1), ("F4", 1.5), ("F4", 0.5), ("A4", 1),
+                                            ("C5", 1), ("D5", 3)]
+            var t = 0.0
+            for (n, len) in tune { s.bell(note[n]! * 2, t, max(0.5, len * q * 2), gain: 0.13); t += len * q }
+            s.firework(t)
+            s.firework(t + 0.4)
+            s.firework(t + 0.9)
         },
     ]
 }

@@ -71,7 +71,7 @@ fraction of a second late.
      sleigh bells), `Sounds` (the table per `event.type`, per-player pitch, the Christmas
      replacements from `effects.js`), `EventPlayer` (each `event.seq` once, nothing on the state
      that arrives on connecting, nothing while sound is off, volume², the chime when the host
-     changes the volume) and `Palette` (classic and christmas; unknown ids get classic).
+     changes the volume) and `Palette` (classic, christmas and newyear; unknown ids get classic).
    - App: every sound rendered at launch and played through `AVAudioEngine` (`.ambient`, four
      voices). Stage, logo and mascot from the hub, cached, reloaded when `theme.id` or `boot`
      changes, with the bundled art meanwhile. Christmas: gifts with ribbons and bows, snow on
@@ -102,6 +102,17 @@ fraction of a second late.
      `read` goes away, the sounds' volume and on/off. Speaker icon, reading countdown from
      `opens_at`, "BUZZ NOW!" when buzzing opens by itself. Checked against a simulator hub with
      the beep voice (`BUZZARD_TTS=beep`).
+   - **Caught up with the web TV (2026-12-21):**
+     - New Year's (`newyear`): gold categories with dark lettering, gold-framed tiles, gold
+       streamers, and its sounds (party horns, fireworks, "Auld Lang Syne"). Confetti and corner
+       fireworks come from `NewYearSky` (a function of the time, one Canvas at 30 fps) and are left
+       out with Reduce Motion on. [Title](../img/appletv-newyear-title.jpg),
+       [board](../img/appletv-newyear-board.jpg).
+     - The ring counts down a reading in violet, in step with the bar: both draw from one
+       `ReadingCountdown` ([picture](../img/appletv-newyear-countdown.jpg)).
+     - The catch-up handicap ("🐢 +200 ms") on the leader's score card, from `catch_up_ms`.
+     - Checked in the Simulator against a local simulator hub. **To do on the real TV:** the
+       confetti's CPU, and how the New Year's sounds come across.
 6. **Distribution: free Apple ID for now (decided 2026-12-19).** Installed from Xcode onto the
    Apple TV; a free account's install expires after 7 days, so reinstall weekly
    ([README](../../appletv/BuzzardTV/README.md#install-on-an-apple-tv)). TestFlight for family

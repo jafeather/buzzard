@@ -10,7 +10,7 @@ public struct Synth: Sendable {
     public private(set) var samples: [Float] = []
     private var rng: SplitMix
 
-    /// `seed` makes the random sleigh bells the same every time (and testable).
+    /// `seed` makes the random sleigh bells and crackles the same every time (and testable).
     public init(seed: UInt64 = 1) { rng = SplitMix(seed) }
 
     /// sounds.js tone(): exponential rise to `gain` in 10 ms, exponential fall to 0.0001 at
@@ -46,6 +46,23 @@ public struct Synth: Sendable {
         for _ in 0..<n {
             let f = 2600 + rng.next() * 1800, at = start + rng.next() * dur
             bell(f, at, 0.18, gain: 0.05)
+        }
+    }
+
+    /// The New Year's theme's party horn: a buzzy reed that blows up to its note and wobbles.
+    public mutating func horn(_ freq: Double, _ start: Double = 0, _ dur: Double = 0.5, gain: Double = 0.07) {
+        tone(freq * 0.7, start, 0.08, .sawtooth, gain: gain, slideTo: freq)
+        tone(freq, start + 0.07, dur, .sawtooth, gain: gain)
+        tone(freq * 1.01, start + 0.07, dur, .square, gain: gain * 0.4)
+    }
+
+    /// The New Year's theme's firework: a whistle going up, then a pop and crackle.
+    public mutating func firework(_ start: Double = 0) {
+        tone(700, start, 0.45, .sine, gain: 0.05, slideTo: 2200)
+        tone(90, start + 0.45, 0.35, .triangle, gain: 0.2, slideTo: 40)
+        for _ in 0..<10 {
+            let f = 2200 + rng.next() * 2400, at = start + 0.5 + rng.next() * 0.6
+            bell(f, at, 0.12, gain: 0.04)
         }
     }
 

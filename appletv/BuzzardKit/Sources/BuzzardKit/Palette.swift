@@ -1,6 +1,6 @@
 import Foundation
 
-/// Colors per theme id, from each theme's CSS (static/theme.css, themes/christmas/theme.css),
+/// Colors per theme id, from each theme's CSS (static/theme.css, themes/<id>/theme.css),
 /// plus which decorations the theme draws. An unknown id gets classic, so a new hub theme
 /// still looks right, just without its own colors.
 public struct Palette: Equatable, Sendable {
@@ -12,14 +12,24 @@ public struct Palette: Equatable, Sendable {
     public var cell: (String, String)
     public var altCell: (String, String)?
     public var category: (String, String)
+    /// A color partway down the category cells (at 55%), and the category lettering (nil: cream).
+    public var categoryMiddle: String?
+    public var categoryText: String?
     /// The glow behind clue screens, center to edge.
     public var overlay: (String, String)
     /// The darkening over the stage photo (center color).
     public var vignette: String
-    /// Christmas: gift ribbons and bows, snow on the categories, candy-cane stripes, falling
-    /// snow, string lights, and a banner on the title.
-    public var gifts = false, snowCaps = false, candyStripes = false, snow = false, lights = false
+    /// Christmas: gift ribbons and bows, snow on the categories, falling snow, string lights.
+    public var gifts = false, snowCaps = false, snow = false, lights = false
+    /// New Year's: a gold foil frame on the tiles, confetti flecks on the categories, and falling
+    /// confetti with fireworks.
+    public var goldFrame = false, flecks = false, fireworks = false
+    /// Two-color diagonal stripes for the buzz timer, and for a streamer under each score card.
+    public var timerStripes: (String, String)?
+    public var cardStripes: (String, String)?
+    /// A line under the title screen's logo, and its color (nil: zap).
     public var banner: String?
+    public var bannerColor: String?
 
     public static func == (a: Palette, b: Palette) -> Bool { a.id == b.id }
 
@@ -34,10 +44,27 @@ public struct Palette: Equatable, Sendable {
         gold: "#ffcf4d", cream: "#fff8ec", zap: "#7de8b0", ink: "#170a12", soft: "#e4f1ff", muted: "#a8c2d4",
         usedCell: "#071a2c", cell: ("#e0243a", "#7d0a1c"), altCell: ("#1f8a5c", "#0c4630"),
         category: ("#1d6a4f", "#0d3a2b"), overlay: ("#0f3a2c", "#020a18"), vignette: "#020a18",
-        gifts: true, snowCaps: true, candyStripes: true, snow: true, lights: true,
+        gifts: true, snowCaps: true, snow: true, lights: true,
+        timerStripes: ("#ffffff", "#e8202f"), cardStripes: ("#ffffff", "#e8202f"),
         banner: "❄  Christmas Edition  ❄")
 
-    public static func forTheme(_ id: String?) -> Palette { id == "christmas" ? .christmas : .classic }
+    public static let newyear = Palette(
+        id: "newyear", night: "#0e0120", plum: "#1c0838", plum2: "#2a0f4e", wing: "#4a2a7a", coral: "#ff6f91",
+        gold: "#ffd35a", cream: "#fff6e0", zap: "#3fc9b4", ink: "#120414", soft: "#efe4ff", muted: "#b9a6d6",
+        usedCell: "#12021f", cell: ("#3a1866", "#1a0634"), altCell: nil,
+        category: ("#ffe08a", "#b8862a"), categoryMiddle: "#e0a93a", categoryText: "#120414",
+        overlay: ("#2e0f52", "#0e0120"), vignette: "#0e0120",
+        goldFrame: true, flecks: true, fireworks: true,
+        timerStripes: ("#ffd35a", "#f4e6c0"), cardStripes: ("#ffd35a", "#4a2a7a"),
+        banner: "✦  New Year's Edition  ✦", bannerColor: "#ffd35a")
+
+    public static func forTheme(_ id: String?) -> Palette {
+        switch id {
+        case "christmas": .christmas
+        case "newyear": .newyear
+        default: .classic
+        }
+    }
 
     /// Gifts alternate like the web's `.val:nth-child(even)`: by column when the board has an
     /// even number of columns, a checkerboard when it's odd (categories count as children too).
