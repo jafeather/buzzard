@@ -11,6 +11,9 @@ three ways:
 - the tool **`get_game_format`**, which returns the exact format;
 - the Claude skill in [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).
 
+The hub also plays a **Quiz Ladder**: one player, 15 or 10 multiple-choice questions that get harder. See
+[Writing a quiz ladder](#writing-a-quiz-ladder).
+
 ## Planning with the user
 
 "Make us a game" isn't enough to write a good one. Before writing, the assistant finds out:
@@ -148,3 +151,19 @@ clue to the ages I gave (for mixed ages: 200-400 for kids, 800-1000 for adults);
 sources per clue (only URLs you are certain exist, never invented) and a one-line note for the host
 with answers to accept. No two clues with the same answer.
 ```
+
+## Writing a quiz ladder
+
+`"game_type": "ladder"` ([format](mcp.md#quiz-ladder-format), [rules](plans/quiz-ladder.md)). With the hub connected, pass
+`game_type="ladder"` to `plan_game` and `get_game_format`.
+
+- **Two questions for every level**, so "New question" works and the next player gets different ones.
+- **Climb.** Level 1 is one the youngest player gets at once, the middle makes grown-ups think, and the top
+  level is hard for everyone.
+- **Exactly one right answer, beyond argument.** Check each wrong answer: could anyone defend it? Avoid facts
+  that change (records, office holders) unless you give a year.
+- **Wrong answers must be believable**: the same kind of thing as the right one, and about as long. If the right
+  answer is usually the longest, players notice.
+- **No "all of the above"** and no answers that name a letter: the hub mixes up the order every time.
+- **A fun fact as the `note`.** The TV shows it after the answer.
+- Short: 140 characters for a question, 40 for an answer.

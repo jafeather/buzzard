@@ -33,6 +33,8 @@
     <button class="hide" id="fix-btn" style="grid-column:1/-1;font-size:14px;padding:9px">Fix this result…</button>
   </div>
 
+  <div id="ladder" class="hide"></div>   <!-- quiz ladder: ladder-host.js -->
+
   <!-- Read clues aloud (docs/read-aloud.md): on/off any time, Replay/Stop while a clue is up -->
   <div id="read-box" class="hide">
     <div class="row" style="margin-bottom:2px">🔊 Read clues aloud
@@ -67,7 +69,7 @@
     </details>
   </div>
 
-  <h2>Board</h2>
+  <h2 id="board-h">Board</h2>
   <div id="board"></div>
 
   <h2>Players</h2>
@@ -86,6 +88,7 @@
 
 <script type="module">
 import { connect, act, esc } from "/static/shared.js";
+import { renderLadder, ladderPhase, ladderPreview } from "/static/ladder-host.js";
 const $ = (id) => document.getElementById(id);
 const money = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString();
 
@@ -97,7 +100,8 @@ $("reveal").onclick = () => act("reveal");
 $("board-btn").onclick = () => act("board");
 // --- game library: list, preview, archive -------------------------------------------------
 let showArchived = false;
-const gameMeta = (x) => [x.audience, x.difficulty, `${x.categories.length} categories · ${x.clues} clues`,
+const gameMeta = (x) => [x.audience, x.difficulty, x.game_type === "ladder"
+  ? `Quiz ladder · ${x.levels} levels · ${x.clues} questions` : `${x.categories.length} categories · ${x.clues} clues`,
   x.made_by ? "by " + x.made_by : "", x.builtin ? "built-in" : ""].filter(Boolean).map(esc).join(" · ");
 function gameItem(x, current) {
   return `<div class="gitem ${x.id === current ? "on" : ""}">
@@ -191,8 +195,8 @@ async function openPreview(id) {
       · answers shown: keep this screen from the players${audio && audio.available && audio.voice ? " · " + esc(audioText(audio)) : ""}</div>` +
     (warn.length ? `<div class="refs" style="border-color:#f5a623"><b>Problems in this game</b>${warn.map((w) => `<div>${esc(w.replace(/ Change one so.*$/, ""))}</div>`).join("")}
       <div class="sub">Ask your AI to "fix the problems in this game" (it can read this list too).</div></div>` : "") +
-    g.categories.map((c) => `<h4>${esc(c.name)}</h4>` + c.clues.map((q) => `<div class="pq"><span class="v">$${esc(q.value)}</span>${esc(q.clue)}
-        ${q.daily_double ? `<span class="tag">Daily Double</span>` : ""}<div class="a">${esc(q.response)}</div>${q.say ? `<div class="sub">🔊 Read aloud as: ${esc(q.say)}</div>` : ""}${refsHtml(q, false)}</div>`).join("")).join("") +
+    (g.game_type === "ladder" ? ladderPreview(g, refsHtml) : g.categories.map((c) => `<h4>${esc(c.name)}</h4>` + c.clues.map((q) => `<div class="pq"><span class="v">$${esc(q.value)}</span>${esc(q.clue)}
+        ${q.daily_double ? `<span class="tag">Daily Double</span>` : ""}<div class="a">${esc(q.response)}</div>${q.say ? `<div class="sub">🔊 Read aloud as: ${esc(q.say)}</div>` : ""}${refsHtml(q, false)}</div>`).join("")).join("")) +
     (g.final ? `<h4>Final: ${esc(g.final.category)}</h4><div class="pq">${esc(g.final.clue)}<div class="a">${esc(g.final.response)}</div>${refsHtml(g.final, false)}</div>` : "") +
     `<div class="btns" style="margin-top:14px"><button data-close="1">Close</button>${info.archived
       ? `<button data-arch-sheet="0">Restore</button>` : `<button class="gold" data-play-sheet="1">Play this game</button>`}</div>`);
@@ -200,11 +204,14 @@ async function openPreview(id) {
   const a = $("sheet").querySelector("[data-arch-sheet]"); if (a) a.onclick = () => archiveGame(id, false);
 }
 $("check-btn").onclick = () => {
-  const g = S.game, fin = g.final && g.phase.startsWith("final") ? g.final : null, q = g.clue || fin;
+  const g = S.game, fin = g.final && g.phase.startsWith("final") ? g.final : null;
+  checkAnswer(g.clue || fin);
+};
+function checkAnswer(q) {
   if (!q) return;
   openSheet(`<h3>Check the answer</h3><div class="sub">${esc(q.clue)}</div><div class="a" style="color:var(--zap);font-weight:900;margin:6px 0">${esc(q.response)}</div>
     ${refsHtml(q, true)}<div class="btns" style="margin-top:14px"><button data-close="1">Close</button></div>`);
-};
+}
 // The game picker opens from the button at the top (only between games).
 function showGames(on) {
   $("game-panel").classList.toggle("hide", !on);
@@ -235,12 +242,12 @@ function renderRead(g) {
   if (!a.available) return;
   const on = !!g.settings.read_aloud;
   $("ra-on").className = on ? "on r" : ""; $("ra-off").className = on ? "" : "on w";
-  const moment = ["reading", "answering", "final_wager", "final_clue"].includes(g.phase);
+  const moment = ["reading", "answering", "final_wager", "final_clue", "question", "choosing"].includes(g.phase);
   $("read-btns").classList.toggle("hide", !on || !moment);
   $("ra-stop").disabled = !g.read;
   $("read-status").textContent = !a.voice ? "The voice isn't installed yet (it comes with the next update; see /diag)."
     : !a.up && !(a.game && a.game.ready) ? `Voice service not running: ${a.error || "starting…"}`
-    : audioText(a.game) + (on && moment && !g.read && g.started ? " · this clue plays silently" : "")
+    : audioText(a.game) + (on && moment && !g.read && g.started ? g.ladder ? "" : " · this clue plays silently" : "")
       + (!a.up ? " · voice service not running (ready audio still plays)" : "");
 }
 
@@ -274,28 +281,34 @@ connect((s) => { S = s; render(); });
 
 function render() {
   const g = S.game;
-  $("phase").textContent = g.phase.replace("_", " ");
-  $("msg").textContent = g.message || (g.picker ? `${g.players.find((p) => p.id === g.picker).name} picks` : "Pick a clue");
+  const lad = g.ladder;
+  $("phase").textContent = lad ? ladderPhase(g) : g.phase.replace("_", " ");
+  $("msg").textContent = g.message || (lad ? (g.players.some((p) => p.joined) ? `${g.players.find((p) => p.joined).name} is in the hot seat` : "Who's in the hot seat?") : "") || (g.picker ? `${g.players.find((p) => p.id === g.picker).name} picks` : "Pick a clue");
   const fin = g.phase.startsWith("final") || (g.phase === "done" && g.final);
   $("clue").textContent = g.clue ? `${g.wager ? "Daily Double $" + g.wager : "$" + g.clue.value}: ${g.clue.clue}`
     : fin && g.final ? `Final (${g.final.category}): ${g.final.clue}` : "";
+  if (lad && g.started) $("clue").textContent = lad.question;
   $("resp").textContent = g.clue ? `Answer: ${g.clue.response}` : fin && g.final ? `Answer: ${g.final.response}` : "";
 
-  $("play-btns").classList.toggle("hide", !!fin);
+  $("play-btns").classList.toggle("hide", !!fin || (!!lad && g.started));
+  for (const id of ["open", "correct", "wrong", "reveal", "board-btn", "fix-btn", "board", "board-h"])
+    $(id).classList.toggle("hide", !!lad);
+  $("ladder").classList.toggle("hide", !lad);
+  if (lad) renderLadder(g, $("ladder"), checkAnswer);
   const playing = g.started && g.phase !== "done";
   $("choose-game").classList.toggle("hide", playing);
   $("end-game").classList.toggle("hide", !playing);
   if (playing) $("game-panel").classList.add("hide");
   $("choose-game").textContent = $("game-panel").classList.contains("hide") ? "Choose a game" : "Hide games";
   $("start").classList.toggle("hide", g.started);
-  $("open").classList.toggle("hide", !g.started);
+  $("open").classList.toggle("hide", !g.started || !!lad);
   $("open").disabled = g.phase !== "reading";
   $("correct").disabled = $("wrong").disabled = g.phase !== "answering";
   $("reveal").disabled = !(["reading", "open", "answering", "dd_wager"].includes(g.phase) ||
     (g.phase === "reveal" && !g.answer_shown));
   $("reveal").textContent = g.phase === "reveal" ? "Show answer on TV" : "Reveal answer";
   $("board-btn").disabled = g.phase !== "reveal";
-  $("fix-btn").classList.toggle("hide", g.phase !== "reveal" || !g.current);
+  $("fix-btn").classList.toggle("hide", !!lad || g.phase !== "reveal" || !g.current);
 
   // Daily Double wager
   $("dd").classList.toggle("hide", g.phase !== "dd_wager");
@@ -312,7 +325,7 @@ function render() {
   renderRead(g);
 
   // board
-  const cats = g.categories, rows = Math.max(...cats.map((c) => c.clues.length));
+  const cats = g.categories, rows = Math.max(0, ...cats.map((c) => c.clues.length));
   const b = $("board");
   b.style.gridTemplateColumns = `repeat(${cats.length}, 1fr)`;
   let html = cats.map((c) => `<div class="c">${esc(c.name)}</div>`).join("");
@@ -331,7 +344,9 @@ function render() {
 
   if (!editing) {
     const pre = !g.started;
-    $("players-hint").textContent = pre
+    $("players-hint").textContent = lad
+      ? (pre ? "One player at a time: they press their button, or tap Hot seat. Nobody seated: you can still play, but it isn't saved." : "")
+      : pre
       ? (g.players.some((p) => p.joined) ? "Only checked-in players play. Players press their button to join, or tap In/Out."
                                           : "Players press their button on the title screen to join (nobody = everyone plays).")
       : (g.players.some((p) => !p.playing) ? "Players marked 'out' sit this game out." : "");
@@ -340,8 +355,8 @@ function render() {
         <button class="avatar" style="border-color:${p.color}" data-av="${p.id}" title="Player picture">${p.avatar
           ? `<img src="${esc(p.avatar)}" alt="">` : "📷"}</button>
         <input type="text" data-p="${p.id}" value="${esc(p.name)}">
-        ${pre ? `<button class="${p.joined ? "ok" : ""}" data-join="${p.id}" data-on="${p.joined ? 0 : 1}" style="min-width:58px">${p.joined ? "In ✓" : "Out"}</button>`
-              : `<span class="s">${p.playing ? money(p.score) : "out"}</span>
+        ${pre ? `<button class="${p.joined ? "ok" : ""}" data-join="${p.id}" data-on="${p.joined ? 0 : 1}" style="min-width:58px">${lad ? (p.joined ? "Hot seat ✓" : "Hot seat") : p.joined ? "In ✓" : "Out"}</button>`
+              : lad ? `<span class="s">${p.playing ? money(p.score) : ""}</span>` : `<span class="s">${p.playing ? money(p.score) : "out"}</span>
         <button data-p="${p.id}" data-d="-100">−</button><button data-p="${p.id}" data-d="100">+</button>`}
       </div>`).join("");
     $("players").querySelectorAll("input").forEach((el) => {
@@ -361,7 +376,7 @@ function render() {
   $("check-btn").classList.toggle("hide", !live);
 
   $("lb").innerHTML = S.leaderboard.length
-    ? `<table><tr><th>Player</th><th>Wins</th><th>Best</th><th>Games</th></tr>${S.leaderboard.map((r) =>
+    ? `<table><tr><th>Player</th><th>${lad ? "To the top" : "Wins"}</th><th>Best</th><th>${lad ? "Climbs" : "Games"}</th></tr>${S.leaderboard.map((r) =>
         `<tr><td>${r.avatar ? `<img src="${esc(r.avatar)}" alt="" style="width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:6px">` : ""}${esc(r.name)}</td><td>${r.wins}</td><td>${money(r.best)}</td><td>${r.games}${r.catch_up_games ? ` (${r.catch_up_games} 🐢)` : ""}</td></tr>`).join("")}</table>${
         S.leaderboard.some((r) => r.catch_up_games) ? `<p class="sub" style="margin:8px 0 0">🐢 = games played with the catch-up handicap on.</p>` : ""}`
     : `<span class="sub">Finish a game with named players to start the leaderboard.</span>`;

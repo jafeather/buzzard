@@ -46,7 +46,7 @@ See `v1-spec.md` for the full v1 feature list.
 - Host page / AI answer visibility: open on the home network for now
 - Game creation: import box on the host page; AI via MCP only (no REST API for now)
 - TV-remote (HDMI-CEC) control: v1.1
-- Other game types: not until Jeopardy is solid
+- Other game types: not until Jeopardy is solid (the first, the Quiz Ladder: 2026-12-22)
 - Sound effects: original, synthesized in the browser
 - Frontend: plain HTML/JS, polished
 
@@ -187,7 +187,9 @@ See `v1-spec.md` for the full v1 feature list.
 
 ## Later (hardware and software)
 
-- [ ] **Single-player game ("Who Wants to Be a Millionaire" style).** One controller with four
+- [x] **Single-player multiple-choice game: built 2026-12-22 as the Quiz Ladder**
+  ([plans/quiz-ladder.md](plans/quiz-ladder.md)), played with the four player buttons. Still open from the idea
+  below: open answers, and the four-button controller. Not played on the real hub yet. The idea: one controller with four
   colored buttons (red, green, blue, yellow; maybe more). Each question shows four answers, one per
   color.
   - *Multiple choice* works with the buttons alone: press the color, no judging needed. It's a new

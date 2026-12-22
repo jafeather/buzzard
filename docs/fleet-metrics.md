@@ -153,7 +153,8 @@ dropped.
   running), `stuck` (held for 60 s) or `error` (driver error). `missing` is normal, because not
   every remote is plugged in.
 - `phase`: `title` before a game starts, otherwise the game's phase (`board`, `reading`, `open`,
-  `answering`, `reveal`, `dd_wager`, `final_wager`, `final_clue`, `done`).
+  `answering`, `reveal`, `dd_wager`, `final_wager`, `final_clue`, `done`; in a quiz ladder `question`,
+  `choosing`, `locked`, `result`, `done`). `clues_played` counts its questions too.
 - `events`: at most 20 since the last heartbeat. Kinds: `boot`, `shutdown`, `game_started`,
   `game_finished`, `game_ended_early`, `update_applied`, `update_failed`, `error`, `button_fault`,
   `ring_fault`. `detail` is a short code, never free text (an `error` gives `module:ExceptionType`).

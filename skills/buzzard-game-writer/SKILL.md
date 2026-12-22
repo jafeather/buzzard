@@ -1,6 +1,6 @@
 ---
 name: buzzard-game-writer
-description: Write Jeopardy-style games for a Buzzard family game-show hub and save them to it. Use when the user asks for a Buzzard game, trivia board, or quiz night for their family buzzer, or to fix up a saved one.
+description: Write Jeopardy-style and multiple-choice (Quiz Ladder) games for a Buzzard family game-show hub and save them to it. Use when the user asks for a Buzzard game, trivia board, or quiz night for their family buzzer, or to fix up a saved one.
 ---
 
 # Buzzard game writer
@@ -27,6 +27,11 @@ If the Buzzard tools are connected, call `plan_game` with what the user said. Wh
 
 Ask at most three questions at a time, and at most two rounds. If they say "you choose" or gave
 enough to go on, don't ask: start writing and say what you assumed.
+
+**A quiz ladder instead?** If the user asks for multiple choice, one player, or "going for the million", use
+`game_type="ladder"` in `plan_game` and `get_game_format`: 15 levels (10 for a short one), two questions
+per level, each with one right and three believable wrong answers of similar length, a fun fact as the
+note, and real sources. Never "all of the above": the hub shuffles the answers.
 
 ## 2. Write the game
 

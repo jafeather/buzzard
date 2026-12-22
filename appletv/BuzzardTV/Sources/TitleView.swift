@@ -9,6 +9,17 @@ struct TitleView: View {
     let joined: [Player]
     let everyone: [Player]
     let addresses: Addresses
+    /// Set for a quiz ladder: one player takes the hot seat.
+    var ladderLevels: Int?
+
+    private var hint: String {
+        if ladderLevels != nil {
+            return joined.first.map { "\($0.name) plays, everyone else can help when asked" }
+                ?? "Who's playing? Press your button to take the hot seat"
+        }
+        return joined.isEmpty ? "Players: press your button to join (nobody pressed = everyone plays)"
+                              : "\(joined.count) playing · the others sit out · press again to drop out"
+    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -21,12 +32,16 @@ struct TitleView: View {
                 }
                 Text(game.uppercased()).font(.display(54)).foregroundStyle(t.gold).inkShadow(5)
                     .lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+                if let n = ladderLevels {
+                    Text("\(n) questions · 3 lifelines · climb to $1,000,000")
+                        .font(.display(32)).foregroundStyle(t.zap).padding(.top, 8)
+                }
                 HStack(spacing: 46) {
-                    ForEach(everyone) { JoinSlot(player: $0) }
+                    ForEach(everyone) { JoinSlot(player: $0, inText: ladderLevels == nil ? "I'M IN!" : "IN THE HOT SEAT",
+                                                 outText: ladderLevels == nil ? "press to join" : joined.isEmpty ? "press to play" : "press to take over") }
                 }
                 .padding(.top, 28).padding(.bottom, 15)
-                Text(joined.isEmpty ? "Players: press your button to join (nobody pressed = everyone plays)"
-                                    : "\(joined.count) playing · the others sit out · press again to drop out")
+                Text(hint)
                     .font(.body(26)).foregroundStyle(t.soft).padding(.bottom, 17)
                 (Text("Press the ") + Text("host button").foregroundColor(t.zap) + Text(" to start"))
                     .font(.display(45)).foregroundStyle(t.cream).inkShadow(3)
@@ -64,17 +79,19 @@ struct TitleView: View {
     }
 }
 
-/// A player's slot: avatar or color dot, name, and "I'M IN!" once they've pressed.
+/// A player's slot: avatar or color dot, name, and "I'M IN!" (or the hot seat) once they've pressed.
 private struct JoinSlot: View {
     @Environment(\.colors) private var t
     let player: Player
+    let inText: String
+    let outText: String
 
     var body: some View {
         VStack(spacing: 9) {
             Avatar(path: player.avatar, color: player.color, size: 97, border: 6)
                 .shadow(color: player.joined ? Color(hex: player.color) : .clear, radius: 30)
             Text(player.name).font(.display(28)).foregroundStyle(t.cream).lineLimit(1)
-            Text(player.joined ? "I'M IN!" : "press to join").font(.display(22)).tracking(1.3)
+            Text(player.joined ? inText : outText).font(.display(22)).tracking(1.3)
                 .foregroundStyle(player.joined ? t.zap : t.soft)
         }
         .frame(width: 210)

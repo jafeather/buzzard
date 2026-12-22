@@ -15,9 +15,19 @@ public enum Screen: Equatable, Sendable {
     case finalCategory(category: String)
     case finalClue(category: String, text: String)
     case done(standings: [Player], winners: [Player], finalResponse: String?)
+    /// The quiz ladder: before the start (who's in the hot seat), a question, and the end.
+    case ladderTitle(game: String, levels: Int, seat: Player?, everyone: [Player])
+    case ladder(LadderQuestion)
+    case ladderDone(LadderResult)
 
     public static func from(_ s: HubState) -> Screen {
         let g = s.game
+        if let l = g.ladder {
+            if !g.started {
+                return .ladderTitle(game: g.title, levels: l.levels, seat: g.players.first(where: \.joined), everyone: g.players)
+            }
+            return g.phase == .done ? .ladderDone(LadderResult(l, g)) : .ladder(LadderQuestion(l, g))
+        }
         if !g.started {
             let playing = g.players.filter { $0.joined }
             return .title(game: g.title, joined: playing, everyone: g.players)
@@ -48,7 +58,7 @@ public enum Screen: Equatable, Sendable {
             let standings = playing.sorted { $0.score > $1.score }
             return .done(standings: standings, winners: playing.filter { g.leaders.contains($0.id) },
                          finalResponse: g.final?.response)
-        case .board, .unknown:
+        case .board, .unknown, .question, .choosing, .locked, .result:
             return .board(categories: g.categories, picker: g.player(g.picker))
         }
     }
@@ -64,6 +74,7 @@ public enum Screen: Equatable, Sendable {
         switch self {
         case .clue(_, _, _, _, _, _, _, let r): return r
         case .done(_, _, let r): return r
+        case .ladder(let q): return q.answers.first { $0.look == .right }?.text
         default: return nil
         }
     }

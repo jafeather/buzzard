@@ -1,0 +1,519 @@
+{
+ "game_type": "ladder",
+ "title": "Family Quiz Ladder",
+ "audience": "ages 8 and up",
+ "difficulty": "mixed",
+ "levels": 15,
+ "questions": [
+  {
+   "level": 1,
+   "question": "What do bees make?",
+   "correct": "Honey",
+   "wrong": [
+    "Milk",
+    "Butter",
+    "Jam"
+   ],
+   "note": "A hive stores honey so the bees have something to eat in the winter.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Honey",
+     "title": "Honey (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 1,
+   "question": "How many legs does a spider have?",
+   "correct": "Eight",
+   "wrong": [
+    "Four",
+    "Six",
+    "Ten"
+   ],
+   "note": "That's how to tell a spider from an insect: insects have six.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Spider",
+     "title": "Spider (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 2,
+   "question": "What color do you get when you mix blue and yellow paint?",
+   "correct": "Green",
+   "wrong": [
+    "Purple",
+    "Orange",
+    "Pink"
+   ],
+   "note": "Blue and red make purple; red and yellow make orange.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Green",
+     "title": "Green (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 2,
+   "question": "Which animal is often called the \"king of the jungle\"?",
+   "correct": "Lion",
+   "wrong": [
+    "Tiger",
+    "Gorilla",
+    "Elephant"
+   ],
+   "note": "Most lions don't live in a jungle at all, but on open grassland.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Lion",
+     "title": "Lion (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 3,
+   "question": "Which planet is known as the Red Planet?",
+   "correct": "Mars",
+   "wrong": [
+    "Venus",
+    "Jupiter",
+    "Saturn"
+   ],
+   "note": "It's red because of rust: there is a lot of iron oxide in its dust.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Mars",
+     "title": "Mars (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 3,
+   "question": "How many minutes are there in two hours?",
+   "correct": "120",
+   "wrong": [
+    "60",
+    "90",
+    "200"
+   ],
+   "note": "60 minutes in an hour comes from ancient Babylon, where people counted in sixties.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Hour",
+     "title": "Hour (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 4,
+   "question": "What is a baby kangaroo called?",
+   "correct": "Joey",
+   "wrong": [
+    "Cub",
+    "Calf",
+    "Puppy"
+   ],
+   "note": "A newborn joey is about as big as a jelly bean.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Joey_(marsupial)",
+     "title": "Joey (marsupial) (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 4,
+   "question": "Which is the largest ocean on Earth?",
+   "correct": "Pacific",
+   "wrong": [
+    "Atlantic",
+    "Indian",
+    "Arctic"
+   ],
+   "note": "The Pacific is bigger than all the land on Earth put together.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Pacific_Ocean",
+     "title": "Pacific Ocean (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 5,
+   "question": "In which country are the pyramids of Giza?",
+   "correct": "Egypt",
+   "wrong": [
+    "Mexico",
+    "Greece",
+    "Peru"
+   ],
+   "note": "The Great Pyramid was the tallest building in the world for more than 3,800 years.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Giza_pyramid_complex",
+     "title": "Giza pyramid complex (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 5,
+   "question": "How many strings does a standard violin have?",
+   "correct": "Four",
+   "wrong": [
+    "Three",
+    "Six",
+    "Eight"
+   ],
+   "note": "From low to high they are tuned to G, D, A and E.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Violin",
+     "title": "Violin (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 6,
+   "question": "Which gas do plants take in from the air to make their food?",
+   "correct": "Carbon dioxide",
+   "wrong": [
+    "Hydrogen",
+    "Helium",
+    "Carbon monoxide"
+   ],
+   "note": "Plants turn it into sugar with sunlight and water, and give off oxygen.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Photosynthesis",
+     "title": "Photosynthesis (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 6,
+   "question": "How many keys does a standard piano have?",
+   "correct": "88",
+   "wrong": [
+    "66",
+    "76",
+    "100"
+   ],
+   "note": "52 of them are white and 36 are black.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Piano",
+     "title": "Piano (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 7,
+   "question": "Who painted the Mona Lisa?",
+   "correct": "Leonardo da Vinci",
+   "wrong": [
+    "Michelangelo",
+    "Vincent van Gogh",
+    "Pierre-Auguste Renoir"
+   ],
+   "note": "It was stolen from the Louvre in 1911 and was missing for two years.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Mona_Lisa",
+     "title": "Mona Lisa (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 7,
+   "question": "What is the capital of Australia?",
+   "correct": "Canberra",
+   "wrong": [
+    "Sydney",
+    "Melbourne",
+    "Perth"
+   ],
+   "note": "It was built as the capital because Sydney and Melbourne both wanted to be it.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Canberra",
+     "title": "Canberra (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 8,
+   "question": "Which mineral scores a 10, the hardest, on the Mohs scale?",
+   "correct": "Diamond",
+   "wrong": [
+    "Quartz",
+    "Topaz",
+    "Corundum"
+   ],
+   "note": "Rubies and sapphires are corundum, which comes second with a 9.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Mohs_scale",
+     "title": "Mohs scale (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 8,
+   "question": "Which organ makes insulin?",
+   "correct": "Pancreas",
+   "wrong": [
+    "Liver",
+    "Stomach",
+    "Gallbladder"
+   ],
+   "note": "Insulin lets the body's cells take in sugar from the blood.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Pancreas",
+     "title": "Pancreas (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 9,
+   "question": "In which year did people first walk on the Moon?",
+   "correct": "1969",
+   "wrong": [
+    "1959",
+    "1965",
+    "1972"
+   ],
+   "note": "Neil Armstrong and Buzz Aldrin spent about two and a half hours outside.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Apollo_11",
+     "title": "Apollo 11 (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 9,
+   "question": "What is the longest bone in the human body?",
+   "correct": "The thigh bone",
+   "wrong": [
+    "The shin bone",
+    "The collarbone",
+    "The upper arm bone"
+   ],
+   "note": "Its proper name is the femur.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Femur",
+     "title": "Femur (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 10,
+   "question": "What is the chemical symbol for gold?",
+   "correct": "Au",
+   "wrong": [
+    "Ag",
+    "Go",
+    "Gd"
+   ],
+   "note": "Au comes from aurum, the Latin word for gold. Ag is silver.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Gold",
+     "title": "Gold (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 10,
+   "question": "Which composer wrote the \"Moonlight\" Sonata?",
+   "correct": "Beethoven",
+   "wrong": [
+    "Mozart",
+    "Chopin",
+    "Tchaikovsky"
+   ],
+   "note": "Beethoven never called it that. The nickname came after his death.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Piano_Sonata_No._14_(Beethoven)",
+     "title": "Piano Sonata No. 14 (Beethoven) (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 11,
+   "question": "What is the smallest country in the world by area?",
+   "correct": "Vatican City",
+   "wrong": [
+    "Monaco",
+    "San Marino",
+    "Liechtenstein"
+   ],
+   "note": "You can walk all the way across it in under half an hour.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Vatican_City",
+     "title": "Vatican City (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 11,
+   "question": "How many hearts does an octopus have?",
+   "correct": "Three",
+   "wrong": [
+    "One",
+    "Two",
+    "Eight"
+   ],
+   "note": "Two pump blood through the gills and one through the rest of the body. The blood is blue.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Octopus",
+     "title": "Octopus (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 12,
+   "question": "Who wrote the novel \"Frankenstein\"?",
+   "correct": "Mary Shelley",
+   "wrong": [
+    "Bram Stoker",
+    "Edgar Allan Poe",
+    "Robert Louis Stevenson"
+   ],
+   "note": "She began it at 18, in a contest among friends to write a ghost story.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Frankenstein",
+     "title": "Frankenstein (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 12,
+   "question": "Which is the only mammal that can truly fly, not just glide?",
+   "correct": "Bat",
+   "wrong": [
+    "Colugo",
+    "Sugar glider",
+    "Flying squirrel"
+   ],
+   "note": "About one in five kinds of mammal is a bat.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Bat",
+     "title": "Bat (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 13,
+   "question": "In which year did the Berlin Wall fall?",
+   "correct": "1989",
+   "wrong": [
+    "1985",
+    "1987",
+    "1991"
+   ],
+   "note": "It had split the city for 28 years.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Berlin_Wall",
+     "title": "Berlin Wall (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 13,
+   "question": "What is the capital of Mongolia?",
+   "correct": "Ulaanbaatar",
+   "wrong": [
+    "Astana",
+    "Bishkek",
+    "Dushanbe"
+   ],
+   "note": "It is one of the coldest capitals in the world. The name means \"Red Hero\".",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Ulaanbaatar",
+     "title": "Ulaanbaatar (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 14,
+   "question": "Which of these planets has the shortest day?",
+   "correct": "Jupiter",
+   "wrong": [
+    "Mercury",
+    "Earth",
+    "Neptune"
+   ],
+   "note": "The biggest planet spins the fastest: once in just under ten hours.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Jupiter",
+     "title": "Jupiter (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 14,
+   "question": "What does a mycologist study?",
+   "correct": "Fungi",
+   "wrong": [
+    "Insects",
+    "Muscles",
+    "Fossils"
+   ],
+   "note": "Mushrooms, molds and yeasts are all fungi.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Mycology",
+     "title": "Mycology (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 15,
+   "question": "Which element's name comes from the Greek word for \"stranger\"?",
+   "correct": "Xenon",
+   "wrong": [
+    "Neon",
+    "Argon",
+    "Krypton"
+   ],
+   "note": "Neon means new, argon means lazy and krypton means hidden.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Xenon",
+     "title": "Xenon (Wikipedia)"
+    }
+   ]
+  },
+  {
+   "level": 15,
+   "question": "Which agreement ended the Thirty Years' War in 1648?",
+   "correct": "Peace of Westphalia",
+   "wrong": [
+    "Peace of Augsburg",
+    "Treaty of Utrecht",
+    "Congress of Vienna"
+   ],
+   "note": "It was signed in two German cities, Osnabrück and Münster.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Peace_of_Westphalia",
+     "title": "Peace of Westphalia (Wikipedia)"
+    }
+   ]
+  }
+ ]
+}

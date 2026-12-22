@@ -40,20 +40,21 @@ public struct TVFrame: Equatable, Sendable {
 
     public static func from(_ s: HubState) -> TVFrame {
         let g = s.game
-        let showScores = g.started && g.phase != .done
+        let showScores = g.started && g.phase != .done && g.ladder == nil
         let scores = showScores ? g.players.filter(\.playing).map {
             Score(player: $0, out: $0.excluded, hot: g.phase == .answering && g.winner == $0.id)
         } : []
         let current = g.current.map { $0.map(String.init).joined(separator: ",") } ?? ""
         let key: String = {
             if !g.started { return "title" }
+            if let l = g.ladder { return g.phase == .done ? "done" : "ladder\(l.asked)" }
             switch g.phase {
             case .done: return "done"
             case .finalWager: return "final_wager"
             case .finalClue: return "final_clue"
             case .ddWager: return "dd" + current
             case .reading, .open, .answering, .reveal: return g.clue == nil ? "board" : "clue" + current
-            case .board, .unknown: return "board"
+            case .board, .unknown, .question, .choosing, .locked, .result: return "board"
             }
         }()
         return TVFrame(screen: Screen.from(s), title: g.title, message: g.message ?? "", scores: scores,

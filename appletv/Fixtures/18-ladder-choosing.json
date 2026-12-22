@@ -1,0 +1,275 @@
+{
+ "audio": {
+  "available": false
+ },
+ "boot": "fixture",
+ "cloud": null,
+ "game": {
+  "categories": [],
+  "deadline": null,
+  "event": {
+   "player": null,
+   "seq": 3,
+   "type": "question"
+  },
+  "game_id": "fixture-climb",
+  "game_type": "ladder",
+  "ladder": {
+   "asked": 1,
+   "banked": 0,
+   "can_swap": false,
+   "choices": [
+    {
+     "button": "R",
+     "color": "#d32f2f",
+     "gone": false,
+     "id": "A",
+     "text": "Butter"
+    },
+    {
+     "button": "B",
+     "color": "#1976d2",
+     "gone": false,
+     "id": "B",
+     "text": "Honey"
+    },
+    {
+     "button": "G",
+     "color": "#2e8b37",
+     "gone": false,
+     "id": "C",
+     "text": "Milk"
+    },
+    {
+     "button": "Y",
+     "color": "#fdd835",
+     "gone": false,
+     "id": "D",
+     "text": "Jam"
+    }
+   ],
+   "correct": "B",
+   "deadline_s": null,
+   "family": false,
+   "level": 1,
+   "levels": 10,
+   "lifelines": {
+    "ask_family": true,
+    "fifty_fifty": true,
+    "swap": true
+   },
+   "menu": false,
+   "note": "A hive stores honey for the winter.",
+   "outcome": null,
+   "prize": 100,
+   "prizes": [
+    100,
+    500,
+    1000,
+    5000,
+    10000,
+    25000,
+    50000,
+    100000,
+    500000,
+    1000000
+   ],
+   "question": "What do bees make?",
+   "safe": [
+    3,
+    6
+   ],
+   "safe_amount": 0,
+   "seat": "G",
+   "selected": null,
+   "shown": 4,
+   "spare": false,
+   "take_home": 0,
+   "walk_armed": false,
+   "won": 0
+  },
+  "leaders": [],
+  "message": "Press the color of your answer",
+  "opens_at": null,
+  "phase": "choosing",
+  "players": [
+   {
+    "avatar": null,
+    "color": "#e53935",
+    "handicap_ms": 0,
+    "id": "R",
+    "joined": false,
+    "name": "Dad",
+    "playing": false,
+    "score": 0
+   },
+   {
+    "avatar": null,
+    "color": "#43a047",
+    "handicap_ms": 0,
+    "id": "G",
+    "joined": true,
+    "name": "Emma",
+    "playing": true,
+    "score": 0
+   },
+   {
+    "avatar": null,
+    "color": "#1e88e5",
+    "handicap_ms": 0,
+    "id": "B",
+    "joined": false,
+    "name": "Blue",
+    "playing": false,
+    "score": 0
+   },
+   {
+    "avatar": null,
+    "color": "#fdd835",
+    "handicap_ms": 0,
+    "id": "Y",
+    "joined": false,
+    "name": "Yellow",
+    "playing": false,
+    "score": 0
+   }
+  ],
+  "read": null,
+  "ring": {
+   "color": "#ffffff",
+   "mode": "dim"
+  },
+  "settings": {
+   "buzz_timeout_s": 5,
+   "open_after_reading": false,
+   "question_timer_s": 0,
+   "read_aloud": false,
+   "sound_on": true,
+   "theme": "classic",
+   "voice": null,
+   "voice_speed": "normal",
+   "volume": 80
+  },
+  "started": true,
+  "title": "Fixture Climb"
+ },
+ "games": [
+  {
+   "archived": false,
+   "audience": "ages 8 and up",
+   "builtin": true,
+   "categories": [],
+   "clues": 30,
+   "difficulty": "mixed",
+   "game_type": "ladder",
+   "has_sources": true,
+   "id": "family-quiz-ladder",
+   "levels": 15,
+   "made_by": "",
+   "starred": false,
+   "title": "Family Quiz Ladder"
+  },
+  {
+   "archived": false,
+   "audience": "ages 6 and up",
+   "builtin": true,
+   "categories": [
+    "Animals",
+    "Space",
+    "Food",
+    "Sports",
+    "Around the House",
+    "Words"
+   ],
+   "clues": 31,
+   "difficulty": "",
+   "game_type": "jeopardy",
+   "has_sources": false,
+   "id": "family-starter",
+   "made_by": "",
+   "starred": false,
+   "title": "Family Starter"
+  },
+  {
+   "archived": false,
+   "audience": "",
+   "builtin": false,
+   "categories": [],
+   "clues": 10,
+   "difficulty": "",
+   "game_type": "ladder",
+   "has_sources": false,
+   "id": "fixture-climb",
+   "levels": 10,
+   "made_by": "",
+   "starred": false,
+   "title": "Fixture Climb"
+  },
+  {
+   "archived": false,
+   "audience": "",
+   "builtin": false,
+   "categories": [
+    "Space",
+    "Animals"
+   ],
+   "clues": 5,
+   "difficulty": "",
+   "game_type": "jeopardy",
+   "has_sources": true,
+   "id": "fixture-night",
+   "made_by": "",
+   "starred": false,
+   "title": "Fixture Night"
+  },
+  {
+   "archived": false,
+   "audience": "middle school (ages 11-14)",
+   "builtin": true,
+   "categories": [
+    "U.S. History",
+    "World History",
+    "Geography",
+    "Sports",
+    "Science",
+    "Words & Numbers"
+   ],
+   "clues": 31,
+   "difficulty": "",
+   "game_type": "jeopardy",
+   "has_sources": false,
+   "id": "middle-school-challenge",
+   "made_by": "",
+   "starred": false,
+   "title": "Middle School Challenge"
+  }
+ ],
+ "idle_s": 0,
+ "leaderboard": [],
+ "network": {
+  "host": "buzzard.local",
+  "hotspot": null,
+  "https": "https://s1.buzzard.example.com",
+  "ip": "192.168.1.20"
+ },
+ "sim": true,
+ "theme": {
+  "assets": {
+   "logo": "/static/img/logo.webp",
+   "mascot": "/static/img/mascot.webp",
+   "stage": "/static/img/stage.jpg"
+  },
+  "choice": "classic",
+  "css": null,
+  "dates": [],
+  "description": "The original purple game-show stage. Used whenever no other theme's dates apply.",
+  "id": "classic",
+  "js": null,
+  "label": "Classic",
+  "priority": 0,
+  "ring": {
+   "idle": "rainbow"
+  }
+ },
+ "wifi_job": null
+}

@@ -89,8 +89,9 @@ struct ClueView: View {
     }
 }
 
-/// The buzz window running out: full width when it opens, nothing when it closes.
-private struct CountdownBar: View {
+/// The buzz window (or a quiz ladder's timer) running out: full width when it opens, nothing
+/// when it closes.
+struct CountdownBar: View {
     @Environment(\.colors) private var t
     let deadline: Date
     let window: TimeInterval

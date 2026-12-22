@@ -98,8 +98,9 @@ come in on GPIO, and the hub's rule is that every press is a timestamped GPIO ed
 
 **Software** (later)
 - `gpio.py`: four controller inputs (A–D). Buzzer games treat any of them as the host button.
-- The new quiz game as a game module (pure rules, no I/O), with its game format, TV and host page
-  views (answers shown in the button colours).
+- The quiz game: **built 2026-12-22**, played with the player buttons for now ([quiz-ladder.md](quiz-ladder.md)). For the
+  controller it needs a setting for which host input is plugged in (A shares GPIO26 with the host button) and a
+  way to open the lifeline menu, such as holding a button.
 - MCP: the game type in `get_game_format`/`save_game`, controller presses in `get_diagnostics`, all in
   `docs/mcp.md` (AGENTS.md rule 1). The simulator gets A–D keys.
 

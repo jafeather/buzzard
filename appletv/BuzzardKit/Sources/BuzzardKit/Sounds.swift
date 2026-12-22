@@ -4,10 +4,10 @@ import Foundation
 /// (from themes/<id>/effects.js: Christmas's sleigh bells, New Year's horns and fireworks).
 public enum Sounds {
     /// Every event type that has a sound in some theme.
-    public static let types = ["open", "joined", "left", "buzz", "correct", "wrong", "timeout", "early",
-                               "daily_double", "final", "done", "start"]
+    public static let types: [String] = ["open", "joined", "left", "buzz", "correct", "wrong", "timeout", "early",
+                               "daily_double", "final", "done", "start"] + ladder.keys.sorted()
     /// The types whose sound depends on the player (their own pitch).
-    public static let perPlayer: Set<String> = ["joined", "left", "buzz"]
+    public static let perPlayer: Set<String> = ["joined", "left", "buzz", "select"]
     static let pitch: [String: Double] = ["R": 659, "G": 784, "B": 880, "Y": 988]
 
     typealias Make = (inout Synth, Double) -> Void          // the player's pitch
@@ -15,7 +15,7 @@ public enum Sounds {
     /// The sound for an event, or nil when it has none (play nothing). Unknown themes use the
     /// defaults.
     public static func render(_ type: String, player: String? = nil, theme: String? = nil) -> [Float]? {
-        guard let make = themed[theme ?? ""]?[type] ?? classic[type] else { return nil }
+        guard let make = themed[theme ?? ""]?[type] ?? classic[type] ?? ladder[type] else { return nil }
         var s = Synth()
         make(&s, pitch[player ?? ""] ?? 784)
         return s.output
