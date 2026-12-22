@@ -14,8 +14,8 @@ games, assign players and even host.
 Keys keep working after restarts. The TV's current code also still works as a credential, for quick tests.
 
 **Cloud assistants** (claude.ai on the web and phone, ChatGPT…) can't reach the home network. They connect
-through the Buzzard relay instead, with a one-time code from the host page: see [cloud.md](cloud.md). They
-see a smaller set of tools (marked ☁ below); running a game from the cloud (☁·) needs the host's OK on the host page.
+through the Buzzard relay instead, with a one-time code from the hub's settings page: see [cloud.md](cloud.md). They
+see a smaller set of tools (marked ☁ below); running a game from the cloud (☁·) needs the host's OK on the settings page.
 
 ## Connecting (pair once)
 
@@ -36,7 +36,7 @@ see a smaller set of tools (marked ☁ below); running a game from the cloud (�
 
 4. **Test the connection** on the same page, then ask the assistant for a game.
 
-The host page's **AI assistants** section lists every paired assistant with when it was last used,
+The settings page's **AI assistants** section lists every paired assistant with when it was last used,
 and **Remove** disconnects one at once. Assistants can do the same with `list_ai_connections` and
 `remove_ai_connection`.
 
@@ -167,7 +167,7 @@ full schema and tips.
 
 ## Troubleshooting
 
-- **401 / "not connected"**: the key was removed (host page → AI assistants) or mistyped, or the client
+- **401 / "not connected"**: the key was removed (settings page → AI assistants) or mistyped, or the client
   isn't sending the header. Pair again at `/connect`. The hub logs every refusal with the reason
   (`nothing sent`, `unknown key via authorization`, `unknown PIN via query`) in `$BUZZARD_DATA/logs/buzzard.log`
   (default `~/.buzzard/logs/buzzard.log`).

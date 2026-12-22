@@ -73,7 +73,7 @@ Parts:
 2. **Hub client** (`software/buzzard/cloud.py`): one outbound WebSocket to the relay with
    reconnect and backoff, started by the app when cloud is enabled. It passes incoming JSON-RPC to
    the existing MCP server with a `cloud` caller identity, and sends the answers back.
-3. **Host page**: a "Cloud AI" section to link a new assistant (shows a code), list linked ones
+3. **Settings page**: a "Cloud AI" section to link a new assistant (shows a code), list linked ones
    with last use, remove one, and set what cloud assistants may do.
 
 ## Linking an assistant (no accounts)
@@ -84,13 +84,13 @@ local assistants.
 ```mermaid
 sequenceDiagram
   participant U as You (phone)
-  participant H as Hub host page
+  participant H as Hub settings page
   participant R as Relay
   participant C as claude.ai
   U->>C: Add custom connector: https://relay.buzzard.example.com/mcp
   C->>R: OAuth discovery, client registration, /authorize (PKCE)
-  R-->>U: Link page: "Enter the code from your Buzzard host page"
-  U->>H: Host page → Cloud AI → "Link an assistant"
+  R-->>U: Link page: "Enter the code from your Buzzard settings page"
+  U->>H: Settings → Cloud AI → "Link an assistant"
   H->>R: (over the hub's socket) new link code please
   R-->>H: ABCD-EFGH (10 min, single use)
   U->>R: types ABCD-EFGH, names it "Jason's Claude"
@@ -100,20 +100,20 @@ sequenceDiagram
 ```
 
 - **Link code:** 8 characters from an unambiguous alphabet (about 40 bits). It's made by the relay,
-  shown only on the host page, valid for 10 minutes and once. Tries are limited (5 per 10 minutes
+  shown only on the settings page, valid for 10 minutes and once. Tries are limited (5 per 10 minutes
   per hub and per IP address). Typing it is the consent step.
 - One assistant can be linked to several hubs (link again with another hub's code). The tools then
   take an optional `hub` argument, defaulting to the most recently used hub.
-- **Remove** on the host page revokes the grant on the relay right away, and the hub also refuses
+- **Remove** on the settings page revokes the grant on the relay right away, and the hub also refuses
   that grant id from then on.
 
 ## Security
 
 | Threat | Mitigation |
 |---|---|
-| Someone online finds the relay URL | It does nothing without a grant, and grants only come from a link code shown on a host page. |
+| Someone online finds the relay URL | It does nothing without a grant, and grants only come from a link code shown on a settings page. |
 | Link code guessed | About 40 bits, 10-minute lifetime, single use, tries limited per hub and per IP address. |
-| Stolen OAuth token | Access tokens last 1 hour and refresh tokens rotate. A token only reaches the one hub it was linked to and only the cloud-allowed tools. Remove it from the host page. |
+| Stolen OAuth token | Access tokens last 1 hour and refresh tokens rotate. A token only reaches the one hub it was linked to and only the cloud-allowed tools. Remove it from the settings page. |
 | A malicious hub, or someone registering junk hubs | Each hub has its own **Ed25519 key** (made on the Pi; the private key never leaves it, file mode 600). A hub can only act as itself. Registering a hub needs the owner's **enrollment token** (in `secrets.json`, like the Cloudflare token), so strangers can't use your relay. |
 | Relay compromised | The relay can only send MCP requests that the hub then filters. It can't reach your network, run code on the Pi, or see Wi-Fi or local AI keys. The hub validates every game exactly as it does for local assistants. |
 | Prompt injection through game content | Games are data. The TV and host page escape all text (they already do). Games from the cloud are marked as such and never put on the TV automatically; whether they also need approval is ❓ below. |
@@ -166,7 +166,7 @@ on the relay:
 
 ## Decisions (2026-12-17)
 
-- v1 scope: write, save and list games; running a game only when the host turns it on (host page).
+- v1 scope: write, save and list games; running a game only when the host turns it on (settings page).
 - No approval step: cloud-made games are saved straight away, marked ✨ "by <name> (cloud)" on the host
   page; nothing goes on the TV until someone picks it.
 - Relay host name: kept out of the repo (GitHub secret `RELAY_HOST`).

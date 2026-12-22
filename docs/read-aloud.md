@@ -12,13 +12,13 @@ and everything works offline. Built from [plans/read-aloud.md](plans/read-aloud.
 - **What's read:** the clue only (the category and value are on screen). A Daily Double clue is read
   after the wager. In the final round the category is read when it's shown ("The final category
   is: …"), then the clue.
-- **Settings → Voice speed:** Normal or Slower (for young kids). Changing it re-makes the audio in
+- **Settings page → Voice speed:** Normal or Slower (for young kids). Changing it re-makes the audio in
   the background; until then clues play silently.
 - **Buzzing opens by itself when the reading ends**, 0.3 s after, as if the host pressed the host
   button: the buzz-in timer starts and the TV shows "BUZZ NOW!". A countdown bar shows while the
   clue is read, and the lid's LED ring mirrors it: violet lights go out one by one, clockwise from
   the top, then the ring turns white when buzzing opens. The host can still open early; **Stop reading** leaves opening to the host.
-- **Settings → Open buzzing by itself when clues aren't read aloud:** the same for clues that
+- **Settings page → Open buzzing by itself when clues aren't read aloud:** the same for clues that
   aren't read (reading off, or that clue's audio not ready), timed from the clue's length (0.35 s a
   word + 1.5 s, 3 to 10 s). This is the first step toward playing without a host.
 - **Audio state:** the host page shows "Audio ready", "Making audio… 12 of 31" or "No audio yet"

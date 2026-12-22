@@ -1,4 +1,4 @@
-"""Web server: TV page, host page, REST API, live WebSocket, and the MCP endpoint.
+"""Web server: TV page, host and settings pages, REST API, live WebSocket, and the MCP endpoint.
 
 Run:  python -m buzzard        (simulator: on-screen + keyboard buttons)
 """
@@ -136,6 +136,12 @@ def tv_page():
 @app.get("/host")
 def host_page():
     return FileResponse(STATIC / "host.html")
+
+
+@app.get("/settings")
+def settings_page():
+    """Setup for the host: game options, handicaps, sound, theme, AI assistants, Wi-Fi, feedback."""
+    return FileResponse(STATIC / "settings.html")
 
 
 @app.get("/diag")
@@ -406,7 +412,7 @@ async def tap_card(card: str):
         raise HTTPException(400, str(e))
 
 
-# --- Wi-Fi (host page) --------------------------------------------------------
+# --- Wi-Fi (settings page) ----------------------------------------------------
 @app.get("/api/wifi")
 async def wifi_overview(scan: bool = False):
     try:
@@ -495,7 +501,7 @@ class Feedback(BaseModel):
 
 @app.post("/api/feedback")
 async def send_feedback(body: Feedback):
-    """The host page's feedback box (also MCP send_feedback)."""
+    """The settings page's feedback box (also MCP send_feedback)."""
     from . import feedback
     try:
         return await asyncio.to_thread(feedback.submit, body.kind, body.message, "host page",

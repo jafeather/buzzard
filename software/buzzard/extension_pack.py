@@ -37,7 +37,7 @@ def build(hub_url: str, key: str) -> bytes:
                         "description": "Your Buzzard hub on the home network", "required": True,
                         "default": hub_url},
             "key": {"type": "string", "title": "AI key",
-                    "description": "This computer's key from the hub's Connect page (remove it on the host page)",
+                    "description": "This computer's key from the hub's Connect page (remove it on the settings page)",
                     "required": True, "sensitive": True, "default": key},
         },
         "compatibility": {"platforms": ["darwin", "win32", "linux"], "runtimes": {"node": ">=18.0.0"}},

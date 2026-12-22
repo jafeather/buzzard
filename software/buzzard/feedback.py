@@ -2,7 +2,7 @@
 
 Kept on the hub (feedback.jsonl in the data folder) and, when the owner has set one up, pushed to
 an ntfy topic (https://ntfy.sh or a self-hosted server) so it reaches their phone. Sent from the
-host page or by an AI assistant (MCP send_feedback). Anything not delivered yet is retried with the
+settings page or by an AI assistant (MCP send_feedback). Anything not delivered yet is retried with the
 next message and at startup.
 
 Config: /etc/buzzard/feedback.json {"ntfy_url": "https://ntfy.sh/<topic>", "ntfy_token": "..."}

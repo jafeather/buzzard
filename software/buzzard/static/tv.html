@@ -192,7 +192,7 @@ $("sound").style.display = "none";
 unlock();
 setTimeout(() => { if (!soundReady() && !KIOSK && S && S.game.settings.sound_on !== false) $("sound").style.display = ""; }, 300);
 let lastSound = null;
-function applySound(st) {      // on/off + volume from the host page; a chime when the volume changes
+function applySound(st) {      // on/off + volume from the settings page; a chime when the volume changes
   const key = `${st.sound_on !== false}/${st.volume ?? 80}`;
   if (key === lastSound) return;
   const volumeChanged = lastSound !== null && lastSound.split("/")[1] !== String(st.volume ?? 80);
@@ -379,7 +379,7 @@ function renderOverlay(g) {
         : "Players: press your button to join (nobody pressed = everyone plays)"}</div>
       <div class="start">Press the <b>host button</b> to start</div>
       <div class="sub">${S.network && S.network.hotspot
-        ? `No Wi-Fi found. On your phone join <b>${esc(S.network.hotspot.ssid)}</b> (password <b>${esc(S.network.hotspot.password)}</b>), then open <b>10.42.0.1/host</b> to add a network`
+        ? `No Wi-Fi found. On your phone join <b>${esc(S.network.hotspot.ssid)}</b> (password <b>${esc(S.network.hotspot.password)}</b>), then open <b>10.42.0.1/settings</b> to add a network`
           + (S.wifi_job && S.wifi_job.state === "failed" ? `<br>Couldn't join ${esc(S.wifi_job.ssid)}: ${esc(S.wifi_job.error)}` : "")
         : ""}</div>
       <img class="side-mascot" src="${asset("mascot")}" alt="">

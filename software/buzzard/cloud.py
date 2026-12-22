@@ -177,7 +177,7 @@ class CloudLink:
             raise RuntimeError(f"relay: {j.get('error', r.status_code)}")
         return j
 
-    # --- what the host page uses ------------------------------------------------------------------
+    # --- what the settings page uses ------------------------------------------------------------------
     async def link_code(self, label: str = "") -> dict:
         """A one-time code for the relay's sign-in page. label: this hub's name, shown to an
         assistant linked to several hubs (choose_hub)."""
@@ -312,8 +312,8 @@ class CloudLink:
         link_id, name = str(link.get("id", "")), str(link.get("name", "") or "Cloud assistant")[:40]
         result = {"t": "rpc_result", "id": msg.get("id")}
         if not link_id or links.removed(link_id):
-            body = _rpc_error(msg.get("body", ""), "This assistant was removed on the Buzzard host page. "
-                                                   "Link it again with a new code from the host page.")
+            body = _rpc_error(msg.get("body", ""), "This assistant was removed on the Buzzard settings page. "
+                                                   "Link it again with a new code from the settings page.")
             result.update(status=200, headers={"content-type": "application/json"}, body=body)
         else:
             links.touch(link_id)

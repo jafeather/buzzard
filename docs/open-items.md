@@ -13,7 +13,7 @@ See `v1-spec.md` for the full v1 feature list.
 - [x] Buzzer service: timestamped edges, host lockout, early-buzz penalty, handicap field
 - [x] Lid ring driver (SPI), player colors
 - [x] First install on the real Pi (2026-12-16): HDMI sound, kiosk, button order, ring colors checked
-- [x] Add a Wi-Fi network from the host page (polkit rule lets the app use NetworkManager) + MCP tools
+- [x] Add a Wi-Fi network from the settings page (polkit rule lets the app use NetworkManager) + MCP tools
 - [x] Storage: games as JSON files (`storage.py`), players / results / avatars in SQLite (`history.py`)
 - [x] TV board and host phone page
 - [ ] TV remote control (HDMI-CEC) for 10-foot menus; a web game editor (today: AIs or JSON import)
@@ -21,12 +21,13 @@ See `v1-spec.md` for the full v1 feature list.
 - [ ] REST/OpenAPI docs for non-MCP clients
 - [x] Scoreboard history (leaderboard on the TV and host page)
 - [ ] After v1: Quick Draw, Stop When It's Right, Family Feud style (see `game-ideas.md`)
-- [x] Phone host page: player names, pictures, handicaps, host controls
+- [x] Phone host page: player names, pictures, host controls. Setup (game options, handicaps, sound, theme,
+  AI, Wi-Fi, feedback) moved to its own settings page, `/settings` (2026-12-21)
 - [x] Press your button to join (2026-12-17): title screen check-in, only checked-in players play
 
 ## Decided (2026-12-13)
 - Name: **Buzzard** (repo `buzzard`, hostname `buzzard`)
-- Wi-Fi: first network set in Raspberry Pi Imager; others added on the host page (incl. from the hotspot); no network names in the repo (2026-12-16)
+- Wi-Fi: first network set in Raspberry Pi Imager; others added on the settings page (incl. from the hotspot); no network names in the repo (2026-12-16)
 - Tailscale: interactive login by QR code / link during install, no auth key (2026-12-16)
 - AI PIN: new every boot
 - Tailscale Funnel: off for now

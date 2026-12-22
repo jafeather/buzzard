@@ -75,7 +75,7 @@ says `ready`.
 | Adults / mixed | A range in each category: a 200 most people know, a 1000 for the buff | |
 
 For a mixed-age family, make each category's 200 and 400 kid-friendly and its 800 and 1000 for
-grown-ups. Mixed-age families do best with `mixed`, plus handicaps on the host page.
+grown-ups. Mixed-age families do best with `mixed`, plus handicaps on the settings page.
 
 **Climb the value ladder.** Each row is clearly harder than the one above. Same topic, harder detail
 beats a different topic.
