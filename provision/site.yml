@@ -71,6 +71,12 @@
         secrets: "{{ secrets_raw.content | b64decode | from_json }}"
       no_log: true
 
+    # Optional PN532 card reader on GPIO14/15 (docs/nfc.md). Without "nfc_reader": true nothing
+    # about the serial port changes.
+    - name: Is there an NFC card reader?
+      ansible.builtin.set_fact:
+        nfc_reader: "{{ secrets.nfc_reader | default(false) | bool }}"
+
     # --------------------------------------------------------------- packages
     - name: Tailscale apt key
       ansible.builtin.get_url:
@@ -115,6 +121,10 @@
           dtoverlay=gpio-shutdown
           dtparam=audio=off
           disable_splash=1
+          {% if nfc_reader %}
+          enable_uart=1
+          dtoverlay=miniuart-bt
+          {% endif %}
       notify: Reboot needed
 
     - name: Read cmdline.txt
@@ -126,7 +136,9 @@
       vars:
         current: "{{ (cmdline_raw.content | b64decode).strip() }}"
         wanted_args: ["quiet", "video=HDMI-A-1:1920x1080@60D"]
-        kept: "{{ current.split() | reject('match', '^(quiet|video=HDMI-A-1:.*)$') | list }}"
+        # With a card reader on the serial port, Linux mustn't use that port as its console.
+        serial_console: "{{ '|console=(serial0|ttyAMA0|ttyS0)(,.*)?' if nfc_reader else '' }}"
+        kept: "{{ current.split() | reject('match', '^(quiet|video=HDMI-A-1:.*' ~ serial_console ~ ')$') | list }}"
         updated: "{{ (kept + wanted_args) | join(' ') }}"
       ansible.builtin.copy:
         dest: "{{ boot_dir }}/cmdline.txt"
@@ -152,7 +164,7 @@
         shell: /usr/sbin/nologin
         home: "{{ data_dir }}"
         create_home: false
-        groups: [gpio, spi]
+        groups: "{{ ['gpio', 'spi'] + (['dialout'] if nfc_reader else []) }}"
         append: true
 
     - name: Kiosk user (the TV browser)
@@ -193,6 +205,9 @@
           BUZZARD_BRANCH={{ buzzard_branch }}
           BUZZARD_RING_BRIGHTNESS=0.5
           BUZZARD_TTS_SOCK=/run/buzzard-tts/tts.sock
+          {% if nfc_reader %}
+          BUZZARD_NFC=/dev/ttyAMA0
+          {% endif %}
 
     - name: Mark the app checkout safe for git, system-wide (so `git log` works without sudo)
       ansible.builtin.shell: |
