@@ -161,6 +161,20 @@
 
   <h2>Handicap <span class="sub">(slows a buzzer so younger players get a chance)</span></h2>
   <div class="card" id="handicaps"></div>
+  <div class="card" style="margin-top:10px">
+    <div class="row">Catch-up (automatic)
+      <span class="seg" style="margin-left:auto"><button id="cu-on">On</button><button id="cu-off">Off</button></span></div>
+    <p class="sub" style="margin:0">A player far ahead of second place gets a short buzzer delay, shown on the TV. It grows with the lead and goes away as the gap closes. Saved with this game.</p>
+    <div id="cu-opts" class="hide">
+      <div class="row">Starts at a lead of
+        <input type="range" id="cu-threshold" min="0" max="10000" step="500"><span id="cu-threshold-v" class="s"></span></div>
+      <div class="row">Per $1,000 more
+        <input type="range" id="cu-step_ms" min="25" max="300" step="25"><span id="cu-step_ms-v" class="s"></span></div>
+      <div class="row">At most
+        <input type="range" id="cu-cap_ms" min="50" max="500" step="50"><span id="cu-cap_ms-v" class="s"></span></div>
+    </div>
+    <p class="sub" id="cu-now" style="margin:0"></p>
+  </div>
 
   <h2>Settings</h2>
   <div class="card">
@@ -393,6 +407,13 @@ $("theme").onchange = (e) => act("settings", { theme: e.target.value });
 const fmtDates = (t) => (t.dates || []).map((w) => {
   const d = (md) => new Date(`2000-${md}T12:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return `${d(w.from)}–${d(w.to)}`; }).join(", ");
+const CU = { threshold: (v) => money(v), step_ms: (v) => `${v} ms`, cap_ms: (v) => `${v} ms` };
+$("cu-on").onclick = () => act("catch_up", { on: true });
+$("cu-off").onclick = () => act("catch_up", { on: false });
+for (const k in CU) {
+  $("cu-" + k).oninput = (e) => ($(`cu-${k}-v`).textContent = CU[k](+e.target.value));
+  $("cu-" + k).onchange = (e) => act("catch_up", { [k]: +e.target.value });
+}
 $("snd-on").onclick = () => act("settings", { sound_on: true });
 $("snd-off").onclick = () => act("settings", { sound_on: false });
 $("volume").oninput = (e) => ($("volume-v").textContent = e.target.value + "%");
@@ -710,6 +731,14 @@ function render() {
       el.onchange = () => act("handicap", { player: el.dataset.p, ms: +el.value });
     });
 
+    const cu = g.catch_up, slowed = g.players.filter((p) => p.catch_up_ms);
+    $("cu-on").className = cu.on ? "on r" : ""; $("cu-off").className = cu.on ? "" : "on w";
+    $("cu-opts").classList.toggle("hide", !cu.on);
+    for (const k in CU) { $("cu-" + k).value = cu[k]; $(`cu-${k}-v`).textContent = CU[k](cu[k]); }
+    $("cu-now").innerHTML = !cu.on ? "" : `<b>Right now:</b> ${slowed.length
+      ? slowed.map((p) => `🐢 ${esc(p.name)} +${p.catch_up_ms} ms${p.handicap_ms ? ` (${p.handicap_ms + p.catch_up_ms} ms with the handicap above)` : ""}`).join(", ") + "."
+      : "nobody is slowed down."} Changes during a clue count from the next one.`;
+
     const choice = g.settings.theme || "auto";
     const opts = `<option value="auto">Automatic (by date)</option>` + THEMES.map((t) =>
       `<option value="${esc(t.id)}">${esc(t.label)}${t.dates.length ? " · " + fmtDates(t) : ""}</option>`).join("");
@@ -733,7 +762,8 @@ function render() {
 
   $("lb").innerHTML = S.leaderboard.length
     ? `<table><tr><th>Player</th><th>Wins</th><th>Best</th><th>Games</th></tr>${S.leaderboard.map((r) =>
-        `<tr><td>${r.avatar ? `<img src="${esc(r.avatar)}" alt="" style="width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:6px">` : ""}${esc(r.name)}</td><td>${r.wins}</td><td>${money(r.best)}</td><td>${r.games}</td></tr>`).join("")}</table>`
+        `<tr><td>${r.avatar ? `<img src="${esc(r.avatar)}" alt="" style="width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:6px">` : ""}${esc(r.name)}</td><td>${r.wins}</td><td>${money(r.best)}</td><td>${r.games}${r.catch_up_games ? ` (${r.catch_up_games} 🐢)` : ""}</td></tr>`).join("")}</table>${
+        S.leaderboard.some((r) => r.catch_up_games) ? `<p class="sub" style="margin:8px 0 0">🐢 = games played with the catch-up handicap on.</p>` : ""}`
     : `<span class="sub">Finish a game with named players to start the leaderboard.</span>`;
 }
 

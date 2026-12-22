@@ -42,6 +42,7 @@ ACTIONS = {
     "adjust": "Change a player's score: needs player and delta (e.g. -200).",
     "name": "Set a player's display name: needs player and name. Loads their saved handicap.",
     "handicap": "Slow a player's buzzer to level the field: needs player and ms (0-500).",
+    "catch_up": "Automatic catch-up handicap for the game on the TV (saved with that game): a player far ahead of second place gets a short buzzer delay on top of any manual handicap. Any of: on (true/false), threshold (points of lead where it starts, default 2500), step_ms (delay per 1000 points of lead over that, 10-500, default 100), cap_ms (the most it can reach, 25-500, default 400). During a clue, changes count from the next clue.",
     "read_replay": "Read the clue on screen aloud again (needs read_aloud on and its audio ready).",
     "read_stop": "Stop reading the clue aloud (also cancels opening buzzing when the reading ends).",
     "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or newyear), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length).",
@@ -74,7 +75,7 @@ class Hub:
         self.settings = {**DEFAULT_SETTINGS, **storage.load_settings()}
         metrics.on = bool(self.settings.get("stats_on", True))
         first = storage.list_all()[0]["id"]
-        self.game = Game(storage.load(first), first, self.settings)
+        self.game = self._new_game(first)
         self.clients: set = set()
         self.client_pages: dict = {}               # websocket -> "tv" / "host" / … (health stats)
         self._started_for = None                   # the Game counted as started (health stats)
@@ -103,6 +104,9 @@ class Hub:
         self.open_wait = 1.0                       # seconds from the start of that countdown to opens_at
         self._read_target = None                   # what's on screen that could be read
         self._read_seq = 0
+
+    def _new_game(self, game_id: str) -> Game:
+        return Game(storage.load(game_id), game_id, self.settings, catch_up=storage.catch_ups().get(game_id))
 
     # --- views ---------------------------------------------------------------
     def snapshot(self) -> dict:
@@ -286,7 +290,7 @@ class Hub:
             lead = set(g.leaders())
             n = history.record(g.game_type, g.game_id, g.data["title"],
                                [(g.names[p], COLOR_NAMES[p], g.scores[p], p in lead) for p in g.active],
-                               ts=ts, replace=True)
+                               ts=ts, replace=True, catch_up=g.catch_up_used)
             log.info("game over: %s, saved %d player results (revision %d)",
                      g.data["title"], n, g.revision)
 
@@ -318,7 +322,7 @@ class Hub:
             entry["result"] = result
             if result == "accepted":
                 metrics.bump("buzzes")
-                wait_ns = self.game.buzzer.arbitration_ns()
+                wait_ns = self.game.buzzer.delay_ns(button)
                 if wait_ns:
                     await asyncio.sleep(wait_ns / 1e9)
                 self.game.resolve(time.monotonic_ns())
@@ -366,7 +370,9 @@ class Hub:
                  cloud_can_host: bool | None = None, hub_name: str | None = None,
                  theme: str | None = None, stats_on: bool | None = None,
                  read_aloud: bool | None = None, voice_speed: str | None = None,
-                 open_after_reading: bool | None = None) -> None:
+                 open_after_reading: bool | None = None, on: bool | None = None,
+                 threshold: int | None = None, step_ms: int | None = None,
+                 cap_ms: int | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -432,6 +438,11 @@ class Hub:
                 raise ValueError("handicap must be 0 to 500 ms")
             g.buzzer.set_handicap(p, ms)
             history.save_player(g.names[p], handicap_ms=ms)
+        elif action == "catch_up":
+            if all(v is None for v in (on, threshold, step_ms, cap_ms)):
+                raise ValueError("catch_up needs on, threshold, step_ms or cap_ms")
+            storage.save_catch_up(g.game_id, g.set_catch_up(
+                on=on, threshold=threshold, step_ms=step_ms, cap_ms=cap_ms))
         elif action in ("read_replay", "read_stop"):
             now = self._read_now()
             if action == "read_stop":
@@ -504,7 +515,7 @@ class Hub:
                 game_id = g.game_id
                 metrics.game_ended_early(len(g.used))
             need(game_id=game_id)
-            new = Game(storage.load(game_id), game_id, self.settings)
+            new = self._new_game(game_id)
             new.names = g.names
             new.buzzer.handicap_ns = g.buzzer.handicap_ns
             # Keep who's playing: the same people usually play the next game.

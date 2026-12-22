@@ -41,7 +41,7 @@ pytest
 
 | Path | What |
 |---|---|
-| `buzzard/engine.py` | Buzzer arbitration: first press by timestamp, early-buzz penalty, wrong-answer lockout, handicaps |
+| `buzzard/engine.py` | Buzzer arbitration: first press by timestamp, early-buzz penalty, wrong-answer lockout, handicaps (manual and automatic catch-up) |
 | `buzzard/jeopardy.py` | Jeopardy rules, scores, game loading/validation, ring state |
 | `buzzard/hub.py` | Running hub: current game, `ACTIONS`, `do()` and `handle_press()`, the single path for web, MCP and (later) GPIO |
 | `buzzard/server.py` | FastAPI app: pages, REST API, WebSocket live state, mounts `/mcp` |

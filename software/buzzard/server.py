@@ -464,6 +464,10 @@ class Action(BaseModel):
     read_aloud: bool | None = None
     voice_speed: str | None = None
     open_after_reading: bool | None = None
+    on: bool | None = None
+    threshold: int | None = None
+    step_ms: int | None = None
+    cap_ms: int | None = None
 
 
 @app.post("/api/action")

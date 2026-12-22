@@ -29,6 +29,9 @@ def _db() -> sqlite3.Connection:
     if "avatar" not in cols:                       # added 2026-12: player pictures (avatars.py)
         con.execute("ALTER TABLE players ADD COLUMN avatar TEXT")
         con.execute("ALTER TABLE players ADD COLUMN avatar_v INTEGER")
+    cols = {r["name"] for r in con.execute("PRAGMA table_info(results)")}
+    if "catch_up" not in cols:                     # added 2026-12: played with the catch-up handicap on
+        con.execute("ALTER TABLE results ADD COLUMN catch_up INTEGER NOT NULL DEFAULT 0")
     return con
 
 
@@ -65,30 +68,33 @@ def list_players() -> list[dict]:
 
 
 def record(game_type: str, game_id: str, title: str, rows: list[tuple[str, str, int, bool]],
-           ts: float | None = None, replace: bool = False) -> int:
+           ts: float | None = None, replace: bool = False, catch_up: bool = False) -> int:
     """rows: (name, color, score, won). Returns how many rows were saved.
     ts identifies the game's results; replace=True swaps out an earlier save with the same ts and
-    game (used when the host fixes a result after the game ended)."""
+    game (used when the host fixes a result after the game ended).
+    catch_up: the automatic catch-up handicap was on during this game."""
     rows = [r for r in rows if is_real_name(r[0])]
     now = ts if ts is not None else time.time()
     with _db() as con:
         if replace:
             con.execute("DELETE FROM results WHERE ts = ? AND game_id = ?", (now, game_id))
         con.executemany(
-            "INSERT INTO results (ts, game_type, game_id, title, name, color, score, won) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            [(now, game_type, game_id, title, n, c, int(s), int(w)) for n, c, s, w in rows])
+            "INSERT INTO results (ts, game_type, game_id, title, name, color, score, won, catch_up) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [(now, game_type, game_id, title, n, c, int(s), int(w), int(catch_up)) for n, c, s, w in rows])
     for n, c, _, _ in rows:
         save_player(n, color=c)
     return len(rows)
 
 
 def leaderboard(game_type: str | None = "jeopardy") -> list[dict]:
-    """All-time standings: games played, wins, best score (per game type)."""
+    """All-time standings: games played, wins, best score (per game type), and how many of the
+    games had the catch-up handicap on."""
     where, args = ("WHERE game_type = ?", (game_type,)) if game_type else ("", ())
     with _db() as con:
         rows = con.execute(
             f"SELECT r.name AS name, COUNT(*) AS games, SUM(r.won) AS wins, MAX(r.score) AS best, "
+            f"SUM(r.catch_up) AS catch_up_games, "
             f"p.avatar AS avatar_file, p.avatar_v AS avatar_v "
             f"FROM results r LEFT JOIN players p ON p.name = r.name COLLATE NOCASE {where.replace('game_type', 'r.game_type')} "
             f"GROUP BY r.name COLLATE NOCASE ORDER BY wins DESC, best DESC", args).fetchall()
@@ -104,6 +110,6 @@ def leaderboard(game_type: str | None = "jeopardy") -> list[dict]:
 def recent(limit: int = 10) -> list[dict]:
     with _db() as con:
         rows = con.execute(
-            "SELECT ts, game_type, title, name, score, won FROM results "
+            "SELECT ts, game_type, title, name, score, won, catch_up FROM results "
             "ORDER BY ts DESC, score DESC LIMIT ?", (limit * 4,)).fetchall()
-    return [dict(r) for r in rows]
+    return [{**dict(r), "catch_up": bool(r["catch_up"])} for r in rows]

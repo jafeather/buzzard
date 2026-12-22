@@ -60,6 +60,28 @@ def set_archived(game_id: str, archive: bool) -> None:
     _archive_file().write_text(json.dumps(sorted(a)))
 
 
+def _catch_up_file() -> Path:
+    return data_dir() / "catch_up.json"
+
+
+def catch_ups() -> dict[str, dict]:
+    """The catch-up handicap settings of every game that has its own, by game id."""
+    try:
+        return json.loads(_catch_up_file().read_text())
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def save_catch_up(game_id: str, conf: dict | None) -> None:
+    """Save a game's catch-up handicap settings (None forgets them)."""
+    c = catch_ups()
+    if conf is None:
+        c.pop(game_id, None)
+    else:
+        c[game_id] = conf
+    _catch_up_file().write_text(json.dumps(c, indent=2, sort_keys=True))
+
+
 def _valid_id(game_id: str) -> str:
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", game_id or ""):
         raise ValueError("game_id must be lowercase letters, digits and dashes")
@@ -453,3 +475,4 @@ def delete(game_id: str) -> None:
         raise ValueError("built-in games can't be deleted")
     path.unlink()
     set_star(game_id, False) if game_id in stars() else None
+    save_catch_up(game_id, None) if game_id in catch_ups() else None

@@ -99,6 +99,9 @@
   .score { display: flex; align-items: center; justify-content: center; gap: 1vw; }
   .score .av { width: 7.4vh; height: 7.4vh; border-radius: 50%; border: .45vh solid; object-fit: cover; flex: none; background: var(--ink); }
   .score .txt { min-width: 0; }
+  .score { position: relative; }
+  .score .lag { position: absolute; top: -1.3vh; right: .8vw; font-family: var(--display); font-size: 1.9vh; line-height: 1;
+                padding: .5vh .8vw; border-radius: 99px; background: var(--ink); color: var(--gold); white-space: nowrap; }
   .who { display: inline-flex; align-items: center; gap: 1.6vw; }
   .who img { width: 12vh; height: 12vh; border-radius: 50%; object-fit: cover; border: .6vh solid var(--ink); margin: -1vh 0; }
   .podium .av { width: 9vh; height: 9vh; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 1vh; border: .45vh solid var(--ink); }
@@ -271,6 +274,7 @@ function render() {
       ${p.avatar ? `<img class="av" src="${esc(p.avatar)}" alt="" style="border-color:${p.color}">` : ""}
       <div class="txt"><div class="n">${esc(p.name)}</div>
       <div class="s ${p.score < 0 ? "neg" : ""}">${money(p.score)}</div></div>
+      ${p.catch_up_ms ? `<span class="lag">🐢 +${p.catch_up_ms} ms</span>` : ""}
     </div>`).join("");
 }
 
