@@ -32,7 +32,7 @@ struct TitleView: View {
                 if let h = addresses.hotspot {
                     Text("No Wi-Fi found. On your phone join **\(h.ssid)**"
                          + (h.password.map { " (password **\($0)**)" } ?? "")
-                         + ", then open **10.42.0.1/host** to add a network")
+                         + ", then open **10.42.0.1/settings** to add a network")
                         .font(.body(26)).foregroundStyle(t.soft).multilineTextAlignment(.center)
                         .padding(.top, 15).frame(maxWidth: 1400)
                 }

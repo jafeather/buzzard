@@ -111,7 +111,7 @@
         <li>"Give Dad a 150 ms handicap."</li>
         <li>"Who's winning overall?"</li>
       </ul>
-      <p class="muted">To disconnect later: the host page's <b>AI assistants</b> section.</p>
+      <p class="muted">To disconnect later: the settings page's <b>AI assistants</b> section.</p>
     </div>
   </section>
 
@@ -171,7 +171,7 @@ const CLIENTS = {
     <ol><li>Open the downloaded <b>buzzard.mcpb</b> (double-click), or drag it onto Claude Desktop's
           <b>Settings → Extensions</b> page.</li>
         <li>Click <b>Install</b>. The hub's address and this computer's key are already filled in.</li></ol>
-    <p class="muted">Nothing else to install. To connect from claude.ai on the web or phone instead, use the host page's
+    <p class="muted">Nothing else to install. To connect from claude.ai on the web or phone instead, use the settings page's
        <b>Cloud AI</b> section.</p>
     <details><summary class="muted">Manual setup (older Claude Desktop)</summary>
       <ol><li>Claude Desktop → <b>Settings</b> → <b>Developer</b> → <b>Edit Config</b>.</li>
@@ -332,7 +332,7 @@ async function startWatching() {
         clearInterval(poll); poll = null;
         const l = fresh[0];
         $("waiting").innerHTML = `<div class="done">✓ Connected: ${esc(l.name || l.client || "your AI app")}</div>
-          <div class="muted">Ask it: "Make us a Buzzard game for tonight". You can see and remove connections on the host page (Cloud AI).</div>`;
+          <div class="muted">Ask it: "Make us a Buzzard game for tonight". You can see and remove connections on the settings page (Cloud AI).</div>`;
       }
     } catch { /* hub busy; try again */ }
   }, 4000);

@@ -66,7 +66,7 @@ CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("caller", default=
 # What cloud assistants (through the relay, docs/cloud.md) may use. The hub decides, not the relay.
 CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "send_feedback", "get_game_format", "list_games", "get_game", "save_game", "star_game",
                "archive_game", "list_actions", "get_history", "set_player_avatar"}
-# Running a game from the cloud: only when the host allows it on the host page (cloud_can_host).
+# Running a game from the cloud: only when the host allows it on the settings page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "adjust_score", "fix_result", "daily_double_wager",
                     "final_jeopardy", "load_game", "end_game", "set_handicap",
                     "set_catch_up"}
@@ -78,7 +78,7 @@ def cloud_allowed() -> set[str]:
 
 def _gate(name: str) -> None:
     if CALLER.get()["kind"] == "cloud" and name not in cloud_allowed():
-        why = ("the host can allow running games from the cloud on the host page (Cloud AI)"
+        why = ("the host can allow running games from the cloud on the hub's settings page (Cloud AI)"
                if name in CLOUD_HOST_TOOLS else "it only works from the home network")
         raise ToolError(f"{name} isn't available to cloud assistants: {why}.")
 

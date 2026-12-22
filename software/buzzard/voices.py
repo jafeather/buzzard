@@ -45,7 +45,7 @@ def installed(voice: str) -> bool:
 
 
 def public_list() -> list[dict]:
-    """For the host page and assistants: [{"id", "name", "license", "mb", "installed"}]."""
+    """For the settings page and assistants: [{"id", "name", "license", "mb", "installed"}]."""
     return [{"id": k, "name": v["name"], "license": v["license"], "mb": v["mb"],
              "installed": installed(k)} for k, v in CATALOG.items()]
 

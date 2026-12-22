@@ -11,7 +11,7 @@ claude.ai / ChatGPT ──HTTPS + sign-in──▶ relay (Cloudflare Worker) ◀
 
 What a cloud assistant can do: **write games, save them, and see the game list, history and
 scores.** Games it saves show up on the host page with ✨ and "by <name> (cloud)". It can also run a
-game (host actions, scores) only after you allow that on the host page. Wi-Fi, settings, deleting
+game (host actions, scores) only after you allow that on the settings page. Wi-Fi, settings, deleting
 games and diagnostics never work from the cloud. The hub enforces all of this, not the relay.
 
 ---
@@ -62,7 +62,7 @@ sudo ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
 A new hub asks for both during `bootstrap.sh`. The playbook writes `/etc/buzzard/cloud.json`
 (readable by the app only) and restarts the app. On first contact the hub makes its own key pair;
 the private key never leaves the Pi. The relay records the hub's public key, and from then on only
-that key works for that hub. The host page then shows a **Cloud AI** section, and `/diag` shows
+that key works for that hub. The settings page then shows a **Cloud AI** section, and `/diag` shows
 *Cloud AI: connected*.
 
 ## 3. Connect an assistant
@@ -74,7 +74,7 @@ link), gives the exact steps for ChatGPT, Grok and other apps, and says **Connec
 the app signs in. Microsoft Copilot (the consumer app) can't add custom tools; the page says so and
 offers alternatives. The steps below do the same by hand.
 
-On the host page, under **Cloud AI**, copy the address (`https://relay…/mcp`) and tap **Link an
+On the hub's settings page (host page → **Settings**), under **Cloud AI**, copy the address (`https://relay…/mcp`) and tap **Link an
 assistant (get a code)**. The code works once, for 10 minutes.
 
 **Claude (web, desktop, phone app):** claude.ai → **Customize → Connectors → Add custom
@@ -103,8 +103,8 @@ save it."* It shows up in the host page's game list.
 
 ### Several Buzzards (home, grandma's…)
 
-One assistant can reach several hubs. Give each hub a name on its host page (**Cloud AI → This
-hub's name**, e.g. "Grandma's"). Get a code on each host page and type them all on the sign-in page
+One assistant can reach several hubs. Give each hub a name on its settings page (**Cloud AI → This
+hub's name**, e.g. "Grandma's"). Get a code on each settings page and type them all on the sign-in page
 (**More than one Buzzard? Add their codes**). The assistant then gets a `choose_hub` tool: "switch to
 grandma's" and everything else goes to that hub. Already linked to one hub? Disconnect and connect
 again in the AI app, with codes for all of them.
@@ -113,11 +113,11 @@ again in the AI app, with codes for all of them.
 
 A game saved while a hub is off or offline is **kept on the relay** (up to 20 games, 7 days) and saved
 automatically when the hub reconnects. The assistant is told it's queued, not saved. Other requests
-get a clear "the hub is offline" answer. The host page shows how many games are waiting.
+get a clear "the hub is offline" answer. The settings page shows how many games are waiting.
 
 ## Managing
 
-- **Host page → Cloud AI:** linked assistants with when they were last used (and other hubs they
+- **Settings → Cloud AI:** linked assistants with when they were last used (and other hubs they
   reach), and **Remove**. A removed assistant stops working on this hub at once (the hub refuses it even before the relay's revocation
   spreads).
 - **Allow cloud assistants:** On/Off for the whole hub.
@@ -129,7 +129,7 @@ get a clear "the hub is offline" answer. The host page shows how many games are 
 
 | Symptom | Check |
 |---|---|
-| No Cloud AI section on the host page | `/etc/buzzard/cloud.json` missing: section 2 |
+| No Cloud AI section on the settings page | `/etc/buzzard/cloud.json` missing: section 2 |
 | `/diag`: *offline: … 403 unknown hub* | Wrong or missing `cloud_enroll_token` on the hub (only needed for the first connection) |
 | *key changed: enrollment token needed* | The hub was reinstalled (new key). Keep the enrollment token in secrets and it re-registers by itself |
 | *clock skew* | The Pi's clock is off (it signs each request with the time). `timedatectl` |

@@ -1,0 +1,97 @@
+/* The host's two pages: host.html (running the game) and settings.html. */
+:root { --card: #23033a; --line: #3d1f5e; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--body); background: var(--night); color: var(--cream); }
+.top { position: sticky; top: 0; z-index: 5; background: #150528f5; padding: 10px 12px 12px; border-bottom: 2px solid var(--ink); }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.brand img { height: 34px; }
+.wrap { padding: 0 12px 40px; }
+h2 { font-family: var(--display); font-weight: 400; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--zap); margin: 22px 0 8px; }
+h2 .sub { font-family: var(--body); text-transform: none; letter-spacing: 0; }
+.card { background: var(--card); border-radius: 14px; padding: 12px; border: 2px solid var(--ink); }
+#phase { font-family: var(--display); font-size: 13px; letter-spacing: .1em; color: var(--zap); text-transform: uppercase; }
+#msg { font-family: var(--display); font-size: 22px; color: var(--gold); margin: 2px 0 6px; }
+#clue { font-size: 16px; font-weight: 700; } #resp { color: var(--zap); margin-top: 4px; font-weight: 900; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+button { font: inherit; font-family: var(--display); font-size: 17px; padding: 13px; border: 2px solid var(--ink); border-radius: 12px;
+         background: var(--wing); color: var(--cream); box-shadow: 0 3px 0 var(--ink); }
+button:active { transform: translateY(2px); box-shadow: none; }
+button:disabled { opacity: .3; }
+.go { background: var(--zap); color: var(--ink); grid-column: 1 / -1; } .ok { background: #2f9e57; } .no { background: var(--coral); color: var(--ink); }
+.gold { background: var(--gold); color: var(--ink); }
+#board { display: grid; gap: 5px; }
+#board .c { font-family: var(--display); font-size: 11px; text-align: center; color: var(--soft); line-height: 1.1; overflow: hidden; padding-bottom: 2px; }
+#board button { padding: 10px 0; font-size: 15px; background: var(--wing); color: var(--gold); }
+.row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.dot { width: 18px; height: 18px; border-radius: 50%; flex: none; border: 2px solid var(--ink); }
+.row input[type=text], .row input[type=number] { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; padding: 9px; background: var(--night);
+  color: var(--cream); border: 2px solid var(--line); border-radius: 10px; }
+.row .s { width: 72px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 900; }
+.row button { padding: 8px 11px; font-size: 15px; }
+.sub { font-size: 12px; color: var(--muted); }
+input[type=range] { flex: 1; accent-color: var(--gold); }
+select, textarea { width: 100%; font: inherit; font-size: 15px; padding: 9px; background: var(--night); color: var(--cream);
+  border: 2px solid var(--line); border-radius: 10px; }
+textarea { height: 140px; font-family: ui-monospace, monospace; font-size: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; font-weight: 700; }
+td, th { padding: 6px 4px; text-align: left; } th { color: var(--muted); font-weight: 700; font-size: 12px; }
+.hide { display: none !important; }
+.row input[type=password] { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; padding: 9px; background: var(--night);
+  color: var(--cream); border: 2px solid var(--line); border-radius: 10px; }
+.net { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.net:last-child { border-bottom: none; }
+.net .n { flex: 1; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.net button { font-size: 13px; padding: 6px 10px; }
+.pill { font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 99px; background: var(--zap); color: var(--ink); }
+.bars { font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+#wifi-job.ok { color: #5fe08b; } #wifi-job.bad, #wifi-err { color: var(--coral); }
+#wifi-job, #wifi-err { font-weight: 700; font-size: 14px; margin-top: 6px; }
+#cloud-err { color: var(--coral); font-weight: 700; font-size: 14px; margin-top: 6px; }
+.brand .tb { font-size: 14px; padding: 8px 12px; }
+.brand > .tb, .brand .tools { margin-left: auto; }
+.brand .tools { display: flex; align-items: center; gap: 8px; }
+a.tb { font-family: var(--display); text-decoration: none; white-space: nowrap; border: 2px solid var(--ink); border-radius: 12px;
+       background: var(--wing); color: var(--cream); box-shadow: 0 3px 0 var(--ink); }
+/* settings page */
+.title { font-family: var(--display); font-size: 22px; color: var(--gold); }
+#now { font-weight: 700; font-size: 14px; color: var(--soft); margin-top: 2px; }
+.jump { display: flex; gap: 5px; margin-top: 8px; }
+.jump a { flex: 1 1 auto; text-align: center; white-space: nowrap; font-size: 13px; font-weight: 800; color: var(--cream); text-decoration: none; padding: 6px 4px; border-radius: 99px;
+          background: var(--card); border: 2px solid var(--line); }
+section { scroll-margin-top: calc(var(--top-h, 130px) + 14px); }
+#end-game { background: var(--night); color: var(--coral); border-color: var(--coral); box-shadow: none; }
+#game-panel h2 { display: flex; justify-content: space-between; align-items: center; }
+#game-panel h2 button { font-size: 13px; padding: 6px 10px; }
+#board button.done { background: #1a0a2e; color: var(--muted); font-size: 12px; box-shadow: none; }
+#board button.done b { display: block; font-size: 11px; font-family: var(--body); font-weight: 900; }
+#fix-back { position: fixed; inset: 0; z-index: 20; background: #000a; display: flex; align-items: flex-end; justify-content: center; }
+#fix { width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; background: var(--card); border: 2px solid var(--ink);
+       border-radius: 18px 18px 0 0; padding: 14px 14px 22px; }
+#fix h3 { font-family: var(--display); font-weight: 400; color: var(--zap); margin: 0 0 4px; font-size: 18px; }
+.seg { display: flex; gap: 4px; } .seg button { font-size: 13px; padding: 8px 10px; background: var(--night); box-shadow: none; }
+.seg button.on { background: var(--wing); color: var(--cream); border-color: var(--cream); }
+.seg button.on.r { background: #2f9e57; } .seg button.on.w { background: var(--coral); color: var(--ink); }
+.glist { display: flex; flex-direction: column; gap: 8px; }
+.gitem { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; padding: 10px 12px; }
+.gitem.on { border-color: var(--zap); }
+.gitem .t { font-family: var(--display); font-size: 17px; }
+.gitem .m { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+.gitem .b { display: flex; gap: 6px; } .gitem .b button { font-size: 13px; padding: 8px 10px; }
+.gitem .b .grow { flex: 1; }
+.tag { font-size: 11px; font-weight: 900; padding: 1px 6px; border-radius: 99px; background: var(--line); color: var(--soft); }
+.sheet-back { position: fixed; inset: 0; z-index: 20; background: #000a; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; background: var(--card); border: 2px solid var(--ink);
+         border-radius: 18px 18px 0 0; padding: 14px 14px 22px; }
+.sheet h3 { font-family: var(--display); font-weight: 400; color: var(--zap); margin: 0 0 4px; font-size: 18px; }
+.sheet h4 { font-family: var(--display); font-weight: 400; color: var(--gold); margin: 14px 0 4px; font-size: 15px; letter-spacing: .04em; }
+.pq { border-top: 1px solid var(--line); padding: 7px 0; font-size: 14px; }
+.pq .v { color: var(--gold); font-weight: 900; margin-right: 6px; } .pq .a { color: var(--zap); font-weight: 800; }
+.refs { margin-top: 4px; font-size: 13px; } .refs a { color: var(--soft); word-break: break-word; }
+.refs img { max-width: 100%; max-height: 220px; border-radius: 10px; margin-top: 6px; display: block; }
+.refs .note { color: var(--cream); margin: 3px 0; }
+.avatar, .row button.avatar { width: 36px; height: 36px; border-radius: 50%; flex: none; border: 3px solid; background: var(--night);
+          display: flex; align-items: center; justify-content: center; font-size: 15px; padding: 0; box-shadow: none; overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avx { font-size: 12px; padding: 4px 7px; box-shadow: none; }
+#check-btn { font-size: 13px; padding: 6px 10px; margin-top: 6px; }
+#err { color: var(--coral); font-size: 13px; margin-top: 6px; font-weight: 700; }

@@ -9,99 +9,14 @@
 <link rel="apple-touch-icon" href="/static/img/icon-192.png">
 <link rel="manifest" href="/static/manifest.json">
 <link rel="stylesheet" href="/static/theme.css">
-<style>
-  :root { --card: #23033a; --line: #3d1f5e; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: var(--body); background: var(--night); color: var(--cream); }
-  .top { position: sticky; top: 0; z-index: 5; background: #150528f5; padding: 10px 12px 12px; border-bottom: 2px solid var(--ink); }
-  .brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-  .brand img { height: 34px; }
-  .wrap { padding: 0 12px 40px; }
-  h2 { font-family: var(--display); font-weight: 400; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--zap); margin: 22px 0 8px; }
-  h2 .sub { font-family: var(--body); text-transform: none; letter-spacing: 0; }
-  .card { background: var(--card); border-radius: 14px; padding: 12px; border: 2px solid var(--ink); }
-  #phase { font-family: var(--display); font-size: 13px; letter-spacing: .1em; color: var(--zap); text-transform: uppercase; }
-  #msg { font-family: var(--display); font-size: 22px; color: var(--gold); margin: 2px 0 6px; }
-  #clue { font-size: 16px; font-weight: 700; } #resp { color: var(--zap); margin-top: 4px; font-weight: 900; }
-  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-  button { font: inherit; font-family: var(--display); font-size: 17px; padding: 13px; border: 2px solid var(--ink); border-radius: 12px;
-           background: var(--wing); color: var(--cream); box-shadow: 0 3px 0 var(--ink); }
-  button:active { transform: translateY(2px); box-shadow: none; }
-  button:disabled { opacity: .3; }
-  .go { background: var(--zap); color: var(--ink); grid-column: 1 / -1; } .ok { background: #2f9e57; } .no { background: var(--coral); color: var(--ink); }
-  .gold { background: var(--gold); color: var(--ink); }
-  #board { display: grid; gap: 5px; }
-  #board .c { font-family: var(--display); font-size: 11px; text-align: center; color: var(--soft); line-height: 1.1; overflow: hidden; padding-bottom: 2px; }
-  #board button { padding: 10px 0; font-size: 15px; background: var(--wing); color: var(--gold); }
-  .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-  .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; border: 2px solid var(--ink); }
-  .row input[type=text], .row input[type=number] { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; padding: 9px; background: var(--night);
-    color: var(--cream); border: 2px solid var(--line); border-radius: 10px; }
-  .row .s { width: 72px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 900; }
-  .row button { padding: 8px 11px; font-size: 15px; }
-  .sub { font-size: 12px; color: var(--muted); }
-  input[type=range] { flex: 1; accent-color: var(--gold); }
-  select, textarea { width: 100%; font: inherit; font-size: 15px; padding: 9px; background: var(--night); color: var(--cream);
-    border: 2px solid var(--line); border-radius: 10px; }
-  textarea { height: 140px; font-family: ui-monospace, monospace; font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; font-weight: 700; }
-  td, th { padding: 6px 4px; text-align: left; } th { color: var(--muted); font-weight: 700; font-size: 12px; }
-  .hide { display: none !important; }
-  .row input[type=password] { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; padding: 9px; background: var(--night);
-    color: var(--cream); border: 2px solid var(--line); border-radius: 10px; }
-  .net { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .net:last-child { border-bottom: none; }
-  .net .n { flex: 1; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
-  .net button { font-size: 13px; padding: 6px 10px; }
-  .pill { font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 99px; background: var(--zap); color: var(--ink); }
-  .bars { font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
-  #wifi-job.ok { color: #5fe08b; } #wifi-job.bad, #wifi-err { color: var(--coral); }
-  #wifi-job, #wifi-err { font-weight: 700; font-size: 14px; margin-top: 6px; }
-  #cloud-err { color: var(--coral); font-weight: 700; font-size: 14px; margin-top: 6px; }
-  .brand .tb { font-size: 14px; padding: 8px 12px; }
-  #end-game { background: var(--night); color: var(--coral); border-color: var(--coral); box-shadow: none; }
-  #game-panel h2 { display: flex; justify-content: space-between; align-items: center; }
-  #game-panel h2 button { font-size: 13px; padding: 6px 10px; }
-  #board button.done { background: #1a0a2e; color: var(--muted); font-size: 12px; box-shadow: none; }
-  #board button.done b { display: block; font-size: 11px; font-family: var(--body); font-weight: 900; }
-  #fix-back { position: fixed; inset: 0; z-index: 20; background: #000a; display: flex; align-items: flex-end; justify-content: center; }
-  #fix { width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; background: var(--card); border: 2px solid var(--ink);
-         border-radius: 18px 18px 0 0; padding: 14px 14px 22px; }
-  #fix h3 { font-family: var(--display); font-weight: 400; color: var(--zap); margin: 0 0 4px; font-size: 18px; }
-  .seg { display: flex; gap: 4px; } .seg button { font-size: 13px; padding: 8px 10px; background: var(--night); box-shadow: none; }
-  .seg button.on { background: var(--wing); color: var(--cream); border-color: var(--cream); }
-  .seg button.on.r { background: #2f9e57; } .seg button.on.w { background: var(--coral); color: var(--ink); }
-  .glist { display: flex; flex-direction: column; gap: 8px; }
-  .gitem { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; padding: 10px 12px; }
-  .gitem.on { border-color: var(--zap); }
-  .gitem .t { font-family: var(--display); font-size: 17px; }
-  .gitem .m { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
-  .gitem .b { display: flex; gap: 6px; } .gitem .b button { font-size: 13px; padding: 8px 10px; }
-  .gitem .b .grow { flex: 1; }
-  .tag { font-size: 11px; font-weight: 900; padding: 1px 6px; border-radius: 99px; background: var(--line); color: var(--soft); }
-  .sheet-back { position: fixed; inset: 0; z-index: 20; background: #000a; display: flex; align-items: flex-end; justify-content: center; }
-  .sheet { width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; background: var(--card); border: 2px solid var(--ink);
-           border-radius: 18px 18px 0 0; padding: 14px 14px 22px; }
-  .sheet h3 { font-family: var(--display); font-weight: 400; color: var(--zap); margin: 0 0 4px; font-size: 18px; }
-  .sheet h4 { font-family: var(--display); font-weight: 400; color: var(--gold); margin: 14px 0 4px; font-size: 15px; letter-spacing: .04em; }
-  .pq { border-top: 1px solid var(--line); padding: 7px 0; font-size: 14px; }
-  .pq .v { color: var(--gold); font-weight: 900; margin-right: 6px; } .pq .a { color: var(--zap); font-weight: 800; }
-  .refs { margin-top: 4px; font-size: 13px; } .refs a { color: var(--soft); word-break: break-word; }
-  .refs img { max-width: 100%; max-height: 220px; border-radius: 10px; margin-top: 6px; display: block; }
-  .refs .note { color: var(--cream); margin: 3px 0; }
-  .avatar, .row button.avatar { width: 36px; height: 36px; border-radius: 50%; flex: none; border: 3px solid; background: var(--night);
-            display: flex; align-items: center; justify-content: center; font-size: 15px; padding: 0; box-shadow: none; overflow: hidden; }
-  .avatar img { width: 100%; height: 100%; object-fit: cover; }
-  .avx { font-size: 12px; padding: 4px 7px; box-shadow: none; }
-  #check-btn { font-size: 13px; padding: 6px 10px; margin-top: 6px; }
-  #err { color: var(--coral); font-size: 13px; margin-top: 6px; font-weight: 700; }
-</style>
+<link rel="stylesheet" href="/static/host.css">
 </head>
 <body data-page="host">
 <div class="top">
   <div class="brand"><img id="brand-logo" data-asset="logo" src="/static/img/logo.webp" alt="Buzzard">
-    <button class="tb gold hide" id="choose-game">Choose a game</button>
-    <button class="tb hide" id="end-game">End game</button></div>
+    <span class="tools"><button class="tb gold hide" id="choose-game">Choose a game</button>
+      <button class="tb hide" id="end-game">End game</button>
+      <a class="tb" id="to-settings" href="/settings">Settings</a></span></div>
   <div id="phase"></div>
   <div id="msg"></div>
   <div id="clue"></div>
@@ -159,113 +74,8 @@
   <p class="sub" id="players-hint" style="margin:-4px 0 6px"></p>
   <div class="card" id="players"></div>
 
-  <h2>Handicap <span class="sub">(slows a buzzer so younger players get a chance)</span></h2>
-  <div class="card" id="handicaps"></div>
-  <div class="card" style="margin-top:10px">
-    <div class="row">Catch-up (automatic)
-      <span class="seg" style="margin-left:auto"><button id="cu-on">On</button><button id="cu-off">Off</button></span></div>
-    <p class="sub" style="margin:0">A player far ahead of second place gets a short buzzer delay, shown on the TV. It grows with the lead and goes away as the gap closes. Saved with this game.</p>
-    <div id="cu-opts" class="hide">
-      <div class="row">Starts at a lead of
-        <input type="range" id="cu-threshold" min="0" max="10000" step="500"><span id="cu-threshold-v" class="s"></span></div>
-      <div class="row">Per $1,000 more
-        <input type="range" id="cu-step_ms" min="25" max="300" step="25"><span id="cu-step_ms-v" class="s"></span></div>
-      <div class="row">At most
-        <input type="range" id="cu-cap_ms" min="50" max="500" step="50"><span id="cu-cap_ms-v" class="s"></span></div>
-    </div>
-    <p class="sub" id="cu-now" style="margin:0"></p>
-  </div>
-
-  <h2>Settings</h2>
-  <div class="card">
-    <div class="row">Time to buzz in
-      <input type="range" id="timeout" min="0" max="15" step="1"><span id="timeout-v" class="s"></span></div>
-    <div class="row">TV sound
-      <span class="seg" style="margin-left:auto"><button id="snd-on">On</button><button id="snd-off">Off</button></span></div>
-    <div class="row">Volume
-      <input type="range" id="volume" min="0" max="100" step="5"><span id="volume-v" class="s"></span></div>
-    <p class="sub" style="margin:0">The TV plays a chime when you change the volume.</p>
-    <div id="voice-box">
-      <div class="row">Voice <select id="voice" style="flex:1;margin-left:auto"></select></div>
-      <p class="sub" style="margin:0"><span id="voice-note"></span>
-        <button id="voice-retry" class="hide">Try again</button>
-        <a style="color:inherit" href="https://rhasspy.github.io/piper-samples/" target="_blank" rel="noopener">Hear samples</a></p>
-    </div>
-    <div class="row">Voice speed
-      <span class="seg" style="margin-left:auto"><button id="vs-normal">Normal</button><button id="vs-slower">Slower</button></span></div>
-    <div class="row">Open buzzing by itself when clues aren't read aloud
-      <span class="seg" style="margin-left:auto"><button id="oar-on">On</button><button id="oar-off">Off</button></span></div>
-    <p class="sub" style="margin:0">When a clue is read aloud, buzzing always opens by itself once the reading ends. With this on, clues that aren't read aloud open too, after a countdown worked out from their length. You can still open early; Stop reading leaves it to you.</p>
-    <div class="row">Theme <select id="theme" style="flex:1;margin-left:auto"></select></div>
-    <p class="sub" style="margin:0" id="theme-note"></p>
-  </div>
-
-  <h2>Feedback <span class="sub">(bugs, ideas, questions)</span></h2>
-  <div class="card">
-    <div class="row">About
-      <select id="fb-kind" style="flex:1;margin-left:auto">
-        <option value="bug">Something's broken</option><option value="idea">An idea</option>
-        <option value="question">A question</option><option value="praise">Something we loved</option></select></div>
-    <textarea id="fb-msg" maxlength="2000" placeholder="What happened, or what you'd like…" style="width:100%;min-height:80px;margin-top:8px"></textarea>
-    <button id="fb-send" style="width:100%;margin-top:8px">Send</button>
-    <p class="sub" id="fb-res" style="margin:8px 0 0">Your AI assistant can send these too: "tell the Buzzard developer…".</p>
-  </div>
-
   <h2>All-time</h2>
   <div class="card" id="lb"></div>
-  <h2>AI assistants</h2>
-  <div class="card">
-    <div id="ai-list"></div>
-    <p class="sub" style="margin:10px 0 0">Pair Claude, Copilot, Cursor… on the computer it runs on:
-      open <b id="ai-addr"></b> there and enter the code from the TV.</p>
-    <a href="/connect"><button style="width:100%;margin-top:10px">Connect an AI here</button></a>
-  </div>
-
-  <div id="cloud-sec" class="hide">
-  <h2>Cloud AI <span class="sub" id="cloud-now"></span></h2>
-  <div class="card">
-    <a href="/connect"><button class="gold" style="width:100%;margin-bottom:10px">Connect Claude, ChatGPT, Grok… (step by step)</button></a>
-    <p class="sub" style="margin:0 0 8px">Or by hand: in the AI app add a custom connector with this address, then enter a code
-      from here when it asks:</p>
-    <div class="row"><code id="cloud-url" style="flex:1;overflow-wrap:anywhere;font-size:14px"></code>
-      <button id="cloud-copy" style="font-size:13px;padding:8px 10px">Copy</button></div>
-    <button class="gold" id="cloud-link" style="width:100%;margin-top:6px">Link an assistant (get a code)</button>
-    <div class="row" style="margin-top:8px">This hub's name
-      <input type="text" id="hub-name" maxlength="40" placeholder="e.g. Home, Grandma's" style="flex:1"></div>
-    <p class="sub" style="margin:0">Linking one assistant to several Buzzards? Get a code on each host page and type them
-      all on the sign-in page; the assistant then switches between hubs by name.</p>
-    <div id="cloud-code" class="hide" style="text-align:center;margin:12px 0 4px">
-      <div style="font-family:var(--display);font-size:34px;letter-spacing:.12em;color:var(--gold)" id="cloud-code-v"></div>
-      <div class="sub" id="cloud-code-t"></div></div>
-    <div id="cloud-err"></div>
-    <div id="cloud-list" style="margin-top:8px"></div>
-    <div class="row" style="margin-top:12px">Allow cloud assistants
-      <span class="seg" style="margin-left:auto"><button id="cl-on">On</button><button id="cl-off">Off</button></span></div>
-    <div class="row">They can also run a game
-      <span class="seg" style="margin-left:auto"><button id="ch-on">Yes</button><button id="ch-off">No</button></span></div>
-    <p class="sub" style="margin:0">No: they can only write, save and list games. Wi-Fi and settings never work from the cloud.</p>
-    <div class="row" style="margin-top:12px">Share health stats
-      <span class="seg" style="margin-left:auto"><button id="hs-on">On</button><button id="hs-off">Off</button></span></div>
-    <p class="sub" style="margin:0">Lets the owner's dashboard see that this hub is up, its version, whether the buttons and lights work, and how many games are played. Never questions, names, pictures or scores.</p>
-  </div>
-  </div>
-
-  <h2>Wi-Fi <span class="sub" id="wifi-now"></span></h2>
-  <div class="card">
-    <div id="wifi-note" class="sub"></div>
-    <div id="wifi-job"></div>
-    <div id="wifi-saved"></div>
-    <p class="sub" style="margin:12px 0 4px">Add a network (it's tried after the ones above):</p>
-    <div class="row"><input type="text" id="wifi-ssid" placeholder="Network name" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-    <div class="row"><input type="password" id="wifi-pw" placeholder="Password (empty if open)" autocomplete="new-password">
-      <button id="wifi-show" style="font-size:13px;padding:9px 10px">Show</button></div>
-    <div class="btns"><button id="wifi-save">Save</button><button class="gold" id="wifi-join">Save &amp; join</button></div>
-    <div id="wifi-err"></div>
-    <button id="wifi-scan" style="width:100%;margin-top:12px">Find networks nearby</button>
-    <div id="wifi-nearby"></div>
-  </div>
-
-  <p style="text-align:center;margin-top:22px"><a href="/diag" style="color:var(--soft);font-weight:700">Diagnostics: buttons, light ring, system</a></p>
 </div>
 
 <div id="fix-back" class="hide"><div id="fix"></div></div>
@@ -273,7 +83,7 @@
 <input type="file" id="avatar-file" accept="image/*" class="hide">
 
 <script type="module">
-import { connect, act, esc, asset, copyButton } from "/static/shared.js";
+import { connect, act, esc } from "/static/shared.js";
 const $ = (id) => document.getElementById(id);
 const money = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString();
 
@@ -405,55 +215,10 @@ $("end-game").onclick = () =>
   confirm("End this game now? Scores and progress are lost, and it won't count on the leaderboard.") && act("end");
 $("dd-go").onclick = () => act("dd_wager", { player: $("dd-player").value, amount: +$("dd-amount").value });
 $("dd-player").onchange = () => render();
-$("timeout").oninput = (e) => ($("timeout-v").textContent = +e.target.value ? `${e.target.value}s` : "no limit");
-$("timeout").onchange = (e) => act("settings", { buzz_timeout_s: +e.target.value });
-let THEMES = [];
-fetch("/api/themes").then((r) => r.json()).then((j) => { THEMES = j.themes; if (S) render(); });
-$("theme").onchange = (e) => act("settings", { theme: e.target.value });
-const fmtDates = (t) => (t.dates || []).map((w) => {
-  const d = (md) => new Date(`2000-${md}T12:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  return `${d(w.from)}–${d(w.to)}`; }).join(", ");
-const CU = { threshold: (v) => money(v), step_ms: (v) => `${v} ms`, cap_ms: (v) => `${v} ms` };
-$("cu-on").onclick = () => act("catch_up", { on: true });
-$("cu-off").onclick = () => act("catch_up", { on: false });
-for (const k in CU) {
-  $("cu-" + k).oninput = (e) => ($(`cu-${k}-v`).textContent = CU[k](+e.target.value));
-  $("cu-" + k).onchange = (e) => act("catch_up", { [k]: +e.target.value });
-}
-$("snd-on").onclick = () => act("settings", { sound_on: true });
-$("snd-off").onclick = () => act("settings", { sound_on: false });
-$("volume").oninput = (e) => ($("volume-v").textContent = e.target.value + "%");
-$("volume").onchange = (e) => act("settings", { volume: +e.target.value });
 $("ra-on").onclick = () => act("settings", { read_aloud: true });
 $("ra-off").onclick = () => act("settings", { read_aloud: false });
 $("ra-replay").onclick = () => act("read_replay");
 $("ra-stop").onclick = () => act("read_stop");
-$("vs-normal").onclick = () => act("settings", { voice_speed: "normal" });
-$("vs-slower").onclick = () => act("settings", { voice_speed: "slower" });
-$("oar-on").onclick = () => act("settings", { open_after_reading: true });
-$("oar-off").onclick = () => act("settings", { open_after_reading: false });
-
-// The voice that reads clues aloud (Settings). Self-contained: #voice-box, this block and renderVoice().
-let VOICES = [];
-const loadVoices = () => fetch("/api/voices").then((r) => r.json()).then((j) => { VOICES = j.voices; if (S) render(); });
-$("voice").onchange = (e) => act("settings", { voice: e.target.value });
-$("voice-retry").onclick = () => act("settings", { voice: S.audio.choice });
-function renderVoice() {
-  const a = S.audio || {}, sel = $("voice");
-  $("voice-box").classList.toggle("hide", !a.available);
-  if (!a.available) return;
-  if (renderVoice.last !== a.voice) { renderVoice.last = a.voice; loadVoices(); }   // now on the hub: no "download"
-  const shown = a.choice || a.voice || "";
-  const opts = (VOICES.some((v) => v.id === shown) ? "" : `<option value="${esc(shown)}">${esc(a.voice_name || "Installed voice")}</option>`)
-    + VOICES.map((v) => `<option value="${esc(v.id)}">${esc(v.name)}${v.installed ? "" : ` · ${v.mb} MB download`}</option>`).join("");
-  if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
-  if (document.activeElement !== sel) sel.value = shown;
-  $("voice-retry").classList.toggle("hide", !a.voice_error);
-  $("voice-note").textContent = a.voice_error ? `Couldn't switch: ${a.voice_error}. Still using ${a.voice_name || "the old voice"}.`
-    : a.switching ? (a.percent != null ? `Downloading… ${a.percent}%.` : a.up ? "Switching…" : "Switches when the voice service is running.")
-    : "Changing the voice re-makes all audio in the background; until a clue is ready, it plays silently.";
-}
-
 // Read-aloud audio for a game, in words: "Audio ready", "Making audio… 12 of 31", "No audio yet".
 function audioText(st, short) {
   if (!st || !st.total) return short ? "" : "No audio yet";
@@ -498,173 +263,11 @@ async function importGame(load, allow = false) {
     if (load && !(j.warnings && j.warnings.length)) showGames(false);
   }
 }
-$("fb-send").onclick = async () => {
-  const message = $("fb-msg").value.trim();
-  if (!message) { $("fb-res").textContent = "Write something first."; return; }
-  $("fb-send").disabled = true;
-  try {
-    const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: $("fb-kind").value, message, game_id: S && S.game ? S.game.game_id : null }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.detail);
-    $("fb-msg").value = "";
-    $("fb-res").textContent = j.delivered ? "Sent. Thanks!" : (j.note || "Saved.");
-  } catch (e) { $("fb-res").textContent = "Couldn't send: " + e.message; }
-  $("fb-send").disabled = false;
-};
 $("imp-save").onclick = () => importGame(false);
 $("imp-play").onclick = () => importGame(true);
 
 let S, editing = false;
-let lastWifiJob = "";
-connect((s) => {
-  S = s; render();
-  const ck = JSON.stringify(s.cloud && [s.cloud.connected, s.cloud.configured]);
-  if (ck !== cloudKey) { cloudKey = ck; loadCloud(); }
-  const st = s.game.settings;
-  $("cl-on").className = st.cloud_on !== false ? "on r" : ""; $("cl-off").className = st.cloud_on !== false ? "" : "on w";
-  if (document.activeElement !== $("hub-name")) $("hub-name").value = st.hub_name || "";
-  $("ch-on").className = st.cloud_can_host ? "on r" : ""; $("ch-off").className = st.cloud_can_host ? "" : "on";
-  $("hs-on").className = st.stats_on !== false ? "on r" : ""; $("hs-off").className = st.stats_on !== false ? "" : "on";
-  const j = JSON.stringify(s.wifi_job);
-  if (j !== lastWifiJob) { lastWifiJob = j; loadWifi(); }
-});
-
-// --- AI assistants -------------------------------------------------------------
-const ago = (t) => { if (!t) return "never used"; const m = Math.round((Date.now() / 1000 - t) / 60);
-  return m < 2 ? "used just now" : m < 120 ? `used ${m} min ago` : m < 2880 ? `used ${Math.round(m / 60)} h ago` : `used ${Math.round(m / 1440)} days ago`; };
-async function loadAgents() {
-  $("ai-addr").textContent = location.host + "/connect";
-  let list = [];
-  try { list = await (await fetch("/api/agents")).json(); } catch { return; }
-  $("ai-list").innerHTML = list.map((a) => `<div class="net"><span class="n">${esc(a.name)}</span>
-      <span class="bars">${ago(a.last_used)}</span><button data-ai="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div>`).join("")
-    || `<p class="sub">No AI assistants connected yet.</p>`;
-  $("ai-list").querySelectorAll("[data-ai]").forEach((b) => b.onclick = async () => {
-    if (!confirm(`Disconnect "${b.dataset.name}"? Its key stops working right away.`)) return;
-    await fetch("/api/agents/" + encodeURIComponent(b.dataset.ai), { method: "DELETE" });
-    loadAgents();
-  });
-}
-loadAgents();
-
-// --- Cloud AI (relay) ---------------------------------------------------------------
-let cloudKey = "", codeTimer = null;
-async function loadCloud() {
-  let j;
-  try { j = await (await fetch("/api/cloud")).json(); } catch { return; }
-  const st = j.status || {};
-  $("cloud-sec").classList.toggle("hide", !st.configured);
-  if (!st.configured) return;
-  $("cloud-url").textContent = st.mcp_url;
-  $("cloud-now").textContent = st.connected ? "(connected)" : "(offline: " + (st.error || "connecting…") + ")";
-  $("cloud-err").textContent = j.error || (j.queued ? `${j.queued} game(s) waiting on the relay` : "");
-  const list = j.links || [];
-  $("cloud-list").innerHTML = list.map((l) => `<div class="net"><span class="n">${esc(l.name || "Assistant")}
-      <span class="sub">${esc(l.client && l.client !== l.name ? l.client : "")}</span></span>
-      ${l.other_hubs && l.other_hubs.length ? `<span class="sub">also ${esc(l.other_hubs.join(", "))}</span>` : ""}
-      <span class="bars">${ago(l.last_used)}</span><button data-cl="${esc(l.id)}" data-name="${esc(l.name || "")}">Remove</button></div>`).join("")
-    || (j.links ? `<p class="sub">No cloud assistants linked yet.</p>` : "");
-  $("cloud-list").querySelectorAll("[data-cl]").forEach((b) => b.onclick = async () => {
-    if (!confirm(`Unlink "${b.dataset.name}"? It stops working right away.`)) return;
-    await fetch("/api/cloud/links/" + encodeURIComponent(b.dataset.cl), { method: "DELETE" });
-    loadCloud();
-  });
-}
-$("cloud-copy").onclick = () => copyButton($("cloud-copy"), $("cloud-url").textContent.trim(), $("cloud-url"));
-$("cloud-link").onclick = async () => {
-  $("cloud-err").textContent = "";
-  const r = await fetch("/api/cloud/link-code", { method: "POST" });
-  const j = await r.json();
-  if (!r.ok) { $("cloud-err").textContent = j.detail; return; }
-  $("cloud-code").classList.remove("hide");
-  $("cloud-code-v").textContent = j.code;
-  clearInterval(codeTimer);
-  const tick = () => {
-    const s = Math.max(0, Math.round((j.expires - Date.now()) / 1000));
-    $("cloud-code-t").textContent = s ? `Type this in your AI app's sign-in page. Works once, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left.`
-      : "Expired: get a new code.";
-    if (!s) { clearInterval(codeTimer); $("cloud-code-v").style.opacity = .3; } else $("cloud-code-v").style.opacity = 1;
-  };
-  tick(); codeTimer = setInterval(tick, 1000);
-};
-$("hub-name").onfocus = () => (editing = true);
-$("hub-name").onchange = () => act("settings", { hub_name: $("hub-name").value });
-$("hub-name").onblur = () => (editing = false);
-$("cl-on").onclick = () => act("settings", { cloud_on: true });
-$("cl-off").onclick = () => act("settings", { cloud_on: false });
-$("ch-on").onclick = () => act("settings", { cloud_can_host: true });
-$("hs-on").onclick = () => act("settings", { stats_on: true });
-$("hs-off").onclick = () => act("settings", { stats_on: false });
-$("ch-off").onclick = () => confirm("Only let cloud assistants write and list games?") && act("settings", { cloud_can_host: false });
-loadCloud();
-
-// --- Wi-Fi --------------------------------------------------------------------
-const bars = (sig) => sig == null ? "" : `<span class="bars">${sig}%</span>`;
-let W = null, NEAR = null;
-async function loadWifi(scan = false) {
-  $("wifi-err").textContent = "";
-  if (scan) { $("wifi-scan").disabled = true; $("wifi-scan").textContent = "Looking…"; }
-  try {
-    const r = await fetch("/api/wifi" + (scan ? "?scan=true" : ""));
-    const j = await r.json();
-    if (!r.ok) { $("wifi-err").textContent = j.detail; return; }
-    W = j;
-    if (scan) NEAR = { nearby: j.nearby, scan_error: j.scan_error };
-    renderWifi();
-  } catch { /* phone switching networks */ }
-  finally { $("wifi-scan").disabled = false; $("wifi-scan").textContent = "Find networks nearby"; }
-}
-function renderWifi() {
-  const w = W;
-  $("wifi-now").textContent = w.hotspot ? "(hotspot BuzzardSetup is on)"
-    : w.ssid ? `(on ${w.ssid})` : w.ethernet ? "(on Ethernet)" : "(not connected)";
-  $("wifi-note").textContent = w.backend === "simulator" ? "Simulator: these are pretend networks; your computer's Wi-Fi isn't touched. Password 'wrongpassword' fails on purpose." : "";
-  const job = w.job;
-  $("wifi-job").className = job ? (job.state === "connected" ? "ok" : job.state === "failed" ? "bad" : "") : "";
-  $("wifi-job").textContent = !job ? "" : job.state === "connecting" ? `Joining ${job.ssid}…`
-    : job.state === "connected" ? `Joined ${job.ssid}.` : `Couldn't join ${job.ssid}: ${job.error.replace(/[.?!]?$/, (m) => m || ".")} ${w.hotspot ? "Still on the hotspot." : "Back on the previous network."}`;
-  $("wifi-saved").innerHTML = w.saved.map((n) => `<div class="net">
-      <span class="n">${esc(n.ssid)}</span>${n.active ? `<span class="pill">in use</span>` : ""}
-      <button data-forget="${esc(n.ssid)}" ${n.active && !w.ethernet ? "disabled" : ""}>Forget</button></div>`).join("")
-    || `<p class="sub">No saved networks.</p>`;
-  $("wifi-saved").querySelectorAll("[data-forget]").forEach((b) => b.onclick = async () => {
-    if (!confirm(`Forget ${b.dataset.forget}? The hub won't join it again.`)) return;
-    const r = await fetch("/api/wifi/" + encodeURIComponent(b.dataset.forget), { method: "DELETE" });
-    if (!r.ok) $("wifi-err").textContent = (await r.json()).detail;
-    loadWifi();
-  });
-  if (NEAR) {
-    const saved = new Set(w.saved.map((n) => n.ssid));
-    $("wifi-nearby").innerHTML = (NEAR.scan_error ? `<p class="sub">${esc(NEAR.scan_error)}</p>` : "") +
-      (NEAR.nearby.map((n) => `<div class="net"><span class="n">${esc(n.ssid)} ${n.secure ? "🔒" : ""}</span>${bars(n.signal)}
-        ${saved.has(n.ssid) ? `<span class="sub">saved</span>` : `<button data-pick="${esc(n.ssid)}">Use</button>`}</div>`).join("")
-       || `<p class="sub">${w.hotspot ? "Can't scan while the hotspot is on; type the network name above." : "Nothing found."}</p>`);
-    $("wifi-nearby").querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
-      $("wifi-ssid").value = b.dataset.pick; $("wifi-pw").focus(); scrollTo({ top: $("wifi-ssid").offsetTop - 120, behavior: "smooth" });
-    });
-  }
-}
-async function addWifi(connect) {
-  $("wifi-err").textContent = "";
-  const ssid = $("wifi-ssid").value.trim(), password = $("wifi-pw").value;
-  if (!ssid) { $("wifi-err").textContent = "Type or pick a network name."; return; }
-  if (connect && W && W.hotspot && !confirm(`Your phone is on the hub's hotspot. When the hub joins ${ssid} the hotspot turns off: ` +
-      `connect your phone to ${ssid} and open buzzard.local/host. If the hub can't join, the hotspot comes back.`)) return;
-  const r = await fetch("/api/wifi", { method: "POST", headers: { "Content-Type": "application/json" },
-                                       body: JSON.stringify({ ssid, password, connect }) });
-  const j = await r.json();
-  if (!r.ok) { $("wifi-err").textContent = j.detail; return; }
-  $("wifi-pw").value = ""; $("wifi-ssid").value = "";
-  loadWifi();
-}
-$("wifi-save").onclick = () => addWifi(false);
-$("wifi-join").onclick = () => addWifi(true);
-$("wifi-scan").onclick = () => loadWifi(true);
-$("wifi-show").onclick = () => {
-  const pw = $("wifi-pw"); pw.type = pw.type === "password" ? "text" : "password";
-  $("wifi-show").textContent = pw.type === "password" ? "Show" : "Hide";
-};
+connect((s) => { S = s; render(); });
 
 function render() {
   const g = S.game;
@@ -748,40 +351,6 @@ function render() {
     $("players").querySelectorAll("[data-join]").forEach((el) =>
       el.onclick = () => act(el.dataset.on === "1" ? "join" : "leave", { player: el.dataset.join }));
 
-    $("handicaps").innerHTML = g.players.map((p) => `
-      <div class="row"><span class="dot" style="background:${p.color}"></span>
-        <span style="width:70px;overflow:hidden">${esc(p.name)}</span>
-        <input type="range" min="0" max="300" step="25" value="${p.handicap_ms}" data-p="${p.id}">
-        <span class="s">${p.handicap_ms ? p.handicap_ms + " ms" : "off"}</span></div>`).join("");
-    $("handicaps").querySelectorAll("input").forEach((el) => {
-      el.oninput = () => (el.nextElementSibling.textContent = +el.value ? el.value + " ms" : "off");
-      el.onchange = () => act("handicap", { player: el.dataset.p, ms: +el.value });
-    });
-
-    const cu = g.catch_up, slowed = g.players.filter((p) => p.catch_up_ms);
-    $("cu-on").className = cu.on ? "on r" : ""; $("cu-off").className = cu.on ? "" : "on w";
-    $("cu-opts").classList.toggle("hide", !cu.on);
-    for (const k in CU) { $("cu-" + k).value = cu[k]; $(`cu-${k}-v`).textContent = CU[k](cu[k]); }
-    $("cu-now").innerHTML = !cu.on ? "" : `<b>Right now:</b> ${slowed.length
-      ? slowed.map((p) => `🐢 ${esc(p.name)} +${p.catch_up_ms} ms${p.handicap_ms ? ` (${p.handicap_ms + p.catch_up_ms} ms with the handicap above)` : ""}`).join(", ") + "."
-      : "nobody is slowed down."} Changes during a clue count from the next one.`;
-
-    const choice = g.settings.theme || "auto";
-    const opts = `<option value="auto">Automatic (by date)</option>` + THEMES.map((t) =>
-      `<option value="${esc(t.id)}">${esc(t.label)}${t.dates.length ? " · " + fmtDates(t) : ""}</option>`).join("");
-    if ($("theme").dataset.opts !== opts) { $("theme").innerHTML = opts; $("theme").dataset.opts = opts; }
-    $("theme").value = choice;
-    $("theme-note").textContent = S.theme ? `Showing now: ${S.theme.label}` + (choice === "auto" ? " (picked by today's date)" : "") : "";
-    const on = g.settings.sound_on !== false, vol = g.settings.volume ?? 80;
-    $("snd-on").className = on ? "on r" : ""; $("snd-off").className = on ? "" : "on w";
-    $("volume").value = vol; $("volume-v").textContent = vol + "%"; $("volume").disabled = !on;
-    renderVoice();
-    const slow = g.settings.voice_speed === "slower", oar = !!g.settings.open_after_reading;
-    $("vs-normal").className = slow ? "" : "on"; $("vs-slower").className = slow ? "on" : "";
-    $("oar-on").className = oar ? "on r" : ""; $("oar-off").className = oar ? "" : "on w";
-    const t = g.settings.buzz_timeout_s;
-    $("timeout").value = t;
-    $("timeout-v").textContent = +t ? `${t}s` : "no limit";
   }
 
   renderGames();

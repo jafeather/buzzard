@@ -12,6 +12,7 @@ python -m buzzard
 - **TV view:** http://localhost:8000. Press **H R G B Y** on the keyboard (or click the on-screen buttons) to act as the host button and the red, green, blue and yellow remotes. The circle at top right is the simulated lid ring.
 - **AI assistants:** MCP endpoint at http://localhost:8000/mcp, PIN shown at the bottom of the TV and in the log (set `BUZZARD_PIN=123456` to fix it while developing). See [../docs/mcp.md](../docs/mcp.md).
 - **Host view:** http://localhost:8000/host (open on a phone on the same network with your computer's IP). Pick clues, mark answers right or wrong, rename players, adjust scores, switch games.
+- **Settings:** http://localhost:8000/settings (the **Settings** button on the host view). Buzz-in time, handicaps, sound, theme, AI assistants, Wi-Fi, feedback, and a link to diagnostics.
 
 Read clues aloud without a voice installed: `BUZZARD_TTS=beep python -m buzzard` plays a test tone
 instead of Piper (see [../docs/read-aloud.md](../docs/read-aloud.md)).
@@ -27,7 +28,7 @@ settings live in the same `~/.buzzard` folder.
 4. Host marks **Correct** (+value) or **Wrong** (−value, that player is out for this clue, buzzing reopens for the rest).
 5. **Reveal answer** / **Back to board**. The player who answered right last picks next (shown on the TV).
 
-If nobody buzzes before the timer (host page → Settings, default 5 s), time runs out. Each game hides one Daily Double
+If nobody buzzes before the timer (settings page, default 5 s), time runs out. Each game hides one Daily Double
 (wager entered on the host phone), and games with a `final` end with Final Jeopardy. Finished games with named players
 go into the all-time leaderboard. Sound: click the TV page once to enable it (browsers block audio until you do).
 
@@ -50,7 +51,7 @@ pytest
 | `buzzard/tts.py` | Read clues aloud: text preparation, audio cache, the queue that asks the voice service (`tts/`, GPL-3.0, its own program) for audio |
 | `buzzard/nfc.py`, `buzzard/cards.py` | Optional NFC card reader (PN532 on a serial port, `BUZZARD_NFC`) and the saved cards. See [../docs/nfc.md](../docs/nfc.md) |
 | `buzzard/storage.py` | Game library: built-in games + saved games in `$BUZZARD_DATA` (default `~/.buzzard`), stars, validation |
-| `buzzard/static/` | `tv.html`, `host.html`, `shared.js`, `sounds.js`, `theme.css` (palette), `img/` (mascot, logo, stage, icons), `fonts/` (Lilita One + Nunito, bundled for offline use, SIL Open Font License) |
+| `buzzard/static/` | `tv.html`, `host.html` (running the game), `settings.html` (setup), `host.css` (both), `shared.js`, `sounds.js`, `theme.css` (palette), `img/` (mascot, logo, stage, icons), `fonts/` (Lilita One + Nunito, bundled for offline use, SIL Open Font License) |
 | `buzzard/games/*.json` | Built-in games (Family Starter, Middle School Challenge). Games made via MCP are saved to `$BUZZARD_DATA/games` |
 | `tests/` | pytest suite |
 

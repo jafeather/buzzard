@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#23033a">
+<title>Buzzard – Settings</title>
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/icon-192.png">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/host.css">
+</head>
+<!-- data-page is "host" on purpose: themes style both of the host's pages the same way -->
+<body data-page="host">
+<div class="top">
+  <div class="brand"><span class="title">Settings</span>
+    <a class="tb" id="to-game" href="/host">Back to game</a></div>
+  <div id="now"></div>
+  <nav class="jump"><a href="#game">Game</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#help">Help</a></nav>
+</div>
+
+<div class="wrap">
+  <section id="game">
+  <h2>Game</h2>
+  <div class="card">
+    <div class="row">Time to buzz in
+      <input type="range" id="timeout" min="0" max="15" step="1"><span id="timeout-v" class="s"></span></div>
+    <div class="row">Open buzzing by itself when clues aren't read aloud
+      <span class="seg" style="margin-left:auto"><button id="oar-on">On</button><button id="oar-off">Off</button></span></div>
+    <p class="sub" style="margin:0">When a clue is read aloud, buzzing always opens by itself once the reading ends. With this on, clues that aren't read aloud open too, after a countdown worked out from their length. You can still open early; Stop reading leaves it to you.</p>
+  </div>
+
+  <h2>Handicap <span class="sub">(slows a buzzer so younger players get a chance)</span></h2>
+  <div class="card" id="handicaps"></div>
+  <div class="card" style="margin-top:10px">
+    <div class="row">Catch-up (automatic)
+      <span class="seg" style="margin-left:auto"><button id="cu-on">On</button><button id="cu-off">Off</button></span></div>
+    <p class="sub" style="margin:0">A player far ahead of second place gets a short buzzer delay, shown on the TV. It grows with the lead and goes away as the gap closes. Saved with this game.</p>
+    <div id="cu-opts" class="hide">
+      <div class="row">Starts at a lead of
+        <input type="range" id="cu-threshold" min="0" max="10000" step="500"><span id="cu-threshold-v" class="s"></span></div>
+      <div class="row">Per $1,000 more
+        <input type="range" id="cu-step_ms" min="25" max="300" step="25"><span id="cu-step_ms-v" class="s"></span></div>
+      <div class="row">At most
+        <input type="range" id="cu-cap_ms" min="50" max="500" step="50"><span id="cu-cap_ms-v" class="s"></span></div>
+    </div>
+    <p class="sub" id="cu-now" style="margin:0"></p>
+  </div>
+  </section>
+
+  <section id="sound">
+  <h2>Sound and voice</h2>
+  <div class="card">
+    <div class="row">TV sound
+      <span class="seg" style="margin-left:auto"><button id="snd-on">On</button><button id="snd-off">Off</button></span></div>
+    <div class="row">Volume
+      <input type="range" id="volume" min="0" max="100" step="5"><span id="volume-v" class="s"></span></div>
+    <p class="sub" style="margin:0">The TV plays a chime when you change the volume.</p>
+    <div id="voice-box">
+      <div class="row">Voice <select id="voice" style="flex:1;margin-left:auto"></select></div>
+      <p class="sub" style="margin:0"><span id="voice-note"></span>
+        <button id="voice-retry" class="hide">Try again</button>
+        <a style="color:inherit" href="https://rhasspy.github.io/piper-samples/" target="_blank" rel="noopener">Hear samples</a></p>
+    </div>
+    <div class="row">Voice speed
+      <span class="seg" style="margin-left:auto"><button id="vs-normal">Normal</button><button id="vs-slower">Slower</button></span></div>
+  </div>
+  </section>
+
+  <section id="look">
+  <h2>Look</h2>
+  <div class="card">
+    <div class="row">Theme <select id="theme" style="flex:1;margin-left:auto"></select></div>
+    <p class="sub" style="margin:0" id="theme-note"></p>
+  </div>
+  </section>
+
+  <section id="ai">
+  <h2>AI assistants</h2>
+  <div class="card">
+    <div id="ai-list"></div>
+    <p class="sub" style="margin:10px 0 0">Pair Claude, Copilot, Cursor… on the computer it runs on:
+      open <b id="ai-addr"></b> there and enter the code from the TV.</p>
+    <a href="/connect"><button style="width:100%;margin-top:10px">Connect an AI here</button></a>
+  </div>
+
+  <div id="cloud-sec" class="hide">
+  <h2>Cloud AI <span class="sub" id="cloud-now"></span></h2>
+  <div class="card">
+    <a href="/connect"><button class="gold" style="width:100%;margin-bottom:10px">Connect Claude, ChatGPT, Grok… (step by step)</button></a>
+    <p class="sub" style="margin:0 0 8px">Or by hand: in the AI app add a custom connector with this address, then enter a code
+      from here when it asks:</p>
+    <div class="row"><code id="cloud-url" style="flex:1;overflow-wrap:anywhere;font-size:14px"></code>
+      <button id="cloud-copy" style="font-size:13px;padding:8px 10px">Copy</button></div>
+    <button class="gold" id="cloud-link" style="width:100%;margin-top:6px">Link an assistant (get a code)</button>
+    <div class="row" style="margin-top:8px">This hub's name
+      <input type="text" id="hub-name" maxlength="40" placeholder="e.g. Home, Grandma's" style="flex:1"></div>
+    <p class="sub" style="margin:0">Linking one assistant to several Buzzards? Get a code on each hub's settings page and type them
+      all on the sign-in page; the assistant then switches between hubs by name.</p>
+    <div id="cloud-code" class="hide" style="text-align:center;margin:12px 0 4px">
+      <div style="font-family:var(--display);font-size:34px;letter-spacing:.12em;color:var(--gold)" id="cloud-code-v"></div>
+      <div class="sub" id="cloud-code-t"></div></div>
+    <div id="cloud-err"></div>
+    <div id="cloud-list" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:12px">Allow cloud assistants
+      <span class="seg" style="margin-left:auto"><button id="cl-on">On</button><button id="cl-off">Off</button></span></div>
+    <div class="row">They can also run a game
+      <span class="seg" style="margin-left:auto"><button id="ch-on">Yes</button><button id="ch-off">No</button></span></div>
+    <p class="sub" style="margin:0">No: they can only write, save and list games. Wi-Fi and settings never work from the cloud.</p>
+    <div class="row" style="margin-top:12px">Share health stats
+      <span class="seg" style="margin-left:auto"><button id="hs-on">On</button><button id="hs-off">Off</button></span></div>
+    <p class="sub" style="margin:0">Lets the owner's dashboard see that this hub is up, its version, whether the buttons and lights work, and how many games are played. Never questions, names, pictures or scores.</p>
+  </div>
+  </div>
+  </section>
+
+  <section id="wifi">
+  <h2>Wi-Fi <span class="sub" id="wifi-now"></span></h2>
+  <div class="card">
+    <div id="wifi-note" class="sub"></div>
+    <div id="wifi-job"></div>
+    <div id="wifi-saved"></div>
+    <p class="sub" style="margin:12px 0 4px">Add a network (it's tried after the ones above):</p>
+    <div class="row"><input type="text" id="wifi-ssid" placeholder="Network name" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="row"><input type="password" id="wifi-pw" placeholder="Password (empty if open)" autocomplete="new-password">
+      <button id="wifi-show" style="font-size:13px;padding:9px 10px">Show</button></div>
+    <div class="btns"><button id="wifi-save">Save</button><button class="gold" id="wifi-join">Save &amp; join</button></div>
+    <div id="wifi-err"></div>
+    <button id="wifi-scan" style="width:100%;margin-top:12px">Find networks nearby</button>
+    <div id="wifi-nearby"></div>
+  </div>
+  </section>
+
+  <section id="help">
+  <h2>Feedback <span class="sub">(bugs, ideas, questions)</span></h2>
+  <div class="card">
+    <div class="row">About
+      <select id="fb-kind" style="flex:1;margin-left:auto">
+        <option value="bug">Something's broken</option><option value="idea">An idea</option>
+        <option value="question">A question</option><option value="praise">Something we loved</option></select></div>
+    <textarea id="fb-msg" maxlength="2000" placeholder="What happened, or what you'd like…" style="width:100%;min-height:80px;margin-top:8px"></textarea>
+    <button id="fb-send" style="width:100%;margin-top:8px">Send</button>
+    <p class="sub" id="fb-res" style="margin:8px 0 0">Your AI assistant can send these too: "tell the Buzzard developer…".</p>
+  </div>
+
+  <p style="text-align:center;margin-top:22px"><a href="/diag" style="color:var(--soft);font-weight:700">Diagnostics: buttons, light ring, system</a></p>
+  </section>
+</div>
+
+<script type="module">
+import { connect, act, esc, copyButton } from "/static/shared.js";
+const $ = (id) => document.getElementById(id);
+const money = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString();
+
+$("timeout").oninput = (e) => ($("timeout-v").textContent = +e.target.value ? `${e.target.value}s` : "no limit");
+$("timeout").onchange = (e) => act("settings", { buzz_timeout_s: +e.target.value });
+let THEMES = [];
+fetch("/api/themes").then((r) => r.json()).then((j) => { THEMES = j.themes; if (S) render(); });
+$("theme").onchange = (e) => act("settings", { theme: e.target.value });
+const fmtDates = (t) => (t.dates || []).map((w) => {
+  const d = (md) => new Date(`2000-${md}T12:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `${d(w.from)}–${d(w.to)}`; }).join(", ");
+const CU = { threshold: (v) => money(v), step_ms: (v) => `${v} ms`, cap_ms: (v) => `${v} ms` };
+$("cu-on").onclick = () => act("catch_up", { on: true });
+$("cu-off").onclick = () => act("catch_up", { on: false });
+for (const k in CU) {
+  $("cu-" + k).oninput = (e) => ($(`cu-${k}-v`).textContent = CU[k](+e.target.value));
+  $("cu-" + k).onchange = (e) => act("catch_up", { [k]: +e.target.value });
+}
+$("snd-on").onclick = () => act("settings", { sound_on: true });
+$("snd-off").onclick = () => act("settings", { sound_on: false });
+$("volume").oninput = (e) => ($("volume-v").textContent = e.target.value + "%");
+$("volume").onchange = (e) => act("settings", { volume: +e.target.value });
+$("vs-normal").onclick = () => act("settings", { voice_speed: "normal" });
+$("vs-slower").onclick = () => act("settings", { voice_speed: "slower" });
+
+// The voice that reads clues aloud.
+let VOICES = [];
+const loadVoices = () => fetch("/api/voices").then((r) => r.json()).then((j) => { VOICES = j.voices; if (S) render(); });
+$("voice").onchange = (e) => act("settings", { voice: e.target.value });
+$("voice-retry").onclick = () => act("settings", { voice: S.audio.choice });
+function renderVoice() {
+  const a = S.audio || {}, sel = $("voice");
+  $("voice-box").classList.toggle("hide", !a.available);
+  if (!a.available) return;
+  if (renderVoice.last !== a.voice) { renderVoice.last = a.voice; loadVoices(); }   // now on the hub: no "download"
+  const shown = a.choice || a.voice || "";
+  const opts = (VOICES.some((v) => v.id === shown) ? "" : `<option value="${esc(shown)}">${esc(a.voice_name || "Installed voice")}</option>`)
+    + VOICES.map((v) => `<option value="${esc(v.id)}">${esc(v.name)}${v.installed ? "" : ` · ${v.mb} MB download`}</option>`).join("");
+  if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+  if (document.activeElement !== sel) sel.value = shown;
+  $("voice-retry").classList.toggle("hide", !a.voice_error);
+  $("voice-note").textContent = a.voice_error ? `Couldn't switch: ${a.voice_error}. Still using ${a.voice_name || "the old voice"}.`
+    : a.switching ? (a.percent != null ? `Downloading… ${a.percent}%.` : a.up ? "Switching…" : "Switches when the voice service is running.")
+    : "Changing the voice re-makes all audio in the background; until a clue is ready, it plays silently.";
+}
+
+$("oar-on").onclick = () => act("settings", { open_after_reading: true });
+$("oar-off").onclick = () => act("settings", { open_after_reading: false });
+
+$("fb-send").onclick = async () => {
+  const message = $("fb-msg").value.trim();
+  if (!message) { $("fb-res").textContent = "Write something first."; return; }
+  $("fb-send").disabled = true;
+  try {
+    const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: $("fb-kind").value, message, game_id: S && S.game ? S.game.game_id : null }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail);
+    $("fb-msg").value = "";
+    $("fb-res").textContent = j.delivered ? "Sent. Thanks!" : (j.note || "Saved.");
+  } catch (e) { $("fb-res").textContent = "Couldn't send: " + e.message; }
+  $("fb-send").disabled = false;
+};
+
+let S, editing = false, stateIn;
+const firstState = new Promise((r) => (stateIn = r));
+let lastWifiJob = "";
+connect((s) => {
+  S = s; render(); stateIn();
+  const ck = JSON.stringify(s.cloud && [s.cloud.connected, s.cloud.configured]);
+  if (ck !== cloudKey) { cloudKey = ck; loadCloud(); }
+  const st = s.game.settings;
+  $("cl-on").className = st.cloud_on !== false ? "on r" : ""; $("cl-off").className = st.cloud_on !== false ? "" : "on w";
+  if (document.activeElement !== $("hub-name")) $("hub-name").value = st.hub_name || "";
+  $("ch-on").className = st.cloud_can_host ? "on r" : ""; $("ch-off").className = st.cloud_can_host ? "" : "on";
+  $("hs-on").className = st.stats_on !== false ? "on r" : ""; $("hs-off").className = st.stats_on !== false ? "" : "on";
+  const j = JSON.stringify(s.wifi_job);
+  if (j !== lastWifiJob) { lastWifiJob = j; loadWifi(); }
+});
+
+// --- AI assistants -------------------------------------------------------------
+const ago = (t) => { if (!t) return "never used"; const m = Math.round((Date.now() / 1000 - t) / 60);
+  return m < 2 ? "used just now" : m < 120 ? `used ${m} min ago` : m < 2880 ? `used ${Math.round(m / 60)} h ago` : `used ${Math.round(m / 1440)} days ago`; };
+async function loadAgents() {
+  $("ai-addr").textContent = location.host + "/connect";
+  let list = [];
+  try { list = await (await fetch("/api/agents")).json(); } catch { return; }
+  $("ai-list").innerHTML = list.map((a) => `<div class="net"><span class="n">${esc(a.name)}</span>
+      <span class="bars">${ago(a.last_used)}</span><button data-ai="${esc(a.id)}" data-name="${esc(a.name)}">Remove</button></div>`).join("")
+    || `<p class="sub">No AI assistants connected yet.</p>`;
+  $("ai-list").querySelectorAll("[data-ai]").forEach((b) => b.onclick = async () => {
+    if (!confirm(`Disconnect "${b.dataset.name}"? Its key stops working right away.`)) return;
+    await fetch("/api/agents/" + encodeURIComponent(b.dataset.ai), { method: "DELETE" });
+    loadAgents();
+  });
+}
+const agentsLoaded = loadAgents();
+
+// --- Cloud AI (relay) ---------------------------------------------------------------
+let cloudKey = "", codeTimer = null;
+async function loadCloud() {
+  let j;
+  try { j = await (await fetch("/api/cloud")).json(); } catch { return; }
+  const st = j.status || {};
+  $("cloud-sec").classList.toggle("hide", !st.configured);
+  if (!st.configured) return;
+  $("cloud-url").textContent = st.mcp_url;
+  $("cloud-now").textContent = st.connected ? "(connected)" : "(offline: " + (st.error || "connecting…") + ")";
+  $("cloud-err").textContent = j.error || (j.queued ? `${j.queued} game(s) waiting on the relay` : "");
+  const list = j.links || [];
+  $("cloud-list").innerHTML = list.map((l) => `<div class="net"><span class="n">${esc(l.name || "Assistant")}
+      <span class="sub">${esc(l.client && l.client !== l.name ? l.client : "")}</span></span>
+      ${l.other_hubs && l.other_hubs.length ? `<span class="sub">also ${esc(l.other_hubs.join(", "))}</span>` : ""}
+      <span class="bars">${ago(l.last_used)}</span><button data-cl="${esc(l.id)}" data-name="${esc(l.name || "")}">Remove</button></div>`).join("")
+    || (j.links ? `<p class="sub">No cloud assistants linked yet.</p>` : "");
+  $("cloud-list").querySelectorAll("[data-cl]").forEach((b) => b.onclick = async () => {
+    if (!confirm(`Unlink "${b.dataset.name}"? It stops working right away.`)) return;
+    await fetch("/api/cloud/links/" + encodeURIComponent(b.dataset.cl), { method: "DELETE" });
+    loadCloud();
+  });
+}
+$("cloud-copy").onclick = () => copyButton($("cloud-copy"), $("cloud-url").textContent.trim(), $("cloud-url"));
+$("cloud-link").onclick = async () => {
+  $("cloud-err").textContent = "";
+  const r = await fetch("/api/cloud/link-code", { method: "POST" });
+  const j = await r.json();
+  if (!r.ok) { $("cloud-err").textContent = j.detail; return; }
+  $("cloud-code").classList.remove("hide");
+  $("cloud-code-v").textContent = j.code;
+  clearInterval(codeTimer);
+  const tick = () => {
+    const s = Math.max(0, Math.round((j.expires - Date.now()) / 1000));
+    $("cloud-code-t").textContent = s ? `Type this in your AI app's sign-in page. Works once, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left.`
+      : "Expired: get a new code.";
+    if (!s) { clearInterval(codeTimer); $("cloud-code-v").style.opacity = .3; } else $("cloud-code-v").style.opacity = 1;
+  };
+  tick(); codeTimer = setInterval(tick, 1000);
+};
+$("hub-name").onfocus = () => (editing = true);
+$("hub-name").onchange = () => act("settings", { hub_name: $("hub-name").value });
+$("hub-name").onblur = () => (editing = false);
+$("cl-on").onclick = () => act("settings", { cloud_on: true });
+$("cl-off").onclick = () => act("settings", { cloud_on: false });
+$("ch-on").onclick = () => act("settings", { cloud_can_host: true });
+$("hs-on").onclick = () => act("settings", { stats_on: true });
+$("hs-off").onclick = () => act("settings", { stats_on: false });
+$("ch-off").onclick = () => confirm("Only let cloud assistants write and list games?") && act("settings", { cloud_can_host: false });
+const cloudLoaded = loadCloud();
+
+// --- Wi-Fi --------------------------------------------------------------------
+const bars = (sig) => sig == null ? "" : `<span class="bars">${sig}%</span>`;
+let W = null, NEAR = null;
+async function loadWifi(scan = false) {
+  $("wifi-err").textContent = "";
+  if (scan) { $("wifi-scan").disabled = true; $("wifi-scan").textContent = "Looking…"; }
+  try {
+    const r = await fetch("/api/wifi" + (scan ? "?scan=true" : ""));
+    const j = await r.json();
+    if (!r.ok) { $("wifi-err").textContent = j.detail; return; }
+    W = j;
+    if (scan) NEAR = { nearby: j.nearby, scan_error: j.scan_error };
+    renderWifi();
+  } catch { /* phone switching networks */ }
+  finally { $("wifi-scan").disabled = false; $("wifi-scan").textContent = "Find networks nearby"; }
+}
+function renderWifi() {
+  const w = W;
+  $("wifi-now").textContent = w.hotspot ? "(hotspot BuzzardSetup is on)"
+    : w.ssid ? `(on ${w.ssid})` : w.ethernet ? "(on Ethernet)" : "(not connected)";
+  $("wifi-note").textContent = w.backend === "simulator" ? "Simulator: these are pretend networks; your computer's Wi-Fi isn't touched. Password 'wrongpassword' fails on purpose." : "";
+  const job = w.job;
+  $("wifi-job").className = job ? (job.state === "connected" ? "ok" : job.state === "failed" ? "bad" : "") : "";
+  $("wifi-job").textContent = !job ? "" : job.state === "connecting" ? `Joining ${job.ssid}…`
+    : job.state === "connected" ? `Joined ${job.ssid}.` : `Couldn't join ${job.ssid}: ${job.error.replace(/[.?!]?$/, (m) => m || ".")} ${w.hotspot ? "Still on the hotspot." : "Back on the previous network."}`;
+  $("wifi-saved").innerHTML = w.saved.map((n) => `<div class="net">
+      <span class="n">${esc(n.ssid)}</span>${n.active ? `<span class="pill">in use</span>` : ""}
+      <button data-forget="${esc(n.ssid)}" ${n.active && !w.ethernet ? "disabled" : ""}>Forget</button></div>`).join("")
+    || `<p class="sub">No saved networks.</p>`;
+  $("wifi-saved").querySelectorAll("[data-forget]").forEach((b) => b.onclick = async () => {
+    if (!confirm(`Forget ${b.dataset.forget}? The hub won't join it again.`)) return;
+    const r = await fetch("/api/wifi/" + encodeURIComponent(b.dataset.forget), { method: "DELETE" });
+    if (!r.ok) $("wifi-err").textContent = (await r.json()).detail;
+    loadWifi();
+  });
+  if (NEAR) {
+    const saved = new Set(w.saved.map((n) => n.ssid));
+    $("wifi-nearby").innerHTML = (NEAR.scan_error ? `<p class="sub">${esc(NEAR.scan_error)}</p>` : "") +
+      (NEAR.nearby.map((n) => `<div class="net"><span class="n">${esc(n.ssid)} ${n.secure ? "🔒" : ""}</span>${bars(n.signal)}
+        ${saved.has(n.ssid) ? `<span class="sub">saved</span>` : `<button data-pick="${esc(n.ssid)}">Use</button>`}</div>`).join("")
+       || `<p class="sub">${w.hotspot ? "Can't scan while the hotspot is on; type the network name above." : "Nothing found."}</p>`);
+    $("wifi-nearby").querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
+      $("wifi-ssid").value = b.dataset.pick; $("wifi-pw").focus(); scrollTo({ top: $("wifi-ssid").offsetTop - 120, behavior: "smooth" });
+    });
+  }
+}
+async function addWifi(connect) {
+  $("wifi-err").textContent = "";
+  const ssid = $("wifi-ssid").value.trim(), password = $("wifi-pw").value;
+  if (!ssid) { $("wifi-err").textContent = "Type or pick a network name."; return; }
+  if (connect && W && W.hotspot && !confirm(`Your phone is on the hub's hotspot. When the hub joins ${ssid} the hotspot turns off: ` +
+      `connect your phone to ${ssid} and open buzzard.local/settings. If the hub can't join, the hotspot comes back.`)) return;
+  const r = await fetch("/api/wifi", { method: "POST", headers: { "Content-Type": "application/json" },
+                                       body: JSON.stringify({ ssid, password, connect }) });
+  const j = await r.json();
+  if (!r.ok) { $("wifi-err").textContent = j.detail; return; }
+  $("wifi-pw").value = ""; $("wifi-ssid").value = "";
+  loadWifi();
+}
+$("wifi-save").onclick = () => addWifi(false);
+$("wifi-join").onclick = () => addWifi(true);
+$("wifi-scan").onclick = () => loadWifi(true);
+$("wifi-show").onclick = () => {
+  const pw = $("wifi-pw"); pw.type = pw.type === "password" ? "text" : "password";
+  $("wifi-show").textContent = pw.type === "password" ? "Show" : "Hide";
+};
+
+
+// Links like /settings#wifi (the TV shows one when there's no Wi-Fi): the lists above fill in after
+// the page opens and push the section down, so go to it again once they're there.
+const setTop = () => document.documentElement.style.setProperty("--top-h", document.querySelector(".top").offsetHeight + "px");
+new ResizeObserver(setTop).observe(document.querySelector(".top"));
+let touched = false;
+for (const ev of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(ev, () => (touched = true), { once: true, passive: true });
+Promise.allSettled([firstState, agentsLoaded, cloudLoaded, loadWifi()]).then(() => {
+  const el = location.hash && $(location.hash.slice(1));
+  if (el && !touched) { setTop(); el.scrollIntoView(); }
+});
+
+function render() {
+  const g = S.game;
+  $("now").textContent = g.started && g.phase !== "done" ? `Game on: ${g.message || (g.phase === "board" ? "pick a clue" : g.phase.replace("_", " "))}` : "";
+  if (editing) return;
+  $("handicaps").innerHTML = g.players.map((p) => `
+    <div class="row"><span class="dot" style="background:${p.color}"></span>
+      <span style="width:70px;overflow:hidden">${esc(p.name)}</span>
+      <input type="range" min="0" max="300" step="25" value="${p.handicap_ms}" data-p="${p.id}">
+      <span class="s">${p.handicap_ms ? p.handicap_ms + " ms" : "off"}</span></div>`).join("");
+  $("handicaps").querySelectorAll("input").forEach((el) => {
+    el.oninput = () => (el.nextElementSibling.textContent = +el.value ? el.value + " ms" : "off");
+    el.onchange = () => act("handicap", { player: el.dataset.p, ms: +el.value });
+  });
+
+  const cu = g.catch_up, slowed = g.players.filter((p) => p.catch_up_ms);
+  $("cu-on").className = cu.on ? "on r" : ""; $("cu-off").className = cu.on ? "" : "on w";
+  $("cu-opts").classList.toggle("hide", !cu.on);
+  for (const k in CU) { $("cu-" + k).value = cu[k]; $(`cu-${k}-v`).textContent = CU[k](cu[k]); }
+  $("cu-now").innerHTML = !cu.on ? "" : `<b>Right now:</b> ${slowed.length
+    ? slowed.map((p) => `🐢 ${esc(p.name)} +${p.catch_up_ms} ms${p.handicap_ms ? ` (${p.handicap_ms + p.catch_up_ms} ms with the handicap above)` : ""}`).join(", ") + "."
+    : "nobody is slowed down."} Changes during a clue count from the next one.`;
+
+  const choice = g.settings.theme || "auto";
+  const opts = `<option value="auto">Automatic (by date)</option>` + THEMES.map((t) =>
+    `<option value="${esc(t.id)}">${esc(t.label)}${t.dates.length ? " · " + fmtDates(t) : ""}</option>`).join("");
+  if ($("theme").dataset.opts !== opts) { $("theme").innerHTML = opts; $("theme").dataset.opts = opts; }
+  $("theme").value = choice;
+  $("theme-note").textContent = S.theme ? `Showing now: ${S.theme.label}` + (choice === "auto" ? " (picked by today's date)" : "") : "";
+  const on = g.settings.sound_on !== false, vol = g.settings.volume ?? 80;
+  $("snd-on").className = on ? "on r" : ""; $("snd-off").className = on ? "" : "on w";
+  $("volume").value = vol; $("volume-v").textContent = vol + "%"; $("volume").disabled = !on;
+  renderVoice();
+  const slow = g.settings.voice_speed === "slower", oar = !!g.settings.open_after_reading;
+  $("vs-normal").className = slow ? "" : "on"; $("vs-slower").className = slow ? "on" : "";
+  $("oar-on").className = oar ? "on r" : ""; $("oar-off").className = oar ? "" : "on w";
+  const t = g.settings.buzz_timeout_s;
+  $("timeout").value = t;
+  $("timeout-v").textContent = +t ? `${t}s` : "no limit";
+}
+</script>
+</body>
+</html>

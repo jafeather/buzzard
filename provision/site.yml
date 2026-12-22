@@ -34,7 +34,7 @@
       - avahi-daemon
       - ffmpeg               # read-aloud audio as MP3 (docs/read-aloud.md)
     # Piper voices for reading clues aloud, pinned by SHA-256 (docs/read-aloud.md): the same list
-    # the host page offers. This one is installed here; the app downloads any other when the host
+    # the settings page offers. This one is installed here; the app downloads any other when the host
     # picks it. "tts_voice" in secrets.json installs a different one.
     tts_revision: 97f2183611472245675bc257b5849a85ad0e853e   # same as software/buzzard/voices.py
     tts_voice_default: en_US-norman-medium
@@ -164,7 +164,7 @@
         mode: "{{ item.mode }}"
       loop:
         - {path: "{{ data_dir }}", owner: buzzard, mode: "0750"}
-        - {path: /var/lib/buzzard-voices, owner: buzzard, mode: "0755"}   # voices picked on the host page
+        - {path: /var/lib/buzzard-voices, owner: buzzard, mode: "0755"}   # voices picked on the settings page
         - {path: "{{ data_dir }}/backups", owner: buzzard, mode: "0750"}
         - {path: /etc/buzzard, owner: root, mode: "0755"}
         - {path: /run/buzzard, owner: root, mode: "0755"}

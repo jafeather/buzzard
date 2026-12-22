@@ -2,7 +2,7 @@
 hub restarts (the TV's PIN changes every start and is only used to pair).
 
 Keys look like `bz_<random>`; only their SHA-256 is stored, in $BUZZARD_DATA/agents.json.
-The host page lists them and can remove any; so can the MCP tools.
+The settings page lists them and can remove any; so can the MCP tools.
 """
 from __future__ import annotations
 

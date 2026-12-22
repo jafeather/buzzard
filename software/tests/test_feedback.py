@@ -72,5 +72,5 @@ def test_mcp_tool_and_host_endpoint(client, monkeypatch):
 
 
 def test_pages_revalidate(client):
-    for path in ("/", "/host", "/static/shared.js"):
+    for path in ("/", "/host", "/settings", "/static/shared.js", "/static/host.css"):
         assert client.get(path).headers["cache-control"] == "no-cache", path

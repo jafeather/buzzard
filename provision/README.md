@@ -108,7 +108,7 @@ On your phone (same Wi-Fi), open **`http://buzzard.local/diag`**:
 ## 8. Add your other Wi-Fi networks
 
 Imager only set up one network. For any others (another network at home, family's houses):
-host page → **Wi-Fi** → **Find networks nearby** → **Use** → password → **Save**. The hub then
+host page → **Settings** → **Wi-Fi** → **Find networks nearby** → **Use** → password → **Save**. The hub then
 joins whichever known network is in range.
 
 ## 9. Play
@@ -117,7 +117,7 @@ joins whichever known network is in range.
 - **AI assistants** (Claude etc.): see `docs/mcp.md`; the PIN is on the TV and changes every boot.
 - **Away from home:** if the hub finds none of its networks it starts its own Wi-Fi
   **BuzzardSetup** after 2 minutes. The TV shows its password; join it on your phone, open
-  `10.42.0.1/host`, and add the local Wi-Fi in the **Wi-Fi** section.
+  `10.42.0.1/settings`, and add the local Wi-Fi in the **Wi-Fi** section.
 
 ---
 
@@ -129,8 +129,8 @@ joins whichever known network is in range.
 | See whether the hub took an update | On GitHub, the commit shows a **deploy/buzzard-hub** check: *Running on the hub* or *Rolled back* (only if you saved a GitHub token at setup) |
 | Update right now | `ssh <you>@buzzard` (Tailscale) → `sudo buzzard-update` (shows progress, then "Done") |
 | Pause updates | `sudo touch /etc/buzzard/hold` (resume: `sudo rm /etc/buzzard/hold`) |
-| Add another Wi-Fi network (e.g. a second one at home) | Host page → **Wi-Fi** → pick it, enter the password → **Save** |
-| Change a saved network's password | Host page → **Wi-Fi** → enter the same network name with the new password → **Save** |
+| Add another Wi-Fi network (e.g. a second one at home) | Host page → **Settings** → **Wi-Fi** → pick it, enter the password → **Save** |
+| Change a saved network's password | Host page → **Settings** → **Wi-Fi** → enter the same network name with the new password → **Save** |
 | See what the app is doing | `journalctl -u buzzard -f` |
 | Restart the app / TV screen | `sudo systemctl restart buzzard` / `sudo systemctl restart buzzard-kiosk` |
 | Shut down | Front button, or `sudo poweroff` |
