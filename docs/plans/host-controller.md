@@ -83,14 +83,16 @@ come in on GPIO, and the hub's rule is that every press is a timestamped GPIO ed
 
 **Controller**
 - 4 × Sanwa OBSF-30 (red, blue, green, yellow), 2×2 like the show's answer grid (A B over C D).
-- **Case: we'll design our own** (decided 2026-12-21; not started). No free design fits as-is. Closest
+- **Case: our own design, in [`hardware/controller/`](../../hardware/controller/README.md)** (started
+  2026-12-21 on Jason's ask: simple rectangular box, 2 × 2 buttons, slightly rounded corners; 110 × 110 × 46 mm,
+  printed shell + screwed bottom plate, not printed yet). Searched first: No free design fits as-is. Closest
   found: the [Adafruit Arcade Button Control Box](https://learn.adafruit.com/arcade-button-control-box/3d-printing)
   2×2 (CC BY-SA, parametric Fusion 360, but drawn for 24 mm buttons), the
   [Arcade Button Macro Pad](https://www.printables.com/model/742282-arcade-button-macro-pad) (4 × 30 mm, licence not
   shown) and [Switch Box for 4 arcade-like buttons](https://printables.com/model/196815-switch-box-for-4-arcade-like-buttons) (not checked).
 - Our case: OpenSCAD in `hardware/controller/`, top panel 3 mm thick for the snap-in clips,
-  about 40 mm deep inside, strain relief for the cable, GX12-5 plug on the cable end. A, B, C, D
-  embossed or printed next to the buttons.
+  40 mm deep inside, zip-tie strain relief for the cable, GX12-5 plug on the cable end. A, B, C, D
+  debossed next to the buttons.
 
 **Case:** GX12-5 socket in the H hole; relabel H as Q (or "?"). No change to the print.
 
