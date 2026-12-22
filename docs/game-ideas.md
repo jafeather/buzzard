@@ -2,8 +2,8 @@
 
 Hardware constraint: each remote has **one button** (no A/B/C/D answer keys). Games work best
 when *who pressed first* or *when you pressed* is the whole mechanic. Multiple-choice answers
-would need phones as answer pads, or the planned four-button host controller
-([plans/host-controller.md](plans/host-controller.md)) for a one-player-at-a-time quiz.
+work for **one player at a time**, using all four buttons: that's the Quiz Ladder, built 2026-12-22
+([plans/quiz-ladder.md](plans/quiz-ladder.md)). For everyone at once they would need phones as answer pads.
 
 All games sit on top of the same buzzer service (player N pressed at time T, set ring colors),
 so each one is a separate rules module.

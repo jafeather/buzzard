@@ -8,7 +8,7 @@ buzzed first.
 `appletv/Fixtures/` holds the real state at every screen, generated from the simulator by
 `software/tools/tv_fixtures.py`: title, players joining, board, clue reading, buzzing open, a
 player answering, a wrong answer, the reveal, a Daily Double (wager, clue, correct), the Final
-(wager, clue) and the end of the game. The Apple TV app's tests decode every one.
+(wager, clue) and the end of the game, then a quiz ladder from its title screen to the end. The Apple TV app's tests decode every one.
 
 ## Finding a hub
 
@@ -38,6 +38,7 @@ any time, so decoders must ignore them.
 
 | Field | Meaning |
 | --- | --- |
+| `game_type` | `jeopardy` or `ladder` (the quiz ladder, below). Check it before `phase` |
 | `title` | Game title |
 | `started` | `false` on the title screen (players joining), `true` once the host starts |
 | `phase` | `board`, `reading`, `open`, `answering`, `reveal`, `dd_wager`, `final_wager`, `final_clue`, `done` |
@@ -58,11 +59,37 @@ any time, so decoders must ignore them.
 | `message` | A short line for the host; TVs may show it small or not at all |
 | `ring` | The LED ring's current colors (TVs can ignore it) |
 
+### Quiz ladder (`game_type: "ladder"`)
+
+`phase` is `question` (the answers appear one by one), `choosing`, `locked`, `result` or `done`. There are no
+`categories`, `clue`, `picker` or `final`. `players[]` is the same; only the one in the hot seat is `playing`.
+On the title screen only one player at a time is `joined`. `deadline` is the end of the countdown on screen (the
+question timer, or the family talking). `game.ladder`:
+
+| Field | Meaning |
+| --- | --- |
+| `level`, `levels`, `won` | The question being played for (from 1), how many there are, how many are right so far |
+| `prizes[]`, `safe[]` | The amount for each level, and which levels are safe |
+| `prize`, `banked`, `safe_amount`, `take_home` | This question's amount; what walking away takes home; what a wrong answer takes home; the winnings, once there's a `result` |
+| `seat` | Player id in the hot seat, or `null` |
+| `asked` | Counts questions shown. A new number is a new screen |
+| `question`, `choices[]` | `choices`: four of `{id: "A".."D", button: player id, color (hex), text, gone}`. `gone`: taken away by 50:50 |
+| `shown` | How many of the choices to show, from the first (0–4) |
+| `selected` | The chosen letter, or `null` |
+| `correct` | The right letter. **Never show it before `phase` is `result`** |
+| `outcome` | `right`, `wrong`, `timeout` or `walked`, once there's a result |
+| `note`, `sources`, `image` | Optional. Show the `note` with the result |
+| `lifelines` | `{fifty_fifty, ask_family, swap}`: `true` while unused. `can_swap`: there's also a question to swap to |
+| `menu`, `walk_armed` | The lifeline menu is up; yellow was pressed once for "walk away" |
+| `family`, `deadline_s` | The countdown is the family's talking time; how long the countdown is in all |
+
 **Never show** `clue.response` before the reveal, or `final.response` before `done`. The hub
 sends them to every screen, and the host page needs them. TVs keep them hidden.
 
 `event.type` values: `joined`, `left`, `start`, `daily_double`, `open`, `buzz`, `early`,
-`correct`, `wrong`, `timeout`, `final`, `done`, `fixed` (the host corrected a result). Treat
+`correct`, `wrong`, `timeout`, `final`, `done`, `fixed` (the host corrected a result). Quiz ladder: `question`,
+`select` and `lock` (with the color of the answer as `player`), `safe` and `top` (instead of `correct` on a safe
+level and at the top), `lifeline`, `family_over`, `walked`, `over` (the end with nothing won). Treat
 unknown types as no sound.
 
 `theme`: `{id, label, css, assets: {logo, mascot, stage}, ring}`. Asset paths are relative to the
@@ -76,7 +103,7 @@ on the title screen. `host` is the mDNS name (`buzzard.local`), `https` the hub'
 hotspot; on the hotspot, `10.42.0.1`; otherwise `host` or `ip`.
 
 `leaderboard[]`: all-time `{name, avatar, games, wins, best, catch_up_games}`, best first, for the game-over
-screen.
+screen. It is for the type of game on the TV; for a quiz ladder `games` are climbs and it goes by `best`.
 
 `game.ring`: `{mode, color}`, the LED ring (`off`, `dim`, `solid`, `pulse`, …).
 

@@ -26,11 +26,14 @@ from urllib.parse import parse_qs
 
 from . import agents, cards, cloud, diag, feedback, game_plan, history, storage
 from .engine import COLOR_NAMES, PLAYERS
+from .ladder import LADDERS, SAFE
 from .hub import ACTIONS, PIN, SIM, hub, player_id
 
 INSTRUCTIONS = """\
 Buzzard is a family game-show buzzer system (Jeopardy-style) running on a box connected to the TV.
 Four players have colored buttons: red, green, blue, yellow. A host button opens buzzing.
+There are two kinds of game (game_type): "jeopardy", a board of clues for up to four players, and
+"ladder", the Quiz Ladder: one player climbs 15 (or 10) multiple-choice questions for pretend money.
 
 Typical requests and how to handle them:
 - "Make a game about X, Y, Z" / "make us a new game": call plan_game with what the user said
@@ -39,12 +42,17 @@ Typical requests and how to handle them:
   categories they can pick from), then call plan_game again with the answers. When ready: get_game_format, write the
   game, save_game (load=true to put it on the TV). Pitch clues to the audience; add 1-3 real sources
   per clue (and a short note) so the host can fact-check; never invent links.
+- "Make a quiz ladder" / "a multiple-choice game, one player going for the million": the same steps
+  with game_type="ladder" in plan_game and get_game_format.
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
 - "Archive the old games": archive_game (reversible; list_games include_archived shows them).
 - "Dad is red, Emma is green...": call set_players.
 - "What's the score?": call get_status.
 - Running the game yourself: host_action select -> open -> (players buzz) -> correct/wrong -> board.
   Daily Double (phase dd_wager): daily_double_wager. After the last clue: final_jeopardy wager/show_clue/judge.
+- Running a quiz ladder: host_action join (who's in the hot seat) -> start -> answer (choice) -> lock ->
+  the result shows by itself -> next. use_lifeline for 50:50, ask the family or a new question;
+  walk_away keeps the money. Only lock when the player says it's their final answer.
 - "Tell the developer...", "this is broken", "I have an idea for Buzzard": send_feedback (show the
   user the wording first; nothing personal unless they want it in).
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
@@ -55,7 +63,7 @@ Typical requests and how to handle them:
 - "Is the card reader working?" / "call this card Space": nfc_cards.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
 - "Which AIs are connected?" / "disconnect my old laptop": list_ai_connections, remove_ai_connection.
-Never reveal a clue's response to players unless the user asks; the host sees it on their phone.
+Never reveal a clue's response, or a quiz ladder question's right answer, to players unless the user asks; the host sees it on their phone.
 """
 
 mcp = MCPServer(name="Buzzard", instructions=INSTRUCTIONS)
@@ -70,7 +78,7 @@ CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "send_feedback", "get_g
 # Running a game from the cloud: only when the host allows it on the settings page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "adjust_score", "fix_result", "daily_double_wager",
                     "final_jeopardy", "load_game", "end_game", "set_handicap",
-                    "set_catch_up"}
+                    "set_catch_up", "use_lifeline"}
 
 
 def cloud_allowed() -> set[str]:
@@ -211,6 +219,69 @@ GAME_FORMAT = {
     },
 }
 
+LADDER_FORMAT = {
+    "schema": {
+        "game_type": "'ladder' (without it, the hub reads the game as a Jeopardy-style board)",
+        "title": "string, shown on the TV",
+        "audience": "optional string, e.g. 'ages 8-12' or 'middle school'",
+        "difficulty": "optional: easy, medium, hard or mixed (shown on the host page)",
+        "levels": "15 (default) or 10 for a shorter game",
+        "questions": [{
+            "level": "1 (easiest) up to levels (hardest). Every level needs a question; write two for each, "
+                     "so 'New question' works and the next player gets different ones",
+            "question": "the question, at most 140 characters",
+            "correct": "the right answer, at most 40 characters",
+            "wrong": "exactly three wrong answers, at most 40 characters each",
+            "sources": "optional, recommended: up to 6 links that confirm the answer, each {url, title} "
+                       "(or just a URL). Shown to the host only",
+            "image": "optional URL of a picture that helps the host check the answer (host only)",
+            "note": "optional short fact about the answer (under 600 chars). The TV shows it after the "
+                    "answer, so make it fun to read",
+            "say": "optional: what the TV's voice reads instead of the question, when a name, symbol or "
+                   "number would be misread. Never put the answer in it",
+        }],
+    },
+    "limits": "10 or 15 levels, at most 150 questions. Two per level is a good size: 30 (or 20) questions.",
+    "prizes": {"15": [f"${p:,}" for p in LADDERS[15]], "10": [f"${p:,}" for p in LADDERS[10]],
+               "safe_levels": {"15": list(SAFE[15]), "10": list(SAFE[10])}},
+    "tips": [
+        "The hub mixes up the four answers every time and knows which is right. Never write A, B, C or D, "
+        "'all of the above' or 'both of these' (save_game refuses those).",
+        "Difficulty climbs with the level: level 1 is one the youngest player gets at once, the middle "
+        "makes the grown-ups think, the top level is hard for everyone. Pitch it to the audience.",
+        "Exactly one answer is right, with no argument. Check that none of the wrong answers could be "
+        "defended, and avoid facts that change (records, 'the most', office holders) unless you add a year.",
+        "Wrong answers must be believable: the same kind of thing as the right one, similar in length and "
+        "detail. If the right answer is usually the longest, players notice (save_game warns).",
+        "One plain, true question a host can read aloud once. Don't use the answer's words in it.",
+        "Mix the topics from level to level, and don't ask two questions about the same thing.",
+        "Add 1-3 sources per question for the host to check. Only use URLs you are confident exist; "
+        "never invent links.",
+    ],
+    "bad_examples": [
+        {"question": "Which of these is a planet?", "correct": "Mars", "wrong": ["Venus", "The Moon", "The Sun"],
+         "why_bad": "Two answers are right: Venus is a planet too.",
+         "better": {"question": "Which of these is a planet?", "correct": "Mars",
+                    "wrong": ["The Moon", "The Sun", "Halley's Comet"]}},
+        {"question": "Why do cats purr?",
+         "correct": "For several reasons, such as being happy or hurt", "wrong": ["Hungry", "Cold", "Asleep"],
+         "why_bad": "The right answer is too long for the TV and stands out from the others.",
+         "better": {"question": "What is a cat's purr made with?", "correct": "Its voice box",
+                    "wrong": ["Its stomach", "Its whiskers", "Its nose"]}},
+    ],
+    "example": {
+        "game_type": "ladder", "title": "Quick Climb", "audience": "ages 6 and up", "levels": 10,
+        "questions": [
+            {"level": 1, "question": "What do bees make?", "correct": "Honey",
+             "wrong": ["Milk", "Bread", "Butter"], "note": "Bees store honey to eat in the winter.",
+             "sources": [{"url": "https://en.wikipedia.org/wiki/Honey", "title": "Honey (Wikipedia)"}]},
+            {"level": 1, "question": "How many legs does a spider have?", "correct": "Eight",
+             "wrong": ["Four", "Six", "Ten"]},
+            {"level": 2, "question": "and so on, up to level 10", "correct": "…", "wrong": ["…", "…", "…"]},
+        ],
+    },
+}
+
 
 # --- read ------------------------------------------------------------------
 @tool
@@ -219,14 +290,20 @@ def get_status() -> dict:
 
     Phases: board (pick a clue), reading (clue shown, buzzing closed), open (players may buzz),
     answering (a player buzzed in), reveal (answer shown), done (all clues used).
+    Quiz ladder (game_type "ladder"): question (the answers are appearing), choosing (waiting for the
+    player), locked (final answer given), result, done. Its "ladder" part has the question, the four
+    choices, which is chosen, the right one (don't tell the player), the money, the lifelines left
+    and menu (the lifeline menu is up).
     """
     return hub.game.snapshot()
 
 
 @mcp.prompt(name="write_game", title="Write a Buzzard game",
             description="Write a Jeopardy-style board for your family and save it to the hub")
-def write_game_prompt(topics: str = "", players: str = "", difficulty: str = "") -> str:
+def write_game_prompt(topics: str = "", players: str = "", difficulty: str = "", kind: str = "") -> str:
     """The game-writing guide as a ready-made prompt (docs/game-writing.md)."""
+    if "ladder" in kind.lower() or "choice" in kind.lower():
+        return _write_ladder_prompt(topics, players)
     return f"""Write a Buzzard game and save it to the hub.
 Topics: {topics or "ask me, or suggest some"}
 Players / ages: {players or "ask me"}
@@ -252,11 +329,30 @@ accept; a Final round with one harder clue. Don't show me the answers unless I a
 watching)."""
 
 
+def _write_ladder_prompt(topics: str, players: str) -> str:
+    return f"""Write a Buzzard Quiz Ladder (one player, multiple choice, 15 levels) and save it to the hub.
+Topics: {topics or "ask me, or suggest some"}
+Players / ages: {players or "ask me"}
+
+Steps: first call plan_game with game_type="ladder" and what I've told you. While it isn't ready, ask
+me its questions in one short message, then call it again with my answers. Once it's ready, call
+get_game_format with game_type="ladder", write two questions for every level, then save_game
+(load=true if I want to play now). Fix anything it refuses or warns about and save again.
+
+Rules: level 1 is easy for the youngest player, the top level hard for everyone; one clearly right
+answer and three believable wrong ones of the same kind and length; never "all of the above" or
+answers that name a letter (the hub mixes up the order); no two questions about the same thing; for
+every question add 1-3 real sources (only URLs you are certain exist, never invented) and a short,
+fun fact as the note (the TV shows it after the answer). Don't show me the answers unless I ask
+(players may be watching)."""
+
+
 @tool
 def plan_game(request: str, audience: str | None = None, categories: list[str] | None = None,
               difficulty: Literal["easy", "medium", "hard", "mixed"] | None = None,
               size: Literal["standard", "quick"] | None = None, final: bool | None = None,
-              notes: str | None = None, you_choose: bool = False, rounds_asked: int = 0) -> dict:
+              notes: str | None = None, you_choose: bool = False, rounds_asked: int = 0,
+              game_type: Literal["jeopardy", "ladder"] = "jeopardy") -> dict:
     """Plan a new game with the user before writing it. Call this first when asked to make a game.
 
     Pass what you know so far: request (the user's words), audience (who's playing and their ages,
@@ -265,6 +361,8 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     size (standard 6x5, quick 3x5), final (Final round; default yes), notes (angles, inside jokes,
     things to avoid). you_choose: the user said to pick for them. rounds_asked: how many times
     you've already asked the user (it stops asking after 2 and fills gaps with defaults).
+    game_type: "jeopardy" (a board of clues, up to four players) or "ladder" (Quiz Ladder: one player,
+    multiple choice; categories are then its topics, and size quick means 10 levels instead of 15).
 
     Returns ready, and seats: who's on which buzzer color now and who has a picture. If not ready:
     ask_user (up to 3 questions to put to the user in one message, including who has which color
@@ -279,7 +377,7 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     return game_plan.plan(request=request, audience=audience, categories=categories,
                           difficulty=difficulty, size=size, final=final, notes=notes,
                           you_choose=you_choose, rounds_asked=rounds_asked, seats=seats,
-                          can_set_players=can_name)
+                          can_set_players=can_name, game_type=game_type)
 
 
 @tool
@@ -298,14 +396,15 @@ def send_feedback(kind: Literal["bug", "idea", "question", "praise"], message: s
 
 
 @tool
-def get_game_format() -> dict:
-    """The JSON format for games, limits, writing tips and an example. Read before save_game."""
-    return GAME_FORMAT
+def get_game_format(game_type: Literal["jeopardy", "ladder"] = "jeopardy") -> dict:
+    """The JSON format for games, limits, writing tips and an example. Read before save_game.
+    game_type: "jeopardy" (a board of clues) or "ladder" (Quiz Ladder, multiple choice)."""
+    return LADDER_FORMAT if game_type == "ladder" else GAME_FORMAT
 
 
 @tool
 def list_games(include_archived: bool = False) -> list[dict]:
-    """Saved games: id, title, categories, audience, starred, builtin, made_by, number of clues,
+    """Saved games: id, title, game_type (jeopardy or ladder), categories, audience, starred, builtin, made_by, number of clues,
     whether they have fact-check sources. Starred first. Archived games are hidden unless
     include_archived (then marked archived: true)."""
     return storage.list_all(include_archived=include_archived)
@@ -455,9 +554,11 @@ async def adjust_score(player: str, delta: int) -> list[dict]:
 # --- hosting ----------------------------------------------------------------
 @tool
 async def host_action(action: Literal["join", "leave", "start", "select", "open", "correct", "wrong",
-                                      "reveal", "board", "read_replay", "read_stop"],
+                                      "reveal", "board", "read_replay", "read_stop",
+                                      "answer", "lock", "next", "walk_away", "skip"],
                       category: int | None = None, clue: int | None = None,
-                      player: str | None = None) -> dict:
+                      player: str | None = None,
+                      choice: Literal["A", "B", "C", "D"] | None = None) -> dict:
     """Run the game as the host. See list_actions for details.
 
     join / leave (title screen, needs player): check a player in or out, as if they pressed their
@@ -467,9 +568,27 @@ async def host_action(action: Literal["join", "leave", "start", "select", "open"
     Typical loop: select -> open -> (a player buzzes) -> correct or wrong -> board.
     read_replay / read_stop: read the clue on screen aloud again, or stop reading it (when
     read_aloud is on; see update_settings).
+
+    Quiz ladder: join puts one player in the hot seat (nobody: playable, but not saved). Then
+    start -> answer (needs choice, changeable) -> lock (final; only when the player says so) -> the
+    result shows by itself -> next. walk_away: stop and keep the last amount won (check with the
+    player first). skip: replace a bad question without using a lifeline. See also use_lifeline.
     Returns the new status.
     """
-    await hub.do(action, category=category, clue=clue, player=player)
+    await hub.do(action, category=category, clue=clue, player=player, choice=choice)
+    return hub.game.snapshot()
+
+
+@tool
+async def use_lifeline(lifeline: Literal["fifty_fifty", "ask_family", "swap"]) -> dict:
+    """Quiz ladder: use one of the player's three lifelines (each works once per game), while the
+    question is waiting for an answer.
+
+    fifty_fifty: two wrong answers disappear. ask_family: 45 seconds to talk it over, shown on the TV.
+    swap: a different question at the same level (needs a spare one in the game; see
+    ladder.can_swap in get_status). Only when the player asks for it. Returns the new status.
+    """
+    await hub.do("lifeline", lifeline=lifeline)
     return hub.game.snapshot()
 
 
@@ -676,9 +795,13 @@ async def fix_result(category: int | None = None, clue: int | None = None,
     any clue already played, and on the one whose answer is showing. Daily Double: one player;
     wager corrects the amount bet. get_status shows each used clue's recorded outcome.
     Final Jeopardy (after the game): final_player + final_correct.
+    Quiz ladder: call it with no arguments to count the last answer as right after it was marked
+    wrong or time ran out; the climb goes on from there.
     Results are re-saved to the leaderboard if the game was already over. Confirm with the host.
     """
-    if final_player is not None:
+    if hub.game.game_type == "ladder":
+        await hub.do("accept_answer")
+    elif final_player is not None:
         if final_correct is None:
             raise ValueError("final_correct is needed with final_player")
         await hub.do("final_rejudge", player=final_player, correct=final_correct)
@@ -727,7 +850,8 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
                           read_aloud: bool | None = None,
                           voice: str | None = None,
                           voice_speed: Literal["normal", "slower"] | None = None,
-                          open_after_reading: bool | None = None) -> dict:
+                          open_after_reading: bool | None = None,
+                          question_timer_s: int | None = None) -> dict:
     """Change hub settings (saved). Pass only what changes.
 
     buzz_timeout_s: seconds players have to buzz in after buzzing opens (0 = no limit).
@@ -751,20 +875,23 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     open_after_reading: also open buzzing by itself for clues that aren't read aloud (read_aloud
     off, or that clue's audio not ready), after a time worked out from the clue's length. A
     countdown shows on the TV. The host can still open early.
+    question_timer_s: Quiz ladder: seconds to answer each question (0 = no limit, the default; up to
+    120). Running out of time is like walking away. Counts from the next question.
     """
     await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume,
                  cloud_on=cloud_on, cloud_can_host=cloud_can_host, hub_name=hub_name, theme=theme,
                  stats_on=stats_on, read_aloud=read_aloud, voice=voice, voice_speed=voice_speed,
-                 open_after_reading=open_after_reading)
+                 open_after_reading=open_after_reading, question_timer_s=question_timer_s)
     from . import themes, voices
     return {**hub.settings, "voices": voices.public_list(), "themes": [t["id"] for t in themes.public_list()],
             "theme_showing": themes.active(hub.settings)["id"]}
 
 
 @tool
-def get_history(game_type: str = "jeopardy") -> dict:
+def get_history(game_type: Literal["jeopardy", "ladder"] = "jeopardy") -> dict:
     """All-time leaderboard (games, wins, best score per player) and saved players with handicaps.
-    catch_up_games / catch_up: played with the automatic catch-up handicap on."""
+    Each game_type has its own: for a ladder, games are climbs, wins are climbs to the top, and it's
+    ordered by the best climb. catch_up_games / catch_up: played with the automatic catch-up handicap on."""
     return {"leaderboard": history.leaderboard(game_type), "players": history.list_players(),
             "recent": history.recent(10)}
 
@@ -809,6 +936,8 @@ ACTION_COVERAGE = {
     "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
     "handicap": "set_handicap", "catch_up": "set_catch_up", "settings": "update_settings",
     "read_replay": "host_action", "read_stop": "host_action",
+    "answer": "host_action", "lock": "host_action", "next": "host_action", "walk_away": "host_action",
+    "skip": "host_action", "lifeline": "use_lifeline", "accept_answer": "fix_result",
     "clear_audio": "game_audio", "clear_all_audio": "game_audio",
 }
 

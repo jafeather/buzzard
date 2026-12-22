@@ -48,6 +48,17 @@ export const SOUNDS = {
   daily_double: () => { tone(300, 0, 0.6, { type: "sawtooth", gain: 0.08, slideTo: 1200 }); [1568, 2093, 2637].forEach((f, i) => tone(f, 0.55 + i * 0.07, 0.25)); },
   final: () => [392, 523, 659].forEach((f, i) => tone(f, i * 0.35, 0.6, { type: "triangle", gain: 0.2 })),
   done: () => [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, i === 5 ? 0.8 : 0.2, { type: "triangle" })),
+  // Quiz ladder
+  question: () => { tone(330, 0, 0.18, { type: "triangle", gain: 0.12 }); tone(494, 0.14, 0.3, { type: "triangle", gain: 0.12 }); },
+  select: (p) => tone(PITCH[p] || 784, 0, 0.14, { type: "triangle", gain: 0.2 }),
+  lock: () => { tone(196, 0, 0.5, { type: "sawtooth", gain: 0.08, slideTo: 98 }); [0.5, 1, 1.5].forEach((t) => { tone(82, t, 0.16, { gain: 0.35 }); tone(73, t + 0.18, 0.16, { gain: 0.25 }); }); },
+  safe: () => { SOUNDS.correct(); [1319, 1568, 2093].forEach((f, i) => tone(f, 0.4 + i * 0.09, 0.4, { type: "triangle", gain: 0.18 })); },
+  top: () => { [523, 523, 659, 784, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, i * 0.14, i === 8 ? 1.4 : 0.25, { type: "triangle" }));
+    [262, 330, 392, 523].forEach((f) => tone(f, 1.15, 1.5, { type: "triangle", gain: 0.12 })); },
+  lifeline: () => [784, 988, 1175].forEach((f, i) => tone(f, i * 0.07, 0.25, { type: "sine", gain: 0.2 })),
+  family_over: () => { tone(988, 0, 0.12, { type: "square", gain: 0.08 }); tone(988, 0.2, 0.25, { type: "square", gain: 0.08 }); },
+  walked: () => [784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.14, 0.3, { type: "triangle", gain: 0.2 })),
+  over: () => [392, 330, 262].forEach((f, i) => tone(f, i * 0.2, 0.4, { type: "triangle", gain: 0.18 })),
 };
 
 // A bell: a few inharmonic partials with a long ring (for themes, e.g. sleigh bells).

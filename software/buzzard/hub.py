@@ -17,8 +17,10 @@ from collections import deque
 
 from . import cards, diag, history, storage, tts, voices, wifi
 from .metrics import metrics
+from .base import DEFAULT_SETTINGS, GameBase
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
-from .jeopardy import DEFAULT_SETTINGS, Game
+from .jeopardy import Game
+from .ladder import LadderGame, default_pace
 
 log = logging.getLogger("buzzard")
 
@@ -47,14 +49,26 @@ ACTIONS = {
     "clear_all_audio": "Delete the read-aloud audio of every game (except the one on the TV, unless it's over). Each game's audio is made again when it's next put on the TV.",
     "read_replay": "Read the clue on screen aloud again (needs read_aloud on and its audio ready).",
     "read_stop": "Stop reading the clue aloud (also cancels opening buzzing when the reading ends).",
-    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or newyear), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice (the voice that reads, e.g. en_GB-cori-high; downloaded the first time, then all audio is re-made), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length).",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or newyear), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice (the voice that reads, e.g. en_GB-cori-high; downloaded the first time, then all audio is re-made), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length), question_timer_s (quiz ladder: seconds to answer each question, 0 = no limit, up to 120).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
     "join": "On the title screen: check a player in (as if they pressed their button). Needs player. If anyone checks in, only checked-in players play.",
     "leave": "On the title screen: take a player back out (they sit this game out). Needs player.",
+    "answer": "Quiz ladder: choose an answer for the player: needs choice (A, B, C or D). It's not final: lock makes it final, another answer changes it.",
+    "lock": "Quiz ladder: lock in the chosen answer. The result shows by itself after a short wait.",
+    "next": "Quiz ladder: go on after a result, to the next question or the final screen.",
+    "lifeline": "Quiz ladder: use one of the player's three lifelines: needs lifeline: fifty_fifty (takes away two wrong answers), ask_family (45 seconds to talk it over) or swap (another question at the same level).",
+    "walk_away": "Quiz ladder: stop here and take home what the last right answer won.",
+    "skip": "Quiz ladder: replace a bad question with another at the same level. Doesn't use a lifeline.",
+    "accept_answer": "Quiz ladder fix: count the last answer as right after it was marked wrong (or time ran out). The climb goes on.",
     "end": "End the game early: back to the title screen with the same game, fresh. Scores and progress are lost; nothing is added to the history.",
 }
+
+GAMES = {cls.game_type: cls for cls in (Game, LadderGame)}
+GAME_NAMES = {"jeopardy": "Jeopardy-style game", "ladder": "quiz ladder"}
+# Actions that only some game types have (each game class lists its own).
+GAME_ACTIONS = set().union(*(cls.actions for cls in GAMES.values()))
 
 PLAYER_ALIASES = {**{p.lower(): p for p in PLAYERS},
                   **{COLOR_NAMES[p].lower(): p for p in PLAYERS}}
@@ -76,12 +90,15 @@ class Hub:
     def __init__(self) -> None:
         self.settings = {**DEFAULT_SETTINGS, **storage.load_settings()}
         metrics.on = bool(self.settings.get("stats_on", True))
-        first = storage.list_all()[0]["id"]
+        games = storage.list_all()                 # a starred game if there is one, else a board
+        first = next((x for x in games if x["starred"] or x["game_type"] == "jeopardy"), games[0])["id"]
         self.game = self._new_game(first)
         self.clients: set = set()
         self.client_pages: dict = {}               # websocket -> "tv" / "host" / … (health stats)
         self._started_for = None                   # the Game counted as started (health stats)
         self._timer_key = None
+        self._tick_key = None                      # (game, unix time) of the next tick already planned
+        self._asked = (None, 0)                    # quiz ladder: (game, questions shown) last saved
         self._recorded: tuple = (None, -1, 0.0)    # (game, revision, ts) last saved to history
         self.press_log: deque = deque(maxlen=40)   # every press and what the game did with it (/diag)
         self.last_activity = time.monotonic()      # any press or host action (updates wait for idle games)
@@ -116,8 +133,25 @@ class Hub:
             self.tts.restore(game_id)
             self.tts.queue(game_id, front=front)
 
-    def _new_game(self, game_id: str) -> Game:
-        return Game(storage.load(game_id), game_id, self.settings, catch_up=storage.catch_ups().get(game_id))
+    def _new_game(self, game_id: str) -> GameBase:
+        data = storage.load(game_id)
+        if storage.game_type(data) == "ladder":
+            g = LadderGame(data, game_id, self.settings, seen=storage.ladder_seen(game_id))
+            g.pace = lambda text, step: self._pace(g, text, step)
+            return g
+        return Game(data, game_id, self.settings, catch_up=storage.catch_ups().get(game_id))
+
+    def _load(self, game_id: str) -> None:
+        """Put a game on the TV's title screen, keeping names, handicaps and who's playing."""
+        g, new = self.game, self._new_game(game_id)
+        new.names = g.names
+        new.buzzer.handicap_ns = g.buzzer.handicap_ns
+        # The same people usually play the next game. Not across game types: one has a team of
+        # players, the other a single hot seat.
+        if new.game_type == g.game_type:
+            new.joined = set(g.active if g.started and set(g.active) != set(PLAYERS) else g.joined)
+        self.game = new
+        self._make_audio(game_id, front=True)            # its audio first
 
     # --- views ---------------------------------------------------------------
     def snapshot(self) -> dict:
@@ -220,6 +254,9 @@ class Hub:
         """(target, text) for what's on screen and could be read aloud, or None.
         Target identifies the moment, so a reading starts once per clue, not on every change."""
         g = self.game
+        if g.game_type == "ladder":
+            now = g.reading()
+            return now and ((id(g), *now[0]), self._ladder_text(g, now[1], now[0][1]))
         final = g.data.get("final")
         if g.phase == "reading" and g.current:
             return (id(g), "clue", tuple(g.current)), tts.speech_text(g.clue())
@@ -230,6 +267,17 @@ class Hub:
         if g.phase == "final_clue" and final:
             return (id(g), "final"), tts.speech_text(final)
         return None
+
+    @staticmethod
+    def _ladder_text(g: LadderGame, text: str, step: int) -> str:
+        return tts.prepare(text) if step else tts.question_text(g.question)
+
+    def _pace(self, g: LadderGame, text: str, step: int) -> float:
+        """Quiz ladder: how long the question (step 0) or an answer (1-4) has the screen before the
+        next thing appears: as long as it takes to read it aloud, when that's on."""
+        found = self.tts.find(self._ladder_text(g, text, step)) \
+            if self.tts and self.settings.get("read_aloud") else None
+        return found["ms"] / 1000 + 0.35 if found else default_pace(text, step)
 
     def _start_read(self, text: str) -> bool:
         found = self.tts.find(text) if self.tts else None
@@ -288,6 +336,17 @@ class Hub:
             metrics.game_started()
             if g.game_id in storage.audio_cleared():    # cleared while it was on the title screen
                 self._make_audio(g.game_id, front=True)
+        due = g.next_due()
+        if due is None:
+            self._tick_key = None
+        elif self._tick_key != (id(g), due):
+            self._tick_key = (id(g), due)
+            asyncio.get_running_loop().create_task(self._tick(g, due))
+        if g.game_type == "ladder" and self._asked != (id(g), g.asked):
+            self._asked = (id(g), g.asked)
+            if g.asked:                                 # a new question: don't pick it again soon
+                metrics.bump("clues_played")
+                storage.save_ladder_seen(g.game_id, g.seen)
         limit = float(self.settings.get("buzz_timeout_s") or 0)
         if g.phase == "open" and limit > 0 and self._timer_key != (id(g), g.open_seq):
             self._timer_key = (id(g), g.open_seq)
@@ -298,11 +357,10 @@ class Hub:
             first = self._recorded[0] is not g
             ts = self._recorded[2] if not first else time.time()
             if first:
-                metrics.game_finished(len(g.active), len(g.used))
+                metrics.game_finished(len(g.active), g.played)
             self._recorded = (g, g.revision, ts)
-            lead = set(g.leaders())
             n = history.record(g.game_type, g.game_id, g.data["title"],
-                               [(g.names[p], COLOR_NAMES[p], g.scores[p], p in lead) for p in g.active],
+                               [(g.names[p], COLOR_NAMES[p], score, won) for p, score, won in g.results()],
                                ts=ts, replace=True, catch_up=g.catch_up_used)
             log.info("game over: %s, saved %d player results (revision %d)",
                      g.data["title"], n, g.revision)
@@ -311,6 +369,13 @@ class Hub:
         await asyncio.sleep(limit)
         if game is self.game and game.phase == "open" and game.open_seq == seq:
             game.timeout()
+            await self.broadcast()
+
+    async def _tick(self, game: GameBase, due: float) -> None:
+        """Wait until a game's next step is due, then let it take it (unless things moved on)."""
+        while (wait := due - time.time()) > 0:
+            await asyncio.sleep(wait)
+        if game is self.game and game.next_due() == due and game.tick():
             await self.broadcast()
 
     # --- buttons -------------------------------------------------------------
@@ -342,6 +407,9 @@ class Hub:
                 winner = self.game.buzzer.winner
                 if winner:
                     entry["result"] = "won" if winner == button else "lost"
+            elif result == "again":                      # the final screen: this player goes next
+                self._load(self.game.game_id)
+                self.game.join(button)
         await self.broadcast()
 
     # --- NFC cards (docs/nfc.md) -----------------------------------------------
@@ -385,7 +453,8 @@ class Hub:
                  read_aloud: bool | None = None, voice: str | None = None, voice_speed: str | None = None,
                  open_after_reading: bool | None = None, on: bool | None = None,
                  threshold: int | None = None, step_ms: int | None = None,
-                 cap_ms: int | None = None) -> None:
+                 cap_ms: int | None = None, choice: str | None = None, lifeline: str | None = None,
+                 question_timer_s: int | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -396,8 +465,27 @@ class Hub:
 
         if action not in ACTIONS:
             raise ValueError(f"unknown action {action!r}; valid: {', '.join(ACTIONS)}")
+        if action in GAME_ACTIONS and action not in g.actions:
+            raise ValueError(f"{action!r} doesn't work in a {GAME_NAMES[g.game_type]}, which is what's on "
+                             f"the TV; it has: {', '.join(a for a in ACTIONS if a in g.actions)}")
         if action == "start":
             g.start()
+        elif action == "answer":
+            need(choice=choice)
+            g.answer(choice)
+        elif action == "lock":
+            g.lock()
+        elif action == "next":
+            g.next()
+        elif action == "lifeline":
+            need(lifeline=lifeline)
+            g.lifeline(lifeline)
+        elif action == "walk_away":
+            g.walk_away()
+        elif action == "skip":
+            g.skip()
+        elif action == "accept_answer":
+            g.accept_answer()
         elif action == "select":
             need(category=category, clue=clue)
             g.select(int(category), int(clue))
@@ -458,6 +546,8 @@ class Hub:
                 on=on, threshold=threshold, step_ms=step_ms, cap_ms=cap_ms))
         elif action in ("read_replay", "read_stop"):
             now = self._read_now()
+            if now and g.game_type == "ladder":          # again = the question, not the last answer
+                now = now[0], tts.question_text(g.question)
             if action == "read_stop":
                 self.read, self.opens_at = None, None
             elif not now:
@@ -483,10 +573,11 @@ class Hub:
                 self.tts.collect_garbage()              # also what no game uses any more
         elif action == "settings":
             vals = (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme, stats_on,
-                    read_aloud, voice, voice_speed, open_after_reading)
+                    read_aloud, voice, voice_speed, open_after_reading, question_timer_s)
             if all(v is None for v in vals):
                 raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, "
-                                 "hub_name, theme, stats_on, read_aloud, voice, voice_speed or open_after_reading")
+                                 "hub_name, theme, stats_on, read_aloud, voice, voice_speed, open_after_reading or "
+                                 "question_timer_s")
             if voice is not None:
                 self.settings["voice"] = voices.check(voice)
                 if self.tts:
@@ -531,6 +622,10 @@ class Hub:
                 if not 0 <= t <= 60:
                     raise ValueError("buzz_timeout_s must be 0 to 60 (0 = no limit)")
                 self.settings["buzz_timeout_s"] = t
+            if question_timer_s is not None:
+                if not 0 <= int(question_timer_s) <= 120:
+                    raise ValueError("question_timer_s must be 0 to 120 (0 = no limit)")
+                self.settings["question_timer_s"] = int(question_timer_s)
             if sound_on is not None:
                 self.settings["sound_on"] = bool(sound_on)
             if volume is not None:
@@ -544,15 +639,9 @@ class Hub:
                 if not g.started:
                     raise ValueError("no game in progress (the TV is on the title screen)")
                 game_id = g.game_id
-                metrics.game_ended_early(len(g.used))
+                metrics.game_ended_early(g.played)
             need(game_id=game_id)
-            new = self._new_game(game_id)
-            new.names = g.names
-            new.buzzer.handicap_ns = g.buzzer.handicap_ns
-            # Keep who's playing: the same people usually play the next game.
-            new.joined = set(g.active if g.started and set(g.active) != set(PLAYERS) else g.joined)
-            self.game = new
-            self._make_audio(game_id, front=True)        # its audio first
+            self._load(game_id)
         await self.broadcast()
 
 
