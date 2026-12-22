@@ -10,6 +10,7 @@ struct TVView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     let frame: TVFrame
     @Environment(\.hubBase) private var base
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let addresses = Addresses(network: frame.network, base: base ?? URL(string: "http://buzzard.local")!)
@@ -35,6 +36,7 @@ struct TVView: View {
             }
         }
         .overlay { if t.palette.snow { SnowView() } }
+        .overlay { if t.palette.fireworks && !reduceMotion { FireworksView(often: frame.key == "title") } }
         .overlay(alignment: .top) {
             if t.palette.lights { StringLights().ignoresSafeArea().offset(y: -60) }
         }
@@ -128,9 +130,9 @@ struct ScoresStrip: View {
                 .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.ink, lineWidth: 4))
                 .background(RoundedRectangle(cornerRadius: 15).fill(Color.ink).offset(y: 6))
                 .overlay(alignment: .bottom) {
-                    if t.palette.candyStripes {                       // a candy cane under the card
+                    if let stripes = t.palette.cardStripes {           // a candy cane or streamer under the card
                         GeometryReader { g in
-                            CandyStripe(stripe: 10)
+                            Stripes(colors: stripes, stripe: 10)
                                 .frame(width: g.size.width * 0.76, height: 10)
                                 .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 6, bottomTrailingRadius: 6))
                                 .frame(maxWidth: .infinity)
@@ -155,6 +157,14 @@ struct ScoresStrip: View {
         if let s = Fixtures.load("board") { TVView(frame: TVFrame.from(s)) }
     }
     .environment(\.colors, ThemeColors(.christmas))
+}
+
+#Preview("Board, New Year's colors (03)") {
+    ZStack {
+        StageBackground()
+        if let s = Fixtures.load("board") { TVView(frame: TVFrame.from(s)) }
+    }
+    .environment(\.colors, ThemeColors(.newyear))
 }
 
 #Preview("Board with header and scores (03)") {

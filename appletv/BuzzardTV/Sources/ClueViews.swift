@@ -100,8 +100,8 @@ private struct CountdownBar: View {
             let left = Countdown.remaining(deadline: deadline, window: window, now: tl.date)
             GeometryReader { geo in
                 Group {
-                    if t.palette.candyStripes {
-                        CandyStripe()
+                    if let stripes = t.palette.timerStripes {
+                        Stripes(colors: stripes)
                     } else {
                         LinearGradient(colors: [t.zap, t.gold, t.coral], startPoint: .leading, endPoint: .trailing)
                     }
