@@ -19,7 +19,10 @@ import httpx
 from . import storage
 
 CATALOG: dict[str, dict] = json.loads((Path(__file__).parent / "voices.json").read_text())
-BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
+# A fixed revision: voices are sometimes replaced on `main`, which would fail their SHA-256.
+# Keep it the same as tts_revision in provision/site.yml (a test checks).
+REVISION = "97f2183611472245675bc257b5849a85ad0e853e"
+BASE = f"https://huggingface.co/rhasspy/piper-voices/resolve/{REVISION}"
 PROVISIONED = Path("/opt/buzzard/voices")           # what provision/site.yml installed
 SPARE_MB = 300                                      # always leave this much of the SD card free
 

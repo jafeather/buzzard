@@ -36,6 +36,7 @@
     # Piper voices for reading clues aloud, pinned by SHA-256 (docs/read-aloud.md): the same list
     # the host page offers. This one is installed here; the app downloads any other when the host
     # picks it. "tts_voice" in secrets.json installs a different one.
+    tts_revision: 97f2183611472245675bc257b5849a85ad0e853e   # same as software/buzzard/voices.py
     tts_voice_default: en_US-norman-medium
     tts_voices: "{{ lookup('ansible.builtin.file', playbook_dir + '/../software/buzzard/voices.json') | from_json }}"
 
@@ -258,7 +259,7 @@
 
         - name: The voice (checked against its SHA-256)
           ansible.builtin.get_url:
-            url: "https://huggingface.co/rhasspy/piper-voices/resolve/main/{{ tts_voices[tts_voice].path }}/{{ tts_voice }}.onnx"
+            url: "https://huggingface.co/rhasspy/piper-voices/resolve/{{ tts_revision }}/{{ tts_voices[tts_voice].path }}/{{ tts_voice }}.onnx"
             dest: "/opt/buzzard/voices/{{ tts_voice }}.onnx"
             checksum: "sha256:{{ tts_voices[tts_voice].sha256 }}"
             mode: "0644"
@@ -266,7 +267,7 @@
 
         - name: The voice's settings file
           ansible.builtin.get_url:
-            url: "https://huggingface.co/rhasspy/piper-voices/resolve/main/{{ tts_voices[tts_voice].path }}/{{ tts_voice }}.onnx.json"
+            url: "https://huggingface.co/rhasspy/piper-voices/resolve/{{ tts_revision }}/{{ tts_voices[tts_voice].path }}/{{ tts_voice }}.onnx.json"
             dest: "/opt/buzzard/voices/{{ tts_voice }}.onnx.json"
             mode: "0644"
             timeout: 60

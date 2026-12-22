@@ -108,8 +108,9 @@ with **Try again**.
 
 The list is `software/buzzard/voices.json`: each voice's folder in
 [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), size, licence and the SHA-256
-of its model, which every download must match. To add a voice, add it there with the SHA-256 from
-Hugging Face's file page, and check its `MODEL_CARD` licence.
+of its model, which every download must match. Downloads come from one fixed
+revision (`REVISION` in `voices.py`, `tts_revision` in `site.yml`), because voices are sometimes
+replaced upstream. To add a voice, add it there with its SHA-256 at that revision, and check its `MODEL_CARD` licence.
 
 - **Provisioning** installs one voice into `/opt/buzzard/voices`: `en_US-norman-medium`, or
   `"tts_voice"` in `/etc/buzzard/secrets.json`. It's used until the host picks one, and it's what

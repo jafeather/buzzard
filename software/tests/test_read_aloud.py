@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import time
+from pathlib import Path
 
 import httpx
 import pytest
@@ -317,6 +318,11 @@ def test_voice_setting(client, voice):
     assert r.status_code == 400 and "en_GB-cori-high" in r.json()["detail"]
     assert client.post("/api/action", json={"action": "settings", "voice": "en_GB-cori-high"}).status_code == 200
     assert hub.settings["voice"] == hub.tts.choice == "en_GB-cori-high"
+
+
+def test_voices_come_from_the_same_revision_everywhere():
+    site = Path(__file__).resolve().parents[2] / "provision" / "site.yml"
+    assert f"tts_revision: {voices.REVISION}" in site.read_text()
 
 
 def test_voice_download_is_checked(tmp_path, monkeypatch):
