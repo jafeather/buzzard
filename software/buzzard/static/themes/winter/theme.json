@@ -1,0 +1,32 @@
+{
+  "id": "winter",
+  "label": "Winter",
+  "description": "Icicles, frost and snowy pine, Buzzard in a knitted hat and scarf, drifting snowflakes, soft bells.",
+  "dates": [
+    {
+      "from": "01-02",
+      "to": "01-31"
+    }
+  ],
+  "priority": 5,
+  "banner": "❄ Winter Edition ❄",
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": {
+    "stage": "stage.jpg",
+    "mascot": "mascot.webp",
+    "logo": "logo.webp"
+  },
+  "bits": [
+    "bit-1.webp",
+    "bit-2.webp"
+  ],
+  "ring": {
+    "idle": "twinkle",
+    "colors": [
+      "#00cfff",
+      "#2968ff",
+      "#ffffff"
+    ]
+  }
+}

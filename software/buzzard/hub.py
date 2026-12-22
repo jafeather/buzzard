@@ -49,7 +49,8 @@ ACTIONS = {
     "clear_all_audio": "Delete the read-aloud audio of every game (except the one on the TV, unless it's over). Each game's audio is made again when it's next put on the TV.",
     "read_replay": "Read the clue on screen aloud again (needs read_aloud on and its audio ready).",
     "read_stop": "Stop reading the clue aloud (also cancels opening buzzing when the reading ends).",
-    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or newyear), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice (the voice that reads, e.g. en_GB-cori-high; downloaded the first time, then all audio is re-made), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length), question_timer_s (quiz ladder: seconds to answer each question, 0 = no limit, up to 120).",
+    "birthday": "Save a family birthday, so the birthday theme shows that day with the name on the title screen: needs name and date (month-day, MM-DD); an empty date forgets that name's birthday.",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or halloween), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice (the voice that reads, e.g. en_GB-cori-high; downloaded the first time, then all audio is re-made), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length), question_timer_s (quiz ladder: seconds to answer each question, 0 = no limit, up to 120).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
@@ -191,7 +192,7 @@ class Hub:
 
     def state(self) -> dict:
         from . import themes
-        return {"theme": themes.active(self.settings), "cloud": self.cloud.status() if self.cloud else None,
+        return {"theme": themes.active(self.settings), "birthdays": storage.birthdays(), "cloud": self.cloud.status() if self.cloud else None,
                 "game": self.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "idle_s": int(time.monotonic() - self.last_activity),
@@ -220,12 +221,13 @@ class Hub:
         buzzard.local (no IP, no HTTPS QR) until something else happened."""
         from . import themes
         last = diag.network()
-        last_theme = themes.active(self.settings)["id"]
+        showing = lambda: [themes.active(self.settings)[k] for k in ("id", "banner")]
+        last_theme = showing()
         while True:
             await asyncio.sleep(every)
             diag.forget_network_cache()
             now = await asyncio.to_thread(diag.network)
-            theme = themes.active(self.settings)["id"]      # e.g. Dec 1st: Christmas starts by itself
+            theme = showing()                               # e.g. Dec 1st: Christmas starts by itself
             if now != last or theme != last_theme:
                 last, last_theme = now, theme
                 await self.broadcast()
@@ -454,7 +456,7 @@ class Hub:
                  open_after_reading: bool | None = None, on: bool | None = None,
                  threshold: int | None = None, step_ms: int | None = None,
                  cap_ms: int | None = None, choice: str | None = None, lifeline: str | None = None,
-                 question_timer_s: int | None = None) -> None:
+                 question_timer_s: int | None = None, date: str | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -571,6 +573,9 @@ class Hub:
                 on_tv = set() if g.phase == "done" else {g.game_id}
                 self.tts.clear({x["id"] for x in storage.list_all(include_archived=True)} - on_tv)
                 self.tts.collect_garbage()              # also what no game uses any more
+        elif action == "birthday":
+            from . import themes
+            storage.save_birthday(*themes.check_birthday(name, date))
         elif action == "settings":
             vals = (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme, stats_on,
                     read_aloud, voice, voice_speed, open_after_reading, question_timer_s)

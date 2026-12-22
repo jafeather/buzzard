@@ -1,0 +1,23 @@
+/* Birthday: colours and decoration. The rest is shared: /static/season.css. */
+@import url("/static/season.css");
+
+:root {
+  --night: #10091b; --plum: #251336; --plum2: #402153; --wing: #535e7e;
+  --coral: #ff8190; --gold: #ffe279; --cream: #fff6e7; --zap: #80eee2;
+  --ink: #140a18; --soft: #f4e7fa; --muted: #bcafcb;
+  --tile: #402153; --tile2: #251336; --used: #10091b; --frame: #ff5c9a; --frame2: #80eee266;
+  --cat: #fff0b3; --cat2: #f8cf70; --cat-ink: #1d1021;
+  --glow: #402153; --stripe: #ffe279; --stripe2: #80eee2;
+}
+
+/* A band of sprinkles along the headers' top, and candy-striped corners on the tiles. */
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; left: .6vh; right: .6vh; top: .6vh; height: .8vh;
+  background: repeating-linear-gradient(90deg, #ff2188 0 .9vh, transparent .9vh 1.4vh, #00a89e 1.4vh 2.3vh, transparent 2.3vh 2.8vh,
+    #5f3cff 2.8vh 3.7vh, transparent 3.7vh 4.2vh);
+}
+body[data-page="tv"] .val:not(.used)::before {
+  content: ""; position: absolute; inset: .35vh; border-radius: .8vh; pointer-events: none;
+  background: repeating-linear-gradient(-45deg, #ff5c9a 0 .5vh, #fff6e7 .5vh 1vh);
+  clip-path: polygon(0 0, 2.4vh 0, 0 2.4vh, 0 0, 100% 100%, 100% calc(100% - 2.4vh), calc(100% - 2.4vh) 100%, 100% 100%);
+}

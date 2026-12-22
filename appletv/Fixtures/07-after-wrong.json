@@ -2,6 +2,7 @@
  "audio": {
   "available": false
  },
+ "birthdays": [],
  "boot": "fixture",
  "cloud": null,
  "game": {
@@ -251,6 +252,8 @@
    "mascot": "/static/img/mascot.webp",
    "stage": "/static/img/stage.jpg"
   },
+  "banner": null,
+  "bits": [],
   "choice": "classic",
   "css": null,
   "dates": [],

@@ -1,0 +1,16 @@
+/* Winter: colours and decoration. The rest is shared: /static/season.css. */
+@import url("/static/season.css");
+
+:root {
+  --night: #06101a; --plum: #102638; --plum2: #193d53; --wing: #3c7187;
+  --coral: #ff8190; --gold: #d7f5ff; --cream: #fff6e7; --zap: #8eeaff;
+  --ink: #140a18; --soft: #f4e7fa; --muted: #bcafcb;
+  --tile: #193d53; --tile2: #102638; --used: #06101a; --frame: #7cc4de; --frame2: #d7f5ff55;
+  --cat: #eafbff; --cat2: #a9dceb; --cat-ink: #1d1021;
+  --glow: #193d53; --stripe: #d7f5ff; --stripe2: #8eeaff;
+}
+
+/* Frost along the headers' top edge. */
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1vh; background: #fff; box-shadow: 0 0 1.2vh .3vh #fffc;
+}

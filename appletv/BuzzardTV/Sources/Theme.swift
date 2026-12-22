@@ -35,6 +35,8 @@ final class ThemeArt {
     private(set) var logo: UIImage?
     private(set) var mascot: UIImage?
     private(set) var stage: UIImage?
+    /// The seasonal themes' little pictures, for SeasonView. All of them, or none.
+    private(set) var bits: [UIImage] = []
     @ObservationIgnored private var key: String?
     @ObservationIgnored private var bootSeen: String?
 
@@ -49,9 +51,14 @@ final class ThemeArt {
             async let l = Self.fetch(assets.logo, base, fresh)
             async let m = Self.fetch(assets.mascot, base, fresh)
             async let s = Self.fetch(assets.stage, base, fresh)
+            var bits: [UIImage] = []
+            for path in theme?.bits ?? [] {
+                if let image = await Self.fetch(path, base, fresh) { bits.append(image) }
+            }
             let (logo, mascot, stage) = await (l, m, s)
             guard self.key == key else { return }       // the theme changed again meanwhile
             self.logo = logo; self.mascot = mascot; self.stage = stage
+            self.bits = bits.count == theme?.bits?.count ? bits : []
         }
     }
 

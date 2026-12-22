@@ -128,14 +128,9 @@ See `v1-spec.md` for the full v1 feature list.
     purple and gold with Jason's art (top-hat Buzzard, ribbon-and-fireworks stage), confetti and
     fireworks, a countdown sweep on the ring (`"idle": "countdown"`), party horns and "Auld Lang Syne".
     - [x] Apple TV app: the `newyear` palette, confetti and fireworks, and sounds (done 2026-12-21).
-  - *Valentine's* (Feb 10–14): pinks and reds, floating hearts.
-  - *St. Patrick's* (Mar 14–17): greens, shamrocks and gold coins, a pot-of-gold Daily Double.
-  - *Fourth of July* (Jul 1–5): red, white and blue, star-spangled board, fireworks bursts, a red/white/blue ring chase.
-  - *Halloween* (Oct 20–31): orange and purple, bats and fog, spooky sounds, a pumpkin-headed host button.
-  - *Thanksgiving* (4th Thursday of Nov ± a few days): autumn leaves, warm browns and oranges; Buzzard
-    in a pilgrim hat (and certainly not a turkey). Needs a date rule ("4th Thursday"), not a fixed window:
-    add `"rule": "thanksgiving"` support to `themes.py`.
-  - *Birthdays*: a one-day window per family member, with their name on the title screen.
+  - [x] **Built 2026-12-22** from the design agent's art: Valentine's, St. Patrick's, Fourth of July,
+    Halloween, Thanksgiving, birthdays, winter, Easter and summer ([themes.md](themes.md)), on the hub
+    and in the Apple TV app. The art brief and originals are in the project's files, not the repo.
 - ~~**Fleet health dashboard**~~ Live 2026-12-18: hub heartbeats through the relay
   ([fleet-metrics.md](fleet-metrics.md)) into the owner's homelab dashboard. Simulator pilot, then
   the living-room Pi. New hubs: add the hub id to the `METRICS_HUBS` secret and redeploy the relay.

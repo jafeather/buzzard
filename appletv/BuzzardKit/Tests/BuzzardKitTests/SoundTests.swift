@@ -15,7 +15,7 @@ final class SoundTests: XCTestCase {
         }
         for type in Sounds.types {
             for player in ["R", "G", "B", "Y", nil] {
-                for theme in ["christmas", "newyear"] {
+                for theme in ["christmas", "newyear"] + Season.all.keys.sorted() {
                     if let s = Sounds.render(type, player: player, theme: theme) { check(s, "\(theme) \(type)") }
                 }
             }
@@ -40,7 +40,7 @@ final class SoundTests: XCTestCase {
         XCTAssertNotNil(Sounds.render("start", theme: "christmas"))       // sleigh bells
         XCTAssertNotEqual(Sounds.render("done", theme: "christmas"), Sounds.render("done"))
         XCTAssertEqual(Sounds.render("wrong", theme: "christmas"), Sounds.render("wrong"))   // not replaced
-        XCTAssertEqual(Sounds.render("done", theme: "halloween"), Sounds.render("done"))     // unknown theme
+        XCTAssertEqual(Sounds.render("done", theme: "groundhog"), Sounds.render("done"))     // unknown theme
         XCTAssertNil(Sounds.render("brand_new_event"))
         XCTAssertEqual(Sounds.render("done", theme: "christmas"), Sounds.render("done", theme: "christmas"))
     }
@@ -102,7 +102,7 @@ final class SoundTests: XCTestCase {
 
     func testPalette() {
         XCTAssertEqual(Palette.forTheme("christmas").gold, "#ffcf4d")
-        XCTAssertEqual(Palette.forTheme("halloween").id, "classic")
+        XCTAssertEqual(Palette.forTheme("groundhog", banner: "Hi").banner, nil)
         XCTAssertEqual(Palette.forTheme(nil).id, "classic")
         let ny = Palette.forTheme("newyear")
         XCTAssertEqual(ny.id, "newyear")
@@ -124,6 +124,47 @@ final class SoundTests: XCTestCase {
         XCTAssertEqual(Palette.altCell(column: 0, row: 1, columns: 6), false)
         XCTAssertEqual(Palette.altCell(column: 0, row: 0, columns: 5), true)
         XCTAssertEqual(Palette.altCell(column: 0, row: 1, columns: 5), false)
+    }
+
+    func testSeasons() {
+        XCTAssertEqual(Set(Palette.seasons.map(\.id)), Set(Season.all.keys))
+        for p in Palette.seasons {
+            XCTAssertEqual(Palette.forTheme(p.id), p)
+            XCTAssertEqual(p.sky.count, 2, p.id)                          // one move per picture
+            XCTAssertNotNil(p.frame, p.id)
+            XCTAssertNotNil(p.trim, p.id)
+            for type in ["start", "open", "joined", "buzz", "correct", "daily_double", "final", "done"] {
+                XCTAssertNotNil(Sounds.render(type, player: "R", theme: p.id), "\(p.id) \(type)")
+                XCTAssertNotEqual(Sounds.render(type, player: "R", theme: p.id), Sounds.render(type, player: "R"), "\(p.id) \(type)")
+            }
+            XCTAssertEqual(Sounds.render("wrong", theme: p.id), Sounds.render("wrong"))
+        }
+        let emma = Palette.forTheme("birthday", banner: "Happy Birthday, Emma!")
+        XCTAssertEqual(emma.banner, "Happy Birthday, Emma!")
+        XCTAssertNotEqual(emma, Palette.forTheme("birthday"))             // so the title screen updates
+        XCTAssertEqual(Season.hz("A4"), 440, accuracy: 0.01)
+        XCTAssertEqual(Season.hz("C5"), 523.25, accuracy: 0.01)
+        XCTAssertEqual(Season.hz("Bb4"), Season.hz("A4") * pow(2, 1.0 / 12), accuracy: 0.01)
+    }
+
+    func testSeasonSky() {
+        let moves: [SeasonSky.Move] = [.fly, .rise, .fall]
+        XCTAssertEqual(SeasonSky.sprites(moves, at: 12.5, title: true), SeasonSky.sprites(moves, at: 12.5, title: true))
+        XCTAssertEqual(SeasonSky.sprites([], at: 1, title: true), [])
+        for i in 0..<3000 {
+            let title = SeasonSky.sprites(moves, at: Double(i) / 10, title: true)
+            let play = SeasonSky.sprites(moves, at: Double(i) / 10, title: false)
+            XCTAssertTrue(title.count == 16 && play.count == 7)
+            for s in title + play {
+                XCTAssertTrue((-100...2020).contains(s.x) && (-65...1145).contains(s.y) && (0...1).contains(s.opacity))
+            }
+            for s in title where (s.x < 560 || s.x > 1110) && s.y > 790 && s.y < 1000 {
+                XCTAssertEqual(s.opacity, 0, "over the QR code")
+            }
+            XCTAssertTrue(play.allSatisfy { $0.opacity <= 0.5 })          // faint, so words stay readable
+        }
+        XCTAssertEqual(SeasonSky.burst(pictures: 2, age: 0.5).count, 28)
+        XCTAssertEqual(SeasonSky.burst(pictures: 2, age: SeasonSky.burstLife), [])
     }
 
     func testNewYearSky() {

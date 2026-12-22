@@ -76,6 +76,13 @@
   <div class="card">
     <div class="row">Theme <select id="theme" style="flex:1;margin-left:auto"></select></div>
     <p class="sub" style="margin:0" id="theme-note"></p>
+    <div class="row" style="margin-top:14px">Birthdays</div>
+    <div id="bd-list"></div>
+    <div class="row"><input type="text" id="bd-name" maxlength="24" placeholder="Name" autocomplete="off">
+      <select id="bd-month" style="width:auto" aria-label="Month"></select>
+      <select id="bd-day" style="width:auto" aria-label="Day"></select>
+      <button class="gold" id="bd-add">Add</button></div>
+    <p class="sub" style="margin:0">On the day, the birthday theme shows by itself with "Happy Birthday" and the name on the TV, unless you picked a theme above. Only the month and day are saved, on this hub.</p>
   </div>
   </section>
 
@@ -166,6 +173,15 @@ $("theme").onchange = (e) => act("settings", { theme: e.target.value });
 const fmtDates = (t) => (t.dates || []).map((w) => {
   const d = (md) => new Date(`2000-${md}T12:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return `${d(w.from)}–${d(w.to)}`; }).join(", ");
+const monthName = (m) => new Date(2000, m, 15).toLocaleDateString(undefined, { month: "short" });
+$("bd-month").innerHTML = Array.from({ length: 12 }, (_, m) => `<option value="${m + 1}">${monthName(m)}</option>`).join("");
+$("bd-day").innerHTML = Array.from({ length: 31 }, (_, d) => `<option>${d + 1}</option>`).join("");
+$("bd-add").onclick = async () => {
+  const name = $("bd-name").value.trim(), two = (id) => $(id).value.padStart(2, "0");
+  if (!name) return $("bd-name").focus();
+  if (await act("birthday", { name, date: `${two("bd-month")}-${two("bd-day")}` })) $("bd-name").value = "";
+};
+$("bd-list").onclick = (e) => { const n = e.target.dataset.forget; if (n) act("birthday", { name: n, date: "" }); };
 const CU = { threshold: (v) => money(v), step_ms: (v) => `${v} ms`, cap_ms: (v) => `${v} ms` };
 $("cu-on").onclick = () => act("catch_up", { on: true });
 $("cu-off").onclick = () => act("catch_up", { on: false });
@@ -414,6 +430,8 @@ function render() {
   if ($("theme").dataset.opts !== opts) { $("theme").innerHTML = opts; $("theme").dataset.opts = opts; }
   $("theme").value = choice;
   $("theme-note").textContent = S.theme ? `Showing now: ${S.theme.label}` + (choice === "auto" ? " (picked by today's date)" : "") : "";
+  $("bd-list").innerHTML = (S.birthdays || []).map((b) => `<div class="row"><span style="flex:1">${esc(b.name)}</span>
+    <span>${monthName(b.date.slice(0, 2) - 1)} ${+b.date.slice(3)}</span><button data-forget="${esc(b.name)}">Remove</button></div>`).join("");
   const on = g.settings.sound_on !== false, vol = g.settings.volume ?? 80;
   $("snd-on").className = on ? "on r" : ""; $("snd-off").className = on ? "" : "on w";
   $("volume").value = vol; $("volume-v").textContent = vol + "%"; $("volume").disabled = !on;

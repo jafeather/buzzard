@@ -1,0 +1,28 @@
+{
+  "id": "birthday",
+  "label": "Birthday",
+  "description": "Balloons, bunting and gifts, Buzzard in a party hat, rising balloons and sprinkles, \"Happy Birthday, <name>!\" on the title screen. Shows on the birthdays saved in the settings.",
+  "dates": [],
+  "priority": 10,
+  "banner": "Happy Birthday!",
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": {
+    "stage": "stage.jpg",
+    "mascot": "mascot.webp",
+    "logo": "logo.webp"
+  },
+  "bits": [
+    "bit-1.webp",
+    "bit-2.webp"
+  ],
+  "ring": {
+    "idle": "twinkle",
+    "colors": [
+      "#ff2188",
+      "#00e7db",
+      "#ffd400",
+      "#5f3cff"
+    ]
+  }
+}

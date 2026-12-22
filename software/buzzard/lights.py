@@ -112,7 +112,25 @@ def countdown(colors: list[Pixel], t: float, brightness: float = 0.5) -> list[Pi
     return out
 
 
-IDLES = ("rainbow", "twinkle", "countdown")
+def heartbeat(colors: list[Pixel], t: float, brightness: float = 0.5) -> list[Pixel]:
+    """Valentine's: the whole ring beats twice, softly, then rests; each heartbeat in the next colour."""
+    n, phase = divmod(t, 2.4)
+    beat = max(math.exp(-((phase - at) / 0.16) ** 2) * k for at, k in ((0.4, 1.0), (0.85, 0.7)))
+    return fill(scale(colors[int(n) % len(colors)], brightness * (0.12 + 0.88 * beat)))
+
+
+def march(colors: list[Pixel], t: float, brightness: float = 0.5) -> list[Pixel]:
+    """Fourth of July: equal blocks of the colours walk slowly round the ring."""
+    pos = t * 2.0
+    out = []
+    for i in range(N):
+        a = (i - pos) % N * len(colors) / N
+        k = min(1.0, 4 * min(a % 1, 1 - a % 1) + 0.25)            # softer where two blocks meet
+        out.append(scale(colors[int(a) % len(colors)], brightness * k))
+    return out
+
+
+IDLES = ("rainbow", "twinkle", "countdown", "heartbeat", "march")
 
 
 def idle(theme_ring: dict | None, t: float) -> list[Pixel]:
@@ -120,6 +138,8 @@ def idle(theme_ring: dict | None, t: float) -> list[Pixel]:
     r = theme_ring or {}
     if r.get("idle") == "twinkle" and r.get("colors"):
         return twinkle([hex_rgb(c) for c in r["colors"]], t)
+    if r.get("idle") in ("heartbeat", "march") and r.get("colors"):
+        return {"heartbeat": heartbeat, "march": march}[r["idle"]]([hex_rgb(c) for c in r["colors"]], t)
     if r.get("idle") == "countdown" and r.get("colors"):
         return countdown([hex_rgb(c) for c in r["colors"]], t)
     return rainbow(t, 0.35)

@@ -58,3 +58,8 @@ body.sim .ov-screen.lad { padding-bottom: 13vh; }
 body.ladder #speaker { top: 21vh; right: auto; left: 2.6vw; }
 .lad .q.long.noted { font-size: 4.2vh; } .lad .q.long.noted .note { font-size: 2.6vh; -webkit-line-clamp: 2; margin-top: 1.2vh; }
 html[data-theme="christmas"] .ov-screen.lad { padding-top: 14.5vh; }   /* room for the string lights */
+/* Holiday and seasonal themes: the dark panels in the theme's own colours. */
+html:not([data-theme="classic"]) .overlay .money { background: color-mix(in srgb, var(--plum) 88%, transparent); }
+html:not([data-theme="classic"]) .lad .ll.x { background: var(--night); color: var(--muted); }
+html:not([data-theme="classic"]) .lad .an.gone { background: var(--night) !important; }
+html:not([data-theme="classic"]) .lad-menu { background: color-mix(in srgb, var(--night) 97%, transparent); }

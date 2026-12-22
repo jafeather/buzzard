@@ -116,7 +116,7 @@ private struct QRCard<Lines: View>: View {
             }
         }
         .padding(15).padding(.trailing, 20)
-        .background(Color(hex: "#1a0b2e").opacity(0.9), in: RoundedRectangle(cornerRadius: 22))
+        .background((t.palette.sky.isEmpty ? Color(hex: "#1a0b2e") : t.plum).opacity(0.9), in: RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.ink, lineWidth: 4))
         .background(RoundedRectangle(cornerRadius: 22).fill(Color.ink).offset(y: 9))
     }

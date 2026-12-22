@@ -106,6 +106,7 @@ final class HubSession {
                     self.events.update(s)
                     self.reader.update(s)
                     self.art.update(theme: s.theme, boot: s.boot, base: self.hub.url)
+                    SoundBank.shared.prepare(s.theme?.id ?? "classic")
                     self.connected = true
                     self.problem = nil
                     self.policy.connected()

@@ -1,0 +1,32 @@
+{
+  "id": "july4",
+  "label": "Fourth of July",
+  "description": "Bunting and fireworks, Buzzard in a star-spangled top hat, stars and streamers, snare rolls and brass, red, white and blue marching round the ring.",
+  "dates": [
+    {
+      "from": "07-01",
+      "to": "07-05"
+    }
+  ],
+  "priority": 10,
+  "banner": "★ Fourth of July Edition ★",
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": {
+    "stage": "stage.jpg",
+    "mascot": "mascot.webp",
+    "logo": "logo.webp"
+  },
+  "bits": [
+    "bit-1.webp",
+    "bit-2.webp"
+  ],
+  "ring": {
+    "idle": "march",
+    "colors": [
+      "#ff1738",
+      "#ffffff",
+      "#1266ff"
+    ]
+  }
+}

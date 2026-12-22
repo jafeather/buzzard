@@ -43,6 +43,16 @@ struct TVView: View {
         }
         .overlay { if t.palette.snow { SnowView() } }
         .overlay { if t.palette.fireworks && !reduceMotion { FireworksView(often: frame.key == "title") } }
+        .overlay {
+            if !t.palette.fireColors.isEmpty && !reduceMotion {
+                FireworksView(often: frame.key == "title", only: t.palette.fireColors)
+            }
+        }
+        .overlay {
+            if !t.palette.sky.isEmpty && !reduceMotion {
+                SeasonView(moves: t.palette.sky, title: frame.key == "title", dailyDouble: isDailyDouble)
+            }
+        }
         .overlay(alignment: .top) {
             if t.palette.lights { StringLights().ignoresSafeArea().offset(y: -60) }
         }
@@ -55,6 +65,8 @@ struct TVView: View {
     private var countdown: ReadingCountdown? {
         frame.opensAt.map { reading?.opensAt == $0 ? reading! : ReadingCountdown(opensAt: $0) }
     }
+
+    private var isDailyDouble: Bool { if case .dailyDouble = frame.screen { true } else { false } }
 
     /// Everything but the board sits on the dark overlay.
     private var overlay: Bool {

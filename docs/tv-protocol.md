@@ -25,6 +25,7 @@ nothing else. TV clients send nothing (the simulator's `{"press": …}` is for t
 - Reconnect after a drop: wait 1–2 s, then back off to about 10 s.
 - `boot` changes every time the hub app restarts, for example after an update. A web page
   reloads itself; an app may refetch theme assets.
+- `birthdays` (top level) is for the settings page only.
 - `theme.id` changing (for example on Dec 1) means: reload theme assets.
 
 ## The state (fields a TV uses)
@@ -92,7 +93,9 @@ sends them to every screen, and the host page needs them. TVs keep them hidden.
 level and at the top), `lifeline`, `family_over`, `walked`, `over` (the end with nothing won). Treat
 unknown types as no sound.
 
-`theme`: `{id, label, css, assets: {logo, mascot, stage}, ring}`. Asset paths are relative to the
+`theme`: `{id, label, banner, css, assets: {logo, mascot, stage}, bits, ring}`. `banner` is the line under
+the title screen's logo, or null (on a birthday it has the names, so it can change while `id` doesn't);
+`bits` lists little pictures that drift over the screen (may be empty). Asset paths are relative to the
 hub (`/static/themes/christmas/logo.webp`). `css` is for the web page; apps use the assets and
 their own colors per theme id.
 

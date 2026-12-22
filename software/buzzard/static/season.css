@@ -1,0 +1,50 @@
+/* What the seasonal themes share (valentines, stpatricks, july4, halloween, thanksgiving, birthday,
+   winter, easter, summer). Each one's theme.css imports this, then sets its colours and adds its own
+   decoration. The text of the line under the logo is theme.json's "banner" (shared.js sets --banner).
+
+   On top of the palette of /static/theme.css, a theme sets: --tile/--tile2 and --used (dollar tiles),
+   --cat/--cat2 and --cat-ink (category headers), --glow (clue screens), --stripe/--stripe2 (timer and
+   score cards), --frame/--frame2 (a tile's outer and inner line). */
+:root { --card: var(--plum); --line: var(--plum2); }
+
+body[data-page="tv"]::before {
+  background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--night) 76%, transparent) 0%,
+    color-mix(in srgb, var(--night) 33%, transparent) 70%, transparent 100%);
+}
+
+/* Board: framed tiles under light header plaques. */
+body[data-page="tv"] .val {
+  position: relative; background: linear-gradient(180deg, var(--tile), var(--tile2)); border-color: var(--ink);
+  box-shadow: 0 .6vh 0 var(--ink), inset 0 0 0 .35vh var(--frame), inset 0 0 0 .55vh var(--tile2), inset 0 0 0 .7vh var(--frame2);
+  text-shadow: .35vh .35vh 0 var(--ink), -.15vh -.15vh 0 var(--ink), .15vh -.15vh 0 var(--ink), -.15vh .15vh 0 var(--ink);
+}
+body[data-page="tv"] .val.used { background: var(--used); border-color: var(--used); box-shadow: none; text-shadow: none; }
+body[data-page="tv"] .cat {
+  position: relative; background: linear-gradient(180deg, var(--cat), var(--cat2)); color: var(--cat-ink);
+  text-shadow: none; padding-top: 1.4vh; overflow: hidden;
+}
+
+/* Clue screens, the buzz timer, the title's banner and the score cards. */
+body[data-page="tv"] .overlay {
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--glow) 95%, transparent) 0%,
+    color-mix(in srgb, var(--night) 96%, transparent) 75%);
+}
+body[data-page="tv"] .overlay.title { background: none; }
+body[data-page="tv"] .bar { background: repeating-linear-gradient(-45deg, var(--stripe) 0 1.6vh, var(--stripe2) 1.6vh 3.2vh); }
+body[data-page="tv"] .logo-big + .ov-text::before {
+  content: var(--banner, none); display: block; font-size: 2.6vh; letter-spacing: .2em; color: var(--zap); margin: 0 0 .8vh;
+}
+body[data-page="tv"] .score { position: relative; }
+body[data-page="tv"] .score::after {
+  content: ""; position: absolute; left: 12%; right: 12%; bottom: -.9vh; height: .9vh; border-radius: 0 0 .6vh .6vh;
+  background: repeating-linear-gradient(-45deg, var(--stripe) 0 .9vh, var(--wing) .9vh 1.8vh);
+}
+body[data-page="tv"] .ai-card { background: color-mix(in srgb, var(--plum) 93%, transparent); }
+#season-sky { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+
+/* Host page and settings. */
+body[data-page="host"] .top { background: color-mix(in srgb, var(--night) 96%, transparent); border-bottom: 3px solid var(--stripe); }
+body[data-page="host"] #board button.done { background: var(--used); }
+body[data-page="host"] h2 { color: var(--gold); }
+
+@media (prefers-reduced-motion: reduce) { #season-sky { display: none; } }

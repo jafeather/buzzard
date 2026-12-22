@@ -1,0 +1,17 @@
+/* Easter and spring: colours and decoration. The rest is shared: /static/season.css. */
+@import url("/static/season.css");
+
+:root {
+  --night: #100d1a; --plum: #242036; --plum2: #38304f; --wing: #586974;
+  --coral: #ff8190; --gold: #fff0a0; --cream: #fff6e7; --zap: #a2edcc;
+  --ink: #140a18; --soft: #f4e7fa; --muted: #bcafcb;
+  --tile: #38304f; --tile2: #242036; --used: #100d1a; --frame: #7fd9b0; --frame2: #ffb3dc66;
+  --cat: #fff3ba; --cat2: #e6c878; --cat-ink: #1d1021;
+  --glow: #38304f; --stripe: #fff0a0; --stripe2: #a2edcc;
+}
+
+/* A scalloped pink edge along the headers' top. */
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1.3vh;
+  background: radial-gradient(circle at 50% 0, #f08cc0 1.1vh, transparent 1.18vh) 0 0 / 2.4vh 1.3vh repeat-x;
+}

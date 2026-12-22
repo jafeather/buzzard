@@ -1,0 +1,33 @@
+{
+  "id": "thanksgiving",
+  "label": "Thanksgiving",
+  "description": "Maple leaves, wheat and gourds, Buzzard in a buckled hat and a plaid scarf, falling leaves and acorns, warm strings.",
+  "dates": [
+    {
+      "rule": "thanksgiving",
+      "before": 3,
+      "after": 3
+    }
+  ],
+  "priority": 10,
+  "banner": "Thanksgiving Edition",
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": {
+    "stage": "stage.jpg",
+    "mascot": "mascot.webp",
+    "logo": "logo.webp"
+  },
+  "bits": [
+    "bit-1.webp",
+    "bit-2.webp"
+  ],
+  "ring": {
+    "idle": "twinkle",
+    "colors": [
+      "#ff6500",
+      "#ffc800",
+      "#ff1954"
+    ]
+  }
+}

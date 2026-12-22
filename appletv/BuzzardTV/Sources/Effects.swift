@@ -59,25 +59,60 @@ struct SnowView: View {
 /// 30 fps. `often`: the title screen's frequent fireworks.
 struct FireworksView: View {
     let often: Bool
-    private static let colors = NewYearSky.colors.map { Color(hex: $0) }
+    /// Fireworks in these colors and no confetti (Fourth of July).
+    var only: [String] = []
+    private static let newYear = NewYearSky.colors.map { Color(hex: $0) }
 
     var body: some View {
+        let colors = only.isEmpty ? Self.newYear : only.map { Color(hex: $0) }
         TimelineView(.animation(minimumInterval: 1 / 30)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 100_000)
             Canvas { ctx, _ in
-                for c in NewYearSky.confetti(at: t) {
+                for c in only.isEmpty ? NewYearSky.confetti(at: t) : [] {
                     let turn = CGAffineTransform(translationX: c.x, y: c.y).rotated(by: c.angle)
                     let rect = CGRect(x: -c.width / 2, y: -c.height / 2, width: c.width, height: c.height)
                     ctx.opacity = c.opacity
-                    ctx.fill(Path(rect).applying(turn), with: .color(Self.colors[c.color]))
+                    ctx.fill(Path(rect).applying(turn), with: .color(colors[c.color]))
                 }
                 for s in NewYearSky.sparks(at: t, often: often) {
                     ctx.opacity = s.opacity
                     ctx.fill(Path(ellipseIn: CGRect(x: s.x - 2.6, y: s.y - 2.6, width: 5.2, height: 5.2)),
-                             with: .color(Self.colors[s.color]))
+                             with: .color(colors[s.color % colors.count]))
                 }
             }
         }
+        .allowsHitTesting(false)
+        .ignoresSafeArea()
+    }
+}
+
+/// The seasonal themes: the theme's little pictures drifting over everything (BuzzardKit's
+/// SeasonSky), and a burst of them when a Daily Double comes up. One Canvas at 30 fps.
+struct SeasonView: View {
+    let moves: [SeasonSky.Move]
+    let title: Bool
+    let dailyDouble: Bool
+    @Environment(\.art) private var art
+    @State private var burst: Date?
+
+    var body: some View {
+        let pictures = (art?.bits ?? []).map { Image(uiImage: $0) }
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: pictures.isEmpty)) { tl in
+            let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 100_000)
+            Canvas { ctx, _ in
+                guard pictures.count == moves.count else { return }       // not loaded yet
+                let images = pictures.map { ctx.resolve($0) }
+                let thrown = burst.map { SeasonSky.burst(pictures: images.count, age: tl.date.timeIntervalSince($0)) } ?? []
+                for s in SeasonSky.sprites(moves, at: t, title: title) + thrown where s.opacity > 0 {
+                    var c = ctx
+                    c.opacity = s.opacity
+                    c.translateBy(x: s.x, y: s.y)
+                    c.rotate(by: .radians(s.angle))
+                    c.draw(images[s.picture], in: CGRect(x: -s.size / 2, y: -s.size / 2, width: s.size, height: s.size))
+                }
+            }
+        }
+        .onChange(of: dailyDouble, initial: true) { _, on in if on { burst = Date() } }
         .allowsHitTesting(false)
         .ignoresSafeArea()
     }

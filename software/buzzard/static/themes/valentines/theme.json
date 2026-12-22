@@ -1,0 +1,34 @@
+{
+  "id": "valentines",
+  "label": "Valentine's Day",
+  "description": "Roses and ribbons, Buzzard in heart glasses, floating hearts and petals, warm strings, a heartbeat on the ring.",
+  "dates": [
+    {
+      "from": "02-10",
+      "to": "02-14"
+    }
+  ],
+  "priority": 10,
+  "banner": "♥ Valentine's Edition ♥",
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": {
+    "stage": "stage.jpg",
+    "mascot": "mascot.webp",
+    "logo": "logo.webp"
+  },
+  "bits": [
+    "bit-1.webp",
+    "bit-2.webp"
+  ],
+  "ring": {
+    "idle": "heartbeat",
+    "colors": [
+      "#ff1744",
+      "#ff4fa3",
+      "#ffb6d9",
+      "#ffcc33",
+      "#ffffff"
+    ]
+  }
+}

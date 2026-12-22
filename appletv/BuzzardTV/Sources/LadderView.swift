@@ -203,7 +203,7 @@ private struct MoneyLadder: View {
             }
         }
         .padding(.vertical, 12).padding(.horizontal, 16)
-        .background(Color(hex: "#1a0b2e").opacity(0.88), in: RoundedRectangle(cornerRadius: 22))
+        .background((t.palette.id == "classic" ? Color(hex: "#1a0b2e") : t.plum).opacity(0.88), in: RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.ink, lineWidth: 4))
     }
 

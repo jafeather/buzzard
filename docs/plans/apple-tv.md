@@ -111,6 +111,9 @@ fraction of a second late.
      - The ring counts down a reading in violet, in step with the bar: both draw from one
        `ReadingCountdown` ([picture](../img/appletv-newyear-countdown.jpg)).
      - The catch-up handicap ("🐢 +200 ms") on the leader's score card, from `catch_up_ms`.
+     - The nine seasonal themes (2026-12-22): `Palette.seasons`, `SeasonSky` (the hub's little pictures,
+       `theme.bits`, drifting, with a burst on the Daily Double) and `SeasonSounds`. The line under
+       the logo comes from the hub (`theme.banner`), so a birthday shows the name.
      - Checked in the Simulator against a local simulator hub. **To do on the real TV:** the
        confetti's CPU, and how the New Year's sounds come across.
 6. **Distribution: free Apple ID for now (decided 2026-12-19).** Installed from Xcode onto the

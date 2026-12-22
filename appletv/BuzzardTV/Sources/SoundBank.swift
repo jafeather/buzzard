@@ -4,8 +4,8 @@ import os
 
 private let log = Logger(subsystem: "dev.buzzard.tv", category: "sound")
 
-/// Plays BuzzardKit's synthesized sounds. Every sound is rendered once, in the background at
-/// launch, so a buzz plays with no delay. The `.ambient` session mixes with (and doesn't stop)
+/// Plays BuzzardKit's synthesized sounds. Every sound is rendered once, in the background when
+/// its theme first shows, so a buzz plays with no delay. The `.ambient` session mixes with (and doesn't stop)
 /// anything else playing.
 final class SoundBank: @unchecked Sendable {
     static let shared = SoundBank()
@@ -29,15 +29,19 @@ final class SoundBank: @unchecked Sendable {
             players.append(p)
         }
         try? engine.start()
-        queue.async { self.warm() }
+        prepare("classic")                          // the volume chime, whatever the theme
     }
 
-    /// Renders every theme's sounds ahead of time (a second or two, off the main thread).
-    private func warm() {
-        for theme in ["classic", "christmas", "newyear"] {
+    private var prepared: Set<String> = []          // on `queue`
+
+    /// Renders a theme's sounds ahead of time (well under a second, off the main thread). Call it
+    /// with the hub's theme; again for the same one does nothing.
+    func prepare(_ theme: String) {
+        queue.async {
+            guard self.prepared.insert(theme).inserted else { return }
             for type in Sounds.types {
                 for player in Sounds.perPlayer.contains(type) ? ["R", "G", "B", "Y"] : [nil] {
-                    _ = buffer(type, player, theme)
+                    _ = self.buffer(type, player, theme)
                 }
             }
         }

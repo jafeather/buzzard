@@ -1,0 +1,17 @@
+/* St. Patrick's Day: colours and decoration. The rest is shared: /static/season.css. */
+@import url("/static/season.css");
+
+:root {
+  --night: #06110d; --plum: #0c241b; --plum2: #153f2c; --wing: #327255;
+  --coral: #ff8190; --gold: #ffd86b; --cream: #fff6e7; --zap: #77e9b5;
+  --ink: #140a18; --soft: #f4e7fa; --muted: #bcafcb;
+  --tile: #153f2c; --tile2: #0c241b; --used: #06110d; --frame: #c9a03a; --frame2: #ffd86b66;
+  --cat: #ffe18b; --cat2: #ddbb57; --cat-ink: #1d1021;
+  --glow: #153f2c; --stripe: #ffd86b; --stripe2: #77e9b5;
+}
+
+/* A shamrock in each top corner of the headers. */
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; inset: 0;
+  background: url("bit-1.webp") .5vh .5vh / 2.8vh no-repeat, url("bit-1.webp") right .5vh top .5vh / 2.8vh no-repeat;
+}
