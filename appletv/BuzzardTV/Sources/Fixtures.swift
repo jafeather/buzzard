@@ -12,7 +12,7 @@ enum Fixtures {
 
     static let hub = SavedHub(name: "Buzzard on buzzard", url: URL(string: "http://buzzard.local")!)
 
-    /// "01-title" … "14-done", in order.
+    /// "01-title" … "26-ladder-done", in order.
     static var names: [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
             .filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted()
@@ -21,7 +21,7 @@ enum Fixtures {
     /// "03-board", or just "board".
     static func load(_ name: String) -> HubState? {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
-        guard let file = files.first(where: { $0 == "\(name).json" || $0.hasSuffix("-\(name).json") }),
+        guard let file = files.first(where: { $0 == "\(name).json" || $0.dropFirst(3) == "\(name).json" }),
               let data = try? Data(contentsOf: dir.appendingPathComponent(file)) else { return nil }
         return try? HubState.decode(data)
     }

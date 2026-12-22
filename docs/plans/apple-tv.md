@@ -24,7 +24,7 @@ fraction of a second late.
 
 1. **Protocol and logic (done).**
    - `docs/tv-protocol.md`: the contract.
-   - `software/tools/tv_fixtures.py`: 14 real states from title to game end. A hub test keeps them
+   - `software/tools/tv_fixtures.py`: 14 real states from title to game end (and 12 of a quiz ladder since). A hub test keeps them
      current.
    - `appletv/BuzzardKit`: `HubState` (lenient decoding: unknown fields and phases never break
      it), `Screen` (one case per screen; a response appears only after the reveal),
@@ -107,6 +107,13 @@ fraction of a second late.
    ([README](../../appletv/BuzzardTV/README.md#install-on-an-apple-tv)). TestFlight for family
    devices and the App Store (with a demo mode and a privacy note: local network only, no data
    collected) wait for a paid account.
+
+## Quiz ladder screens (2026-12-22)
+
+The app also shows the [quiz ladder](quiz-ladder.md): `BuzzardKit/Ladder.swift` (the state, `LadderQuestion` with
+what may be on screen, the sounds) and `LadderView.swift` (question, money ladder, lifeline menu, the end), plus
+the hot seat on the title screen. `LadderQuestion` marks the right answer only once the phase is `result`, and
+tests prove it on fixtures 15–26. Still to do: look at it on a real Apple TV.
 
 ## What's needed from Jason
 

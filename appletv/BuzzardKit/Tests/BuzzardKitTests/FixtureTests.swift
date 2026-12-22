@@ -10,13 +10,13 @@ final class FixtureTests: XCTestCase {
 
     func load(_ name: String) throws -> HubState {
         let files = try FileManager.default.contentsOfDirectory(atPath: Self.dir.path)
-        let file = try XCTUnwrap(files.first { $0.hasSuffix("-\(name).json") }, "no fixture \(name)")
+        let file = try XCTUnwrap(files.first { $0.dropFirst(3) == "\(name).json" }, "no fixture \(name)")
         return try HubState.decode(Data(contentsOf: Self.dir.appendingPathComponent(file)))
     }
 
     func testEveryFixtureDecodes() throws {
         let files = try FileManager.default.contentsOfDirectory(atPath: Self.dir.path).filter { $0.hasSuffix(".json") }
-        XCTAssertGreaterThanOrEqual(files.count, 14)
+        XCTAssertGreaterThanOrEqual(files.count, 26)
         for f in files {
             let s = try HubState.decode(Data(contentsOf: Self.dir.appendingPathComponent(f)))
             XCTAssertEqual(s.game.players.count, 4, f)

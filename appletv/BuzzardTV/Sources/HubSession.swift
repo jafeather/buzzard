@@ -88,7 +88,7 @@ final class HubSession {
     var gameRunning: Bool {
         guard connected, let frame else { return false }
         switch frame.screen {
-        case .title, .done: return false
+        case .title, .done, .ladderTitle, .ladderDone: return false
         default: return true
         }
     }

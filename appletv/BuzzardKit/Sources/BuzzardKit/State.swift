@@ -56,10 +56,12 @@ public struct GameState: Decodable, Equatable, Sendable {
     public var read: Reading?
     /// When buzzing opens by itself (phase `reading`), for the reading countdown.
     public var opensAt: Double?
+    /// The quiz ladder's part of the state, or nil in the board game.
+    public var ladder: LadderState?
 
     enum CodingKeys: String, CodingKey {
         case title, started, phase, categories, current, clue, players, picker, winner, wager, deadline
-        case final, leaders, event, message, settings, ring, read
+        case final, leaders, event, message, settings, ring, read, ladder
         case opensAt = "opens_at"
         case answerShown = "answer_shown"
     }
@@ -86,6 +88,7 @@ public struct GameState: Decodable, Equatable, Sendable {
         ring = try? c.decode(Ring.self, forKey: .ring)
         read = try? c.decode(Reading.self, forKey: .read)
         opensAt = try? c.decode(Double.self, forKey: .opensAt)
+        ladder = try? c.decode(LadderState.self, forKey: .ladder)
     }
 
     public func player(_ id: String?) -> Player? { players.first { $0.id == id } }
@@ -95,6 +98,7 @@ public struct GameState: Decodable, Equatable, Sendable {
 public enum Phase: String, Decodable, Sendable {
     case board, reading, open, answering, reveal
     case ddWager = "dd_wager", finalWager = "final_wager", finalClue = "final_clue", done
+    case question, choosing, locked, result             // the quiz ladder
     case unknown
 
     public init(from d: Decoder) throws {
