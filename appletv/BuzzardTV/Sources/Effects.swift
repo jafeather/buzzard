@@ -121,20 +121,28 @@ struct StringLights: View {
     }
 }
 
-/// The lid's LED ring, as the web TV draws it: 16 dots; off, dim, solid or pulsing.
+/// The lid's LED ring, as the web TV draws it: 16 dots; off, dim, solid or pulsing. While a clue
+/// is read aloud, violet dots go out clockwise until buzzing opens (the hub's `ring` doesn't say).
 struct RingView: View {
     let ring: Ring?
+    var countdown: ReadingCountdown?
 
     var body: some View {
-        let mode = ring?.mode ?? "off"
-        let color = mode == "off" ? Color(hex: "#2a1a3e") : Color(hex: ring?.color ?? "#000000")
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: mode != "pulse")) { tl in
+        let mode = countdown != nil ? "countdown" : ring?.mode ?? "off"
+        let color = switch mode {
+        case "countdown": Color(hex: ReadingCountdown.ringColor)
+        case "off": Color(hex: "#2a1a3e")
+        default: Color(hex: ring?.color ?? "#000000")
+        }
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: mode != "pulse" && countdown == nil)) { tl in
             let pulse = mode == "pulse" ? 0.6 + 0.4 * cos(2 * .pi * tl.date.timeIntervalSinceReferenceDate) : 1
+            let left = countdown?.remaining(now: tl.date)
             ZStack {
                 ForEach(0..<16, id: \.self) { i in
                     let a = Double(i) / 16 * 2 * .pi - .pi / 2
                     Circle().fill(color).frame(width: 16, height: 16)
                         .shadow(color: mode == "off" ? .clear : color, radius: 6)
+                        .opacity(left.map { ReadingCountdown.ringOpacity(dot: i, remaining: $0) } ?? 1)
                         .offset(x: cos(a) * 39, y: sin(a) * 39)
                 }
             }

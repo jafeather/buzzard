@@ -10,6 +10,7 @@ struct TVView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     let frame: TVFrame
     @Environment(\.hubBase) private var base
+    @State private var reading: ReadingCountdown?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -21,7 +22,7 @@ struct TVView: View {
                     .transition(.opacity)
             } else {
                 VStack(spacing: 0) {
-                    Header(title: frame.title, message: frame.message, ring: frame.ring)
+                    Header(title: frame.title, message: frame.message, ring: frame.ring, countdown: countdown)
                         .padding(.top, t.palette.lights ? 14 : 0)          // room for the lights
                     middle
                         .padding(.top, 14)
@@ -40,8 +41,14 @@ struct TVView: View {
         .overlay(alignment: .top) {
             if t.palette.lights { StringLights().ignoresSafeArea().offset(y: -60) }
         }
+        .onChange(of: frame.opensAt, initial: true) { _, at in reading = at.map { ReadingCountdown(opensAt: $0) } }
         .animation(.easeInOut(duration: 0.3), value: frame.key)
         .animation(.easeInOut(duration: 0.3), value: overlay)
+    }
+
+    /// The reading countdown, from when this TV first saw it.
+    private var countdown: ReadingCountdown? {
+        frame.opensAt.map { reading?.opensAt == $0 ? reading! : ReadingCountdown(opensAt: $0) }
     }
 
     /// Everything but the board sits on the dark overlay.
@@ -60,7 +67,7 @@ struct TVView: View {
             case let .clue(category, value, dailyDouble, text, open, deadline, answering, response):
                 ClueView(category: category, value: value, dailyDouble: dailyDouble, text: text,
                          open: open, deadline: deadline, answering: answering, response: response,
-                         window: frame.buzzWindow, opensAt: frame.opensAt, buzzNow: frame.buzzNow)
+                         window: frame.buzzWindow, countdown: countdown, buzzNow: frame.buzzNow)
             case let .dailyDouble(category, player):
                 DailyDoubleView(category: category, player: player)
             case let .finalCategory(category):
@@ -85,6 +92,7 @@ private struct Header: View {
     let title: String
     let message: String
     let ring: Ring?
+    let countdown: ReadingCountdown?
 
     var body: some View {
         ZStack {
@@ -92,7 +100,7 @@ private struct Header: View {
                 ThemeImage(kind: .logo).frame(height: 70)
                 Text(title).font(.display(30)).foregroundStyle(t.soft).lineLimit(1)
                 Spacer()
-                RingView(ring: ring)
+                RingView(ring: ring, countdown: countdown)
             }
             Text(message).font(.display(42)).foregroundStyle(t.gold).inkShadow()
                 .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: 1000)
