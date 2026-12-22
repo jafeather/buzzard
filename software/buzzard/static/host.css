@@ -95,3 +95,11 @@ section { scroll-margin-top: calc(var(--top-h, 130px) + 14px); }
 .avx { font-size: 12px; padding: 4px 7px; box-shadow: none; }
 #check-btn { font-size: 13px; padding: 6px 10px; margin-top: 6px; }
 #err { color: var(--coral); font-size: 13px; margin-top: 6px; font-weight: 700; }
+/* quiz ladder */
+.lad-an { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.lad-an button { text-align: left; font-size: 16px; padding: 12px; overflow-wrap: anywhere; }
+.lad-an button:disabled { opacity: 1; } .lad-an button.x { opacity: .3; }
+.lad-an button.sel { outline: 3px solid #fff; outline-offset: 1px; }
+.lad-right { color: var(--zap); font-weight: 900; margin-top: 10px; }
+.lad-h { font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--zap); margin: 14px 0 0; }
+.btns.three { grid-template-columns: 1fr 1fr 1fr; }

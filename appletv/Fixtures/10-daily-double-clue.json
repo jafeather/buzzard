@@ -142,6 +142,7 @@
   "settings": {
    "buzz_timeout_s": 5,
    "open_after_reading": false,
+   "question_timer_s": 0,
    "read_aloud": false,
    "sound_on": true,
    "theme": "classic",
@@ -157,6 +158,21 @@
  "games": [
   {
    "archived": false,
+   "audience": "ages 8 and up",
+   "builtin": true,
+   "categories": [],
+   "clues": 30,
+   "difficulty": "mixed",
+   "game_type": "ladder",
+   "has_sources": true,
+   "id": "family-quiz-ladder",
+   "levels": 15,
+   "made_by": "",
+   "starred": false,
+   "title": "Family Quiz Ladder"
+  },
+  {
+   "archived": false,
    "audience": "ages 6 and up",
    "builtin": true,
    "categories": [
@@ -169,6 +185,7 @@
    ],
    "clues": 31,
    "difficulty": "",
+   "game_type": "jeopardy",
    "has_sources": false,
    "id": "family-starter",
    "made_by": "",
@@ -185,6 +202,7 @@
    ],
    "clues": 5,
    "difficulty": "",
+   "game_type": "jeopardy",
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
@@ -205,6 +223,7 @@
    ],
    "clues": 31,
    "difficulty": "",
+   "game_type": "jeopardy",
    "has_sources": false,
    "id": "middle-school-challenge",
    "made_by": "",

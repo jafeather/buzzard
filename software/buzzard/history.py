@@ -89,7 +89,9 @@ def record(game_type: str, game_id: str, title: str, rows: list[tuple[str, str, 
 
 def leaderboard(game_type: str | None = "jeopardy") -> list[dict]:
     """All-time standings: games played, wins, best score (per game type), and how many of the
-    games had the catch-up handicap on."""
+    games had the catch-up handicap on. A quiz ladder ranks by best climb, then by wins (climbs to
+    the top); other games by wins, then best score."""
+    order = "best DESC, wins DESC" if game_type == "ladder" else "wins DESC, best DESC"
     where, args = ("WHERE game_type = ?", (game_type,)) if game_type else ("", ())
     with _db() as con:
         rows = con.execute(
@@ -97,7 +99,7 @@ def leaderboard(game_type: str | None = "jeopardy") -> list[dict]:
             f"SUM(r.catch_up) AS catch_up_games, "
             f"p.avatar AS avatar_file, p.avatar_v AS avatar_v "
             f"FROM results r LEFT JOIN players p ON p.name = r.name COLLATE NOCASE {where.replace('game_type', 'r.game_type')} "
-            f"GROUP BY r.name COLLATE NOCASE ORDER BY wins DESC, best DESC", args).fetchall()
+            f"GROUP BY r.name COLLATE NOCASE ORDER BY {order}", args).fetchall()
     out = []
     for r in rows:
         d = dict(r)

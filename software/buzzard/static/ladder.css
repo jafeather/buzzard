@@ -1,0 +1,65 @@
+/* The quiz ladder's TV screens (ladder-tv.js). Sizes in vh/vw like tv.html. */
+.ov-screen.lad { display: grid; grid-template-columns: minmax(0, 1fr) 19vw; gap: 0 2.4vw; align-items: stretch;
+                 justify-content: stretch; padding: 12vh 2.6vw 6vh; }
+body.sim .ov-screen.lad { padding-bottom: 13vh; }
+.overlay .money { background: #1a0b2ee0; border: .35vh solid var(--ink); border-radius: 2vh; padding: 1.2vh 1vw;
+                  display: flex; flex-direction: column-reverse; justify-content: space-between; }
+.money .r { display: flex; justify-content: space-between; align-items: center; font-family: var(--display); font-size: 2.6vh;
+            line-height: 1.15; padding: .3vh .9vw; border-radius: 1vh; color: var(--muted); }
+.money .r.safe { color: var(--cream); } .money .r.won { color: var(--zap); }
+.money .r.now { background: var(--gold); color: var(--ink); }
+.money small { font-size: 1.6vh; margin-left: .5vw; letter-spacing: .04em; }
+.lad .play { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.lad .lls { display: flex; gap: 1vw; align-items: center; height: 6.4vh; flex: none; }
+.lad .ll { font-family: var(--display); font-size: 2.4vh; height: 100%; padding: 0 1.5vw; display: flex; align-items: center;
+           white-space: nowrap; border-radius: 99px; background: var(--wing); color: var(--cream); border: .35vh solid var(--ink); }
+.lad .ll.x { background: #1a0a2e; color: #8a7bab; text-decoration: line-through; }
+.lad .seat { margin-left: auto; display: flex; align-items: center; gap: .8vw; font-family: var(--display); font-size: 2.9vh;
+             min-width: 0; white-space: nowrap; }
+.lad .seat span { overflow: hidden; text-overflow: ellipsis; }
+.lad .seat i, .lad .seat img { width: 5.4vh; height: 5.4vh; border-radius: 50%; border: .45vh solid var(--ink); object-fit: cover; flex: none; }
+.lad .q { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+          font-family: var(--display); font-size: 6vh; line-height: 1.18; padding: 0 2vw; text-wrap: balance;
+          text-shadow: .45vh .45vh 0 var(--ink); }
+.lad .q.long { font-size: 5vh; }
+.lad .q .note { font-family: var(--body); font-weight: 700; font-size: 2.9vh; line-height: 1.35; color: var(--soft); margin-top: 2vh;
+                max-width: 58vw; text-shadow: none; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lad .as { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.6vh 1.9vw; flex: none; }
+.lad .an { height: 13.5vh; border-radius: 2vh; border: .5vh solid var(--ink); box-shadow: 0 .8vh 0 var(--ink); display: flex;
+           align-items: center; gap: 1.2vw; padding: 0 1.4vw; font-family: var(--display); font-size: 4.2vh; line-height: 1.08;
+           color: #fff; text-align: left; }
+.lad .an.mid { font-size: 3.6vh; } .lad .an.long { font-size: 3.1vh; }
+.lad .an > b { font-weight: 400; width: 7.4vh; height: 7.4vh; border-radius: 50%; background: var(--ink); color: #fff; display: flex;
+               align-items: center; justify-content: center; flex: none; font-size: 4.2vh; }
+.lad .an .tx { min-width: 0; overflow-wrap: anywhere; }
+.lad .an .mk { margin-left: auto; font-size: 6vh; }
+.lad .an.D { color: #2b142a; }
+.lad .an.off { visibility: hidden; }
+.lad .an.new { animation: pop-in .35s cubic-bezier(.2, .8, .2, 1) both; }
+.lad .an.dim { opacity: .28; }
+.lad .an.gone { background: #1a0a2e !important; opacity: .45; } .lad .an.gone .tx { visibility: hidden; }
+.lad .an.sel { outline: .9vh solid #fff; outline-offset: .5vh; transform: scale(1.02); }
+.lad .an.sel.hold { animation: hold 1s infinite; }
+@keyframes hold { 50% { outline-color: #ffffff55; } }
+.lad .an.right { outline: .9vh solid var(--gold); outline-offset: .5vh; box-shadow: 0 0 7vh var(--gold); }
+.lad .foot { height: 9vh; flex: none; display: flex; align-items: center; justify-content: center; text-align: center;
+             font-family: var(--display); font-size: 3.2vh; line-height: 1.15; color: var(--gold); }
+.lad .key { padding: .3vh 1vw; border-radius: 1vh; margin: 0 .3vw; }
+.lad .foot .secs { font-size: 5.4vh; color: var(--cream); margin-left: 1.4vw; min-width: 5vw; font-variant-numeric: tabular-nums; }
+.lad-menu { position: absolute; inset: 0; background: #07001ff7; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; gap: 3vh; }
+.lad-menu h2 { font-family: var(--display); font-weight: 400; font-size: 7vh; color: var(--gold); margin: 0; text-shadow: .45vh .45vh 0 var(--ink); }
+.lad-menu .as { width: 76vw; } .lad-menu .an { height: 18vh; }
+.lad-menu small { display: block; font-family: var(--body); font-weight: 700; font-size: 2.4vh; line-height: 1.25; margin-top: .6vh; }
+.lad-menu .back { font-family: var(--display); font-size: 3.2vh; color: var(--soft); }
+.lad-prize { font-family: var(--display); font-size: 15vh; line-height: 1.1; color: var(--gold); -webkit-text-stroke: .6vh var(--ink);
+             paint-order: stroke fill; }
+.lad-line { font-family: var(--display); font-size: 3vh; color: var(--soft); }
+body.ladder #speaker { top: 21vh; right: auto; left: 2.6vw; }
+.lad .q.long.noted { font-size: 4.2vh; } .lad .q.long.noted .note { font-size: 2.6vh; -webkit-line-clamp: 2; margin-top: 1.2vh; }
+html[data-theme="christmas"] .ov-screen.lad { padding-top: 14.5vh; }   /* room for the string lights */
+/* Holiday and seasonal themes: the dark panels in the theme's own colours. */
+html:not([data-theme="classic"]) .overlay .money { background: color-mix(in srgb, var(--plum) 88%, transparent); }
+html:not([data-theme="classic"]) .lad .ll.x { background: var(--night); color: var(--muted); }
+html:not([data-theme="classic"]) .lad .an.gone { background: var(--night) !important; }
+html:not([data-theme="classic"]) .lad-menu { background: color-mix(in srgb, var(--night) 97%, transparent); }

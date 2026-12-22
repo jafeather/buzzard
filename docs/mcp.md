@@ -52,6 +52,7 @@ the code from the TV.
 
 - "Connect to the Buzzard game server. Make a middle-school game with categories U.S. history, geography, sports, science, space and music, and put it on the TV."
 - "Dad is red, Mom is blue, Emma is green, Jack is yellow."
+- "Make a quiz ladder about animals and space for the kids (8 and 10), and put it on the TV."
 - "Star the game we just played." / "What's the score?" / "Give Emma 400 points."
 - "Host the game: pick the $400 Space clue and open buzzing when I say go."
 
@@ -61,9 +62,9 @@ the code from the TV.
 |---|---|
 | `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores |
 | `send_feedback` ☁ | Send a bug report, idea, question or praise to whoever runs the hub (`kind`, `message`, optional `game_id`). Kept on the hub and pushed to the owner's ntfy topic when set up (`feedback_ntfy_url` in `secrets.json`). Show the user the wording first. At most 20 a day |
-| `plan_game` ☁ | Plan a new game with the user first: give it what you know (request, audience with ages, categories, difficulty, notes); it says whether that's enough (it always asks the players' ages if they're missing), which questions to ask next (up to 3), how many related categories to suggest, and which categories the library already has. Nothing is saved |
-| `get_game_format` ☁ | Game JSON schema, limits, writing tips, example. Call before `save_game` |
-| `list_games` ☁ | Saved games (id, title, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |
+| `plan_game` ☁ | Plan a new game with the user first: give it what you know (request, audience with ages, categories, difficulty, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder); it says whether that's enough (it always asks the players' ages if they're missing), which questions to ask next (up to 3), how many related categories to suggest, and which categories the library already has. Nothing is saved |
+| `get_game_format` ☁ | Game JSON schema, limits, writing tips, example, for `game_type` `jeopardy` (default) or `ladder`. Call before `save_game` |
+| `list_games` ☁ | Saved games (id, title, `game_type`, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
 | `list_actions` ☁ | Host actions and what each does |
 | `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV). Errors say what to fix. Refuses clues that give their answer away: the answer's words in the clue, or, since clues are read aloud, a word that sounds like the answer (“sounds like knight” → night). Warns about clues that only work on screen (spelling, anagrams, letters) |
@@ -75,16 +76,17 @@ the code from the TV.
 | `set_player_avatar` ☁ | A player's picture (TV score row, buzz-in, leaderboard), saved with their name: `svg` (a drawing the AI writes; best for "a cartoon dog with sunglasses"), `image_base64` (PNG/JPEG/WebP/GIF) or `image_url` (public https); `remove: true`. Player = color or saved name; needs a real name |
 | `set_players` ☁ | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
 | `adjust_score` ☁· | Add or subtract points for a player |
-| `host_action` ☁· | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board`, `read_replay` / `read_stop` (read the clue aloud again, or stop; see [read-aloud.md](read-aloud.md)) |
+| `host_action` ☁· | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board`, `read_replay` / `read_stop` (read the clue aloud again, or stop; see [read-aloud.md](read-aloud.md)). Quiz ladder: `join` (player; the hot seat), `answer` (`choice` A–D, changeable), `lock` (final), `next` (after a result), `walk_away` (keep the last amount won), `skip` (replace a bad question, no lifeline used) |
+| `use_lifeline` ☁· | Quiz ladder: one of the player's three lifelines, each once per game: `fifty_fifty`, `ask_family` (45 seconds to talk), `swap` (another question at the same level) |
 | `daily_double_wager` ☁· | Daily Double (phase `dd_wager`): player + amount, then `host_action` correct/wrong |
-| `fix_result` ☁· | Fix a judgement after the fact (host tapped the wrong button): `category` + `clue` + `results` (`{"red": false, "blue": true}`; `{}` = nobody), optional `wager` for a Daily Double; or `final_player` + `final_correct` after the game. Scores move by the difference; a finished game's leaderboard entry is re-saved |
+| `fix_result` ☁· | Fix a judgement after the fact (host tapped the wrong button): `category` + `clue` + `results` (`{"red": false, "blue": true}`; `{}` = nobody), optional `wager` for a Daily Double; or `final_player` + `final_correct` after the game. Scores move by the difference; a finished game's leaderboard entry is re-saved. Quiz ladder: no arguments; counts the last answer as right after a wrong or a time-out, and the climb goes on |
 | `final_jeopardy` ☁· | `wager` (player, amount) per finalist → `show_clue` → `judge` (player, correct) per finalist |
 | `set_handicap` ☁· | Slow one player's buzzer by 0–500 ms; saved with their name |
 | `set_catch_up` ☁· | Automatic catch-up handicap for the game on the TV, saved with that game (off by default): a player far ahead of second place gets a short buzzer delay on top of any manual handicap. Any of `on`, `threshold` (points of lead where it starts, default 2500), `step_ms` (delay per 1,000 points of lead over that, default 100), `cap_ms` (most it can reach, default 400). Worked out between clues, never during one; not used for the Daily Double or the final. Returns the settings and each player's current `handicap_ms` and `catch_up_ms` |
-| `update_settings` | Any of: `buzz_timeout_s` (seconds to buzz in after opening, 0 = no limit), `sound_on` (TV sound effects), `volume` (TV volume 0–100; the TV plays a chime at the new level), `theme` (`auto` = by date, or `classic`, `christmas`, `halloween`…; see [themes.md](themes.md)), `stats_on` (send health stats, never game content, to the owner's dashboard through the relay; see [fleet-metrics.md](fleet-metrics.md)), `read_aloud` (read each clue aloud on the TV; buzzing opens by itself when the reading ends), `voice` (which voice reads, e.g. `en_GB-cori-high`; the result's `voices` lists them all, and one that isn't on the hub yet is downloaded first), `voice_speed` (`normal` or `slower`), `open_after_reading` (also open buzzing by itself for clues that aren't read aloud, after a countdown worked out from the clue's length); the TV and the LED ring both show the countdown; see [read-aloud.md](read-aloud.md) |
+| `update_settings` | Any of: `buzz_timeout_s` (seconds to buzz in after opening, 0 = no limit), `sound_on` (TV sound effects), `volume` (TV volume 0–100; the TV plays a chime at the new level), `theme` (`auto` = by date, or `classic`, `christmas`, `halloween`…; see [themes.md](themes.md)), `stats_on` (send health stats, never game content, to the owner's dashboard through the relay; see [fleet-metrics.md](fleet-metrics.md)), `read_aloud` (read each clue aloud on the TV; buzzing opens by itself when the reading ends), `voice` (which voice reads, e.g. `en_GB-cori-high`; the result's `voices` lists them all, and one that isn't on the hub yet is downloaded first), `voice_speed` (`normal` or `slower`), `open_after_reading` (also open buzzing by itself for clues that aren't read aloud, after a countdown worked out from the clue's length); the TV and the LED ring both show the countdown; see [read-aloud.md](read-aloud.md), `question_timer_s` (quiz ladder: seconds to answer each question, 0–120, 0 = no limit) |
 | `game_audio` | Read-aloud audio for a game (default: the one on the TV): `status` (readings ready out of total, voice service up, queue, the voices to pick from, and a voice switch's download progress or error), `make` (move it to the front of the queue), `clear` (delete a game's audio to free space: needs `game_id`, refused while it's being played; made again when the game is next put on the TV) or `clear_all` (every game's, except the one on the TV unless it's over). Ask the user before clearing. The hub makes audio by itself when a game is saved, so `make` is rarely needed. Local only |
 | `set_birthday` | Save a family member's birthday (`name`, `date` as month-day `MM-DD`; an empty date forgets it). On that day the birthday theme shows, with "Happy Birthday, <name>!" on the title screen; see [themes.md](themes.md) |
-| `get_history` ☁ | All-time leaderboard (games, wins, best score), saved players, recent results. `catch_up_games` / `catch_up` mark games played with the catch-up handicap on |
+| `get_history` ☁ | All-time leaderboard (games, wins, best score), saved players, recent results. `game_type`: `jeopardy` (default) or `ladder` (ordered by best climb; a win is reaching the top). `catch_up_games` / `catch_up` mark games played with the catch-up handicap on |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
 | `list_ai_connections` | Paired AI assistants: id, name, when paired, when last used |
 | `remove_ai_connection` | Disconnect a paired assistant by id; its key stops working at once. Ask the user first |
@@ -102,13 +104,19 @@ selecting a clue leaves it. Phases reported by `get_status`: `board` → `readin
 Daily Double: `board` → `dd_wager` → `answering` → `reveal`. After the last clue: `final_wager` → `final_clue` → `done`
 (or straight to `done` if the game has no final). `picker` is who chooses the next clue (last correct answer).
 
+Quiz ladder (`game_type: "ladder"` in `get_status`): `question` (the answers appear one by one) → `choosing` →
+`locked` → `result` → `question`, and `done` at the end. The hub moves on by itself except in `choosing` (`answer`,
+then `lock`) and `result` (`next`). `ladder` in the status has the question, the four `choices`, `selected`,
+`correct` (don't tell the player), `banked` and `safe_amount`, `lifelines`, `can_swap` and `outcome`. Actions of
+the other game type are refused with the list of those that work. Rules: [plans/quiz-ladder.md](plans/quiz-ladder.md).
+
 Read-only tools (`READ_ONLY` in `mcp_server.py`: status, games, planning, history, diagnostics)
 carry the MCP `readOnlyHint` annotation. Apps like ChatGPT then run them without asking the user to
 approve each call, and still ask before anything that changes the hub.
 
 ## Writing games
 
-The MCP prompt **`write_game`** (topics, players, difficulty) walks an assistant through writing a good
+The MCP prompt **`write_game`** (topics, players, difficulty, and `kind`: "ladder" for a quiz ladder) walks an assistant through writing a good
 board and saving it; clients that support prompts show it as a ready-made command. The guide behind it, and
 a prompt to paste into any assistant without the connection: [game-writing.md](game-writing.md).
 Asked for a game without much detail ("make us a game for tonight"), an assistant calls **`plan_game`**
@@ -165,6 +173,30 @@ A Claude skill with the same guidance: [`skills/buzzard-game-writer`](../skills/
 
 1–6 categories, 1–10 clues each (standard: 6 × 5 with values 200–1000). `get_game_format` returns the
 full schema and tips.
+
+### Quiz ladder format
+
+```json
+{
+  "game_type": "ladder",
+  "title": "Family Quiz Ladder",
+  "audience": "ages 8 and up",
+  "levels": 15,
+  "questions": [
+    { "level": 1, "question": "What do bees make?", "correct": "Honey", "wrong": ["Milk", "Butter", "Jam"],
+      "note": "A hive stores honey for the winter.",
+      "sources": [{ "url": "https://en.wikipedia.org/wiki/Honey", "title": "Honey (Wikipedia)" }] }
+  ]
+}
+```
+
+- `levels`: 15 (default) or 10. Every level needs at least one question; two each is a good size (the second is
+  for "New question" and the next player).
+- `question` at most 140 characters, answers at most 40. Exactly three `wrong` answers.
+- The hub shuffles the answers, so "all of the above" or "both A and B" are refused.
+- `note`, `sources`, `image` and `say` work as above, but the TV shows the `note` after the answer.
+- `save_game` refuses a missing level, repeated questions and questions that contain their answer. It warns
+  when the right answer is the longest one in more than half of the questions.
 
 ## Troubleshooting
 

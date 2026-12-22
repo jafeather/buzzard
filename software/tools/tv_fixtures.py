@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 
 os.environ.setdefault("BUZZARD_DATA", tempfile.mkdtemp(prefix="bz-fixtures-"))
 os.environ.setdefault("BUZZARD_SIM", "1")
@@ -17,7 +18,7 @@ os.environ.setdefault("BUZZARD_CLOUD_CONFIG", "/nonexistent")
 os.environ.setdefault("BUZZARD_TTS", "off")            # no voice service: "audio" is {"available": false}
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from buzzard import storage  # noqa: E402
+from buzzard import ladder, storage  # noqa: E402
 from buzzard.hub import hub  # noqa: E402
 
 GAME = {"title": "Fixture Night", "daily_doubles": 0, "categories": [
@@ -29,6 +30,14 @@ GAME = {"title": "Fixture Night", "daily_doubles": 0, "categories": [
         {"value": 200, "clue": "The largest land animal", "response": "What is the elephant?"},
         {"value": 400, "clue": "A baby kangaroo", "response": "What is a joey?"}]}],
     "final": {"category": "Oceans", "clue": "The largest ocean on Earth", "response": "What is the Pacific?"}}
+
+LADDER = {"game_type": "ladder", "title": "Fixture Climb", "levels": 10, "questions": [
+    {"level": 1, "question": "What do bees make?", "correct": "Honey", "wrong": ["Milk", "Butter", "Jam"],
+     "note": "A hive stores honey for the winter."},
+    {"level": 2, "question": "Which planet is the Red Planet?", "correct": "Mars",
+     "wrong": ["Venus", "Jupiter", "Saturn"]},
+    *({"level": n, "question": f"Fixture question {n}?", "correct": f"Right {n}",
+       "wrong": [f"Wrong {n}a", f"Wrong {n}b", f"Wrong {n}c"]} for n in range(3, 11))]}
 
 NS = 1_000_000_000
 
@@ -102,7 +111,65 @@ async def run(out: str) -> None:
     for p in list(hub.game.finalists):
         await hub.do("final_judge", player=p, correct=(p == "R"))
     dump("done")
+    await quiz_ladder(dump)
     print(f"wrote {n} fixtures to {out}")
+
+
+async def quiz_ladder(dump) -> None:
+    """Every screen of a quiz ladder. The answers' order is fixed and nothing waits."""
+    ladder.LOCK_S = ladder.LOCK_LATE_S = ladder.RESULT_GUARD_S = 0.0
+    storage.save(LADDER, "fixture-climb", overwrite=True)
+    await hub.do("load", game_id="fixture-climb")
+    g = hub.game
+    g.rng.seed(4)
+    hold = {2}                                           # stop after two answers, for one fixture
+    g.pace = lambda text, step: 3600.0 if step in hold else 0.0
+
+    async def until(phase: str) -> None:
+        for _ in range(500):
+            if g.phase == phase:
+                return
+            await asyncio.sleep(0.002)
+        raise RuntimeError(f"stuck in {g.phase}, waiting for {phase}")
+
+    dump("ladder-title")
+    await hub.handle_press("G", 100 * NS)
+    dump("ladder-title-seated")
+    await hub.handle_press("H", 101 * NS)
+    while g.shown < 2:
+        await asyncio.sleep(0.002)
+    dump("ladder-question")
+    hold.clear()
+    g._due = time.time()
+    await hub.broadcast()
+    await until("choosing")
+    dump("ladder-choosing")
+    wrong = next(c for c in ladder.CHOICES if c != g.right)
+    await hub.handle_press(ladder.BUTTON[wrong], 110 * NS)
+    dump("ladder-selected")
+    await hub.handle_press("H", 111 * NS)
+    dump("ladder-menu")
+    await hub.do("lifeline", lifeline="fifty_fifty")
+    dump("ladder-fifty")
+    await hub.do("lifeline", lifeline="ask_family")
+    dump("ladder-family")
+    ladder.LOCK_S = 3600.0
+    await hub.do("answer", choice=g.right)
+    await hub.do("lock")
+    dump("ladder-locked")
+    ladder.LOCK_S = 0.0
+    g._due = time.time()
+    await hub.broadcast()
+    await until("result")
+    dump("ladder-right")
+    await hub.do("next")
+    await until("choosing")
+    await hub.do("answer", choice=next(c for c in ladder.CHOICES if c != g.right))
+    await hub.do("lock")
+    await until("result")
+    dump("ladder-wrong")
+    await hub.do("next")
+    dump("ladder-done")
 
 
 if __name__ == "__main__":

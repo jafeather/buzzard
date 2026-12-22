@@ -20,10 +20,15 @@ struct TVView: View {
             if case let .title(game, joined, everyone) = frame.screen {
                 TitleView(game: game, joined: joined, everyone: everyone, addresses: addresses)
                     .transition(.opacity)
+            } else if case let .ladderTitle(game, levels, seat, everyone) = frame.screen {
+                TitleView(game: game, joined: seat.map { [$0] } ?? [], everyone: everyone, addresses: addresses,
+                          ladderLevels: levels)
+                    .transition(.opacity)
             } else {
                 VStack(spacing: 0) {
                     Header(title: frame.title, message: frame.message, ring: frame.ring, countdown: countdown)
                         .padding(.top, t.palette.lights ? 14 : 0)          // room for the lights
+                        .zIndex(1)                         // over the lifeline menu's backdrop
                     middle
                         .padding(.top, 14)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -66,7 +71,7 @@ struct TVView: View {
     /// Everything but the board sits on the dark overlay.
     private var overlay: Bool {
         switch frame.screen {
-        case .board, .title: false
+        case .board, .title, .ladderTitle: false
         default: true
         }
     }
@@ -89,7 +94,11 @@ struct TVView: View {
             case let .done(standings, winners, finalResponse):
                 DoneView(standings: standings, winners: winners, finalResponse: finalResponse,
                          message: frame.message, leaderboard: frame.leaderboard)
-            case .title:
+            case let .ladder(q):
+                LadderView(q: q)
+            case let .ladderDone(result):
+                LadderDoneView(result: result, leaderboard: frame.leaderboard)
+            case .title, .ladderTitle:
                 EmptyView()
             }
         }

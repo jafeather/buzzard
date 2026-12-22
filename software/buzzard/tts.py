@@ -119,12 +119,24 @@ def speech_text(item: dict, field: str = "clue") -> str:
     return prepare(item.get(field, ""))
 
 
+def question_text(q: dict) -> str:
+    """What to read for a quiz ladder question: its `say` when given."""
+    return speech_text({"clue": q["question"], "say": q.get("say")})
+
+
 def final_category_text(final: dict) -> str:
     return prepare(f"The final category is: {final.get('category', '')}")
 
 
 def game_texts(data: dict) -> dict[str, str]:
-    """Everything a game may read: {"c<col>-<row>": text, "final_category": …, "final": …}."""
+    """Everything a game may read: {"c<col>-<row>": text, "final_category": …, "final": …}, or for a
+    quiz ladder {"q<n>": question, "q<n>-<i>": answer}."""
+    if storage.game_type(data) == "ladder":
+        out = {}
+        for i, q in enumerate(data["questions"]):
+            out[f"q{i}"] = question_text(q)
+            out |= {f"q{i}-{j}": prepare(str(a)) for j, a in enumerate([q["correct"], *q["wrong"]])}
+        return out
     out = {f"c{ci}-{qi}": speech_text(q)
            for ci, c in enumerate(data.get("categories", [])) for qi, q in enumerate(c.get("clues", []))}
     if data.get("final"):

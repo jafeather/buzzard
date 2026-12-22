@@ -175,6 +175,9 @@ class RingDriver:
         if g.phase == "open" and g.deadline:
             limit = float(g.settings.get("buzz_timeout_s") or 0) or None
             remaining = max(0.0, g.deadline - time.time())
+        elif g.game_type == "ladder" and g.deadline:  # question timer, or the family talking
+            limit = g.deadline_s or None
+            remaining = max(0.0, g.deadline - time.time())
         reading_left = None                           # the TV's reading bar, on the ring
         opens_at = self.hub.opens_at
         if g.phase == "reading" and opens_at:

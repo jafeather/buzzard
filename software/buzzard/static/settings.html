@@ -29,11 +29,14 @@
     <div class="row">Open buzzing by itself when clues aren't read aloud
       <span class="seg" style="margin-left:auto"><button id="oar-on">On</button><button id="oar-off">Off</button></span></div>
     <p class="sub" style="margin:0">When a clue is read aloud, buzzing always opens by itself once the reading ends. With this on, clues that aren't read aloud open too, after a countdown worked out from their length. You can still open early; Stop reading leaves it to you.</p>
+    <div class="row">Quiz ladder: time to answer
+      <input type="range" id="qtimer" min="0" max="120" step="15"><span id="qtimer-v" class="s"></span></div>
+    <p class="sub" style="margin:0">Seconds for each question; running out is like walking away. It stops during lifelines. Starts with the next question.</p>
   </div>
 
   <h2>Handicap <span class="sub">(slows a buzzer so younger players get a chance)</span></h2>
   <div class="card" id="handicaps"></div>
-  <div class="card" style="margin-top:10px">
+  <div class="card" style="margin-top:10px" id="cu-card">
     <div class="row">Catch-up (automatic)
       <span class="seg" style="margin-left:auto"><button id="cu-on">On</button><button id="cu-off">Off</button></span></div>
     <p class="sub" style="margin:0">A player far ahead of second place gets a short buzzer delay, shown on the TV. It grows with the lead and goes away as the gap closes. Saved with this game.</p>
@@ -162,6 +165,8 @@ const money = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString();
 
 $("timeout").oninput = (e) => ($("timeout-v").textContent = +e.target.value ? `${e.target.value}s` : "no limit");
 $("timeout").onchange = (e) => act("settings", { buzz_timeout_s: +e.target.value });
+$("qtimer").oninput = (e) => ($("qtimer-v").textContent = +e.target.value ? `${e.target.value}s` : "no limit");
+$("qtimer").onchange = (e) => act("settings", { question_timer_s: +e.target.value });
 let THEMES = [];
 fetch("/api/themes").then((r) => r.json()).then((j) => { THEMES = j.themes; if (S) render(); });
 $("theme").onchange = (e) => act("settings", { theme: e.target.value });
@@ -408,7 +413,10 @@ function render() {
     el.onchange = () => act("handicap", { player: el.dataset.p, ms: +el.value });
   });
 
-  const cu = g.catch_up, slowed = g.players.filter((p) => p.catch_up_ms);
+  const qt = g.settings.question_timer_s || 0;
+  $("qtimer").value = qt; $("qtimer-v").textContent = qt ? `${qt}s` : "no limit";
+  $("cu-card").classList.toggle("hide", !g.catch_up);           // a quiz ladder has no buzzing to slow down
+  const cu = g.catch_up || { on: false, threshold: 2500, step_ms: 100, cap_ms: 400 }, slowed = g.players.filter((p) => p.catch_up_ms);
   $("cu-on").className = cu.on ? "on r" : ""; $("cu-off").className = cu.on ? "" : "on w";
   $("cu-opts").classList.toggle("hide", !cu.on);
   for (const k in CU) { $("cu-" + k).value = cu[k]; $(`cu-${k}-v`).textContent = CU[k](cu[k]); }

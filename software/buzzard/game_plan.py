@@ -69,19 +69,24 @@ def _recent_categories(limit_games: int = 8) -> list[str]:
 def plan(request: str = "", audience: str | None = None, categories: list[str] | None = None,
          difficulty: str | None = None, size: str | None = None, final: bool | None = None,
          notes: str | None = None, you_choose: bool = False, rounds_asked: int = 0,
-         seats: list[dict] | None = None, can_set_players: bool = True) -> dict:
+         seats: list[dict] | None = None, can_set_players: bool = True,
+         game_type: str | None = None) -> dict:
     """See mcp_server.plan_game for the meaning of each argument."""
+    ladder = game_type == "ladder"
     categories = [c.strip() for c in (categories or []) if c and c.strip()]
     dupes = sorted({c for c in categories if sum(_norm(c) == _norm(x) for x in categories) > 1})
     categories = list({_norm(c): c for c in reversed(categories)}.values())[::-1]   # first spelling wins
     shape = QUICK if (size or "").lower() in ("quick", "short", "small") else STANDARD
-    want = shape["categories"]
+    levels = 10 if shape is QUICK else 15
+    want = 1 if ladder else shape["categories"]          # a ladder can mix topics freely; one is enough
     if difficulty and difficulty not in storage.DIFFICULTIES:
         difficulty = None
-    known = {"request": request.strip(), "audience": (audience or "").strip() or None,
+    known = {"game_type": "ladder" if ladder else "jeopardy", "request": request.strip(), "audience": (audience or "").strip() or None,
              "categories": categories, "difficulty": difficulty,
-             "board": f"{shape['categories']} categories x {shape['clues']} clues",
-             "final": True if final is None else bool(final), "notes": (notes or "").strip() or None}
+             **({"levels": levels, "questions": f"{levels * 2} (two for each of the {levels} levels)"} if ladder else
+                {"board": f"{shape['categories']} categories x {shape['clues']} clues",
+                 "final": True if final is None else bool(final)}),
+             "notes": (notes or "").strip() or None}
     recent = _recent_categories()
     repeats = [c for c in categories if _norm(c) in {_norm(r) for r in recent}]
     broad = [c for c in categories if _norm(c) in BROAD]
@@ -108,7 +113,10 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
         if seats and not named:
             questions.append({"about": "seats", "ask": "Who's on which color (red, green, blue, "
                               "yellow)? I'll put the names on the buzzers and the TV."})
-    if len(categories) < want:
+    if ladder and not categories:
+        questions.append({"about": "categories", "ask": "What should the questions be about? Name a few "
+                          "topics or a theme, or say 'a bit of everything'.", "offer_suggestions": 4})
+    elif len(categories) < want:
         need = want - len(categories)
         if categories:
             ask = (f"You've picked {len(categories)} of {want} categories. Want to name the other "
@@ -117,7 +125,7 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
             ask = (f"What should the {want} categories be? Name a few, give me a theme, or pick "
                    "from my suggestions.")
         questions.append({"about": "categories", "ask": ask, "offer_suggestions": need + 2})
-    if broad:
+    if broad and not ladder:
         c = broad[0]
         questions.append({"about": "angle", "category": c,
                           "ask": f"'{c}' is wide open: any angle you'd like (a favorite era, team, "
@@ -126,7 +134,7 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
         questions.append({"about": "repeats", "categories": repeats,
                           "ask": f"Your library already has {', '.join(repeats)}. New clues on the same "
                                  "topic, or a different category?"})
-    if not difficulty and not out_of_questions:
+    if not difficulty and not ladder and not out_of_questions:
         questions.append({"about": "difficulty", "ask": "Easy, medium, hard, or mixed (easy at the "
                           "low values, hard at the top)?"})
     if not known["notes"] and rounds_asked == 0 and not you_choose:
@@ -144,8 +152,10 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
         elif not has_ages(known["audience"]):
             assumed["ages"] = "mixed ages (easy clues for the youngest, hard ones for adults)"
         if not difficulty:
-            assumed["difficulty"] = "mixed"
-        if len(categories) < want:
+            assumed["difficulty"] = "mixed (level 1 is easy for the youngest, the top level hard)" if ladder else "mixed"
+        if ladder and not categories:
+            assumed["categories"] = "you pick a mix of topics, related to the request"
+        elif len(categories) < want:
             assumed["categories"] = (f"you pick the other {want - len(categories)}, related to the "
                                      "request and the categories given, and not in avoid_categories")
     no_pic = [s["name"] for s in named if not s.get("avatar")]
@@ -171,9 +181,10 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     out["offer_avatars"] = {"without_picture": no_pic,
                             "how": "describe one; you draw an SVG and call set_player_avatar"}
     if ready:
-        out["next"] = ("Write the game now: get_game_format, then save_game with audience and "
+        out["next"] = (f"Write the game now: get_game_format{' with game_type=ladder' if ladder else ''}, then "
+                       "save_game with audience and "
                        "difficulty set (load=true if they want to play now). Tell the user the title "
-                       "and categories, and mention any assumptions, but never the answers." + avatars)
+                       f"and {'topics' if ladder else 'categories'}, and mention any assumptions, but never the answers." + avatars)
     else:
         ask = questions[:MAX_QUESTIONS]
         out["ask_user"] = ask

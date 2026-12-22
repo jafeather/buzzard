@@ -103,6 +103,29 @@ def save_birthday(name: str, date: str | None) -> None:
     _birthdays_file().write_text(json.dumps(days, indent=2))
 
 
+def _ladder_seen_file() -> Path:
+    return data_dir() / "ladder_seen.json"
+
+
+def ladder_seen(game_id: str | None = None) -> dict:
+    """Which quiz ladder questions have been shown, and when: {question key: unix time} for one
+    game (all games by id without one)."""
+    try:
+        every = json.loads(_ladder_seen_file().read_text())
+    except (FileNotFoundError, ValueError):
+        every = {}
+    return every if game_id is None else every.get(game_id, {})
+
+
+def save_ladder_seen(game_id: str, seen: dict[str, float] | None) -> None:
+    every = ladder_seen()
+    if seen is None:
+        every.pop(game_id, None)
+    else:
+        every[game_id] = seen
+    _ladder_seen_file().write_text(json.dumps(every))
+
+
 def _audio_cleared_file() -> Path:
     return data_dir() / "audio_cleared.json"
 
@@ -274,15 +297,12 @@ def read_aloud_problems(data: dict) -> tuple[list[str], list[str]]:
     clue depends on spelling or letters, which listeners can't see.
     """
     errors, warnings = [], []
-    clues = [(c["name"], q) for c in data.get("categories", []) for q in c.get("clues", [])]
-    if data.get("final"):
-        clues.append((data["final"].get("category", "Final"), data["final"]))
-    for cat, q in clues:
+    for cat, q in entries(data):
         where = f"{cat} {q.get('value', '')}".strip()
         clue = str(q.get("clue", ""))
         heard = {_sound(w): w for w in re.findall(r"[a-z]+", clue.lower()) if len(w) >= 3}
         hit = None
-        for alt in _answers(q.get("response", "")):
+        for alt in q.get("answers") or _answers(q.get("response", "")):
             words = [w for w in re.findall(r"[a-z]+", alt.lower()) if w not in _STOP and len(w) >= 3]
             if words and all(_sound(w) in heard for w in words):
                 said = [heard[_sound(w)] for w in words]
@@ -302,6 +322,23 @@ def read_aloud_problems(data: dict) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def game_type(data: dict) -> str:
+    """"jeopardy" (also for files from before there were other types) or "ladder"."""
+    return data.get("game_type") or "jeopardy"
+
+
+def entries(data: dict) -> list[tuple[str, dict]]:
+    """Every clue or question as (category, {clue, response, ...}), whatever the game type, for the
+    checks below. A ladder's "answers" is its exact answer: "1/2" isn't two alternatives."""
+    if game_type(data) == "ladder":
+        return [(f"Level {q['level']}", {"clue": str(q["question"]), "response": str(q["correct"]),
+                                         "answers": [str(q["correct"])]}) for q in data["questions"]]
+    clues = [(c["name"], q) for c in data.get("categories", []) for q in c.get("clues", [])]
+    if data.get("final"):
+        clues.append((data["final"].get("category", "Final"), data["final"]))
+    return clues
+
+
 def giveaways(data: dict) -> tuple[list[str], list[str]]:
     """Clues that give their answer away. Returns (errors, warnings).
 
@@ -312,20 +349,17 @@ def giveaways(data: dict) -> tuple[list[str], list[str]]:
     when heard, or only work on screen.
     """
     errors, warnings = [], []
-    clues = [(c["name"], q) for c in data.get("categories", []) for q in c.get("clues", [])]
-    if data.get("final"):
-        clues.append((data["final"].get("category", "Final"), data["final"]))
-    for cat, q in clues:
+    for cat, q in entries(data):
         where = f"{cat} {q.get('value', '')}".strip()
         clue_w, cat_w = set(_words(q.get("clue", ""))), set(_words(cat))
-        alts = _answers(q.get("response", ""))
+        alts = q.get("answers") or _answers(q.get("response", ""))
         hit = None
         for alt in alts:
             key = _words(alt)
             if key and all(k in clue_w for k in key):
                 hit = (alt, "clue")
                 break
-            if key and all(k in cat_w for k in key):
+            if key and "answers" not in q and all(k in cat_w for k in key):
                 hit = (alt, "category name")
                 break
         if hit:
@@ -343,7 +377,19 @@ def giveaways(data: dict) -> tuple[list[str], list[str]]:
             warnings.append(f"{where}: the response lists alternatives (\"{q.get('response', '')}\"). Give one "
                             "response, and put other answers to accept in the note (\"Accept ...\")")
     heard_bad, heard_hints = read_aloud_problems(data)
+    if game_type(data) == "ladder":
+        warnings += _longest_answer(data)
     return errors + heard_bad, warnings + heard_hints
+
+
+def _longest_answer(data: dict) -> list[str]:
+    """Quiz ladder: when the right answer is usually the longest one, players learn to pick it."""
+    qs = data["questions"]
+    n = sum(len(str(q["correct"])) > max(len(str(w)) for w in q["wrong"]) for q in qs)
+    if len(qs) < 6 or n * 2 <= len(qs):
+        return []
+    return [f"the right answer is the longest one in {n} of {len(qs)} questions, which gives it away. "
+            "Make the wrong answers as long and as detailed as the right ones"]
 
 
 def problems(data: dict, game_id: str | None = None) -> list[str]:
@@ -358,9 +404,7 @@ def duplicates(data: dict, game_id: str | None = None, library: bool = True) -> 
     same answer with a very similar clue). Archived games count too."""
     from difflib import SequenceMatcher
     out = []
-    clues = [(c["name"], q) for c in data["categories"] for q in c["clues"]]
-    if data.get("final"):
-        clues.append(("Final", data["final"]))
+    clues = entries(data)
     where = lambda cat, q: f"{cat} {q.get('value', '')}".strip()
     from collections import Counter
     df = Counter(t for _, q in clues for t in set(_terms(q["clue"])) | set(_terms(q["response"])))
@@ -382,17 +426,71 @@ def duplicates(data: dict, game_id: str | None = None, library: bool = True) -> 
             g = load(item["id"])
         except (ValueError, FileNotFoundError):
             continue
-        for c in g["categories"]:
-            others += [(item["title"], _norm(q["clue"]), _norm(q["response"])) for q in c["clues"]]
-        if g.get("final"):
-            others.append((item["title"], _norm(g["final"]["clue"]), _norm(g["final"]["response"])))
+        others += [(item["title"], _norm(q["clue"]), _norm(q["response"])) for _, q in entries(g)]
     for cat, q in clues:
         cl, r = _norm(q["clue"]), _norm(q["response"])
         for title, ocl, orr in others:
             if cl == ocl or (r == orr and SequenceMatcher(None, cl, ocl).ratio() > 0.75):
-                out.append(f"{cat} {q.get('value', '')}: \"{q['clue'][:60]}\" is already in \"{title}\"")
+                out.append(f"{where(cat, q)}: \"{q['clue'][:60]}\" is already in \"{title}\"")
                 break
     return out
+
+
+GAME_TYPES = ("jeopardy", "ladder")
+MAX_QUESTION, MAX_CHOICE = 140, 40          # what fits on the TV, readable from the couch
+# Answers that only make sense in a fixed order: the hub shuffles them every time.
+_ORDER_BOUND = re.compile(r"\b(all|none|both|neither|either|any) of (the )?(above|below|these|those)\b"
+                          r"|^(both |neither |either )?[a-d]\)? ?(and|or|nor|&|,) ?[a-d]\)?$"
+                          r"|\b(answers?|options?|choices?) [a-d]\b", re.I)
+
+
+def _validate_ladder(data: dict) -> None:
+    levels = data.get("levels", 15)
+    if levels not in (10, 15) or isinstance(levels, bool):
+        raise ValueError("'levels' must be 15 or 10")
+    qs = data.get("questions")
+    if not isinstance(qs, list) or not qs:
+        raise ValueError("a ladder game needs 'questions': a list with at least one for every level")
+    if len(qs) > 150:
+        raise ValueError("a ladder game can have at most 150 questions")
+    have = set()
+    for i, q in enumerate(qs):
+        where = f"question {i + 1}"
+        if not isinstance(q, dict):
+            raise ValueError(f"{where}: must be an object with level, question, correct and wrong")
+        lv = q.get("level")
+        if not isinstance(lv, int) or isinstance(lv, bool) or not 1 <= lv <= levels:
+            raise ValueError(f"{where}: 'level' must be a whole number from 1 to {levels}")
+        where = f"question {i + 1} (level {lv})"
+        text = q.get("question")
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError(f"{where}: needs 'question'")
+        if len(text) > MAX_QUESTION:
+            raise ValueError(f"{where}: the question is {len(text)} characters; at most {MAX_QUESTION} fit on the TV")
+        wrong = q.get("wrong")
+        if not isinstance(wrong, list) or len(wrong) != 3:
+            raise ValueError(f"{where}: 'wrong' must be exactly three wrong answers")
+        answers = [q.get("correct"), *wrong]
+        for a in answers:
+            if isinstance(a, bool) or not isinstance(a, (str, int, float)) or not str(a).strip():
+                raise ValueError(f"{where}: needs 'correct' and three 'wrong' answers, all text")
+            if len(str(a)) > MAX_CHOICE:
+                raise ValueError(f"{where}: the answer {str(a)[:50]!r} is too long; at most {MAX_CHOICE} characters")
+            if _ORDER_BOUND.search(str(a).strip()):
+                raise ValueError(f"{where}: {str(a)!r} depends on the order of the answers, and the hub "
+                                 "shuffles them. Use four answers that stand on their own")
+        if len({" ".join(str(a).lower().split()) for a in answers}) < 4:
+            raise ValueError(f"{where}: two of the four answers are the same")
+        _validate_refs(q, where)
+        _validate_say(q, where)
+        have.add(lv)
+    missing = [str(n) for n in range(1, levels + 1) if n not in have]
+    if missing:
+        raise ValueError(f"no question for level {', '.join(missing)}: every level from 1 to {levels} needs one")
+    texts = [" ".join(q["question"].lower().split()) for q in qs]
+    twice = next((t for t in texts if texts.count(t) > 1), None)
+    if twice:
+        raise ValueError(f"the same question is in the game twice: {twice[:80]!r}")
 
 
 def validate(data: dict) -> None:
@@ -400,6 +498,10 @@ def validate(data: dict) -> None:
         raise ValueError("game needs a title")
     if data.get("difficulty") is not None and data["difficulty"] not in DIFFICULTIES:
         raise ValueError(f"'difficulty' must be one of {', '.join(DIFFICULTIES)}")
+    if game_type(data) not in GAME_TYPES:
+        raise ValueError(f"'game_type' must be one of {', '.join(GAME_TYPES)}")
+    if game_type(data) == "ladder":
+        return _validate_ladder(data)
     cats = data.get("categories")
     if not isinstance(cats, list) or not 1 <= len(cats) <= 6:
         raise ValueError("game needs 1 to 6 categories")
@@ -459,21 +561,25 @@ def list_all(include_archived: bool = False) -> list[dict]:
             try:
                 data = json.loads(f.read_text())
                 validate(data)
-            except (ValueError, KeyError, AttributeError):
+            except (ValueError, KeyError, AttributeError, TypeError):
                 continue
+            ladder = game_type(data) == "ladder"
             seen.add(f.stem)
             if f.stem in hidden and not include_archived:
                 continue
             out.append({
                 "id": f.stem, "title": data["title"], "builtin": builtin,
                 "starred": f.stem in starred,
-                "categories": [c["name"] for c in data["categories"]],
+                "game_type": game_type(data),
+                "categories": [] if ladder else [c["name"] for c in data["categories"]],
+                **({"levels": data.get("levels", 15)} if ladder else {}),
                 "audience": data.get("audience", ""),
                 "made_by": data.get("made_by", ""),
                 "difficulty": data.get("difficulty", ""),
                 "archived": f.stem in hidden,
-                "clues": sum(len(c["clues"]) for c in data["categories"]) + (1 if data.get("final") else 0),
-                "has_sources": any(q.get("sources") for c in data["categories"] for q in c["clues"]),
+                "clues": len(entries(data)),
+                "has_sources": any(q.get("sources") for q in data["questions"]) if ladder else
+                any(q.get("sources") for c in data["categories"] for q in c["clues"]),
             })
     out.sort(key=lambda g: (not g["starred"], g["title"].lower()))
     return out
@@ -513,4 +619,5 @@ def delete(game_id: str) -> None:
     path.unlink()
     set_star(game_id, False) if game_id in stars() else None
     save_catch_up(game_id, None) if game_id in catch_ups() else None
+    save_ladder_seen(game_id, None) if game_id in ladder_seen() else None
     save_audio_cleared(audio_cleared() - {game_id}) if game_id in audio_cleared() else None

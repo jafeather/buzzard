@@ -24,7 +24,7 @@ fraction of a second late.
 
 1. **Protocol and logic (done).**
    - `docs/tv-protocol.md`: the contract.
-   - `software/tools/tv_fixtures.py`: 14 real states from title to game end. A hub test keeps them
+   - `software/tools/tv_fixtures.py`: 14 real states from title to game end (and 12 of a quiz ladder since). A hub test keeps them
      current.
    - `appletv/BuzzardKit`: `HubState` (lenient decoding: unknown fields and phases never break
      it), `Screen` (one case per screen; a response appears only after the reveal),
@@ -111,6 +111,9 @@ fraction of a second late.
      - The ring counts down a reading in violet, in step with the bar: both draw from one
        `ReadingCountdown` ([picture](../img/appletv-newyear-countdown.jpg)).
      - The catch-up handicap ("🐢 +200 ms") on the leader's score card, from `catch_up_ms`.
+     - The nine seasonal themes (2026-12-22): `Palette.seasons`, `SeasonSky` (the hub's little pictures,
+       `theme.bits`, drifting, with a burst on the Daily Double) and `SeasonSounds`. The line under
+       the logo comes from the hub (`theme.banner`), so a birthday shows the name.
      - Checked in the Simulator against a local simulator hub. **To do on the real TV:** the
        confetti's CPU, and how the New Year's sounds come across.
 6. **Distribution: free Apple ID for now (decided 2026-12-19).** Installed from Xcode onto the
@@ -118,6 +121,13 @@ fraction of a second late.
    ([README](../../appletv/BuzzardTV/README.md#install-on-an-apple-tv)). TestFlight for family
    devices and the App Store (with a demo mode and a privacy note: local network only, no data
    collected) wait for a paid account.
+
+## Quiz ladder screens (2026-12-22)
+
+The app also shows the [quiz ladder](quiz-ladder.md): `BuzzardKit/Ladder.swift` (the state, `LadderQuestion` with
+what may be on screen, the sounds) and `LadderView.swift` (question, money ladder, lifeline menu, the end), plus
+the hot seat on the title screen. `LadderQuestion` marks the right answer only once the phase is `result`, and
+tests prove it on fixtures 15–26. Still to do: look at it on a real Apple TV.
 
 ## What's needed from Jason
 

@@ -80,6 +80,7 @@ def pattern(name: str, t: float) -> list[Pixel]:
 
 
 EVENT_FLASH_S = 0.6   # how long an event animation runs
+TOP_FLASH_S = 4.0     # the quiz ladder's top question won
 
 
 def twinkle(colors: list[Pixel], t: float, brightness: float = 0.5) -> list[Pixel]:
@@ -166,6 +167,8 @@ def frame(ring: dict, started: bool, event: dict | None, event_age: float, t: fl
     who = (event or {}).get("player")
 
     # Short event animations on top of the steady state.
+    if kind == "top" and event_age < TOP_FLASH_S:  # quiz ladder: all the way up
+        return rainbow(t, 1.0, speed=1.5)
     if event and event_age < EVENT_FLASH_S:
         if kind == "early" and who in colors:      # buzzed too early: two quick blinks
             on = int(event_age / (EVENT_FLASH_S / 4)) % 2 == 0
@@ -176,7 +179,11 @@ def frame(ring: dict, started: bool, event: dict | None, event_age: float, t: fl
             return sweep(hex_rgb(colors[who]), event_age / 0.25)
         if kind == "wrong":
             return fill((255, 0, 0) if int(event_age / 0.15) % 2 == 0 else OFF)
-        if kind == "daily_double":
+        if kind == "select" and who in colors:     # quiz ladder: an answer was chosen
+            return sweep(hex_rgb(colors[who]), event_age / 0.25)
+        if kind == "lifeline":
+            return chase((255, 255, 255), event_age, speed=N / EVENT_FLASH_S)
+        if kind in ("daily_double", "safe"):
             return rainbow(t, 1.0, speed=1.5)
 
     if not started:

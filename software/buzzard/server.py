@@ -482,6 +482,9 @@ class Action(BaseModel):
     step_ms: int | None = None
     cap_ms: int | None = None
     date: str | None = None
+    choice: str | None = None
+    lifeline: str | None = None
+    question_timer_s: int | None = None
 
 
 @app.post("/api/action")

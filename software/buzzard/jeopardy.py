@@ -10,11 +10,9 @@ from __future__ import annotations
 
 import random
 
-from .engine import COLOR_NAMES, COLORS, PLAYERS, Buzzer
-
-DEFAULT_SETTINGS = {"buzz_timeout_s": 5, "sound_on": True, "volume": 80,
-                    # Read clues aloud on the TV (docs/read-aloud.md); off until the host turns it on.
-                    "read_aloud": False, "voice": None, "voice_speed": "normal", "open_after_reading": False}
+from .base import DEFAULT_SETTINGS, GameBase
+from .engine import COLORS, PLAYERS
+from .refs import refs
 
 # Automatic catch-up handicap: a player far ahead of second place gets a short buzzer delay.
 # threshold: the lead (in points) where it starts; step_ms: delay per 1,000 points of lead over
@@ -29,55 +27,31 @@ def catch_up_delay(lead: int, conf: dict) -> int:
     return min(conf["cap_ms"], over * conf["step_ms"] // 1000) if conf["on"] and over > 0 else 0
 
 
-def refs(q: dict) -> dict:
-    """A clue's optional fact-check material for the host (sources, image, note)."""
-    out = {}
-    if q.get("sources"):
-        out["sources"] = [s if isinstance(s, dict) else {"url": s} for s in q["sources"]]
-    for k in ("image", "note"):
-        if q.get(k):
-            out[k] = q[k]
-    return out
-
-
-class Game:
+class Game(GameBase):
     game_type = "jeopardy"
+    actions = {"select", "open", "correct", "wrong", "reveal", "board", "dd_wager", "final_wager",
+               "final_clue", "final_judge", "adjust", "catch_up", "rejudge", "final_rejudge"}
 
     def __init__(self, data: dict, game_id: str = "", settings: dict | None = None,
                  seed: int | None = None, catch_up: dict | None = None):
-        self.data = data
-        self.game_id = game_id
-        self.settings = {**DEFAULT_SETTINGS, **(settings or {})}
-        self.buzzer = Buzzer()
+        super().__init__(data, game_id, settings)
         self.catch_up = {**DEFAULT_CATCH_UP, **(catch_up or {})}
         self.catch_up_used = False              # on for at least one buzzer clue (kept in the history)
-        self.names = dict(COLOR_NAMES)
-        self.scores = {p: 0 for p in PLAYERS}
         self.used: set[tuple[int, int]] = set()
         self.phase = "board"
         self.current: tuple[int, int] | None = None
-        self.message = ""
         self.picker: str | None = None          # who picks next (last correct answer)
-        # Press your button to join: on the title screen players press their button to check in.
-        # If anyone checked in, only they play (the others sit out); if nobody did, everyone plays.
-        self.joined: set[str] = set()
-        self._join_ts: dict[str, int] = {}          # last title-screen press per player (bounce guard)
-        self.active: tuple[str, ...] = PLAYERS
         self.wager: int | None = None           # Daily Double wager in play
         self.open_seq = 0                       # bumps every time buzzing opens (for timers)
-        self.deadline: float | None = None      # set by the hub while a timer runs
         self.final_wagers: dict[str, int] = {}
         self.final_results: dict[str, bool] = {}
         self.finalists: list[str] = []
-        self.event = {"seq": 0, "type": "", "player": None}
-        self.started = False                    # False = TV shows the title screen
         self.answer_shown = False               # response visible on the TV during reveal
         self.daily_doubles = self._pick_daily_doubles(seed)
         # What happened on each clue, so a mis-tap can be fixed later:
         # (ci, qi) -> {"value": points at stake, "dd": bool, "results": {player: correct}}
         self.outcomes: dict[tuple[int, int], dict] = {}
         self.corrections: list[dict] = []      # log of fixes, newest last
-        self.revision = 0                       # bumps on every fix (the hub re-saves results)
 
     # --- helpers ---------------------------------------------------------
     def _pick_daily_doubles(self, seed) -> set[tuple[int, int]]:
@@ -89,9 +63,6 @@ class Game:
         n = int(self.data.get("daily_doubles", 1))
         pool = [(ci, qi) for ci, c in enumerate(cats) for qi in range(1, len(c["clues"]))]
         return set(random.Random(seed).sample(pool, min(n, len(pool)))) if n > 0 and pool else set()
-
-    def _event(self, kind: str, player: str | None = None) -> None:
-        self.event = {"seq": self.event["seq"] + 1, "type": kind, "player": player}
 
     def clue(self) -> dict | None:
         if not self.current:
@@ -402,29 +373,15 @@ class Game:
             self._event("done", lead[0])
 
     # --- players -------------------------------------------------------------
-    def set_name(self, player: str, name: str) -> None:
-        if player in PLAYERS:
-            self.names[player] = (name or COLOR_NAMES[player]).strip()[:20]
-
     def adjust(self, player: str, delta: int) -> None:
         if player in PLAYERS:
             self.scores[player] += int(delta)
             self._update_catch_up()
 
     # --- buttons -------------------------------------------------------------
-    JOIN_TOGGLE_NS = 400_000_000   # a press within 0.4 s of the last one is a bounce, not a change of mind
-
     def press(self, player: str, ts: int) -> str:
         if not self.started:
-            # Title screen: each press toggles the player in or out.
-            last = self._join_ts.get(player)
-            if last is not None and 0 <= ts - last < self.JOIN_TOGGLE_NS:
-                return "ignored"
-            self._join_ts[player] = ts
-            on = player not in self.joined
-            if not self.join(player, on):
-                return "ignored"
-            return "joined" if on else "left"
+            return self._title_press(player, ts)
         if self.phase not in ("reading", "open"):
             return "ignored"
         result = self.buzzer.press(player, ts)
@@ -440,6 +397,15 @@ class Game:
             self.message = f"{self.names[winner]}!"
             self._event("buzz", winner)
         return winner
+
+    # --- for the hub -----------------------------------------------------------
+    @property
+    def played(self) -> int:
+        return len(self.used)
+
+    def results(self) -> list[tuple[str, int, bool]]:
+        lead = self.leaders()
+        return [(p, self.scores[p], p in lead) for p in self.active]
 
     # --- views ---------------------------------------------------------------
     def ring(self) -> dict:

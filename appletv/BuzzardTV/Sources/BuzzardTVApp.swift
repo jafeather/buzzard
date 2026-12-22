@@ -124,6 +124,8 @@ struct GameView: View {
         case let .clue(category, value, _, text, _, _, _, _): "\(category), \(value) dollars. \(text)"
         case let .finalClue(category, text): "Final round, \(category). \(text)"
         case .dailyDouble: "Daily Double"
+        case let .ladder(q): q.text
+        case let .ladderDone(r): "\(r.seat?.name ?? "You") \(r.seat == nil ? "go" : "goes") home with \(r.takeHome) dollars"
         default: nil
         }
         if let text { AccessibilityNotification.Announcement(text).post() }
