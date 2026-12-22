@@ -148,6 +148,9 @@ struct ScoresStrip: View {
                         .frame(height: 10).offset(y: 10)
                     }
                 }
+                .overlay(alignment: .topTrailing) {
+                    if s.player.catchUpMs != 0 { CatchUpBadge(ms: s.player.catchUpMs).offset(x: -15, y: -14) }
+                }
                 .opacity(s.out ? 0.35 : 1)
                 .scaleEffect(s.hot ? 1.04 : 1)
                 .offset(y: s.hot ? -11 : 0)
@@ -155,6 +158,19 @@ struct ScoresStrip: View {
                 .animation(.easeOut(duration: 0.2), value: s.out)
             }
         }
+    }
+}
+
+/// The catch-up handicap on a leader's card: "🐢 +200 ms".
+private struct CatchUpBadge: View {
+    @Environment(\.colors) private var t
+    let ms: Int
+
+    var body: some View {
+        Text(verbatim: "🐢 +\(ms) ms").font(.display(21)).foregroundStyle(t.gold)
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 15).padding(.vertical, 4)
+            .background(Color.ink, in: Capsule())
     }
 }
 
