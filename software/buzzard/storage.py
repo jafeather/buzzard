@@ -82,6 +82,27 @@ def save_catch_up(game_id: str, conf: dict | None) -> None:
     _catch_up_file().write_text(json.dumps(c, indent=2, sort_keys=True))
 
 
+def _birthdays_file() -> Path:
+    return data_dir() / "birthdays.json"
+
+
+def birthdays() -> list[dict]:
+    """The family's birthdays, [{"name", "date": "MM-DD"}], in calendar order."""
+    try:
+        return json.loads(_birthdays_file().read_text())
+    except (FileNotFoundError, ValueError):
+        return []
+
+
+def save_birthday(name: str, date: str | None) -> None:
+    """Save one birthday (None forgets it). One per name, ignoring case."""
+    days = [b for b in birthdays() if b["name"].lower() != name.lower()]
+    if date:
+        days.append({"name": name, "date": date})
+    days.sort(key=lambda b: (b["date"], b["name"].lower()))
+    _birthdays_file().write_text(json.dumps(days, indent=2))
+
+
 def _audio_cleared_file() -> Path:
     return data_dir() / "audio_cleared.json"
 

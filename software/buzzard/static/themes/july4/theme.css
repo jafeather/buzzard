@@ -1,0 +1,17 @@
+/* Fourth of July: colours and decoration. The rest is shared: /static/season.css. */
+@import url("/static/season.css");
+
+:root {
+  --night: #070b1b; --plum: #111d38; --plum2: #1d335b; --wing: #41628c;
+  --coral: #ff8190; --gold: #ffe07a; --cream: #fff6e7; --zap: #95cfff;
+  --ink: #140a18; --soft: #f4e7fa; --muted: #bcafcb;
+  --tile: #1d335b; --tile2: #111d38; --used: #070b1b; --frame: #c8273d; --frame2: #fff6e766;
+  --cat: #fff2ca; --cat2: #f5c66a; --cat-ink: #1d1021;
+  --glow: #1d335b; --stripe: #ffe07a; --stripe2: #95cfff;
+}
+
+/* A red and white stripe along the headers' top. */
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1.1vh;
+  background: repeating-linear-gradient(90deg, #c8273d 0 1.4vh, #ffffff 1.4vh 2.8vh);
+}

@@ -1,7 +1,7 @@
 // --- themes (software/buzzard/themes.py, docs/themes.md) -----------------------------------
 // The hub says which theme is showing (state.theme). A page applies it once: the theme's CSS on
 // top of /static/theme.css, its pictures (asset("mascot") etc.) and its effects module
-// (start({page}) and optional sounds). If the theme changes later (Dec 1st, or the host picks
+// (start({page, theme}) and optional sounds). If the theme changes later (Dec 1st, or the host picks
 // another), the page reloads so everything switches cleanly.
 let ASSETS = { stage: "/static/img/stage.jpg", mascot: "/static/img/mascot.webp", logo: "/static/img/logo.webp" };
 let themeId = null, resolveTheme;
@@ -11,6 +11,8 @@ export const themeReady = () => themeModule;       // resolves with the theme's 
 export function applyTheme(t) {
   if (!t) return;
   if (themeId && t.id !== themeId) return location.reload();
+  // The line under the title screen's logo (a birthday's has names, so it can change by itself).
+  document.documentElement.style.setProperty("--banner", t.banner ? JSON.stringify(t.banner.replace(/[\\\n]/g, " ")) : "none");
   if (themeId) return;
   themeId = t.id;
   ASSETS = { ...ASSETS, ...(t.assets || {}) };
@@ -25,7 +27,7 @@ export function applyTheme(t) {
   document.querySelectorAll("img[data-asset]").forEach((img) => { img.src = asset(img.dataset.asset); });
   if (!t.js) return resolveTheme(null);
   import(t.js).then((m) => {
-    try { m.start && m.start({ page: document.body.dataset.page || "" }); } catch (e) { console.warn("theme effects:", e); }
+    try { m.start && m.start({ page: document.body.dataset.page || "", theme: t }); } catch (e) { console.warn("theme effects:", e); }
     resolveTheme(m);
   }).catch((e) => { console.warn("theme module:", e); resolveTheme(null); });
 }
@@ -62,6 +64,7 @@ export async function act(action, extra = {}) {
     body: JSON.stringify({ action, ...extra }),
   });
   if (!r.ok) alert((await r.json()).detail || "Error");
+  return r.ok;
 }
 
 export const esc = (s) =>

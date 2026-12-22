@@ -1,0 +1,32 @@
+{
+  "id": "summer",
+  "label": "Summer",
+  "description": "Hibiscus, palms and a sunset, Buzzard in sunglasses and a lei, flowers and rising bubbles, marimba.",
+  "dates": [
+    {
+      "from": "07-06",
+      "to": "08-31"
+    }
+  ],
+  "priority": 5,
+  "banner": "☀ Summer Edition ☀",
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": {
+    "stage": "stage.jpg",
+    "mascot": "mascot.webp",
+    "logo": "logo.webp"
+  },
+  "bits": [
+    "bit-1.webp",
+    "bit-2.webp"
+  ],
+  "ring": {
+    "idle": "twinkle",
+    "colors": [
+      "#00f0c8",
+      "#ff713d",
+      "#ffd600"
+    ]
+  }
+}

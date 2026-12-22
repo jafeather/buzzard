@@ -1,0 +1,18 @@
+/* Valentine's Day: colours and decoration. The rest is shared: /static/season.css. */
+@import url("/static/season.css");
+
+:root {
+  --night: #100711; --plum: #260f22; --plum2: #391329; --wing: #8e3558;
+  --coral: #ff7083; --gold: #ffd66b; --cream: #fff4df; --zap: #f8a8c7;
+  --ink: #180815; --soft: #f8dce9; --muted: #c29aae;
+  --tile: #4c1835; --tile2: #250b20; --used: #150810; --frame: #c4527c; --frame2: #ffd66b55;
+  --cat: #ffd0d9; --cat2: #f69cb5; --cat-ink: #2b1020;
+  --glow: #3d142d; --stripe: #f8a8c7; --stripe2: #ffd66b;
+}
+
+/* Folded ribbon tabs on the headers' top corners. */
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 3.4vh;
+  background: linear-gradient(135deg, #c2255c 0 1.7vh, #8e1a45 1.7vh 2.1vh, transparent 2.1vh) left / 50% 100% no-repeat,
+    linear-gradient(-135deg, #c2255c 0 1.7vh, #8e1a45 1.7vh 2.1vh, transparent 2.1vh) right / 50% 100% no-repeat;
+}

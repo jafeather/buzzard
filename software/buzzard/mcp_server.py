@@ -50,6 +50,7 @@ Typical requests and how to handle them:
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
 - "The kids are playing with us tonight" / "make it fairer when someone runs away with it": set_catch_up.
 - "Read the clues in a British voice" / "what voices are there?": update_settings voice, game_audio.
+- "Emma's birthday is March 14": set_birthday (that day the TV wishes Emma a happy birthday). "Put on the Halloween look": update_settings theme.
 - "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
 - "How full is the SD card?" / "clear the audio of the games we've played": get_diagnostics (storage), game_audio.
 - "Is the card reader working?" / "call this card Space": nfc_cards.
@@ -737,8 +738,8 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     cloud_can_host: also let them run a game (host actions, scores); default off: they can only
     write, save and list games. Only change these when the host asks.
     hub_name: this hub's name (e.g. "Grandma's"), shown to a cloud assistant linked to several hubs.
-    theme: the look of the TV, host page and ring: "auto" (by date: Christmas Dec 1-26,
-    New Year's Dec 31-Jan 1, otherwise classic) or a theme id; the result lists the themes and which one is showing.
+    theme: the look of the TV, host page and ring: "auto" (by date: holidays, seasons
+    and the birthdays saved with set_birthday, otherwise classic) or a theme id; the result lists the themes and which one is showing.
     stats_on: send health stats (up, version, hardware OK, games played; never game content or
     names) to the owner's dashboard through the relay (default on). Only change when the host asks.
     read_aloud: read each clue aloud on the TV in a natural voice (audio is made on the hub when a
@@ -759,6 +760,18 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     from . import themes, voices
     return {**hub.settings, "voices": voices.public_list(), "themes": [t["id"] for t in themes.public_list()],
             "theme_showing": themes.active(hub.settings)["id"]}
+
+
+@tool
+async def set_birthday(name: str, date: str = "") -> dict:
+    """Save a family member's birthday. On that day the TV, host page and ring show the birthday
+    theme, with "Happy Birthday, <name>!" on the title screen (unless the host picked a theme).
+
+    name: as it should appear on the TV. date: month and day only, "MM-DD" (e.g. "03-14"); leave it
+    empty to forget this person's birthday. Returns everyone's saved birthdays.
+    """
+    await hub.do("birthday", name=name, date=date)
+    return {"birthdays": storage.birthdays()}
 
 
 @tool
@@ -807,7 +820,7 @@ ACTION_COVERAGE = {
     "rejudge": "fix_result", "final_rejudge": "fix_result",
     "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",
     "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
-    "handicap": "set_handicap", "catch_up": "set_catch_up", "settings": "update_settings",
+    "handicap": "set_handicap", "catch_up": "set_catch_up", "birthday": "set_birthday", "settings": "update_settings",
     "read_replay": "host_action", "read_stop": "host_action",
     "clear_audio": "game_audio", "clear_all_audio": "game_audio",
 }

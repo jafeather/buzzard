@@ -1,0 +1,17 @@
+/* Halloween: colours and decoration. The rest is shared: /static/season.css. */
+@import url("/static/season.css");
+
+:root {
+  --night: #0d0717; --plum: #21112e; --plum2: #3b1b4b; --wing: #605c58;
+  --coral: #ff8190; --gold: #ffd06a; --cream: #fff6e7; --zap: #b7f478;
+  --ink: #140a18; --soft: #f4e7fa; --muted: #bcafcb;
+  --tile: #3b1b4b; --tile2: #21112e; --used: #0d0717; --frame: #d9691e; --frame2: #ffd06a40;
+  --cat: #ffd994; --cat2: #f5ad61; --cat-ink: #1d1021;
+  --glow: #3b1b4b; --stripe: #ffd06a; --stripe2: #b7f478;
+}
+
+/* A cobweb in the headers' top left corner. */
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; left: 0; top: 0; width: 5.4vh; height: 5.4vh; opacity: .6;
+  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54" fill="none" stroke="%231d1021" stroke-width="1.6"><path d="M0 0 52 9M0 0 40 30M0 0 9 52M17 3Q14 11 13 10 9 13 3 17M33 6Q26 18 25 19 17 26 6 33M48 8Q38 26 36 27 25 38 8 48"/></svg>') 0 0 / contain no-repeat;
+}

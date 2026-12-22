@@ -1,0 +1,32 @@
+{
+  "id": "halloween",
+  "label": "Halloween",
+  "description": "Bare branches, bats and fog, Buzzard in a witch hat with a jack-o'-lantern buzzer, flying bats and little ghosts, spooky-fun sounds.",
+  "dates": [
+    {
+      "from": "10-20",
+      "to": "10-31"
+    }
+  ],
+  "priority": 10,
+  "banner": "Halloween Edition",
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": {
+    "stage": "stage.jpg",
+    "mascot": "mascot.webp",
+    "logo": "logo.webp"
+  },
+  "bits": [
+    "bit-1.webp",
+    "bit-2.webp"
+  ],
+  "ring": {
+    "idle": "twinkle",
+    "colors": [
+      "#ff7100",
+      "#a52bff",
+      "#77ff00"
+    ]
+  }
+}

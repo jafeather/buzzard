@@ -1,0 +1,34 @@
+{
+  "id": "easter",
+  "label": "Easter and spring",
+  "description": "Painted eggs, tulips and blossom, Buzzard with bunny ears, eggs and butterflies, flutes and wood blocks.",
+  "dates": [
+    {
+      "rule": "easter",
+      "before": 7,
+      "after": 0
+    }
+  ],
+  "priority": 8,
+  "banner": "Spring Edition",
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": {
+    "stage": "stage.jpg",
+    "mascot": "mascot.webp",
+    "logo": "logo.webp"
+  },
+  "bits": [
+    "bit-1.webp",
+    "bit-2.webp"
+  ],
+  "ring": {
+    "idle": "twinkle",
+    "colors": [
+      "#ff70c4",
+      "#5affae",
+      "#ffef58",
+      "#a876ff"
+    ]
+  }
+}

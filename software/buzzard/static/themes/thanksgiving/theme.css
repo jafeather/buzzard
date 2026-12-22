@@ -1,0 +1,17 @@
+/* Thanksgiving: colours and decoration. The rest is shared: /static/season.css. */
+@import url("/static/season.css");
+
+:root {
+  --night: #130a0c; --plum: #2d1720; --plum2: #482333; --wing: #7f534d;
+  --coral: #ff8190; --gold: #ffe09a; --cream: #fff6e7; --zap: #ffc48a;
+  --ink: #140a18; --soft: #f4e7fa; --muted: #bcafcb;
+  --tile: #482333; --tile2: #2d1720; --used: #130a0c; --frame: #c98a3c; --frame2: #ffe09a40;
+  --cat: #ffe3b0; --cat2: #e9b86d; --cat-ink: #1d1021;
+  --glow: #482333; --stripe: #ffe09a; --stripe2: #ffc48a;
+}
+
+/* A maple leaf in each top corner of the headers, under a narrow plaid stripe. */
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; inset: 0;
+  background: url("bit-1.webp") .5vh 1.2vh / 2.8vh no-repeat, url("bit-1.webp") right .5vh top 1.2vh / 2.8vh no-repeat, repeating-linear-gradient(90deg, #a8431f 0 1vh, #e9a13b 1vh 1.4vh, #7a1f3d 1.4vh 2.4vh, #e9a13b 2.4vh 2.8vh) 0 0 / 100% .9vh no-repeat;
+}

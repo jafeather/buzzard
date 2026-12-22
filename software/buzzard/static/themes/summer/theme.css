@@ -1,0 +1,17 @@
+/* Summer: colours and decoration. The rest is shared: /static/season.css. */
+@import url("/static/season.css");
+
+:root {
+  --night: #061316; --plum: #0b2a30; --plum2: #15434a; --wing: #327677;
+  --coral: #ff8190; --gold: #ffe18a; --cream: #fff6e7; --zap: #76ede0;
+  --ink: #140a18; --soft: #f4e7fa; --muted: #bcafcb;
+  --tile: #15434a; --tile2: #0b2a30; --used: #061316; --frame: #f2774f; --frame2: #ffe18a55;
+  --cat: #ffe9aa; --cat2: #edc475; --cat-ink: #1d1021;
+  --glow: #15434a; --stripe: #ffe18a; --stripe2: #76ede0;
+}
+
+/* Teal waves along the headers' top. */
+body[data-page="tv"] .cat::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1.5vh;
+  background: radial-gradient(ellipse at 50% 0, #17877f 1.3vh, transparent 1.38vh) 0 0 / 4.4vh 1.5vh repeat-x;
+}

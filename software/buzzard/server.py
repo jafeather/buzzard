@@ -481,6 +481,7 @@ class Action(BaseModel):
     threshold: int | None = None
     step_ms: int | None = None
     cap_ms: int | None = None
+    date: str | None = None
 
 
 @app.post("/api/action")

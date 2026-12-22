@@ -1,0 +1,32 @@
+{
+  "id": "stpatricks",
+  "label": "St. Patrick's Day",
+  "description": "Emerald stage with shamrocks and gold coins, Buzzard in a buckled green hat, falling shamrocks and coins, an Irish jig.",
+  "dates": [
+    {
+      "from": "03-14",
+      "to": "03-17"
+    }
+  ],
+  "priority": 10,
+  "banner": "☘ St. Patrick's Edition ☘",
+  "css": "theme.css",
+  "js": "effects.js",
+  "assets": {
+    "stage": "stage.jpg",
+    "mascot": "mascot.webp",
+    "logo": "logo.webp"
+  },
+  "bits": [
+    "bit-1.webp",
+    "bit-2.webp"
+  ],
+  "ring": {
+    "idle": "twinkle",
+    "colors": [
+      "#00ff62",
+      "#ffd600",
+      "#ffffff"
+    ]
+  }
+}
