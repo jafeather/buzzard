@@ -21,7 +21,7 @@ settings live in the same `~/.buzzard` folder.
 
 ### How a clue plays
 
-1. Host taps a value: the clue shows on the TV, the ring glows dim. Buzzing now is **early** and locks that player out for 0.25 s.
+1. Host taps a value: the clue shows on the TV, the ring glows dim (or counts down in violet when buzzing will open by itself). Buzzing now is **early** and locks that player out for 0.25 s.
 2. Host presses **H** (or "Open buzzing"): the ring pulses white.
 3. First press wins (by timestamp): the ring and the TV show that player's color.
 4. Host marks **Correct** (+value) or **Wrong** (−value, that player is out for this clue, buzzing reopens for the rest).
@@ -47,6 +47,7 @@ pytest
 | `buzzard/server.py` | FastAPI app: pages, REST API, WebSocket live state, mounts `/mcp` |
 | `buzzard/mcp_server.py` | MCP tools for AI assistants (PIN-protected) |
 | `buzzard/tts.py` | Read clues aloud: text preparation, audio cache, the queue that asks the voice service (`tts/`, GPL-3.0, its own program) for audio |
+| `buzzard/nfc.py`, `buzzard/cards.py` | Optional NFC card reader (PN532 on a serial port, `BUZZARD_NFC`) and the saved cards. See [../docs/nfc.md](../docs/nfc.md) |
 | `buzzard/storage.py` | Game library: built-in games + saved games in `$BUZZARD_DATA` (default `~/.buzzard`), stars, validation |
 | `buzzard/static/` | `tv.html`, `host.html`, `shared.js`, `sounds.js`, `theme.css` (palette), `img/` (mascot, logo, stage, icons), `fonts/` (Lilita One + Nunito, bundled for offline use, SIL Open Font License) |
 | `buzzard/games/*.json` | Built-in games (Family Starter, Middle School Challenge). Games made via MCP are saved to `$BUZZARD_DATA/games` |

@@ -97,6 +97,17 @@
     <div class="note">Lag = time from the physical press to the app handling it. Order is decided by the press time itself, so lag doesn't change who wins.</div>
   </div>
 
+  <h2>NFC cards</h2>
+  <div class="card">
+    <div class="err" id="nfcErr"></div>
+    <div class="note" id="nfcNote" style="margin:0 0 8px"></div>
+    <button id="nfcTap" hidden>Tap a test card</button>
+    <table><thead><tr><th>Last taps</th><th>Ago</th><th>Result</th><th></th></tr></thead>
+      <tbody id="nfcTaps"></tbody></table>
+    <table style="margin-top:14px"><thead><tr><th>Saved cards</th><th>ID</th><th></th></tr></thead>
+      <tbody id="nfcCards"></tbody></table>
+  </div>
+
   <h2>System</h2>
   <div class="card"><dl id="sys"></dl></div>
 </div>
@@ -207,6 +218,8 @@ async function tick() {
       `<tr><td colspan="6" class="ignored">No presses yet.</td></tr>`;
   }
 
+  renderCards(d.nfc);
+
   // system
   const s = d.system, th = s.throttled;
   const rows = [
@@ -231,6 +244,42 @@ async function tick() {
   const html = new Set(["Power / throttling", "HTTPS", "DNS record", "Cloud AI", "Health stats", "Voice (read aloud)"]);
   $("sys").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${html.has(k) ? v : esc(v)}</dd>`).join("");
 }
+// NFC cards (docs/nfc.md). Rows are rebuilt only when something changed, so a tap on a button isn't lost.
+let nfcShown = "";
+async function cardCall(method, id, path = "", body) {
+  const r = await fetch(`/api/cards/${encodeURIComponent(id)}${path}`, { method, headers: { "Content-Type": "application/json" },
+                                                                        body: body && JSON.stringify(body) });
+  if (!r.ok) alert((await r.json()).detail);
+}
+function renderCards(n) {
+  const r = n.reader;
+  $("nfcErr").textContent = r.error || "";
+  $("nfcTap").hidden = !sim;
+  $("nfcNote").textContent = r.driver === "none" ? "No card reader set up (it's optional)."
+    : r.driver === "simulator" ? "Simulator: no reader; tap a test card instead."
+    : r.connected ? `Reader ready (${r.firmware} on ${r.port}). ${r.card ? "Card on it now: " + r.card : "Hold a card on it."}`
+    : `Looking for a reader on ${r.port}…`;
+  const names = Object.fromEntries(n.cards.map((c) => [c.id, c.name]));
+  const key = JSON.stringify([n.taps.map((t) => t.ts), n.cards]);
+  if (key !== nfcShown) {
+    nfcShown = key;
+    $("nfcTaps").innerHTML = n.taps.slice(0, 8).map((t) => `<tr><td>${esc(names[t.card] || t.card)}</td><td data-ago></td>
+      <td>${esc(t.result)}</td><td>${names[t.card] ? "" : `<button data-name="${esc(t.card)}">Name it</button>`}</td></tr>`).join("")
+      || `<tr><td colspan="4" class="ignored">No cards tapped yet.</td></tr>`;
+    $("nfcCards").innerHTML = n.cards.map((c) => `<tr><td>${esc(c.name)}</td><td><code>${esc(c.id)}</code></td>
+      <td><button data-name="${esc(c.id)}">Rename</button> <button data-forget="${esc(c.id)}">Forget</button></td></tr>`).join("")
+      || `<tr><td colspan="3" class="ignored">None yet: tap a card, then name it.</td></tr>`;
+    document.querySelectorAll("[data-name]").forEach((b) => b.onclick = () => {
+      const name = prompt("Name for this card:", names[b.dataset.name] || "");
+      if (name) cardCall("PUT", b.dataset.name, "", { name });
+    });
+    document.querySelectorAll("[data-forget]").forEach((b) => b.onclick = () =>
+      confirm(`Forget "${names[b.dataset.forget]}"?`) && cardCall("DELETE", b.dataset.forget));
+  }
+  $("nfcTaps").querySelectorAll("[data-ago]").forEach((td, i) => (td.textContent = ago(n.taps[i].ago_s)));
+}
+$("nfcTap").onclick = () => cardCall("POST", "04:A2:2B:C1:5D:6E:80", "/tap");
+
 // Health stats (docs/fleet-metrics.md): this hub's switch and the relay's forwarding, every 10 s.
 let statsLine = "–";
 async function statsTick() {

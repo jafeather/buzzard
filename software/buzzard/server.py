@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 import asyncio
 
-from . import agents, diag, storage
+from . import agents, cards, diag, storage
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
 
@@ -94,11 +94,18 @@ async def start_hardware() -> None:
         from .gpio import ButtonReader
         hub.buttons = ButtonReader(hub, asyncio.get_running_loop())
         hub.buttons.start()
+    port = os.environ.get("BUZZARD_NFC", "").strip()     # optional card reader (docs/nfc.md)
+    if port:
+        from .nfc import CardReader
+        hub.nfc = CardReader(hub, asyncio.get_running_loop(), port)
+        hub.nfc.start()
 
 
 async def stop_hardware() -> None:
     if hub.buttons:
         hub.buttons.stop()
+    if hub.nfc:
+        await asyncio.to_thread(hub.nfc.stop)
     if hub.ring:
         await hub.ring.stop()
 
@@ -359,6 +366,44 @@ def ring_test(t: RingTest):
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"ok": True}
+
+
+# --- NFC cards (docs/nfc.md) --------------------------------------------------
+@app.get("/api/cards")
+def cards_overview():
+    """The card reader, the last taps and the saved cards."""
+    return hub.cards_status()
+
+
+class CardName(BaseModel):
+    name: str
+
+
+@app.put("/api/cards/{card}")
+def name_card(card: str, body: CardName):
+    try:
+        return cards.set_name(card, body.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/cards/{card}")
+def forget_card(card: str):
+    try:
+        cards.forget(card)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    return {"ok": True}
+
+
+@app.post("/api/cards/{card}/tap")
+async def tap_card(card: str):
+    if not SIM:
+        raise HTTPException(403, "simulated cards are off")
+    try:
+        return await hub.handle_card(card, time.monotonic_ns())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 # --- Wi-Fi (host page) --------------------------------------------------------

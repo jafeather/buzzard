@@ -50,6 +50,13 @@ def sweep(p: Pixel, progress: float) -> list[Pixel]:
     return [p if i < lit else OFF for i in range(N)]
 
 
+def drain(p: Pixel, left: float) -> list[Pixel]:
+    """A countdown: all lit at left=1, going out LED by LED clockwise from the top, dark at 0.
+    The LED whose turn it is fades out, so it moves smoothly."""
+    lit = max(0.0, min(1.0, left)) * N
+    return [scale(p, lit - (N - 1 - i)) for i in range(N)]
+
+
 def pulse_level(t: float, hz: float = 1.0) -> float:
     return 0.2 + 0.8 * (0.5 - 0.5 * math.cos(2 * math.pi * hz * t))
 
@@ -94,13 +101,7 @@ def countdown(colors: list[Pixel], t: float, brightness: float = 0.5) -> list[Pi
     clockwise, over COUNTDOWN_S; then a BURST_S firework of all the colours; then again."""
     phase = t % (COUNTDOWN_S + BURST_S)
     if phase < COUNTDOWN_S:
-        left = 1 - phase / COUNTDOWN_S
-        lit = left * N
-        out = []
-        for i in range(N):
-            k = max(0.0, min(1.0, lit - (N - 1 - i)))      # the last LED of the sweep fades out smoothly
-            out.append(scale(colors[0], brightness * k))
-        return out
+        return drain(scale(colors[0], brightness), 1 - phase / COUNTDOWN_S)
     b = (phase - COUNTDOWN_S) / BURST_S                      # 0..1 through the burst
     out = []
     for i in range(N):
@@ -123,9 +124,14 @@ def idle(theme_ring: dict | None, t: float) -> list[Pixel]:
     return rainbow(t, 0.35)
 
 
+# The reading countdown ("wait…"): violet, so it can't be mistaken for a player's colour or for
+# the white that means buzzing is open.
+READING = (158, 0, 191)
+
+
 def frame(ring: dict, started: bool, event: dict | None, event_age: float, t: float,
           colors: dict[str, str], remaining: float | None = None, limit: float | None = None,
-          theme_ring: dict | None = None) -> list[Pixel]:
+          theme_ring: dict | None = None, reading_left: float | None = None) -> list[Pixel]:
     """One frame of the ring.
 
     ring:       Game.ring(), e.g. {"mode": "pulse", "color": "#ffffff"}
@@ -133,6 +139,7 @@ def frame(ring: dict, started: bool, event: dict | None, event_age: float, t: fl
     event:      the game's latest event {"type", "player"}; event_age = seconds since it arrived
     t:          seconds, any running clock (animations)
     remaining/limit: buzz-in timer, seconds left / total, when buzzing is open with a limit
+    reading_left: 1 -> 0 while a clue is read and buzzing will open by itself; None = no countdown
     """
     mode, color = ring.get("mode", "off"), hex_rgb(ring.get("color", "#000000"))
     kind = (event or {}).get("type")
@@ -154,6 +161,8 @@ def frame(ring: dict, started: bool, event: dict | None, event_age: float, t: fl
 
     if not started:
         return idle(theme_ring, t)
+    if reading_left is not None:
+        return drain(READING, reading_left)
     if mode == "solid":
         return fill(color)
     if mode == "dim":

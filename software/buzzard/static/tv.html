@@ -435,7 +435,13 @@ function renderOverlay(g) {
     const tick = () => {
       const bar = $("rbar"); if (!bar) return;
       const left = Math.max(0, g.opens_at * 1000 - Date.now());
-      bar.style.width = `${Math.min(100, (left / readTotal) * 100)}%`;
+      const part = Math.min(1, left / readTotal);
+      bar.style.width = `${part * 100}%`;
+      ring.querySelectorAll("i").forEach((d, i) => {     // same as lights.py: violet, going out clockwise
+        d.style.background = "#d23bff";
+        d.style.boxShadow = "0 0 1.2vh #d23bff";
+        d.style.opacity = Math.max(0.08, Math.min(1, part * 16 - (15 - i)));
+      });
       if (left > 0) timerRaf = requestAnimationFrame(tick);
     };
     tick();

@@ -51,7 +51,7 @@ See `v1-spec.md` for the full v1 feature list.
 
 ## Future
 - Built-in battery: **hardware designed 2026-12-20, not built** (Waveshare UPS HAT (E) beside the Pi, HAT v0.4 battery input, case `battery = true`). Next: measure a real UPS (E), build, then the software (battery level on `/diag`/host page/MCP, low-battery shutdown). Long USB-C cable for now. See [plans/battery.md](plans/battery.md)
-- NFC cards to start a game (a card per topic / age group / school subject): **header on HAT v0.5 only** (PN532 on the UART, J12); reader software, card format and MCP not designed yet
+- NFC cards to start a game (a card per topic / age group / school subject): reader software **written 2026-12-22, not tried on a real reader** ([nfc.md](nfc.md): PN532 on the UART, HAT v0.5 J12): taps, saved cards, `/diag`, MCP `nfc_cards`. What a card does when tapped isn't decided
 - Four-button host controller (A B C D) for a multiple-choice quiz game: **researched 2026-12-21, not built** (unlit red/blue/green/yellow 30 mm buttons, GX12-5 in the H hole, inputs on GPIO26/16/20/21; HAT v0.5). Case designed 2026-12-21 in `hardware/controller/`, not printed. See [plans/host-controller.md](plans/host-controller.md)
 - Pi HAT PCB to replace the perfboard: concept v0.5 in `hardware/hat/` (all through-hole, 30 mm CPU fan, battery input, 5-pin controller socket, optional PN532 NFC header on the UART, spare-pins header (GPIO4/12/17), DRC clean; not ordered or tested)
 - ~~Optional AI voice that reads clues aloud~~ (done 2026-12-19, [read-aloud.md](read-aloud.md)); Whisper-style speech recognition to check spoken answers
@@ -150,7 +150,7 @@ See `v1-spec.md` for the full v1 feature list.
   - [ ] On the Pi: listen to `norman` on the TV; if it's not right, try `"tts_voice": "en_US-ryan-high"`
     and time it (`worker.py --bench`).
   - [x] Apple TV app: play `game.read` (the state already carries it) and draw the `opens_at` countdown (done 2026-12-19).
-  - [ ] LED ring mirrors the reading countdown.
+  - [x] LED ring mirrors the reading countdown (done 2026-12-22): violet LEDs go out clockwise, then white.
 - [ ] **Play without a host.** The TV reads the clue and the buzzers open when it finishes. After an
   answer the TV shows the response, and the other players press to challenge within 5 s (majority
   overrules; the host button, if held, overrides). A wrong answer doesn't reopen the clue (a setting
@@ -165,11 +165,9 @@ See `v1-spec.md` for the full v1 feature list.
 - [ ] **Answer by microphone (later).** Whisper (whisper.cpp) on the Pi with a USB conference mic.
   The buzz starts a 5 s recording, transcribed in about 1-3 s, then compared with the response and
   a new per-clue `accept` list the AI writes. When unsure, fall back to the challenge vote.
-- [ ] **HAT rev 2: NFC header.** PN532 board (through-hole, I2C) on the Pi 4's second I2C bus,
-  GPIO22/23 (pins 15/16), plus IRQ on GPIO24 and RST on GPIO25: a 6-pin header (3.3V, GND, SDA, SCL,
-  IRQ, RST). Avoid RC522 boards, which are SPI only and clash with the ring. Keep a spot on the same
-  bus for a battery fuel gauge.
-- [ ] **NFC cards.** Topic packs (tap to load a pre-made game); "make it now" cards (the hub asks an
+- [x] **NFC header on the HAT.** Done in v0.5 as J12, on the UART instead of I2C (the Pi 4's I2C
+  clock-stretching bug). Avoid RC522 boards, which are SPI only and clash with the ring.
+- [ ] **NFC cards: what they do** (the hub already recognises cards, [nfc.md](nfc.md)). Ideas: topic packs (tap to load a pre-made game); "make it now" cards (the hub asks an
   AI for a fresh game: needs the hub's own Anthropic API key, a few cents a game, about 30-60 s);
   player cards (tap to join with your name and picture). NTAG215 stickers, written from a phone or
   the host page.

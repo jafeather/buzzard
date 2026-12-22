@@ -223,7 +223,7 @@ Files: `provision/update.sh`, `provision/systemd/buzzard-update.{service,timer}`
   Brightness capped at 50% (`BUZZARD_RING_BRIGHTNESS`). `python -m buzzard.ring test` cycles the
   colors; `python -m buzzard.ring off` blanks it.
 - `software/buzzard/lights.py`: what the ring shows. Title screen: slow rainbow. Host reading: dim
-  white. Buzzing open: pulsing white, and with the buzz-in timer the LEDs go out one by one as time
+  white, or a violet countdown (LEDs go out clockwise) when buzzing will open by itself. Buzzing open: pulsing white, and with the buzz-in timer the LEDs go out one by one as time
   runs down. Someone buzzes: a fast fill in their color, then solid. Early buzz: two blinks in that
   player's color. Wrong: red flashes. Daily Double: fast rainbow. Game over: the winner's color pulses.
   Boot: a white chase.
@@ -324,6 +324,7 @@ asks for the URL; on an existing hub, add it the same way as `https_domain` abov
 |---|---|
 | TV blank | `systemctl status buzzard-kiosk`; TV on the right HDMI input (use the port next to USB-C) |
 | No sound | TV volume; over SSH `speaker-test -c2 -t wav`; `aplay -l` should list `vc4hdmi0` |
+| Card reader not found | `/diag`, *NFC cards*; see [nfc.md](nfc.md) |
 | A button does nothing | `/diag` page; GX12 plug seated; `journalctl -u buzzard` |
 | Ring wrong colors / flicker | `core_freq` lines in `config.txt`; common ground; then the 1N4001 diode, then the 74AHCT125 (see wiring.md) |
 | Can't reach `buzzard.local` | Phone on the same Wi-Fi; or use the Tailscale name `buzzard`; or join `BuzzardSetup` |

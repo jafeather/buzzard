@@ -24,7 +24,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 import logging
 from urllib.parse import parse_qs
 
-from . import agents, cloud, diag, feedback, game_plan, history, storage
+from . import agents, cards, cloud, diag, feedback, game_plan, history, storage
 from .engine import COLOR_NAMES, PLAYERS
 from .hub import ACTIONS, PIN, SIM, hub, player_id
 
@@ -50,6 +50,7 @@ Typical requests and how to handle them:
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
 - "The kids are playing with us tonight" / "make it fairer when someone runs away with it": set_catch_up.
 - "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
+- "Is the card reader working?" / "call this card Space": nfc_cards.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
 - "Which AIs are connected?" / "disconnect my old laptop": list_ai_connections, remove_ai_connection.
 Never reveal a clue's response to players unless the user asks; the host sees it on their phone.
@@ -487,7 +488,7 @@ def get_diagnostics() -> dict:
     Returns: mode (simulator/hardware); buttons (driver, errors, which are held down right now);
     ring (driver, errors, the 16 LED colors being shown); presses (recent button presses, newest
     first, with what the game did: accepted/won/lost/early/ignored/host, and lag_ms from the
-    physical press to the app); system (hostname, IPs, CPU temperature, under-voltage/throttling
+    physical press to the app); nfc (the optional card reader, see nfc_cards); system (hostname, IPs, CPU temperature, under-voltage/throttling
     flags, uptime, app version).
     """
     return diag.report(hub, SIM)
@@ -581,6 +582,31 @@ def test_ring(pattern: Literal["red", "green", "blue", "yellow", "white", "rainb
         raise ValueError("the ring driver is not running")
     hub.ring.test(pattern, seconds)
     return hub.ring.status()
+
+
+@tool
+async def nfc_cards(action: Literal["status", "name", "forget", "tap"] = "status",
+                    card: str | None = None, name: str | None = None) -> dict:
+    """The optional NFC card reader and the cards the hub knows.
+
+    status: the reader (connected, error, the card on it now), the last taps (newest first) and
+    the saved cards. name: save a card under a name, or rename it (card, name); to name a new card,
+    have the user tap it, then take its ID from the newest tap in status. forget: remove a saved
+    card (card; ask the user first). tap: simulator only, tap a card as if it were on the reader.
+    card: the card's ID, e.g. "04:A2:2B:C1:5D:6E:80". Cards are only recognised for now: tapping
+    one doesn't change the game yet, so don't promise the user that it will.
+    """
+    if action != "status":
+        if not card:
+            raise ValueError(f"{action} needs card (its ID)")
+        if action == "name":
+            return cards.set_name(card, name or "")
+        if action == "tap":
+            if not SIM:
+                raise ValueError("tap only works in simulator mode")
+            return await hub.handle_card(card, time.monotonic_ns(), source="ai")
+        cards.forget(card)
+    return hub.cards_status()
 
 
 @tool
