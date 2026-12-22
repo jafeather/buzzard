@@ -158,7 +158,7 @@ final class SoundTests: XCTestCase {
             for s in title + play {
                 XCTAssertTrue((-100...2020).contains(s.x) && (-65...1145).contains(s.y) && (0...1).contains(s.opacity))
             }
-            for s in title where s.x < 560 && s.y > 790 && s.y < 1000 {
+            for s in title where (s.x < 560 || s.x > 1110) && s.y > 790 && s.y < 1000 {
                 XCTAssertEqual(s.opacity, 0, "over the QR code")
             }
             XCTAssertTrue(play.allSatisfy { $0.opacity <= 0.5 })          // faint, so words stay readable

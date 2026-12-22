@@ -31,7 +31,7 @@ export function sky(theme, moves, { fireworks = null } = {}) {
   };
   // The title screen's two QR cards stay clear, so phones can scan them: 1 away from them, 0 over them.
   const clear = (x, y) => {
-    const dx = Math.max(0, Math.min(x / W, 1 - x / W) - 0.36), dy = Math.max(0, 0.71 - y / H, y / H - 0.93);
+    const dx = Math.max(0, Math.min(x / W, 1 - x / W) - 0.43), dy = Math.max(0, 0.71 - y / H, y / H - 0.93);
     return Math.min(1, Math.hypot(dx, dy) / 0.05);
   };
   const fire = () => {

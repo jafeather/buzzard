@@ -51,10 +51,10 @@ public enum SeasonSky {
         }
     }
 
-    /// The title screen's two QR cards stay clear, so phones can scan them: 1 away from them, 0 over them.
+    /// The title screen's two QR cards stay clear, even when a long address widens them, so phones can scan them: 1 away from them, 0 over them.
     static func clear(_ x: Double, _ y: Double) -> Double {
         let u = x / width, v = y / height
-        let dx = max(0, min(u, 1 - u) - 0.36), dy = max(0, 0.71 - v, v - 0.97)
+        let dx = max(0, min(u, 1 - u) - 0.43), dy = max(0, 0.71 - v, v - 0.97)
         return min(1, (dx * dx + dy * dy).squareRoot() / 0.05)
     }
 
