@@ -22,9 +22,11 @@ struct LadderView: View {
             }
             MoneyLadder(rungs: q.rungs).frame(width: 350)
         }
+        .padding(.bottom, 24)                              // the countdown bar's place
+        .opacity(q.menu ? 0 : 1)                           // the menu's dimmed choices are see-through
         .overlay(alignment: .bottom) {
             if let deadline = q.deadline {
-                CountdownBar(deadline: deadline, window: q.window).offset(y: 14)
+                CountdownBar(deadline: deadline, window: q.window)
             }
         }
         .overlay {
@@ -119,13 +121,17 @@ private struct AnswerButton: View {
                 }
             }
         }
+        .background {                                      // behind the card, so its color stays true
+            if look == .right {
+                RoundedRectangle(cornerRadius: 40).fill(t.gold.opacity(0.75)).padding(-26).blur(radius: 26)
+            }
+        }
         .overlay {
             if let outline {
                 RoundedRectangle(cornerRadius: 30).strokeBorder(outline, lineWidth: 9).padding(-14)
                     .opacity(look == .locked && pulse ? 0.35 : 1)
             }
         }
-        .shadow(color: look == .right ? t.gold.opacity(0.9) : .clear, radius: 45)
         .opacity(look == .hidden ? 0 : look == .faded ? 0.28 : look == .gone ? 0.45 : 1)
         .scaleEffect(look == .hidden ? 0.96 : look == .chosen || look == .locked ? 1.02 : 1)
         .onChange(of: look == .locked, initial: true) { _, locked in
@@ -228,7 +234,7 @@ private struct LifelineMenu: View {
             Text("Press the host button to go back").font(.display(35)).foregroundStyle(t.soft)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(t.night.opacity(0.93).padding(-100))
+        .background(t.night.opacity(0.93).padding(-400))   // past the edges of the screen
     }
 
     private func item(_ letter: String, _ name: String, _ about: String, usable: Bool) -> some View {
