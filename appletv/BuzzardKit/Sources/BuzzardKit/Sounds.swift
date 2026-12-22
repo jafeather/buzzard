@@ -15,6 +15,10 @@ public enum Sounds {
     /// The sound for an event, or nil when it has none (play nothing). Unknown themes use the
     /// defaults.
     public static func render(_ type: String, player: String? = nil, theme: String? = nil) -> [Float]? {
+        if let season = Season.all[theme ?? ""] {
+            var s = Synth()
+            if season.make(type, pitch[player ?? ""] ?? 784, on: &s) { return s.output }
+        }
         guard let make = themed[theme ?? ""]?[type] ?? classic[type] else { return nil }
         var s = Synth()
         make(&s, pitch[player ?? ""] ?? 784)

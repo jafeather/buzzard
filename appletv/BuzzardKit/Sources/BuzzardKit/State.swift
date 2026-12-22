@@ -228,6 +228,9 @@ public struct Theme: Decodable, Equatable, Sendable {
     public var id: String
     public var label: String?
     public var assets: Assets?
+    /// The line under the title screen's logo, and little pictures that drift over the screen.
+    public var banner: String?
+    public var bits: [String]?
 
     public struct Assets: Decodable, Equatable, Sendable {
         public var logo: String?

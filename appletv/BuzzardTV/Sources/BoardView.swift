@@ -62,10 +62,11 @@ private struct CategoryCell: View {
             .lineLimit(3)
             .minimumScaleFactor(0.5)
             .padding(10)
-            .padding(.top, p.snowCaps ? 14 : p.flecks ? 7 : 0)
+            .padding(.top, p.snowCaps ? 14 : p.flecks || p.trim != nil ? 7 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .cellBox(fill: AnyShapeStyle(LinearGradient(stops: stops(p), startPoint: .top, endPoint: .bottom)),
                      raised: true)
+            .overlay { if let trim = p.trim { TrimView(trim: trim) } }
             .overlay(alignment: .top) { if p.flecks { Flecks() } }
             .overlay(alignment: .top) { if p.snowCaps { SnowCap() } }
     }
@@ -134,7 +135,7 @@ private struct ValueCell: View {
             Text(verbatim: "$\(cell.value)")
                 .font(.display(min(72, height * 0.55)))
                 .foregroundStyle(t.gold)
-                .modifier(ValueInk(firm: p.gifts || p.goldFrame))
+                .modifier(ValueInk(firm: p.gifts || p.goldFrame || p.frame != nil))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, 8)
@@ -144,6 +145,8 @@ private struct ValueCell: View {
                                                             startPoint: .top, endPoint: .bottom)),
                          raised: true)
                 .overlay { if p.goldFrame { GoldFrame() } }
+                .overlay { if let f = p.frame { TileFrame(outer: Color(hex: f.0), inner: Color(hex: f.1).opacity(f.2)) } }
+                .overlay { if p.candyCorners { CandyCorners() } }
                 .overlay(alignment: .top) { if p.gifts { Bow().offset(y: -12) } }
         }
     }
@@ -173,6 +176,105 @@ private struct GoldFrame: View {
             RoundedRectangle(cornerRadius: 9).strokeBorder(Color(hex: "#b8862a"), lineWidth: 4).padding(4)
             RoundedRectangle(cornerRadius: 5).strokeBorder(Color(hex: "#ffd35a").opacity(0.33), lineWidth: 2.5).padding(8)
         }
+    }
+}
+
+/// The seasonal themes: a colored line just inside a tile's outline, with a fainter one inside it.
+private struct TileFrame: View {
+    let outer, inner: Color
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 9).strokeBorder(outer, lineWidth: 4).padding(4)
+            RoundedRectangle(cornerRadius: 4).strokeBorder(inner, lineWidth: 2).padding(10)
+        }
+    }
+}
+
+/// Birthdays: candy stripes over a tile's top left and bottom right corners.
+private struct CandyCorners: View {
+    var body: some View {
+        Stripes(colors: ("#ff5c9a", "#fff6e7"), stripe: 8)
+            .mask {
+                GeometryReader { g in
+                    let w = g.size.width, h = g.size.height, c: CGFloat = 26
+                    Path { p in
+                        p.addLines([CGPoint(x: 0, y: 0), CGPoint(x: c, y: 0), CGPoint(x: 0, y: c)])
+                        p.closeSubpath()
+                        p.addLines([CGPoint(x: w, y: h), CGPoint(x: w - c, y: h), CGPoint(x: w, y: h - c)])
+                        p.closeSubpath()
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 9))
+            .padding(4)
+    }
+}
+
+/// The seasonal themes' decoration along the top of a category (each theme.css's `.cat::before`).
+private struct TrimView: View {
+    let trim: Palette.Trim
+    @Environment(\.art) private var art
+
+    var body: some View {
+        let picture = art?.bits.first.map { Image(uiImage: $0) }
+        Canvas { ctx, size in
+            let w = size.width
+            func fill(_ rect: CGRect, _ hex: String) { ctx.fill(Path(rect), with: .color(Color(hex: hex))) }
+            func triangle(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ hex: String) {
+                var p = Path()
+                p.addLines([a, b, c])
+                p.closeSubpath()
+                ctx.fill(p, with: .color(Color(hex: hex)))
+            }
+            switch trim {
+            case let .corners(hex):
+                for (c, color) in [(32.0, "#8e1a45"), (26.0, hex)] {
+                    triangle(.zero, CGPoint(x: c, y: 0), CGPoint(x: 0, y: c), color)
+                    triangle(CGPoint(x: w, y: 0), CGPoint(x: w - c, y: 0), CGPoint(x: w, y: c), color)
+                }
+            case let .stripe(colors, step):
+                for (i, x) in stride(from: 0, to: w, by: step).enumerated() {
+                    fill(CGRect(x: x, y: 0, width: step + 0.5, height: 11), colors[i % colors.count])
+                }
+            case let .sprinkles(colors):
+                for (i, x) in stride(from: 8, to: w - 14, by: 15).enumerated() {
+                    fill(CGRect(x: x, y: 6, width: 10, height: 8), colors[i % colors.count])
+                }
+            case let .scallops(hex, step):
+                let r = step * 0.46, height = min(r, 14)
+                for x in stride(from: step / 2, to: w + step, by: step) {
+                    ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: -height, width: r * 2, height: height * 2)), with: .color(Color(hex: hex)))
+                }
+            case .web:
+                var p = Path()                                   // three threads, and arcs between them
+                for end in [CGPoint(x: 52, y: 9), CGPoint(x: 40, y: 30), CGPoint(x: 9, y: 52)] {
+                    p.move(to: .zero)
+                    p.addLine(to: end)
+                }
+                for k in [0.33, 0.64, 0.92] {
+                    p.move(to: CGPoint(x: 52 * k, y: 9 * k))
+                    p.addQuadCurve(to: CGPoint(x: 40 * k, y: 30 * k), control: CGPoint(x: 41 * k, y: 18 * k))
+                    p.addQuadCurve(to: CGPoint(x: 9 * k, y: 52 * k), control: CGPoint(x: 22 * k, y: 36 * k))
+                }
+                ctx.stroke(p, with: .color(Color(hex: "#1d1021").opacity(0.6)), lineWidth: 1.7)
+            case let .pictures(plaid):
+                if plaid {
+                    for x in stride(from: 0, to: w, by: 30) {
+                        fill(CGRect(x: x, y: 0, width: 11, height: 10), "#a8431f")
+                        fill(CGRect(x: x + 11, y: 0, width: 4, height: 10), "#e9a13b")
+                        fill(CGRect(x: x + 15, y: 0, width: 11, height: 10), "#7a1f3d")
+                        fill(CGRect(x: x + 26, y: 0, width: 4, height: 10), "#e9a13b")
+                    }
+                }
+                if let picture {
+                    let y: CGFloat = plaid ? 12 : 5
+                    ctx.draw(picture, in: CGRect(x: 5, y: y, width: 30, height: 30))
+                    ctx.draw(picture, in: CGRect(x: w - 35, y: y, width: 30, height: 30))
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 9))
+        .padding(4)
     }
 }
 

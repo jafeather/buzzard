@@ -8,5 +8,5 @@ export function start({ page, theme }) {
 // The winner's tune: "Simple Gifts" (Joseph Brackett, 1848).
 export const sounds = seasonSounds({
   voice: "pluck", chord: "F4 A4 C5 F5", accent: "blocks", beat: 0.42,
-  tune: "C5:.5 C5:.5 F5 F5:.5 G5:.5 A5:.5 F5:.5 A5:.5 Bb5:.5 C6 C6:.5 Bb5:.5 A5:2",
+  tune: "C5:0.5 C5:0.5 F5 F5:0.5 G5:0.5 A5:0.5 F5:0.5 A5:0.5 Bb5:0.5 C6 C6:0.5 Bb5:0.5 A5:2",
 });

@@ -61,7 +61,7 @@ public struct TVFrame: Equatable, Sendable {
                        opensAt: g.phase == .reading ? g.opensAt.map { Date(timeIntervalSince1970: $0) } : nil,
                        buzzNow: g.phase == .open && (g.settings.openAfterReading || g.settings.readAloud),
                        buzzWindow: g.settings.buzzTimeoutS, theme: s.theme,
-                       palette: .forTheme(s.theme?.id), boot: s.boot, network: s.network,
+                       palette: .forTheme(s.theme?.id, banner: s.theme?.banner), boot: s.boot, network: s.network,
                        leaderboard: Array(s.leaderboard.prefix(5)), key: key)
     }
 }
