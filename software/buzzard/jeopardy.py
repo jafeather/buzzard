@@ -14,7 +14,7 @@ from .engine import COLOR_NAMES, COLORS, PLAYERS, Buzzer
 
 DEFAULT_SETTINGS = {"buzz_timeout_s": 5, "sound_on": True, "volume": 80,
                     # Read clues aloud on the TV (docs/read-aloud.md); off until the host turns it on.
-                    "read_aloud": False, "voice_speed": "normal", "open_after_reading": False}
+                    "read_aloud": False, "voice": None, "voice_speed": "normal", "open_after_reading": False}
 
 # Automatic catch-up handicap: a player far ahead of second place gets a short buzzer delay.
 # threshold: the lead (in points) where it starts; step_ms: delay per 1,000 points of lead over

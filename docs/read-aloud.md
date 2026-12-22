@@ -12,6 +12,7 @@ and everything works offline. Built from [plans/read-aloud.md](plans/read-aloud.
 - **What's read:** the clue only (the category and value are on screen). A Daily Double clue is read
   after the wager. In the final round the category is read when it's shown ("The final category
   is: …"), then the clue.
+- **Settings page → Voice:** who reads, US or British English; see [Voices](#voices).
 - **Settings page → Voice speed:** Normal or Slower (for young kids). Changing it re-makes the audio in
   the background; until then clues play silently.
 - **Buzzing opens by itself when the reading ends**, 0.3 s after, as if the host pressed the host
@@ -24,11 +25,11 @@ and everything works offline. Built from [plans/read-aloud.md](plans/read-aloud.
 - **Audio state:** the host page shows "Audio ready", "Making audio… 12 of 31" or "No audio yet"
   for the game on the TV, in the game list and in each game's preview. A clue whose audio isn't
   ready plays silently; the game never waits.
-- **AI assistants:** `update_settings(read_aloud, voice_speed, open_after_reading)`,
+- **AI assistants:** `update_settings(read_aloud, voice, voice_speed, open_after_reading)`,
   `host_action(read_replay | read_stop)`, and `game_audio` (local only) for status. Writing a game
   needs nothing new; see `say` below.
 
-All three settings are off by default (and with reading off, the host opens buzzing as before).
+Reading and opening by itself are off by default (and with reading off, the host opens buzzing as before).
 
 ## Clearing audio
 
@@ -86,33 +87,52 @@ clue opens -> hub puts game.read {key, url, ms, seq} in the state -> TV plays it
 
 Piper is GPL-3.0 and Buzzard is MIT, so the voice runs as its own program that the app only talks
 to over a Unix socket (`/run/buzzard-tts/tts.sock`): a JSON line in (`{"op": "say", "text",
-"length_scale"}` or `{"op": "info"}`), a JSON line plus WAV bytes out. `software/tts/` has its own
+"length_scale", "voice"}` or `{"op": "info", "voice"}`), a JSON line plus WAV bytes out. `software/tts/` has its own
 `LICENSE` and its own lock file, installed into `/opt/buzzard/tts/venv`.
 
 `buzzard-tts.service` runs it as its own user (`buzzard-tts`, in the app's group so only the app
-can reach the socket) at `Nice=15`, idle I/O, one CPU core (`CPUQuota=100%`), `MemoryMax=400M`,
+can reach the socket) at `Nice=15`, idle I/O, one CPU core (`CPUQuota=100%`), `MemoryMax=700M`,
 with no network at all (`PrivateNetwork=yes`). Buzz timing can't be affected: presses are
 timestamped by the kernel.
 
 ### Voices
 
-Provisioning downloads one voice from Hugging Face
-([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)) into `/opt/buzzard/voices`,
-checked against the SHA-256 pinned in `provision/site.yml` (`tts_voices`):
+Pick one on the settings page: **Sound and voice → Voice** ("Hear samples" opens Piper's samples page). A
+voice that isn't on the hub yet is downloaded first, which needs internet once; the page shows the
+progress. Then all audio is re-made in the new voice in the background, the loaded game first. Until
+the switch the old voice keeps reading; after it, a clue whose audio isn't made yet plays silently,
+so switch well before game night. If the download fails, the old voice stays and the page says why,
+with **Try again**.
 
-| Voice | Recordings | Notes |
-| --- | --- | --- |
-| `en_US-norman-medium` (default) | LibriVox, public domain | US English, male; a steady narrator's voice that suits a game-show host |
-| `en_US-ryan-high` | RyanSpeech, CC BY-NC-SA 4.0 (non-commercial) | US English, male; crisper, high quality. About 3× slower to make (made ahead, so games don't wait) and needs more memory. Fine for a family game |
-| `en_US-ljspeech-medium` | LJ Speech, public domain | US English, female; the default until 2026-12-19 |
-| `en_US-lessac-medium` | Blizzard 2013 Lessac licence (non-commercial) | US English, female; Piper's usual default. Fine for a family game |
+| Voice | Who | Size | Recordings | Notes |
+| --- | --- | --- | --- | --- |
+| `en_US-norman-medium` | Norman (US English, male) | 63 MB | Public domain (LibriVox recordings) | The default: a steady narrator that suits a game-show host |
+| `en_US-john-medium` | John (US English, male) | 64 MB | Public domain (LibriVox recordings) |  |
+| `en_US-joe-medium` | Joe (US English, male) | 63 MB | CC0 (OHF-Voice voice-datasets) |  |
+| `en_US-ryan-high` | Ryan, high quality (US English, male) | 121 MB | RyanSpeech dataset, CC BY-NC-SA 4.0 (non-commercial use) | Crisp. About 3× slower to make than a medium voice |
+| `en_US-kristin-medium` | Kristin (US English, female) | 64 MB | Public domain (LibriVox recordings) |  |
+| `en_US-ljspeech-medium` | LJ Speech (US English, female) | 63 MB | Public domain (LJ Speech dataset) | The default until 2026-12-19 |
+| `en_US-lessac-medium` | Lessac (US English, female) | 63 MB | Blizzard 2013 Lessac dataset licence (non-commercial use) | Piper's usual default |
+| `en_GB-cori-high` | Cori, high quality (British English, female) | 114 MB | Public domain (LibriVox recordings) | Clearest British voice. Like every *high* voice, slower to make and needs more memory |
+| `en_GB-cori-medium` | Cori (British English, female) | 63 MB | Public domain (LibriVox recordings) | The same reader, quicker to make |
+| `en_GB-alba-medium` | Alba (British English, female, Scottish) | 63 MB | CC BY 4.0 (University of Edinburgh, datashare.ed.ac.uk/handle/10283/3270) |  |
+| `en_GB-northern_english_male-medium` | Northern English (British English, male) | 63 MB | CC BY-SA 4.0 (openslr.org/83) |  |
 
-To try another, set `"tts_voice": "en_US-ryan-high"` in `/etc/buzzard/secrets.json` and run
-`sudo buzzard-update`; all audio is re-made in the background. To add a voice, add it to
-`tts_voices` with its path and the SHA-256 from Hugging Face's file page, and check its
-`MODEL_CARD` licence. If the download fails (no internet, a changed file), read-aloud is skipped,
-the rest installs normally, `/diag` says the voice service isn't running, and the next update
-tries again.
+The list is `software/buzzard/voices.json`: each voice's folder in
+[rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), size, licence and the SHA-256
+of its model, which every download must match. Downloads come from one fixed
+revision (`REVISION` in `voices.py`, `tts_revision` in `site.yml`), because voices are sometimes
+replaced upstream. To add a voice, add it there with its SHA-256 at that revision, and check its `MODEL_CARD` licence.
+
+- **Provisioning** installs one voice into `/opt/buzzard/voices`: `en_US-norman-medium`, or
+  `"tts_voice"` in `/etc/buzzard/secrets.json`. It's used until the host picks one, and it's what
+  the voice service starts with. If that download fails, read-aloud is skipped, the rest installs
+  normally, `/diag` says the voice service isn't running, and the next update tries again.
+- **The app** downloads picked voices into `/var/lib/buzzard-voices` (`BUZZARD_VOICES`; not in the
+  nightly backup) and keeps them, so going back to one needs no download. The voice service has no
+  network and only reads that folder.
+- The app names the voice in every request, and the voice service holds one voice in memory at a
+  time, so a restarted service can't answer in the wrong voice.
 
 ### Measuring on the Pi
 

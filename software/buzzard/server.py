@@ -474,6 +474,7 @@ class Action(BaseModel):
     theme: str | None = None
     stats_on: bool | None = None
     read_aloud: bool | None = None
+    voice: str | None = None
     voice_speed: str | None = None
     open_after_reading: bool | None = None
     on: bool | None = None
@@ -603,6 +604,13 @@ def game_audio(game_id: str):
     except (ValueError, FileNotFoundError) as e:
         raise HTTPException(404, str(e))
     return {**hub.tts.status(game_id), "available": True}
+
+
+@app.get("/api/voices")
+def list_voices():
+    """The voices the host can pick: id, name, licence, size, already on the hub or not."""
+    from . import voices
+    return {"voices": voices.public_list()}
 
 
 @app.get("/api/themes")

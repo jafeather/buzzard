@@ -1,0 +1,79 @@
+{
+  "en_US-norman-medium": {
+    "path": "en/en_US/norman/medium",
+    "sha256": "b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71",
+    "mb": 63,
+    "name": "Norman (US English, male)",
+    "license": "Public domain (LibriVox recordings)"
+  },
+  "en_US-john-medium": {
+    "path": "en/en_US/john/medium",
+    "sha256": "789c6c875726e627ddee93d51d8727859abe9c091c3d141591f4b83c2072e988",
+    "mb": 64,
+    "name": "John (US English, male)",
+    "license": "Public domain (LibriVox recordings)"
+  },
+  "en_US-joe-medium": {
+    "path": "en/en_US/joe/medium",
+    "sha256": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2",
+    "mb": 63,
+    "name": "Joe (US English, male)",
+    "license": "CC0 (OHF-Voice voice-datasets)"
+  },
+  "en_US-ryan-high": {
+    "path": "en/en_US/ryan/high",
+    "sha256": "b3990d7606e183ec8dbfba70a4607074f162de1a0c412e0180d1ff60bb154eca",
+    "mb": 121,
+    "name": "Ryan, high quality (US English, male)",
+    "license": "RyanSpeech dataset, CC BY-NC-SA 4.0 (non-commercial use)"
+  },
+  "en_US-kristin-medium": {
+    "path": "en/en_US/kristin/medium",
+    "sha256": "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4",
+    "mb": 64,
+    "name": "Kristin (US English, female)",
+    "license": "Public domain (LibriVox recordings)"
+  },
+  "en_US-ljspeech-medium": {
+    "path": "en/en_US/ljspeech/medium",
+    "sha256": "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22",
+    "mb": 63,
+    "name": "LJ Speech (US English, female)",
+    "license": "Public domain (LJ Speech dataset)"
+  },
+  "en_US-lessac-medium": {
+    "path": "en/en_US/lessac/medium",
+    "sha256": "5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f",
+    "mb": 63,
+    "name": "Lessac (US English, female)",
+    "license": "Blizzard 2013 Lessac dataset licence (non-commercial use)"
+  },
+  "en_GB-cori-high": {
+    "path": "en/en_GB/cori/high",
+    "sha256": "470b4dd634c98f8a4850d7626ffc3dfc90774628eeef6605a6dd8f88f30a5903",
+    "mb": 114,
+    "name": "Cori, high quality (British English, female)",
+    "license": "Public domain (LibriVox recordings)"
+  },
+  "en_GB-cori-medium": {
+    "path": "en/en_GB/cori/medium",
+    "sha256": "2e0a55e140de672aa19b182602b407607bd2e6c35fc6020c0b1516053c02e995",
+    "mb": 63,
+    "name": "Cori (British English, female)",
+    "license": "Public domain (LibriVox recordings)"
+  },
+  "en_GB-alba-medium": {
+    "path": "en/en_GB/alba/medium",
+    "sha256": "1f9da809b6da1ef4190bb5dd6cce4f4af803274539e9cf9e0693085150bac3d7",
+    "mb": 63,
+    "name": "Alba (British English, female, Scottish)",
+    "license": "CC BY 4.0 (University of Edinburgh, datashare.ed.ac.uk/handle/10283/3270)"
+  },
+  "en_GB-northern_english_male-medium": {
+    "path": "en/en_GB/northern_english_male/medium",
+    "sha256": "41199d55776c142c151e018cf77bea80ca5f01b7b834f81cd781df5b751bf2fb",
+    "mb": 63,
+    "name": "Northern English (British English, male)",
+    "license": "CC BY-SA 4.0 (openslr.org/83)"
+  }
+}

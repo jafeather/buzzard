@@ -15,7 +15,7 @@ import secrets
 import time
 from collections import deque
 
-from . import cards, diag, history, storage, tts, wifi
+from . import cards, diag, history, storage, tts, voices, wifi
 from .metrics import metrics
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
 from .jeopardy import DEFAULT_SETTINGS, Game
@@ -47,7 +47,7 @@ ACTIONS = {
     "clear_all_audio": "Delete the read-aloud audio of every game (except the one on the TV, unless it's over). Each game's audio is made again when it's next put on the TV.",
     "read_replay": "Read the clue on screen aloud again (needs read_aloud on and its audio ready).",
     "read_stop": "Stop reading the clue aloud (also cancels opening buzzing when the reading ends).",
-    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or newyear), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length).",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or newyear), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice (the voice that reads, e.g. en_GB-cori-high; downloaded the first time, then all audio is re-made), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
@@ -96,9 +96,12 @@ class Hub:
         mode = os.environ.get("BUZZARD_TTS", "voice")
         self.tts = None if mode == "off" else tts.Maker(
             *((tts.beep_synth, tts.beep_info) if mode == "beep" else (tts.socket_synth, tts.socket_info)),
-            paused=lambda: self.game.phase in ("open", "answering"))
+            paused=lambda: self.game.phase in ("open", "answering"),
+            install=tts.beep_install if mode == "beep" else voices.install)
         if self.tts:
             self.tts.set_speed(self.settings.get("voice_speed"))
+            if self.settings.get("voice") in voices.CATALOG:    # else the installed default
+                self.tts.choose(self.settings["voice"])
             self.tts.order.clear()
             storage.on_save(self._make_audio)
         self.read: dict | None = None              # the clue the TV is reading aloud right now
@@ -379,7 +382,7 @@ class Hub:
                  volume: int | None = None, cloud_on: bool | None = None,
                  cloud_can_host: bool | None = None, hub_name: str | None = None,
                  theme: str | None = None, stats_on: bool | None = None,
-                 read_aloud: bool | None = None, voice_speed: str | None = None,
+                 read_aloud: bool | None = None, voice: str | None = None, voice_speed: str | None = None,
                  open_after_reading: bool | None = None, on: bool | None = None,
                  threshold: int | None = None, step_ms: int | None = None,
                  cap_ms: int | None = None) -> None:
@@ -480,10 +483,15 @@ class Hub:
                 self.tts.collect_garbage()              # also what no game uses any more
         elif action == "settings":
             vals = (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme, stats_on,
-                    read_aloud, voice_speed, open_after_reading)
+                    read_aloud, voice, voice_speed, open_after_reading)
             if all(v is None for v in vals):
                 raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, "
-                                 "hub_name, theme, stats_on, read_aloud, voice_speed or open_after_reading")
+                                 "hub_name, theme, stats_on, read_aloud, voice, voice_speed or open_after_reading")
+            if voice is not None:
+                self.settings["voice"] = voices.check(voice)
+                if self.tts:
+                    self.tts.choose(voice)
+                    self.tts.queue(g.game_id, front=True)
             if voice_speed is not None:
                 if voice_speed not in tts.SPEEDS:
                     raise ValueError(f"voice_speed must be one of {', '.join(tts.SPEEDS)}")

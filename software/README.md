@@ -47,6 +47,7 @@ pytest
 | `buzzard/hub.py` | Running hub: current game, `ACTIONS`, `do()` and `handle_press()`, the single path for web, MCP and (later) GPIO |
 | `buzzard/server.py` | FastAPI app: pages, REST API, WebSocket live state, mounts `/mcp` |
 | `buzzard/mcp_server.py` | MCP tools for AI assistants (PIN-protected) |
+| `buzzard/voices.py`, `voices.json` | The voices the host can pick, and downloading them |
 | `buzzard/tts.py` | Read clues aloud: text preparation, audio cache, the queue that asks the voice service (`tts/`, GPL-3.0, its own program) for audio |
 | `buzzard/nfc.py`, `buzzard/cards.py` | Optional NFC card reader (PN532 on a serial port, `BUZZARD_NFC`) and the saved cards. See [../docs/nfc.md](../docs/nfc.md) |
 | `buzzard/storage.py` | Game library: built-in games + saved games in `$BUZZARD_DATA` (default `~/.buzzard`), stars, validation |

@@ -10,7 +10,7 @@ Group=buzzard
 EnvironmentFile=/etc/buzzard/tts.env
 Environment=PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/buzzard/tts
-ExecStart=/opt/buzzard/tts/venv/bin/python /opt/buzzard/app/software/tts/worker.py --voice ${BUZZARD_VOICE} --threads ${BUZZARD_TTS_THREADS}
+ExecStart=/opt/buzzard/tts/venv/bin/python /opt/buzzard/app/software/tts/worker.py --voice ${BUZZARD_VOICE} --voices /var/lib/buzzard-voices --threads ${BUZZARD_TTS_THREADS}
 RuntimeDirectory=buzzard-tts
 RuntimeDirectoryMode=0750
 # Audio is made in the background, ahead of time: never let it slow the game.
