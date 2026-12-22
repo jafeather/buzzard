@@ -223,7 +223,7 @@ Files: `provision/update.sh`, `provision/systemd/buzzard-update.{service,timer}`
   Brightness capped at 50% (`BUZZARD_RING_BRIGHTNESS`). `python -m buzzard.ring test` cycles the
   colors; `python -m buzzard.ring off` blanks it.
 - `software/buzzard/lights.py`: what the ring shows. Title screen: slow rainbow. Host reading: dim
-  white. Buzzing open: pulsing white, and with the buzz-in timer the LEDs go out one by one as time
+  white, or a violet countdown (LEDs go out clockwise) when buzzing will open by itself. Buzzing open: pulsing white, and with the buzz-in timer the LEDs go out one by one as time
   runs down. Someone buzzes: a fast fill in their color, then solid. Early buzz: two blinks in that
   player's color. Wrong: red flashes. Daily Double: fast rainbow. Game over: the winner's color pulses.
   Boot: a white chase.

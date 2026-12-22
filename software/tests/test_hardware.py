@@ -64,6 +64,20 @@ def test_frames_follow_the_game():
     assert sum(p != lights.OFF for p in half) == 8
 
 
+def test_reading_countdown_frames():
+    def reading(left, **kw):
+        return lights.frame({"mode": "dim", "color": "#ffffff"}, True, kw.get("event"), kw.get("age", 10.0),
+                            0.0, COLORS, reading_left=left)
+    assert reading(1.0) == lights.fill(lights.READING)
+    assert reading(0.5) == [lights.OFF] * 8 + [lights.READING] * 8      # clockwise from the top
+    assert reading(0.0) == lights.fill(lights.OFF)
+    part = reading(1 - 0.5 / 16)                     # the LED whose turn it is fades
+    assert 0 < part[0][2] < lights.READING[2] and part[1:] == [lights.READING] * 15
+    # an early press still blinks that player's colour over the countdown
+    early = reading(0.5, event={"type": "early", "player": "G"}, age=0.01)
+    assert early == lights.fill(lights.hex_rgb(COLORS["G"]))
+
+
 def test_event_animations():
     green = lights.hex_rgb(COLORS["G"])
     early = frame({"mode": "dim", "color": "#ffffff"}, event={"type": "early", "player": "G"}, age=0.01)

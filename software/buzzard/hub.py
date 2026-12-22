@@ -100,6 +100,7 @@ class Hub:
             storage.on_save(lambda gid: self.tts and self.tts.queue(gid))
         self.read: dict | None = None              # the clue the TV is reading aloud right now
         self.opens_at: float | None = None         # open_after_reading: when buzzing opens by itself
+        self.open_wait = 1.0                       # seconds from the start of that countdown to opens_at
         self._read_target = None                   # what's on screen that could be read
         self._read_seq = 0
 
@@ -228,7 +229,7 @@ class Hub:
     def _schedule_open(self, text: str) -> None:
         """Open buzzing by itself (as if the host pressed the host button) 0.3 s after the clue
         has been read aloud. With open_after_reading, also for a clue that isn't read aloud, after
-        a time worked out from its length. The TV draws the countdown from opens_at."""
+        a time worked out from its length. The TV and the LED ring draw the countdown."""
         g = self.game
         if not (g.phase == "reading" and (self.read or self.settings.get("open_after_reading"))):
             self.opens_at = None
@@ -239,7 +240,8 @@ class Hub:
             words = len(text.split())
             secs = min(10.0, max(3.0, 0.35 * words + 1.5)) * tts.SPEEDS.get(
                 self.settings.get("voice_speed") or "normal", 1.0)
-        self.opens_at = time.time() + secs + 0.3
+        self.open_wait = secs + 0.3
+        self.opens_at = time.time() + self.open_wait
         target, at = self._read_target, self.opens_at
         asyncio.get_running_loop().create_task(self._auto_open(g, target, at))
 

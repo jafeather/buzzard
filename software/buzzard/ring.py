@@ -175,10 +175,15 @@ class RingDriver:
         if g.phase == "open" and g.deadline:
             limit = float(g.settings.get("buzz_timeout_s") or 0) or None
             remaining = max(0.0, g.deadline - time.time())
+        reading_left = None                           # the TV's reading bar, on the ring
+        opens_at = self.hub.opens_at
+        if g.phase == "reading" and opens_at:
+            reading_left = max(0.0, opens_at - time.time()) / self.hub.open_wait
         ring = dict(g.ring())
         ring["color"] = self._swap.get(ring.get("color", "").lower(), ring.get("color", "#000000"))
         return lights.frame(ring, g.started, ev, now - self._event_at, t, self._led,
-                            remaining, limit, theme_ring=self._theme_ring())
+                            remaining, limit, theme_ring=self._theme_ring(),
+                            reading_left=reading_left)
 
     def render(self, now: float | None = None) -> None:
         now = time.monotonic() if now is None else now

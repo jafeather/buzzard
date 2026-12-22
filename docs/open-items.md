@@ -150,7 +150,7 @@ See `v1-spec.md` for the full v1 feature list.
   - [ ] On the Pi: listen to `norman` on the TV; if it's not right, try `"tts_voice": "en_US-ryan-high"`
     and time it (`worker.py --bench`).
   - [x] Apple TV app: play `game.read` (the state already carries it) and draw the `opens_at` countdown (done 2026-12-19).
-  - [ ] LED ring mirrors the reading countdown.
+  - [x] LED ring mirrors the reading countdown (done 2026-12-22): violet LEDs go out clockwise, then white.
 - [ ] **Play without a host.** The TV reads the clue and the buzzers open when it finishes. After an
   answer the TV shows the response, and the other players press to challenge within 5 s (majority
   overrules; the host button, if held, overrides). A wrong answer doesn't reopen the clue (a setting
