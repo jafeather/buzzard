@@ -127,8 +127,7 @@ See `v1-spec.md` for the full v1 feature list.
   - [x] *New Year's* (Dec 31 – Jan 1): **built 2026-12-20** as `newyear` ([themes.md](themes.md)):
     purple and gold with Jason's art (top-hat Buzzard, ribbon-and-fireworks stage), confetti and
     fireworks, a countdown sweep on the ring (`"idle": "countdown"`), party horns and "Auld Lang Syne".
-    - [ ] Apple TV app: a `newyear` palette in `Palette.swift` (it shows classic colors and the
-      New Year's art until then) and its sounds in `Sounds.swift`.
+    - [x] Apple TV app: the `newyear` palette, confetti and fireworks, and sounds (done 2026-12-21).
   - *Valentine's* (Feb 10–14): pinks and reds, floating hearts.
   - *St. Patrick's* (Mar 14–17): greens, shamrocks and gold coins, a pot-of-gold Daily Double.
   - *Fourth of July* (Jul 1–5): red, white and blue, star-spangled board, fireworks bursts, a red/white/blue ring chase.
@@ -206,7 +205,7 @@ See `v1-spec.md` for the full v1 feature list.
   place gets a short buzzer delay that follows the lead. Rules in [v1-spec.md](v1-spec.md) §9; on
   the host page and MCP (`set_catch_up`), saved per game.
   - Decided for now: the TV shows it by the leader's score (🐢 +200 ms).
-  - [ ] Show it in the Apple TV app too (`players[].catch_up_ms` is already sent).
+  - [x] Show it in the Apple TV app too (done 2026-12-21).
 
 ## Longer term
 - **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to
