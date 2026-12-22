@@ -292,6 +292,33 @@ def test_open_after_reading_without_audio_uses_the_clue_length(voice):
     run(go())
 
 
+def test_ring_mirrors_the_reading_countdown(voice):
+    from buzzard import lights, ring
+
+    async def go():
+        drv = ring.RingDriver(hub, ring.NullStrip())
+        drv._t0 -= 10                                # past the boot sweep
+
+        def lit():
+            drv.render(time.monotonic() + 1)         # past any event flash
+            return sum(p != lights.OFF for p in drv.pixels)
+
+        await hub.do("settings", read_aloud=True)
+        await hub.do("select", category=0, clue=0)
+        drv.render()                                 # note the event
+        assert hub.open_wait == hub.read["ms"] / 1000 + 0.3
+        hub.opens_at = time.time() + hub.open_wait / 2
+        assert 7 <= lit() <= 9 and drv.pixels[-1] == lights.READING
+        await hub.do("read_replay")                  # starts over
+        assert lit() >= 14
+        await hub.do("read_stop")                    # the host opens this one: back to dim white
+        assert lit() == 16 and len(set(drv.pixels[0])) == 1
+        await hub.do("open")
+        drv.render()
+        assert lights.READING not in drv.pixels
+    run(go())
+
+
 # --- web ------------------------------------------------------------------------------------
 def test_audio_routes(client, voice):
     found = hub.tts.find("The planet we live on.")
