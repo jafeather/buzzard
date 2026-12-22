@@ -129,6 +129,7 @@
    "read_aloud": false,
    "sound_on": true,
    "theme": "classic",
+   "voice": null,
    "voice_speed": "normal",
    "volume": 80
   },

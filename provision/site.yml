@@ -33,30 +33,11 @@
       - polkitd
       - avahi-daemon
       - ffmpeg               # read-aloud audio as MP3 (docs/read-aloud.md)
-    # Piper voices for reading clues aloud, pinned by SHA-256 (docs/read-aloud.md). Pick one with
-    # "tts_voice" in secrets.json; the default's recordings are public domain.
+    # Piper voices for reading clues aloud, pinned by SHA-256 (docs/read-aloud.md): the same list
+    # the host page offers. This one is installed here; the app downloads any other when the host
+    # picks it. "tts_voice" in secrets.json installs a different one.
     tts_voice_default: en_US-norman-medium
-    tts_voices:
-      en_US-norman-medium:
-        path: en/en_US/norman/medium
-        sha256: b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71
-        name: "Norman (US English, male)"
-        license: "Public domain (LibriVox recordings)"
-      en_US-ryan-high:
-        path: en/en_US/ryan/high
-        sha256: b3990d7606e183ec8dbfba70a4607074f162de1a0c412e0180d1ff60bb154eca
-        name: "Ryan, high quality (US English, male)"
-        license: "RyanSpeech dataset, CC BY-NC-SA 4.0 (non-commercial use)"
-      en_US-ljspeech-medium:
-        path: en/en_US/ljspeech/medium
-        sha256: 6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22
-        name: "LJ Speech (US English, female)"
-        license: "Public domain (LJ Speech dataset)"
-      en_US-lessac-medium:
-        path: en/en_US/lessac/medium
-        sha256: 5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f
-        name: "Lessac (US English, female)"
-        license: "Blizzard 2013 Lessac dataset licence (non-commercial use)"
+    tts_voices: "{{ lookup('ansible.builtin.file', playbook_dir + '/../software/buzzard/voices.json') | from_json }}"
 
   tasks:
     # ---------------------------------------------------------------- secrets
@@ -182,6 +163,7 @@
         mode: "{{ item.mode }}"
       loop:
         - {path: "{{ data_dir }}", owner: buzzard, mode: "0750"}
+        - {path: /var/lib/buzzard-voices, owner: buzzard, mode: "0755"}   # voices picked on the host page
         - {path: "{{ data_dir }}/backups", owner: buzzard, mode: "0750"}
         - {path: /etc/buzzard, owner: root, mode: "0755"}
         - {path: /run/buzzard, owner: root, mode: "0755"}
@@ -205,6 +187,7 @@
           BUZZARD_BRANCH={{ buzzard_branch }}
           BUZZARD_RING_BRIGHTNESS=0.5
           BUZZARD_TTS_SOCK=/run/buzzard-tts/tts.sock
+          BUZZARD_VOICES=/var/lib/buzzard-voices
           {% if nfc_reader %}
           BUZZARD_NFC=/dev/ttyAMA0
           {% endif %}
@@ -244,7 +227,7 @@
         - name: The voice is one we know
           ansible.builtin.assert:
             that: tts_voice in tts_voices
-            fail_msg: "tts_voice '{{ tts_voice }}' isn't listed in site.yml (tts_voices)"
+            fail_msg: "tts_voice '{{ tts_voice }}' isn't listed in software/buzzard/voices.json"
 
         - name: Voice service user
           ansible.builtin.user:

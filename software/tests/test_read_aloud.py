@@ -1,10 +1,12 @@
 """Reading clues aloud (docs/read-aloud.md), with a fake voice that answers with a beep."""
 import asyncio
+import hashlib
 import time
 
+import httpx
 import pytest
 
-from buzzard import storage, tts
+from buzzard import storage, tts, voices
 from buzzard.hub import hub
 
 GAME = {"title": "Read Aloud Test", "daily_doubles": 0, "categories": [
@@ -22,7 +24,7 @@ class CountingVoice:
     def __init__(self):
         self.calls = []
 
-    async def synth(self, text, speed):
+    async def synth(self, text, speed, voice=None):
         self.calls.append((text, speed))
         return tts.beep_wav(text, speed)
 
@@ -208,7 +210,7 @@ def test_queue_resumes_when_the_service_comes_back(voice):
     async def go():
         up = {"ok": False}
 
-        async def info():
+        async def info(voice=None):
             if not up["ok"]:
                 raise tts.VoiceDown("not yet")
             return await tts.beep_info()
@@ -230,6 +232,120 @@ def test_queue_resumes_when_the_service_comes_back(voice):
             tts.RETRY_S = old
             await m.stop()
     run(go())
+
+
+# --- picking the voice ----------------------------------------------------------------------
+def switcher(voice, install=tts.beep_install, info=tts.beep_info):
+    said = []
+
+    async def synth(text, speed, v=None):
+        said.append(v)
+        return tts.beep_wav(text, speed)
+    return tts.Maker(synth, info, install=install), said
+
+
+async def settle(m, done):
+    for _ in range(100):
+        if done():
+            return
+        await asyncio.sleep(0.02)
+    raise AssertionError(m.view())
+
+
+def test_picking_a_voice_remakes_the_audio(voice):
+    async def go():
+        m, said = switcher(voice)
+        m.choose("en_GB-cori-high")
+        m.queue(voice.gid, front=True)
+        m.start()
+        try:
+            await settle(m, lambda: m.voice["id"] == "en_GB-cori-high" and m.status(voice.gid)["ready"] == 6)
+            assert m.view()["voice"] == "en_GB-cori-high" and not m.switching
+            assert set(said) == {"en_GB-cori-high"}      # named in every request
+        finally:
+            await m.stop()
+    run(go())
+
+
+def test_failed_download_keeps_the_old_voice_and_can_be_retried(voice):
+    async def go():
+        broken = {"yes": True}
+
+        async def install(v, progress):
+            if broken["yes"]:
+                raise RuntimeError("no internet")
+        m, _ = switcher(voice, install)
+        m.choose("en_GB-cori-high")
+        m.start()
+        try:
+            await settle(m, lambda: m.voice_error)
+            await settle(m, lambda: m.up and not m.switching)
+            assert m.voice["id"] == "beep" and m.voice_error == "no internet"
+            broken["yes"] = False
+            m.choose("en_GB-cori-high")
+            await settle(m, lambda: m.voice["id"] == "en_GB-cori-high")
+            assert not m.voice_error
+        finally:
+            await m.stop()
+    run(go())
+
+
+def test_picking_another_voice_stops_the_first_download(voice):
+    async def go():
+        async def install(v, progress):
+            if v == "en_GB-cori-high":
+                while True:                              # a slow download
+                    await progress(1)
+                    await asyncio.sleep(0.01)
+        m, _ = switcher(voice, install)
+        m.choose("en_GB-cori-high")
+        m.start()
+        try:
+            await settle(m, lambda: m.percent == 1)
+            m.choose("en_GB-alba-medium")
+            await settle(m, lambda: m.voice["id"] == "en_GB-alba-medium")
+            assert not m.switching and not m.voice_error and m.percent is None
+        finally:
+            await m.stop()
+    run(go())
+
+
+def test_voice_setting(client, voice):
+    ids = {v["id"]: v for v in client.get("/api/voices").json()["voices"]}
+    assert "en_GB-cori-high" in ids and "en_US-norman-medium" in ids
+    r = client.post("/api/action", json={"action": "settings", "voice": "../evil"})
+    assert r.status_code == 400 and "en_GB-cori-high" in r.json()["detail"]
+    assert client.post("/api/action", json={"action": "settings", "voice": "en_GB-cori-high"}).status_code == 200
+    assert hub.settings["voice"] == hub.tts.choice == "en_GB-cori-high"
+
+
+def test_voice_download_is_checked(tmp_path, monkeypatch):
+    good, seen = b"model" * 1000, []
+    entry = {**voices.CATALOG["en_GB-cori-high"], "sha256": hashlib.sha256(good).hexdigest(), "mb": 1}
+    monkeypatch.setitem(voices.CATALOG, "en_GB-cori-high", entry)
+    monkeypatch.setenv("BUZZARD_VOICES", str(tmp_path / "v"))
+    monkeypatch.setattr(voices, "PROVISIONED", tmp_path / "none")
+    body = {"model": b"tampered"}
+
+    def reply(req):
+        assert "/en/en_GB/cori/high/en_GB-cori-high.onnx" in str(req.url)
+        if req.url.path.endswith(".json"):
+            return httpx.Response(200, json={"phoneme_id_map": {}})
+        return httpx.Response(200, content=body["model"])
+
+    async def progress(pct):
+        seen.append(pct)
+
+    async def get():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as c:
+            await voices.install("en_GB-cori-high", progress, c)
+    with pytest.raises(RuntimeError, match="checksum"):
+        run(get())
+    assert not voices.installed("en_GB-cori-high") and not list((tmp_path / "v").iterdir())
+    body["model"] = good
+    run(get())
+    assert voices.installed("en_GB-cori-high") and seen
+    assert (tmp_path / "v" / "en_GB-cori-high.onnx").read_bytes() == good
 
 
 def test_say_is_validated():

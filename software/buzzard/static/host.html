@@ -185,6 +185,12 @@
     <div class="row">Volume
       <input type="range" id="volume" min="0" max="100" step="5"><span id="volume-v" class="s"></span></div>
     <p class="sub" style="margin:0">The TV plays a chime when you change the volume.</p>
+    <div id="voice-box">
+      <div class="row">Voice <select id="voice" style="flex:1;margin-left:auto"></select></div>
+      <p class="sub" style="margin:0"><span id="voice-note"></span>
+        <button id="voice-retry" class="hide">Try again</button>
+        <a style="color:inherit" href="https://rhasspy.github.io/piper-samples/" target="_blank" rel="noopener">Hear samples</a></p>
+    </div>
     <div class="row">Voice speed
       <span class="seg" style="margin-left:auto"><button id="vs-normal">Normal</button><button id="vs-slower">Slower</button></span></div>
     <div class="row">Open buzzing by itself when clues aren't read aloud
@@ -426,6 +432,27 @@ $("vs-normal").onclick = () => act("settings", { voice_speed: "normal" });
 $("vs-slower").onclick = () => act("settings", { voice_speed: "slower" });
 $("oar-on").onclick = () => act("settings", { open_after_reading: true });
 $("oar-off").onclick = () => act("settings", { open_after_reading: false });
+
+// The voice that reads clues aloud (Settings). Self-contained: #voice-box, this block and renderVoice().
+let VOICES = [];
+const loadVoices = () => fetch("/api/voices").then((r) => r.json()).then((j) => { VOICES = j.voices; if (S) render(); });
+$("voice").onchange = (e) => act("settings", { voice: e.target.value });
+$("voice-retry").onclick = () => act("settings", { voice: S.audio.choice });
+function renderVoice() {
+  const a = S.audio || {}, sel = $("voice");
+  $("voice-box").classList.toggle("hide", !a.available);
+  if (!a.available) return;
+  if (renderVoice.last !== a.voice) { renderVoice.last = a.voice; loadVoices(); }   // now on the hub: no "download"
+  const shown = a.choice || a.voice || "";
+  const opts = (VOICES.some((v) => v.id === shown) ? "" : `<option value="${esc(shown)}">${esc(a.voice_name || "Installed voice")}</option>`)
+    + VOICES.map((v) => `<option value="${esc(v.id)}">${esc(v.name)}${v.installed ? "" : ` · ${v.mb} MB download`}</option>`).join("");
+  if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+  if (document.activeElement !== sel) sel.value = shown;
+  $("voice-retry").classList.toggle("hide", !a.voice_error);
+  $("voice-note").textContent = a.voice_error ? `Couldn't switch: ${a.voice_error}. Still using ${a.voice_name || "the old voice"}.`
+    : a.switching ? (a.percent != null ? `Downloading… ${a.percent}%.` : a.up ? "Switching…" : "Switches when the voice service is running.")
+    : "Changing the voice re-makes all audio in the background; until a clue is ready, it plays silently.";
+}
 
 // Read-aloud audio for a game, in words: "Audio ready", "Making audio… 12 of 31", "No audio yet".
 function audioText(st, short) {
@@ -748,6 +775,7 @@ function render() {
     const on = g.settings.sound_on !== false, vol = g.settings.volume ?? 80;
     $("snd-on").className = on ? "on r" : ""; $("snd-off").className = on ? "" : "on w";
     $("volume").value = vol; $("volume-v").textContent = vol + "%"; $("volume").disabled = !on;
+    renderVoice();
     const slow = g.settings.voice_speed === "slower", oar = !!g.settings.open_after_reading;
     $("vs-normal").className = slow ? "" : "on"; $("vs-slower").className = slow ? "on" : "";
     $("oar-on").className = oar ? "on r" : ""; $("oar-off").className = oar ? "" : "on w";
