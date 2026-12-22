@@ -87,7 +87,8 @@ the code from the TV.
 | `list_ai_connections` | Paired AI assistants: id, name, when paired, when last used |
 | `remove_ai_connection` | Disconnect a paired assistant by id; its key stops working at once. Ask the user first |
 | `calibrate_ring` | Tune the LED ring's colours: per-player LED colour (`colors`), `gamma`, white `balance`, `reset`; `show` holds a player's colour (or a hex) on the ring for 20 s to judge it. Saved; the TV palette is unchanged |
-| `get_diagnostics` | Hardware health: buttons held down right now, recent presses (accepted/won/lost/early/ignored, lag), the ring's 16 live colors, CPU temperature, under-voltage/throttling, addresses, version. Same data as the `/diag` page |
+| `nfc_cards` | The optional NFC card reader ([nfc.md](nfc.md)): `status` (reader, last taps, saved cards), `name` (save or rename a card: `card`, `name`), `forget` (`card`; ask first), `tap` (simulator only). Cards are recognised but don't do anything in the game yet. Local only |
+| `get_diagnostics` | Hardware health: buttons held down right now, recent presses (accepted/won/lost/early/ignored, lag), the ring's 16 live colors, CPU temperature, under-voltage/throttling, addresses, version, the card reader. Same data as the `/diag` page |
 | `wifi_status` | The hub's network: current Wi-Fi and signal, Ethernet, hotspot on/off, saved networks, last join attempt; `scan=true` adds networks in range |
 | `add_wifi` | Save a network (`ssid`, `password`, `connect_now`). Joining runs in the background; on failure the hub returns to its previous network or hotspot. Only when the user asks |
 | `forget_wifi` | Delete a saved network (not the one in use). Ask the user first |

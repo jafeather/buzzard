@@ -95,8 +95,8 @@ Then add `dtoverlay=i2c6,pins_22_23` to `config.txt`; the UPS should show at 0x2
 
 ## NFC reader (optional)
 
-For NFC cards that start a game (a card per topic, age group or school subject). Nothing in the software
-reads it yet.
+For NFC cards that start a game (a card per topic, age group or school subject). The hub recognises
+cards today; what they do comes later ([docs/nfc.md](../../docs/nfc.md)).
 
 - **Why UART:** the Pi 4's I2C hardware has a clock-stretching bug that the PN532 trips over; its UART
   is the dependable link (libnfc's `pn532_uart` driver, or Adafruit's CircuitPython PN532 library over
@@ -104,7 +104,8 @@ reads it yet.
   the module can share the battery monitor's bus on J11 (`i2c6`, PN532 at 0x24, UPS at 0x2D).
 - **Module:** set its two interface switches to **HSU** (both off; check the silkscreen on yours) with
   the module unpowered. Power it from 3.3 V (J12 pin 2), so its signals stay at 3.3 V like the Pi's.
-- **Pi OS** (`/boot/firmware/config.txt`): `enable_uart=1` and `dtoverlay=miniuart-bt` (Bluetooth moves
+- **Pi OS:** set `"nfc_reader": true` in `secrets.json` and the installer does this part
+  ([docs/nfc.md](../../docs/nfc.md)). By hand (`/boot/firmware/config.txt`): `enable_uart=1` and `dtoverlay=miniuart-bt` (Bluetooth moves
   to the mini UART), then turn off the serial console (`raspi-config` > Interface > Serial: login
   shell *no*, hardware *yes*). The reader is then `/dev/ttyAMA0` at 115200 baud.
 - **In the case:** the module's antenna has to sit right under a thin wall (about 2 mm or less of
