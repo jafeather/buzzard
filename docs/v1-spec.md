@@ -101,7 +101,11 @@ Each remote has a fixed color (red, green, blue, yellow), matching its socket la
 
 ## 9. Handicap (later, but designed in)
 
-Each player gets a `handicap_ms` value (default 0). The winner is the lowest `press_timestamp + handicap_ms`, so a 150 ms handicap on the strongest player gives the younger kids a real chance. Stored per player now; the UI comes later.
+Each player gets a `handicap_ms` value (default 0). The winner is the lowest `press_timestamp + handicap_ms`, so a 150 ms handicap on the strongest player gives the younger kids a real chance. Stored per player and set on the host page.
+
+**Catch-up (automatic, off by default).** A player more than `threshold` points (default 2,500) ahead of second place gets a delay on top of their manual one: `step_ms` (100) per 1,000 points of lead over the threshold, up to `cap_ms` (400). It is worked out from the scores between clues and stays fixed during a clue, and is zero for the Daily Double and the final. The settings are saved per game. The TV shows the delay by the leader's score (🐢 +200 ms), and results are saved with a mark that catch-up was on.
+
+A delay only holds back the player who has it: a press can win once its own delay has passed, so an undelayed player still wins at once.
 
 ## 10. Other games (later)
 

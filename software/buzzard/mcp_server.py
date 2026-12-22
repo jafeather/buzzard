@@ -48,6 +48,7 @@ Typical requests and how to handle them:
 - "Tell the developer...", "this is broken", "I have an idea for Buzzard": send_feedback (show the
   user the wording first; nothing personal unless they want it in).
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
+- "The kids are playing with us tonight" / "make it fairer when someone runs away with it": set_catch_up.
 - "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
 - "Which AIs are connected?" / "disconnect my old laptop": list_ai_connections, remove_ai_connection.
@@ -65,7 +66,8 @@ CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "send_feedback", "get_g
                "archive_game", "list_actions", "get_history", "set_player_avatar"}
 # Running a game from the cloud: only when the host allows it on the host page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "adjust_score", "fix_result", "daily_double_wager",
-                    "final_jeopardy", "load_game", "end_game", "set_handicap"}
+                    "final_jeopardy", "load_game", "end_game", "set_handicap",
+                    "set_catch_up"}
 
 
 def cloud_allowed() -> set[str]:
@@ -666,6 +668,28 @@ async def set_handicap(player: str, ms: int) -> list[dict]:
 
 
 @tool
+async def set_catch_up(on: bool | None = None, threshold: int | None = None,
+                       step_ms: int | None = None, cap_ms: int | None = None) -> dict:
+    """Automatic catch-up handicap, for mixed ages: a player far ahead of second place gets a short
+    buzzer delay that grows with the lead and goes away as the gap closes. It adds to any manual
+    handicap (set_handicap). Applies to the game on the TV and is saved with that game, so load the
+    game first. Off unless turned on.
+
+    Pass only what changes. on: true/false. threshold: points of lead where it starts (0-100000,
+    default 2500). step_ms: delay per 1000 points of lead over the threshold (10-500, default 100).
+    cap_ms: the most it can reach (25-500, default 400).
+    Worked out between clues, never during one: a change mid-clue counts from the next clue. The TV
+    shows the delay by the leader's score. Not used for the Daily Double or the final. Returns the
+    settings and each player's current delays.
+    """
+    await hub.do("catch_up", on=on, threshold=threshold, step_ms=step_ms, cap_ms=cap_ms)
+    snap = hub.game.snapshot()
+    return {"game_id": snap["game_id"], "catch_up": snap["catch_up"],
+            "players": [{k: p[k] for k in ("id", "name", "score", "handicap_ms", "catch_up_ms")}
+                        for p in snap["players"]]}
+
+
+@tool
 async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | None = None,
                           volume: int | None = None, cloud_on: bool | None = None,
                           cloud_can_host: bool | None = None, hub_name: str | None = None,
@@ -705,7 +729,8 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
 
 @tool
 def get_history(game_type: str = "jeopardy") -> dict:
-    """All-time leaderboard (games, wins, best score per player) and saved players with handicaps."""
+    """All-time leaderboard (games, wins, best score per player) and saved players with handicaps.
+    catch_up_games / catch_up: played with the automatic catch-up handicap on."""
     return {"leaderboard": history.leaderboard(game_type), "players": history.list_players(),
             "recent": history.recent(10)}
 
@@ -737,7 +762,7 @@ ACTION_COVERAGE = {
     "rejudge": "fix_result", "final_rejudge": "fix_result",
     "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",
     "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
-    "handicap": "set_handicap", "settings": "update_settings",
+    "handicap": "set_handicap", "catch_up": "set_catch_up", "settings": "update_settings",
     "read_replay": "host_action", "read_stop": "host_action",
 }
 

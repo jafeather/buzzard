@@ -6,6 +6,12 @@
  "cloud": null,
  "game": {
   "answer_shown": true,
+  "catch_up": {
+   "cap_ms": 400,
+   "on": false,
+   "step_ms": 100,
+   "threshold": 2500
+  },
   "categories": [
    {
     "clues": [
@@ -91,6 +97,7 @@
   "players": [
    {
     "avatar": null,
+    "catch_up_ms": 0,
     "color": "#e53935",
     "excluded": false,
     "handicap_ms": 0,
@@ -103,6 +110,7 @@
    },
    {
     "avatar": null,
+    "catch_up_ms": 0,
     "color": "#43a047",
     "excluded": false,
     "handicap_ms": 0,
@@ -115,6 +123,7 @@
    },
    {
     "avatar": null,
+    "catch_up_ms": 0,
     "color": "#1e88e5",
     "excluded": false,
     "handicap_ms": 0,
@@ -127,6 +136,7 @@
    },
    {
     "avatar": null,
+    "catch_up_ms": 0,
     "color": "#fdd835",
     "excluded": false,
     "handicap_ms": 0,

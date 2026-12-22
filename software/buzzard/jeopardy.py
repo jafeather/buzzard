@@ -16,6 +16,18 @@ DEFAULT_SETTINGS = {"buzz_timeout_s": 5, "sound_on": True, "volume": 80,
                     # Read clues aloud on the TV (docs/read-aloud.md); off until the host turns it on.
                     "read_aloud": False, "voice_speed": "normal", "open_after_reading": False}
 
+# Automatic catch-up handicap: a player far ahead of second place gets a short buzzer delay.
+# threshold: the lead (in points) where it starts; step_ms: delay per 1,000 points of lead over
+# that; cap_ms: the most it can reach. Saved per game (storage.save_catch_up).
+DEFAULT_CATCH_UP = {"on": False, "threshold": 2500, "step_ms": 100, "cap_ms": 400}
+CATCH_UP_LIMITS = {"threshold": (0, 100_000), "step_ms": (10, 500), "cap_ms": (25, 500)}
+
+
+def catch_up_delay(lead: int, conf: dict) -> int:
+    """Milliseconds of delay for a player this many points ahead of second place."""
+    over = lead - conf["threshold"]
+    return min(conf["cap_ms"], over * conf["step_ms"] // 1000) if conf["on"] and over > 0 else 0
+
 
 def refs(q: dict) -> dict:
     """A clue's optional fact-check material for the host (sources, image, note)."""
@@ -32,11 +44,13 @@ class Game:
     game_type = "jeopardy"
 
     def __init__(self, data: dict, game_id: str = "", settings: dict | None = None,
-                 seed: int | None = None):
+                 seed: int | None = None, catch_up: dict | None = None):
         self.data = data
         self.game_id = game_id
         self.settings = {**DEFAULT_SETTINGS, **(settings or {})}
         self.buzzer = Buzzer()
+        self.catch_up = {**DEFAULT_CATCH_UP, **(catch_up or {})}
+        self.catch_up_used = False              # on for at least one buzzer clue (kept in the history)
         self.names = dict(COLOR_NAMES)
         self.scores = {p: 0 for p in PLAYERS}
         self.used: set[tuple[int, int]] = set()
@@ -100,6 +114,32 @@ class Game:
         top = max(self.scores[p] for p in self.active)
         return [p for p in self.active if self.scores[p] == top]
 
+    # --- catch-up handicap -------------------------------------------------
+    def _update_catch_up(self) -> None:
+        """Work out the automatic delay from the scores. Only between clues: a clue is played to
+        its end with the delays it started with."""
+        if self.phase != "board":
+            return
+        ranked = sorted(self.active, key=lambda p: self.scores[p], reverse=True)
+        delays = {}
+        if len(ranked) > 1:
+            lead = self.scores[ranked[0]] - self.scores[ranked[1]]
+            delays[ranked[0]] = catch_up_delay(lead, self.catch_up)
+        self.buzzer.set_catch_up(delays)
+
+    def set_catch_up(self, **changes) -> dict:
+        """Change any of on, threshold, step_ms, cap_ms (None = leave as it is). Mid-clue, it
+        counts from the next clue."""
+        new = {**self.catch_up, **{k: v for k, v in changes.items() if v is not None}}
+        new["on"] = bool(new["on"])
+        for k, (lo, hi) in CATCH_UP_LIMITS.items():
+            new[k] = int(new[k])
+            if not lo <= new[k] <= hi:
+                raise ValueError(f"{k} must be {lo} to {hi}")
+        self.catch_up = new
+        self._update_catch_up()
+        return new
+
     # --- host actions ----------------------------------------------------
     def select(self, ci: int, qi: int) -> None:
         if self.phase != "board" or (ci, qi) in self.used:
@@ -112,11 +152,13 @@ class Game:
         self.answer_shown = False
         if (ci, qi) in self.daily_doubles:
             self.phase = "dd_wager"
+            self.buzzer.set_catch_up({})        # nobody buzzes on a Daily Double
             who = self.names[self.picker] if self.picker else "Host: choose a player"
             self.message = f"Daily Double! {who}"
             self._event("daily_double", self.picker)
         else:
             self.phase = "reading"
+            self.catch_up_used = self.catch_up_used or self.catch_up["on"]
             self.message = "Host is reading… wait for the light!"
 
     def daily_double_wager(self, player: str, amount: int) -> None:
@@ -158,6 +200,7 @@ class Game:
             self.active = tuple(p for p in PLAYERS if p in self.joined) or PLAYERS
             self.buzzer.sitting_out = set(PLAYERS) - set(self.active)
             self.started = True
+            self._update_catch_up()             # who's playing may have changed
             self.message = ""
             self._event("start")
 
@@ -236,7 +279,10 @@ class Game:
         self.buzzer.new_clue()
         if not self._all_used():
             self.phase, self.message = "board", ""
-        elif self.data.get("final"):
+            self._update_catch_up()
+            return
+        self.buzzer.set_catch_up({})            # the board is done: no more buzzing
+        if self.data.get("final"):
             self.finalists = [p for p in self.active if self.scores[p] > 0] or list(self.active)
             self.phase = "final_wager"
             self.message = "Final round! Make your wagers"
@@ -317,6 +363,7 @@ class Game:
         self.corrections.append({"category": cats[key[0]]["name"], "value": clue["value"],
                                  "before": old["results"], "after": results})
         self.revision += 1
+        self._update_catch_up()
         who = self.names[right] if right else "nobody"
         self.message = f"Fixed: {cats[key[0]]['name']} ${clue['value']} → {who} right"
         self._event("fixed", right)
@@ -362,6 +409,7 @@ class Game:
     def adjust(self, player: str, delta: int) -> None:
         if player in PLAYERS:
             self.scores[player] += int(delta)
+            self._update_catch_up()
 
     # --- buttons -------------------------------------------------------------
     JOIN_TOGGLE_NS = 400_000_000   # a press within 0.4 s of the last one is a bounce, not a change of mind
@@ -418,6 +466,7 @@ class Game:
             "answer_shown": self.answer_shown,
             "message": self.message,
             "settings": self.settings,
+            "catch_up": self.catch_up,
             "categories": [
                 {"name": c["name"],
                  "clues": [{"value": q["value"], "used": (ci, qi) in self.used,
@@ -434,6 +483,7 @@ class Game:
             "players": [{"id": p, "name": self.names[p], "color": COLORS[p],
                          "score": self.scores[p],
                          "handicap_ms": self.buzzer.handicap_ns[p] // 1_000_000,
+                         "catch_up_ms": self.buzzer.catch_up_ns[p] // 1_000_000,
                          "excluded": p in self.buzzer.excluded,
                          "joined": p in self.joined, "playing": p in self.active,
                          "max_wager": self.max_wager(p)} for p in PLAYERS],

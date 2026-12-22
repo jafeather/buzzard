@@ -199,24 +199,11 @@ See `v1-spec.md` for the full v1 feature list.
   - *Hardware*: a single 4-button controller on one GX12 port, or reuse the four player remotes. It
     builds on read-aloud (the question is read) and the microphone item above.
 
-- [ ] **Catch-up handicap (automatic, for mixed ages).** When one player pulls far ahead (more
-  than $2,500 ahead of second place, by default), their buzzer gets a short automatic delay, so
-  younger or slower players get a real chance to buzz in. The delay grows with the lead and goes
-  away by itself as the gap closes.
-  - *Builds on* the existing manual handicap: the buzzer engine already delays a player's presses
-    (`handicap_ns` in `engine.py`). The automatic delay is added on top of any manual one and
-    recalculated after every scored clue, never in the middle of a clue.
-  - *Suggested curve:* nothing below the threshold, then about 100 ms per $1,000 of lead over it,
-    capped at around 400 ms. All three numbers are settings.
-  - *Settings:* on/off, threshold, step and cap, on the host page before and during a game, saved
-    per game. Also an MCP tool (`set_catch_up`), with a `docs/mcp.md` entry, so an AI can switch it
-    on ("the kids are playing with us tonight").
-  - *Fair and visible:* to decide: show a small indicator on the TV by the leader's score (a turtle
-    icon or "+200 ms"), or keep it hidden. The host page always shows the current delay per
-    player. The game history records that catch-up was on, so all-time records stay honest.
-  - Not used for the Daily Double or the Final, where nobody buzzes.
-  - Tests: the delay follows the lead up and down; an ahead player still wins when the others
-    don't press at all; the delay is never applied mid-clue.
+- [x] **Catch-up handicap (automatic, for mixed ages)** (2026-12-22): a player far ahead of second
+  place gets a short buzzer delay that follows the lead. Rules in [v1-spec.md](v1-spec.md) §9; on
+  the host page and MCP (`set_catch_up`), saved per game.
+  - Decided for now: the TV shows it by the leader's score (🐢 +200 ms).
+  - [ ] Show it in the Apple TV app too (`players[].catch_up_ms` is already sent).
 
 ## Longer term
 - **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to

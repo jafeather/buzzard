@@ -20,7 +20,8 @@ class Buzzer:
 
     def __init__(self, early_penalty_ms: int = 250):
         self.early_penalty_ns = early_penalty_ms * MS
-        self.handicap_ns = {p: 0 for p in PLAYERS}
+        self.handicap_ns = {p: 0 for p in PLAYERS}   # set by hand, per player
+        self.catch_up_ns = {p: 0 for p in PLAYERS}   # automatic, on top (set between clues)
         self.sitting_out: set[str] = set()   # not playing this game (didn't press to join)
         self.new_clue()
 
@@ -28,14 +29,18 @@ class Buzzer:
     def set_handicap(self, player: str, ms: int) -> None:
         self.handicap_ns[player] = max(0, int(ms)) * MS
 
-    def arbitration_ns(self) -> int:
-        """How long to wait after the first press before deciding.
+    def set_catch_up(self, delays_ms: dict[str, int]) -> None:
+        """Replace every player's automatic delay; players not listed get none."""
+        self.catch_up_ns = {p: max(0, int(delays_ms.get(p, 0))) * MS for p in PLAYERS}
 
-        With no handicaps the first press wins at once. With handicaps we must
-        wait long enough that a slightly later press from a player with a
-        smaller handicap can still win.
+    def delay_ns(self, player: str) -> int:
+        """This player's whole delay: the manual handicap plus the automatic one.
+
+        It is also how long to wait after their press before it can win, so that a later
+        press from a player with a smaller delay still can. Without a delay a press wins
+        at once: nobody pressing after it can get ahead of it.
         """
-        return max(self.handicap_ns.values())
+        return self.handicap_ns[player] + self.catch_up_ns[player]
 
     def new_clue(self) -> None:
         self.state = "closed"
@@ -71,13 +76,13 @@ class Buzzer:
         return "accepted"
 
     def resolve(self, now: int) -> str | None:
-        """Pick the winner once the arbitration window has passed."""
+        """Pick the winner (lowest press time plus delay) once that time has come."""
         if self.state != "open" or not self.presses:
             return None
-        first_ts = min(ts for _, ts in self.presses)
-        if now < first_ts + self.arbitration_ns():
+        at, winner = min(((ts + self.delay_ns(p), p) for p, ts in self.presses), key=lambda x: x[0])
+        if now < at:
             return None
-        self.winner = min(self.presses, key=lambda pt: pt[1] + self.handicap_ns[pt[0]])[0]
+        self.winner = winner
         self.state = "decided"
         return self.winner
 

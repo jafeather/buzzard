@@ -45,7 +45,7 @@ any time, so decoders must ignore them.
 | `current` | `[category, clue]` of the clue on screen, or `null` |
 | `clue` | The clue on screen: `{clue, response, value, daily_double, sources?, note?, image?}` |
 | `answer_shown` | Show `clue.response` only when `phase == "reveal"` and this is `true` |
-| `players[]` | `{id: "R"\|"G"\|"B"\|"Y", name, color (hex), score, joined, playing, excluded, avatar (URL or null), max_wager, handicap_ms}` |
+| `players[]` | `{id: "R"\|"G"\|"B"\|"Y", name, color (hex), score, joined, playing, excluded, avatar (URL or null), max_wager, handicap_ms, catch_up_ms}`. `catch_up_ms` is the automatic catch-up delay in force (0 = none); show it by the score when it isn't 0 |
 | `picker` | Player id who picks next |
 | `winner` | Player id who buzzed in (during `answering`) |
 | `wager` | Daily Double wager |
@@ -75,7 +75,7 @@ on the title screen. `host` is the mDNS name (`buzzard.local`), `https` the hub'
 `null`). Show `https://<https host>/host` and `/connect` when there's an HTTPS address and no
 hotspot; on the hotspot, `10.42.0.1`; otherwise `host` or `ip`.
 
-`leaderboard[]`: all-time `{name, avatar, games, wins, best}`, best first, for the game-over
+`leaderboard[]`: all-time `{name, avatar, games, wins, best, catch_up_games}`, best first, for the game-over
 screen.
 
 `game.ring`: `{mode, color}`, the LED ring (`off`, `dim`, `solid`, `pulse`, …).
