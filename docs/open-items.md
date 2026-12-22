@@ -148,8 +148,12 @@ See `v1-spec.md` for the full v1 feature list.
   on the TV. Decided: GPL worker in `software/tts/` (own LICENSE), default voice
   `en_US-norman-medium` (male, public domain; was `ljspeech` until 2026-12-19, changed for a more
   game-show-host sound), normal speed by default (Slower on the host page).
-  - [ ] On the Pi: listen to `norman` on the TV; if it's not right, try `"tts_voice": "en_US-ryan-high"`
+  - [ ] On the Pi: listen to `norman` on the TV; if it's not right, pick `en_US-ryan-high` on the settings page
     and time it (`worker.py --bench`).
+  - [x] Pick the voice on the settings page (built 2026-12-22): 11 US and British voices, downloaded on
+    demand.
+  - [ ] On the Pi: pick `en_GB-cori-high`, check it stays under the voice service's memory limit
+    and time a game.
   - [x] Apple TV app: play `game.read` (the state already carries it) and draw the `opens_at` countdown (done 2026-12-19).
   - [x] LED ring mirrors the reading countdown (done 2026-12-22): violet LEDs go out clockwise, then white.
 - [ ] **Play without a host.** The TV reads the clue and the buzzers open when it finishes. After an

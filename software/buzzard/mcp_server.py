@@ -49,6 +49,7 @@ Typical requests and how to handle them:
   user the wording first; nothing personal unless they want it in).
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
 - "The kids are playing with us tonight" / "make it fairer when someone runs away with it": set_catch_up.
+- "Read the clues in a British voice" / "what voices are there?": update_settings voice, game_audio.
 - "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
 - "Is the card reader working?" / "call this card Space": nfc_cards.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
@@ -721,6 +722,7 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
                           cloud_can_host: bool | None = None, hub_name: str | None = None,
                           theme: str | None = None, stats_on: bool | None = None,
                           read_aloud: bool | None = None,
+                          voice: str | None = None,
                           voice_speed: Literal["normal", "slower"] | None = None,
                           open_after_reading: bool | None = None) -> dict:
     """Change hub settings (saved). Pass only what changes.
@@ -739,6 +741,9 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     read_aloud: read each clue aloud on the TV in a natural voice (audio is made on the hub when a
     game is saved; see game_audio). Buzzing opens by itself when the reading ends (the host can
     still open early). Turning it on starts from the next clue; off stops at once.
+    voice: which voice reads, by id (e.g. "en_GB-cori-high", "en_US-norman-medium"); the result
+    lists them all with names. One that isn't on the hub yet is downloaded first (60-120 MB), then
+    all audio is re-made in the background; game_audio shows the progress or why it failed.
     voice_speed: "normal" or "slower" (for young kids; the audio is re-made in the background).
     open_after_reading: also open buzzing by itself for clues that aren't read aloud (read_aloud
     off, or that clue's audio not ready), after a time worked out from the clue's length. A
@@ -746,10 +751,10 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     """
     await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume,
                  cloud_on=cloud_on, cloud_can_host=cloud_can_host, hub_name=hub_name, theme=theme,
-                 stats_on=stats_on, read_aloud=read_aloud, voice_speed=voice_speed,
+                 stats_on=stats_on, read_aloud=read_aloud, voice=voice, voice_speed=voice_speed,
                  open_after_reading=open_after_reading)
-    from . import themes
-    return {**hub.settings, "themes": [t["id"] for t in themes.public_list()],
+    from . import themes, voices
+    return {**hub.settings, "voices": voices.public_list(), "themes": [t["id"] for t in themes.public_list()],
             "theme_showing": themes.active(hub.settings)["id"]}
 
 
@@ -766,10 +771,13 @@ async def game_audio(game_id: str | None = None, action: Literal["status", "make
     """Read-aloud audio for a game (the TV reads clues aloud when the read_aloud setting is on).
 
     The hub makes the audio by itself when a game is saved, so this is rarely needed.
-    status: how many of the game's readings are ready, and the voice service's state.
+    status: how many of the game's readings are ready, the voice service's state (service.choice =
+    the voice the host picked, switching/percent = it's being downloaded or loaded, voice_error =
+    why it isn't in use) and the voices to pick from (update_settings voice).
     make: move the game to the front of the queue (the loaded game is always first).
     game_id: default the game on the TV.
     """
+    from . import voices
     if not hub.tts:
         raise ValueError("read-aloud is turned off on this hub (BUZZARD_TTS=off)")
     gid = game_id or hub.game.game_id
@@ -777,7 +785,7 @@ async def game_audio(game_id: str | None = None, action: Literal["status", "make
     if action == "make":
         hub.tts.queue(gid, front=gid == hub.game.game_id or not hub.tts.order)
     return {"game_id": gid, **hub.tts.status(gid), "service": hub.tts.view(),
-            "read_aloud": bool(hub.settings.get("read_aloud"))}
+            "read_aloud": bool(hub.settings.get("read_aloud")), "voices": voices.public_list()}
 
 
 # Tools that cover each hub action (checked by tests/test_mcp.py).

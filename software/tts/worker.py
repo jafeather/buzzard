@@ -8,13 +8,16 @@
 # Unix socket.
 """Buzzard's voice service: turns clue text into speech with Piper, nothing else.
 
-Loads one voice once, then answers requests on a Unix socket, one at a time:
+Keeps one voice loaded and answers requests on a Unix socket, one at a time:
 
     -> {"op": "info"}\\n
     <- {"ok": true, "bytes": 0, "id": ..., "sha256": ..., "name": ..., "license": ..., "threads": n}\\n
     -> {"op": "say", "text": "...", "length_scale": 1.0}\\n
     <- {"ok": true, "bytes": N}\\n + N bytes of WAV (mono, 16-bit)
     <- {"ok": false, "error": "..."}\\n on a bad request
+
+Both take an optional "voice": "<id>": if another voice is loaded, that one is loaded first, from
+the folder of --voice or from --voices (where the app downloads the voices the host picks).
 
 Runs as buzzard-tts.service (provision/systemd): low priority, limited CPU and memory, no network.
 
@@ -24,11 +27,13 @@ Runs as buzzard-tts.service (provision/systemd): low priority, limited CPU and m
 from __future__ import annotations
 
 import argparse
+import gc
 import glob
 import hashlib
 import io
 import json
 import os
+import re
 import socket
 import socketserver
 import sys
@@ -52,8 +57,7 @@ def limit_threads(n: int) -> None:
     onnxruntime.SessionOptions = options
 
 
-def load_voice(path: str, threads: int):
-    limit_threads(threads)
+def load_voice(path: str):
     try:
         from piper_tts import PiperVoice, SynthesisConfig
     except ImportError:                     # piper-tts before the rename
@@ -79,13 +83,37 @@ def sidecar(path: str, ext: str) -> str:
 
 
 class Voice:
-    def __init__(self, path: str, threads: int):
-        self.path, self.threads = path, threads
-        self.voice, self.Config = load_voice(path, threads)
+    def __init__(self, path: str, threads: int, folders: tuple[str, ...] = ()):
+        self.threads, self.folders = threads, (os.path.dirname(path), *folders)
+        limit_threads(threads)
+        self.load(path)
+
+    def load(self, path: str) -> None:
+        self.voice, self.Config = load_voice(path)
+        self.path = path
         vid = os.path.basename(path)
         self.info = {"id": vid[:-5] if vid.endswith(".onnx") else vid, "sha256": file_sha256(path),
                      "name": sidecar(path, ".name"), "license": sidecar(path, ".license"),
-                     "threads": threads}
+                     "threads": self.threads}
+
+    def use(self, vid: str | None) -> None:
+        """Switch to another voice by id. The old one is let go first: two don't fit in the
+        service's memory limit. If the new one won't load, the old one comes back."""
+        if vid is None or vid == self.info["id"]:
+            return
+        if not isinstance(vid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", vid):
+            raise ValueError("bad voice id")
+        path = next((p for d in self.folders if os.path.exists(p := os.path.join(d, vid + ".onnx"))), None)
+        if not path:
+            raise ValueError(f"voice {vid} isn't installed")
+        old, self.voice = self.path, None
+        gc.collect()
+        try:
+            self.load(path)
+        except Exception:
+            self.load(old)
+            raise
+        print(f"voice {vid} loaded", flush=True)
 
     def say(self, text: str, length_scale: float = 1.0) -> bytes:
         out = io.BytesIO()
@@ -99,6 +127,7 @@ def handle(voice: Voice, line: bytes) -> tuple[dict, bytes]:
         req = json.loads(line)
         op = req.get("op")
         if op == "info":
+            voice.use(req.get("voice"))
             return {"ok": True, "bytes": 0, **voice.info}, b""
         if op == "say":
             text = req.get("text")
@@ -107,6 +136,7 @@ def handle(voice: Voice, line: bytes) -> tuple[dict, bytes]:
                 raise ValueError(f"text must be 1 to {MAX_TEXT} characters")
             if not 0.5 <= scale <= 2.0:
                 raise ValueError("length_scale must be 0.5 to 2.0")
+            voice.use(req.get("voice"))
             wav = voice.say(text, scale)
             return {"ok": True, "bytes": len(wav)}, wav
         raise ValueError("op must be info or say")
@@ -157,6 +187,8 @@ def main() -> None:
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--voice", default=os.environ.get("BUZZARD_VOICE"), help="path to a Piper .onnx voice")
+    ap.add_argument("--voices", default="",
+                    help="another folder with voices that requests may ask for")
     ap.add_argument("--socket", default=os.environ.get("BUZZARD_TTS_SOCK", "/run/buzzard-tts/tts.sock"))
     ap.add_argument("--threads", type=int, default=int(os.environ.get("BUZZARD_TTS_THREADS", "1")))
     ap.add_argument("--bench", nargs="*", metavar="GAME.json",
@@ -164,7 +196,7 @@ def main() -> None:
     a = ap.parse_args()
     if not a.voice or not os.path.exists(a.voice):
         sys.exit(f"voice not found: {a.voice!r} (provisioning downloads it to /opt/buzzard/voices)")
-    voice = Voice(a.voice, max(1, a.threads))
+    voice = Voice(a.voice, max(1, a.threads), (a.voices,) if a.voices else ())
     if a.bench is not None:
         bench(voice, a.bench or sorted(glob.glob(os.path.join(here, "..", "buzzard", "games", "*.json"))))
     else:

@@ -28,7 +28,7 @@ import wave
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from . import storage
+from . import storage, voices
 
 log = logging.getLogger("buzzard.tts")
 
@@ -213,6 +213,10 @@ class VoiceDown(Exception):
     """The voice service isn't running (or isn't installed)."""
 
 
+class _Changed(Exception):
+    """The host picked another voice while this one was downloading."""
+
+
 async def _ask(req: dict, timeout: float = 120.0) -> tuple[dict, bytes]:
     """One request to the voice service: a JSON line out, a JSON line (+ N bytes) back."""
     try:
@@ -233,13 +237,19 @@ async def _ask(req: dict, timeout: float = 120.0) -> tuple[dict, bytes]:
         writer.close()
 
 
-async def socket_info() -> dict:
-    head, _ = await _ask({"op": "info"}, timeout=10)
-    return {k: head.get(k) for k in ("id", "sha256", "name", "license", "threads")}
+async def socket_info(voice: str | None = None) -> dict:
+    """Which voice is loaded; with `voice`, load that one first (a few seconds on the Pi)."""
+    head, _ = await _ask({"op": "info", "voice": voice} if voice else {"op": "info"},
+                         timeout=120 if voice else 10)
+    listed = voices.CATALOG.get(head.get("id"), {})  # downloaded voices have no name file beside them
+    return {**{k: head.get(k) for k in ("id", "sha256", "threads")},
+            **{k: head.get(k) or listed.get(k, "") for k in ("name", "license")}}
 
 
-async def socket_synth(text: str, length_scale: float) -> bytes:
-    _, wav = await _ask({"op": "say", "text": text, "length_scale": length_scale})
+async def socket_synth(text: str, length_scale: float, voice: str | None = None) -> bytes:
+    # The voice goes with every request: a voice service that restarted would otherwise answer
+    # in its default voice, and that audio would be saved as this one's.
+    _, wav = await _ask({"op": "say", "text": text, "length_scale": length_scale, "voice": voice})
     return wav
 
 
@@ -248,12 +258,20 @@ class Maker:
     """Works through games in priority order and makes any reading that's missing.
 
     Order: the loaded game, then games just saved, then everything else (newest first).
-    synth/info are swappable for tests (a fake voice that answers with a beep)."""
+    The host's voice (`choose`) is downloaded if needed, then loaded by the voice service. Until
+    that's done, and if it fails, the voice in use stays: its ready audio keeps playing.
 
-    def __init__(self, synth: Callable[[str, float], Awaitable[bytes]] = socket_synth,
-                 info: Callable[[], Awaitable[dict]] = socket_info,
-                 paused: Callable[[], bool] = lambda: False):
-        self.synth, self.info, self.paused = synth, info, paused
+    synth/info/install are swappable for tests (a fake voice that answers with a beep)."""
+
+    def __init__(self, synth: Callable[[str, float, str | None], Awaitable[bytes]] = socket_synth,
+                 info: Callable[[str | None], Awaitable[dict]] = socket_info,
+                 paused: Callable[[], bool] = lambda: False,
+                 install: Callable[[str, Callable], Awaitable[None]] = voices.install):
+        self.synth, self.info, self.paused, self.install = synth, info, paused, install
+        self.choice: str | None = None     # the voice the host picked; None = the installed default
+        self.switching = False             # picked, not in use yet
+        self.percent: int | None = None    # download progress of the picked voice
+        self.voice_error = ""              # why the picked voice isn't in use
         self.voice: dict | None = self._saved_voice()
         self.up = False                    # the voice service answered last time we asked
         self.error = ""
@@ -288,6 +306,14 @@ class Maker:
             self.speed = s
             self._status.clear()
             self.queue_all()
+
+    def choose(self, voice: str | None) -> None:
+        """Use this voice from now on (None: whatever the voice service was installed with).
+        Picking the same voice again retries it after a failure."""
+        if voice == self.choice and not self.voice_error:
+            return
+        self.choice, self.voice_error, self.switching = voice, "", True
+        self._wake.set()
 
     # what's ready
     def find(self, text: str) -> dict | None:
@@ -366,10 +392,45 @@ class Maker:
                 pass
             self._task = None
 
-    async def connect(self) -> bool:
+    async def _install_progress(self, voice: str, percent: int) -> None:
+        if voice != self.choice:
+            raise _Changed
+        if self.percent is None or percent >= self.percent + 5:
+            self.percent = percent
+            if self.on_progress:
+                await self.on_progress()
+
+    async def _load_choice(self, voice: str) -> dict | None:
+        """Download (if needed) and load the picked voice; None if that fails (voice_error)."""
         try:
-            self._set_voice(await self.info())
+            await self.install(voice, lambda pct: self._install_progress(voice, pct))
+            self.percent = None
+            v = await self.info(voice)
+            if v.get("id") != voice:
+                raise RuntimeError("the voice service didn't switch voices (is it up to date?)")
+            self.voice_error = ""
+            return v
+        except (VoiceDown, _Changed):
+            raise
+        except Exception as e:              # noqa: BLE001 - offline, disk full, bad file
+            log.warning("voice %s not used: %s", voice, e)
+            self.voice_error = str(e)[:200]
+            return None
+        finally:
+            self.percent = None
+
+    async def connect(self) -> bool:
+        choice, before = self.choice, self.voice
+        try:
+            v = await self._load_choice(choice) if choice else None
+            self._set_voice(v or await self.info(None))
+            if choice == self.choice:       # else picked again meanwhile: go round once more
+                self.switching = False
             self.up, self.error = True, ""
+            if before and self.voice != before:
+                self.queue_all()            # every game again, in the new voice
+        except _Changed:
+            return False
         except Exception as e:              # noqa: BLE001 - service missing, starting, crashed
             if self.up or not self.error:
                 log.info("read-aloud waiting for the voice service: %s", e)
@@ -386,12 +447,17 @@ class Maker:
                         log.info("deleted %d readings no game uses any more", n)
                 except Exception:           # noqa: BLE001
                     log.exception("cleaning up old audio failed")
-            if not self.order:
+            if not self.order and not self.switching:
                 self._wake.clear()
                 await self._wake.wait()
                 continue
-            if not self.up and not await self.connect():
-                await self._sleep(RETRY_S)
+            if self.switching or not self.up:
+                choice = self.choice
+                ok = await self.connect()
+                if self.on_progress:
+                    await self.on_progress()
+                if not ok and choice == self.choice:
+                    await self._sleep(RETRY_S)
                 continue
             game_id = self.order[0]
             self.current = game_id
@@ -429,12 +495,12 @@ class Maker:
         for text in game_texts(data).values():
             while self.paused():
                 await asyncio.sleep(0.5)
-            if self.order and self.order[0] != game_id:
-                return False                # something more urgent arrived
+            if self.switching or (self.order and self.order[0] != game_id):
+                return False                # another voice, or something more urgent arrived
             if not text or self.find(text):
                 continue
             k = key(self.voice, self.speed, text)
-            wav = await self.synth(text, self.speed)
+            wav = await self.synth(text, self.speed, self.voice.get("id"))
             await store(k, wav)
             self.made += 1
             self._status.pop(game_id, None)
@@ -469,7 +535,8 @@ class Maker:
                 "voice_name": self.voice and self.voice.get("name"),
                 "license": self.voice and self.voice.get("license"),
                 "error": self.error, "queue": len(self.order), "making": self.current,
-                "made": self.made, "speed": self.speed}
+                "made": self.made, "speed": self.speed, "choice": self.choice,
+                "switching": self.switching, "percent": self.percent, "voice_error": self.voice_error}
 
 
 def beep_wav(text: str, length_scale: float = 1.0, rate: int = 22050) -> bytes:
@@ -484,9 +551,13 @@ def beep_wav(text: str, length_scale: float = 1.0, rate: int = 22050) -> bytes:
     return out.getvalue()
 
 
-async def beep_synth(text: str, length_scale: float) -> bytes:
+async def beep_synth(text: str, length_scale: float, voice: str | None = None) -> bytes:
     return beep_wav(text, length_scale)
 
 
-async def beep_info() -> dict:
-    return {"id": "beep", "sha256": "0", "name": "Test beep (no voice installed)", "license": "n/a"}
+async def beep_info(voice: str | None = None) -> dict:
+    return {"id": voice or "beep", "sha256": "0", "name": "Test beep (no voice installed)", "license": "n/a"}
+
+
+async def beep_install(voice: str, progress: Callable) -> None:
+    pass                                            # the simulator never downloads voices
