@@ -320,6 +320,12 @@ def get_diag():
     return diag.report(hub, SIM)
 
 
+@app.get("/api/diag/storage")
+def get_storage():
+    """What fills the microSD card: game, voice and system data, and each game's audio."""
+    return diag.storage_use(hub)
+
+
 class RingTest(BaseModel):
     pattern: str
     seconds: float = 5

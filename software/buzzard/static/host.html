@@ -76,6 +76,8 @@
 
   <h2>All-time</h2>
   <div class="card" id="lb"></div>
+
+  <p style="text-align:center;margin-top:22px"><a href="/diag" style="color:var(--soft);font-weight:700">Diagnostics: buttons, light ring, storage</a></p>
 </div>
 
 <div id="fix-back" class="hide"><div id="fix"></div></div>
@@ -221,6 +223,7 @@ $("ra-replay").onclick = () => act("read_replay");
 $("ra-stop").onclick = () => act("read_stop");
 // Read-aloud audio for a game, in words: "Audio ready", "Making audio… 12 of 31", "No audio yet".
 function audioText(st, short) {
+  if (st && st.cleared) return short ? "" : "Audio cleared: made again when you play this game";
   if (!st || !st.total) return short ? "" : "No audio yet";
   if (st.ready >= st.total) return short ? "🔊 audio" : "Audio ready";
   if (st.making) return `Making audio… ${st.ready} of ${st.total}`;

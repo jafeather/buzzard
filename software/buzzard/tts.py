@@ -320,13 +320,13 @@ class Maker:
         return lookup(key(self.voice, self.speed, text)) if self.voice else None
 
     def _scan(self, game_id: str) -> dict:
-        """{"ready", "total", "urls"} for one game, cached until its file, the voice or the speed
+        """{"ready", "total", "urls", "cleared"} for one game, cached until its file, the voice or the speed
         changes, or new audio for it is made (the state is sent on every press: keep this cheap)."""
         try:
             path, _ = storage.find(game_id)
             sig = (path.stat().st_mtime_ns, self.speed, self.voice and self.voice.get("id"))
         except (OSError, ValueError):
-            return {"ready": 0, "total": 0, "urls": {}}
+            return {"ready": 0, "total": 0, "urls": {}, "cleared": False}
         hit = self._status.get(game_id)
         if hit and hit[0] == sig:
             return hit[1]
@@ -339,24 +339,79 @@ class Maker:
             f = self.find(text)
             if f:
                 urls[name] = f["url"]
-        out = {"ready": len(urls), "total": len(texts), "urls": urls}
+        out = {"ready": len(urls), "total": len(texts), "urls": urls,
+               "cleared": game_id in storage.audio_cleared()}
         self._status[game_id] = (sig, out)
         return out
 
     def status(self, game_id: str) -> dict:
-        """{"ready", "total", "making", "voice"} for one game."""
+        """{"ready", "total", "making", "cleared", "voice"} for one game."""
         if not self.voice:
-            return {"ready": 0, "total": 0, "making": False, "voice": None}
+            return {"ready": 0, "total": 0, "making": False, "cleared": False, "voice": None}
         scan = self._scan(game_id)
         return {"ready": scan["ready"], "total": scan["total"], "making": self.current == game_id,
-                "voice": self.voice.get("id")}
+                "cleared": scan["cleared"], "voice": self.voice.get("id")}
 
     def urls(self, game_id: str) -> dict[str, str]:
         """The game's ready readings, {"c0-1": "/tts/<key>.mp3", …}, for the TV to fetch ahead."""
         return dict(self._scan(game_id)["urls"]) if self.voice else {}
 
+    # clearing a game's audio
+    def _keys(self, game_id: str) -> set[str]:
+        """The file names of a game's readings in the voice in use, at every speed."""
+        try:
+            texts = game_texts(storage.load(game_id))
+        except (ValueError, FileNotFoundError):
+            return set()
+        return {key(self.voice, s, t) for s in set(SPEEDS.values()) for t in texts.values()} if self.voice else set()
+
+    def _delete_cleared(self, game_ids: set[str]) -> None:
+        """Delete these games' files, except readings that a game with audio also uses."""
+        cleared = storage.audio_cleared()
+        keep = set().union(*(self._keys(g["id"]) for g in storage.list_all(include_archived=True)
+                             if g["id"] not in cleared))
+        for k in set().union(*(self._keys(g) for g in game_ids)) - keep:
+            for ext in ("json", "mp3", "wav"):
+                (cache_dir() / f"{k}.{ext}").unlink(missing_ok=True)
+        self._status.clear()
+
+    def clear(self, game_ids: set[str]) -> None:
+        """Delete games' audio and don't make it again until restore() (remembered over restarts;
+        otherwise the next start would make it all again)."""
+        storage.save_audio_cleared(storage.audio_cleared() | game_ids)
+        self.order = [g for g in self.order if g not in game_ids]
+        self._delete_cleared(game_ids)
+
+    def restore(self, game_id: str) -> None:
+        """The game is wanted again (loaded, started, saved, or asked for): make its audio."""
+        cleared = storage.audio_cleared()
+        if game_id in cleared:
+            storage.save_audio_cleared(cleared - {game_id})
+            self._status.clear()
+
+    def usage(self) -> dict[str, int]:
+        """Bytes of audio per game (a reading shared by two games counts for both), and "" = files
+        no game uses any more (deleted by collect_garbage)."""
+        sizes: dict[str, int] = {}
+        for p in cache_dir().iterdir():
+            k = p.name.split(".")[0]
+            if re.fullmatch(r"[0-9a-f]{40}", k):
+                try:
+                    sizes[k] = sizes.get(k, 0) + p.stat().st_blocks * 512
+                except FileNotFoundError:           # deleted meanwhile
+                    pass
+        out, used = {}, set()
+        for g in storage.list_all(include_archived=True):
+            keys = self._keys(g["id"])
+            used |= keys
+            out[g["id"]] = sum(sizes.get(k, 0) for k in keys)
+        out[""] = sum(n for k, n in sizes.items() if k not in used)
+        return out
+
     # queueing
     def queue(self, game_id: str, front: bool = False) -> None:
+        if game_id in storage.audio_cleared():
+            return
         if game_id in self.order:
             self.order.remove(game_id)
         if front:
@@ -367,7 +422,8 @@ class Maker:
 
     def queue_all(self) -> None:
         """Every game in the library, newest file first (the loaded game is bumped separately)."""
-        items = storage.list_all(include_archived=False)
+        cleared = storage.audio_cleared()
+        items = [g for g in storage.list_all(include_archived=False) if g["id"] not in cleared]
         def mtime(g):
             try:
                 return storage.find(g["id"])[0].stat().st_mtime
@@ -472,6 +528,8 @@ class Maker:
                 done = True
             finally:
                 self.current = None
+            if game_id in storage.audio_cleared():      # cleared while it was being made
+                self._delete_cleared({game_id})
             if done and self.order and self.order[0] == game_id:
                 self.order.pop(0)
             self._status.pop(game_id, None)
@@ -493,6 +551,8 @@ class Maker:
         except (ValueError, FileNotFoundError):
             return True
         for text in game_texts(data).values():
+            if game_id in storage.audio_cleared():
+                return True                 # cleared meanwhile
             while self.paused():
                 await asyncio.sleep(0.5)
             if self.switching or (self.order and self.order[0] != game_id):
@@ -509,11 +569,13 @@ class Maker:
         return True
 
     def collect_garbage(self) -> int:
-        """Delete readings no saved game (archived ones included) uses any more."""
+        """Delete readings no saved game (archived ones included, cleared ones not) uses any more."""
         if not self.voice:
             return 0
-        keep = set()
+        keep, cleared = set(), storage.audio_cleared()
         for g in storage.list_all(include_archived=True):
+            if g["id"] in cleared:
+                continue
             try:
                 texts = game_texts(storage.load(g["id"]))
             except (ValueError, FileNotFoundError):

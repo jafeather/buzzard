@@ -50,6 +50,13 @@
   .calrow input[type=range] { flex: 1; min-width: 120px; }
   .calrow input[type=color] { width: 48px; height: 34px; border: 0; padding: 0; background: none; }
   .calrow .v { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+  .meter { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; background: var(--line); margin: 10px 0; }
+  .meter i { min-width: 4px; }
+  .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+  #store td:last-child, #store th:last-child, #audio td:nth-child(2) { text-align: right; white-space: nowrap; }
+  #store small, #audio small { display: block; color: var(--soft); }
+  #audio td:last-child { text-align: right; } #audio button { font-size: 13px; padding: 7px 10px; }
+  #audio button:disabled { opacity: .45; cursor: default; }
   .calrow .sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #0006; }
 </style>
 </head>
@@ -57,7 +64,7 @@
 <div class="top">
   <img data-asset="logo" src="/static/img/logo.webp" alt="Buzzard">
   <span id="mode">…</span>
-  <a href="/settings">Settings</a>
+  <span><a href="/host">Host</a> · <a href="/settings">Settings</a></span>
 </div>
 <div class="wrap">
   <h2>Buttons</h2>
@@ -106,6 +113,22 @@
       <tbody id="nfcTaps"></tbody></table>
     <table style="margin-top:14px"><thead><tr><th>Saved cards</th><th>ID</th><th></th></tr></thead>
       <tbody id="nfcCards"></tbody></table>
+  </div>
+
+  <h2>Storage</h2>
+  <div class="card">
+    <div class="err" id="storeErr"></div>
+    <b id="storeSum">Measuring…</b>
+    <div class="meter" id="meter" role="img" aria-label="Storage used"></div>
+    <table id="store"><thead><tr><th>What</th><th>Used</th></tr></thead><tbody id="storeRows"></tbody></table>
+  </div>
+
+  <h2>Voice audio by game</h2>
+  <div class="card">
+    <div class="note" style="margin:0 0 8px">Clearing deletes only a game's voice audio; the game stays. The audio is made again
+      when you next play the game. That takes a few minutes, and clues play silently until it's ready.</div>
+    <table id="audio"><tbody id="audioRows"></tbody></table>
+    <button id="audioAll" style="margin-top:12px" hidden>Clear all voice audio</button>
   </div>
 
   <h2>System</h2>
@@ -244,6 +267,46 @@ async function tick() {
   const html = new Set(["Power / throttling", "HTTPS", "DNS record", "Cloud AI", "Health stats", "Voice (read aloud)"]);
   $("sys").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${html.has(k) ? v : esc(v)}</dd>`).join("");
 }
+// Storage: what fills the microSD card, and clearing games' voice audio (docs/read-aloud.md).
+// Measured when the page opens, every 30 s, and after clearing.
+const size = (b) => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.round(b / 1e3) + " KB";
+async function storageTick() {
+  let s;
+  try {
+    const r = await fetch("/api/diag/storage");
+    if (!r.ok) throw 0;
+    s = await r.json();
+  } catch { $("storeSum").textContent = "Couldn't measure the storage."; return; }
+  const parts = [
+    ["System data", "#1fa08c", s.system.bytes, "Raspberry Pi OS, the Buzzard app, logs"],
+    ["Voice data", "#e0674f", s.voice.bytes, `game audio ${size(s.voice.audio)} · voices ${size(s.voice.voices)}`],
+    ["Game data", "#8f6fe8", s.game.bytes, `games, players, scores, pictures ${size(s.game.library)} · backups ${size(s.game.backups)}`],
+  ];
+  $("storeSum").textContent = `${size(s.used)} used of ${size(s.total)} · ${size(s.free)} free`;
+  $("meter").innerHTML = parts.map(([n, c, b]) => b ? `<i style="width:${b / s.total * 100}%;background:${c}" title="${n}: ${size(b)}"></i>` : "").join("");
+  $("meter").setAttribute("aria-label", "Storage used: " + parts.map(([n, , b]) => `${n} ${size(b)}`).join(", "));
+  $("storeRows").innerHTML = parts.map(([n, c, b, note]) => `<tr><td><span class="key" style="background:${c}"></span>${n}<small>${esc(note)}</small></td><td>${size(b)}</td></tr>`).join("");
+  const day = (t) => new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  $("audioRows").innerHTML = s.games.map((g) => {
+    const notes = [g.in_play ? "being played now" : "", g.last_played ? "last played " + day(g.last_played) : "", g.archived ? "archived" : ""].filter(Boolean);
+    return `<tr><td>${esc(g.title)}${notes.length ? `<small>${esc(notes.join(" · "))}</small>` : ""}</td>
+      <td>${g.cleared ? "cleared" : g.bytes ? size(g.bytes) : "none yet"}</td>
+      <td>${g.cleared || !s.read_aloud_available ? "" : `<button data-clear="${esc(g.id)}" data-title="${esc(g.title)}" ${g.in_play ? "disabled" : ""}>Clear</button>`}</td></tr>`;
+  }).join("") + (s.voice.unused ? `<tr><td>Old audio no game uses<small>deleted by itself within a day</small></td><td>${size(s.voice.unused)}</td><td></td></tr>` : "");
+  $("audioAll").hidden = !s.read_aloud_available || !s.voice.audio;
+  $("audioRows").querySelectorAll("[data-clear]").forEach((b) => b.onclick = () =>
+    confirm(`Clear the voice audio for "${b.dataset.title}"?`) && clearAudio({ action: "clear_audio", game_id: b.dataset.clear }));
+}
+async function clearAudio(body) {
+  $("storeErr").textContent = "";
+  const r = await post("/api/action", body);
+  if (!r.ok) $("storeErr").textContent = (await r.json()).detail;
+  storageTick();
+}
+$("audioAll").onclick = () => confirm("Clear the voice audio of every game? The game on the TV keeps its audio unless it's over.")
+  && clearAudio({ action: "clear_all_audio" });
+storageTick(); setInterval(storageTick, 30000);
+
 // NFC cards (docs/nfc.md). Rows are rebuilt only when something changed, so a tap on a button isn't lost.
 let nfcShown = "";
 async function cardCall(method, id, path = "", body) {

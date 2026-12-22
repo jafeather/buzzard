@@ -455,3 +455,106 @@ def test_audio_routes(client, voice):
     assert s["audio"]["available"] and s["audio"]["games"][voice.gid]["ready"] == 6
     r = client.post("/api/action", json={"action": "settings", "voice_speed": "fast"})
     assert r.status_code == 400
+
+
+# --- clearing audio (/diag) --------------------------------------------------------------------
+def _files():
+    return {p.name for p in tts.cache_dir().iterdir() if p.name != "voice.json"}
+
+
+@pytest.fixture
+def cleared_reset():
+    yield
+    storage.save_audio_cleared(set())
+
+
+def test_clearing_a_game_keeps_shared_readings_and_stays_cleared(voice, cleared_reset):
+    async def go():
+        other = dict(GAME, title="Shares A Clue", categories=[{"name": "Space", "clues": [
+            GAME["categories"][0]["clues"][0], {"value": 400, "clue": "Our moon's name", "response": "What is Luna?"}]}])
+        other.pop("final")
+        gid = storage.save(other, "shares-a-clue", overwrite=True)
+        await hub.tts.make_game(gid)
+        assert hub.tts.usage()[gid] > 0
+        await hub.do("clear_audio", game_id=gid)
+        assert hub.tts.find("The planet we live on.")               # the other game uses it too
+        assert not hub.tts.find("Our moon's name.")
+        assert hub.tts.status(gid)["cleared"] and storage.load(gid)  # the game itself stays
+        # A restart, a new speed or a new voice queues every game, but not this one.
+        hub.tts.order.clear()
+        hub.tts.queue_all()
+        hub.tts.queue(gid, front=True)
+        assert gid not in hub.tts.order and voice.gid in hub.tts.order
+        n = len(voice.calls)
+        await hub.tts.make_game(gid)
+        assert len(voice.calls) == n
+        await hub.do("load", game_id=gid)                            # played again: made again
+        assert hub.tts.order[0] == gid and not hub.tts.status(gid)["cleared"]
+        await hub.tts.make_game(gid)
+        assert hub.tts.find("Our moon's name.")
+        await hub.do("load", game_id=voice.gid)
+        storage.delete(gid)
+    run(go())
+
+
+def test_the_game_being_played_keeps_its_audio(voice, cleared_reset):
+    async def go():
+        with pytest.raises(ValueError, match="being played"):
+            await hub.do("clear_audio", game_id=voice.gid)
+        with pytest.raises(ValueError, match="game_id"):
+            await hub.do("clear_audio")
+        await hub.do("clear_all_audio")
+        assert hub.tts.status(voice.gid)["ready"] == 6 and "family-starter" in storage.audio_cleared()
+        hub.game.phase = "done"
+        await hub.do("clear_all_audio")
+        assert not _files()
+    run(go())
+
+
+def test_starting_a_cleared_game_makes_its_audio(voice, cleared_reset):
+    async def go():
+        await hub.do("load", game_id=voice.gid)
+        await hub.do("clear_audio", game_id=voice.gid)               # waiting on the title screen: fine
+        hub.tts.order.clear()
+        await hub.handle_press("H", time.monotonic_ns())             # the physical host button starts it
+        assert hub.game.started and hub.tts.order == [voice.gid]
+    run(go())
+
+
+def test_clearing_while_audio_is_being_made(voice, cleared_reset):
+    async def go():
+        storage.save_audio_cleared({g["id"] for g in storage.list_all()} - {voice.gid})   # nothing shared
+        for p in _files():
+            (tts.cache_dir() / p).unlink()
+        gate, asked = asyncio.Event(), asyncio.Event()
+
+        async def slow(text, speed, *a):
+            asked.set()
+            await gate.wait()
+            return tts.beep_wav(text, speed)
+        m = tts.Maker(slow, tts.beep_info)
+        m.queue(voice.gid)
+        m.start()
+        try:
+            await asked.wait()
+            m.clear({voice.gid})
+            gate.set()
+            for _ in range(100):                     # polled, for slow CI machines
+                await asyncio.sleep(0.05)
+                if m.current is None:
+                    break
+            assert m.current is None and not m.order and not _files()
+        finally:
+            await m.stop()
+    run(go())
+
+
+def test_storage_report(voice, client):
+    s = client.get("/api/diag/storage").json()
+    assert s["game"]["bytes"] > 0 and s["voice"]["audio"] > 0
+    assert s["system"]["bytes"] + s["game"]["bytes"] + s["voice"]["bytes"] == pytest.approx(s["used"], rel=0.01)
+    g = next(x for x in s["games"] if x["id"] == voice.gid)
+    assert g["bytes"] > 0 and g["in_play"] and not g["cleared"]
+    page = client.get("/diag").text
+    assert "/api/diag/storage" in page and 'href="/host"' in page
+    assert 'href="/diag"' in client.get("/host").text
