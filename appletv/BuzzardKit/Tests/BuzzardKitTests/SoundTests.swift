@@ -15,7 +15,9 @@ final class SoundTests: XCTestCase {
         }
         for type in Sounds.types {
             for player in ["R", "G", "B", "Y", nil] {
-                if let s = Sounds.render(type, player: player, theme: "christmas") { check(s, "christmas \(type)") }
+                for theme in ["christmas", "newyear"] {
+                    if let s = Sounds.render(type, player: player, theme: theme) { check(s, "\(theme) \(type)") }
+                }
             }
         }
     }
@@ -41,6 +43,23 @@ final class SoundTests: XCTestCase {
         XCTAssertEqual(Sounds.render("done", theme: "halloween"), Sounds.render("done"))     // unknown theme
         XCTAssertNil(Sounds.render("brand_new_event"))
         XCTAssertEqual(Sounds.render("done", theme: "christmas"), Sounds.render("done", theme: "christmas"))
+    }
+
+    func testNewYearSounds() throws {
+        let newyear = { Sounds.render($0, player: "R", theme: "newyear") }
+        for type in ["start", "open", "joined", "buzz", "correct", "daily_double", "final", "done"] {
+            XCTAssertNotNil(newyear(type), type)
+            XCTAssertNotEqual(newyear(type), Sounds.render(type, player: "R"), type)     // replaced
+            XCTAssertEqual(newyear(type), newyear(type), type)                          // seeded: repeatable
+        }
+        for type in ["left", "wrong", "timeout", "early"] {
+            XCTAssertEqual(newyear(type), Sounds.render(type, player: "R"), type)        // not replaced
+        }
+        XCTAssertNotEqual(newyear("joined"), Sounds.render("joined", player: "Y", theme: "newyear"))
+        // "Auld Lang Syne": 16 beats of 0.3 s, then three fireworks, the last 0.9 s later.
+        let done = Double(try XCTUnwrap(newyear("done")).count) / Synth.rate
+        XCTAssertGreaterThan(done, 4.8 + 0.9 + 0.85)
+        XCTAssertLessThan(done, 4.8 + 0.9 + 1.4)
     }
 
     func state(seq: Int, type: String = "buzz", player: String? = "G", on: Bool = true, volume: Int = 80,
@@ -85,6 +104,19 @@ final class SoundTests: XCTestCase {
         XCTAssertEqual(Palette.forTheme("christmas").gold, "#ffcf4d")
         XCTAssertEqual(Palette.forTheme("halloween").id, "classic")
         XCTAssertEqual(Palette.forTheme(nil).id, "classic")
+        let ny = Palette.forTheme("newyear")
+        XCTAssertEqual(ny.id, "newyear")
+        XCTAssertEqual(ny.gold, "#ffd35a")
+        XCTAssertEqual(ny.categoryText, "#120414")                        // dark on gold
+        XCTAssertEqual(ny.banner, "✦  New Year's Edition  ✦")
+        XCTAssertEqual(ny.bannerColor, ny.gold)
+        XCTAssertTrue(ny.fireworks && ny.goldFrame && !ny.snow && !ny.gifts)
+        for p in [Palette.classic, .christmas] {                          // cream lettering, as before
+            XCTAssertNil(p.categoryText)
+            XCTAssertFalse(p.fireworks || p.goldFrame || p.flecks)
+        }
+        XCTAssertNil(Palette.classic.timerStripes)
+        XCTAssertNil(Palette.classic.cardStripes)
         XCTAssertTrue(Palette.christmas.snow)
         XCTAssertFalse(Palette.classic.gifts)
         // 6 columns: alternate by column. 5 columns: a checkerboard.
@@ -92,5 +124,25 @@ final class SoundTests: XCTestCase {
         XCTAssertEqual(Palette.altCell(column: 0, row: 1, columns: 6), false)
         XCTAssertEqual(Palette.altCell(column: 0, row: 0, columns: 5), true)
         XCTAssertEqual(Palette.altCell(column: 0, row: 1, columns: 5), false)
+    }
+
+    func testNewYearSky() {
+        XCTAssertEqual(NewYearSky.confetti(at: 12.5), NewYearSky.confetti(at: 12.5))
+        var burstsOften = 0, burstsInPlay = 0
+        for i in 0..<3000 {                                               // 100 s at 30 fps
+            let t = Double(i) / 30
+            for c in NewYearSky.confetti(at: t) {
+                XCTAssertTrue((-20...1100).contains(c.y) && NewYearSky.colors.indices.contains(c.color))
+            }
+            let often = NewYearSky.sparks(at: t, often: true), play = NewYearSky.sparks(at: t, often: false)
+            burstsOften += often.isEmpty ? 0 : 1
+            burstsInPlay += play.isEmpty ? 0 : 1
+            for s in often + play {
+                XCTAssertTrue(s.opacity > 0 && s.opacity <= 1)
+                XCTAssertFalse((800...1120).contains(s.x), "over the middle")
+            }
+        }
+        XCTAssertGreaterThan(burstsOften, 2000)                           // nearly always one in the air
+        XCTAssertTrue((250...500).contains(burstsInPlay))                 // about 1.25 s in every 10
     }
 }

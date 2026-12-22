@@ -10,6 +10,8 @@ struct TVView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     let frame: TVFrame
     @Environment(\.hubBase) private var base
+    @State private var reading: ReadingCountdown?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let addresses = Addresses(network: frame.network, base: base ?? URL(string: "http://buzzard.local")!)
@@ -20,7 +22,7 @@ struct TVView: View {
                     .transition(.opacity)
             } else {
                 VStack(spacing: 0) {
-                    Header(title: frame.title, message: frame.message, ring: frame.ring)
+                    Header(title: frame.title, message: frame.message, ring: frame.ring, countdown: countdown)
                         .padding(.top, t.palette.lights ? 14 : 0)          // room for the lights
                     middle
                         .padding(.top, 14)
@@ -35,11 +37,18 @@ struct TVView: View {
             }
         }
         .overlay { if t.palette.snow { SnowView() } }
+        .overlay { if t.palette.fireworks && !reduceMotion { FireworksView(often: frame.key == "title") } }
         .overlay(alignment: .top) {
             if t.palette.lights { StringLights().ignoresSafeArea().offset(y: -60) }
         }
+        .onChange(of: frame.opensAt, initial: true) { _, at in reading = at.map { ReadingCountdown(opensAt: $0) } }
         .animation(.easeInOut(duration: 0.3), value: frame.key)
         .animation(.easeInOut(duration: 0.3), value: overlay)
+    }
+
+    /// The reading countdown, from when this TV first saw it.
+    private var countdown: ReadingCountdown? {
+        frame.opensAt.map { reading?.opensAt == $0 ? reading! : ReadingCountdown(opensAt: $0) }
     }
 
     /// Everything but the board sits on the dark overlay.
@@ -58,7 +67,7 @@ struct TVView: View {
             case let .clue(category, value, dailyDouble, text, open, deadline, answering, response):
                 ClueView(category: category, value: value, dailyDouble: dailyDouble, text: text,
                          open: open, deadline: deadline, answering: answering, response: response,
-                         window: frame.buzzWindow, opensAt: frame.opensAt, buzzNow: frame.buzzNow)
+                         window: frame.buzzWindow, countdown: countdown, buzzNow: frame.buzzNow)
             case let .dailyDouble(category, player):
                 DailyDoubleView(category: category, player: player)
             case let .finalCategory(category):
@@ -83,6 +92,7 @@ private struct Header: View {
     let title: String
     let message: String
     let ring: Ring?
+    let countdown: ReadingCountdown?
 
     var body: some View {
         ZStack {
@@ -90,7 +100,7 @@ private struct Header: View {
                 ThemeImage(kind: .logo).frame(height: 70)
                 Text(title).font(.display(30)).foregroundStyle(t.soft).lineLimit(1)
                 Spacer()
-                RingView(ring: ring)
+                RingView(ring: ring, countdown: countdown)
             }
             Text(message).font(.display(42)).foregroundStyle(t.gold).inkShadow()
                 .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: 1000)
@@ -128,15 +138,18 @@ struct ScoresStrip: View {
                 .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.ink, lineWidth: 4))
                 .background(RoundedRectangle(cornerRadius: 15).fill(Color.ink).offset(y: 6))
                 .overlay(alignment: .bottom) {
-                    if t.palette.candyStripes {                       // a candy cane under the card
+                    if let stripes = t.palette.cardStripes {           // a candy cane or streamer under the card
                         GeometryReader { g in
-                            CandyStripe(stripe: 10)
+                            Stripes(colors: stripes, stripe: 10)
                                 .frame(width: g.size.width * 0.76, height: 10)
                                 .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 6, bottomTrailingRadius: 6))
                                 .frame(maxWidth: .infinity)
                         }
                         .frame(height: 10).offset(y: 10)
                     }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if s.player.catchUpMs != 0 { CatchUpBadge(ms: s.player.catchUpMs).offset(x: -15, y: -14) }
                 }
                 .opacity(s.out ? 0.35 : 1)
                 .scaleEffect(s.hot ? 1.04 : 1)
@@ -148,6 +161,19 @@ struct ScoresStrip: View {
     }
 }
 
+/// The catch-up handicap on a leader's card: "🐢 +200 ms".
+private struct CatchUpBadge: View {
+    @Environment(\.colors) private var t
+    let ms: Int
+
+    var body: some View {
+        Text(verbatim: "🐢 +\(ms) ms").font(.display(21)).foregroundStyle(t.gold)
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 15).padding(.vertical, 4)
+            .background(Color.ink, in: Capsule())
+    }
+}
+
 #if DEBUG
 #Preview("Board, Christmas colors (03)") {
     ZStack {
@@ -155,6 +181,14 @@ struct ScoresStrip: View {
         if let s = Fixtures.load("board") { TVView(frame: TVFrame.from(s)) }
     }
     .environment(\.colors, ThemeColors(.christmas))
+}
+
+#Preview("Board, New Year's colors (03)") {
+    ZStack {
+        StageBackground()
+        if let s = Fixtures.load("board") { TVView(frame: TVFrame.from(s)) }
+    }
+    .environment(\.colors, ThemeColors(.newyear))
 }
 
 #Preview("Board with header and scores (03)") {

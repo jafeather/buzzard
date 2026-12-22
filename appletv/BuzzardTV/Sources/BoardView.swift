@@ -57,17 +57,42 @@ private struct CategoryCell: View {
         let p = t.palette
         Text(name.uppercased())
             .font(.display(34))
-            .foregroundStyle(t.cream)
+            .foregroundStyle(p.categoryText.map { Color(hex: $0) } ?? t.cream)
             .multilineTextAlignment(.center)
             .lineLimit(3)
             .minimumScaleFactor(0.5)
             .padding(10)
-            .padding(.top, p.snowCaps ? 14 : 0)
+            .padding(.top, p.snowCaps ? 14 : p.flecks ? 7 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .cellBox(fill: AnyShapeStyle(LinearGradient(colors: [Color(hex: p.category.0), Color(hex: p.category.1)],
-                                                        startPoint: .top, endPoint: .bottom)),
+            .cellBox(fill: AnyShapeStyle(LinearGradient(stops: stops(p), startPoint: .top, endPoint: .bottom)),
                      raised: true)
+            .overlay(alignment: .top) { if p.flecks { Flecks() } }
             .overlay(alignment: .top) { if p.snowCaps { SnowCap() } }
+    }
+
+    private func stops(_ p: Palette) -> [Gradient.Stop] {
+        [.init(color: Color(hex: p.category.0), location: 0)]
+            + (p.categoryMiddle.map { [.init(color: Color(hex: $0), location: 0.55)] } ?? [])
+            + [.init(color: Color(hex: p.category.1), location: 1)]
+    }
+}
+
+/// New Year's: a strip of confetti flecks along the top of a category.
+private struct Flecks: View {
+    @Environment(\.colors) private var t
+
+    var body: some View {
+        Canvas { ctx, size in
+            for (i, color) in [t.coral, t.zap, t.plum2].enumerated() {
+                for x in stride(from: 14 + CGFloat(i) * 9.7, to: size.width - 4, by: 28) {
+                    ctx.fill(Path(ellipseIn: CGRect(x: x - 2.7, y: size.height / 2 - 2.7, width: 5.4, height: 5.4)),
+                             with: .color(color))
+                }
+            }
+        }
+        .frame(height: 9)
+        .padding(.horizontal, 6)
+        .offset(y: 8)
     }
 }
 
@@ -109,25 +134,45 @@ private struct ValueCell: View {
             Text(verbatim: "$\(cell.value)")
                 .font(.display(min(72, height * 0.55)))
                 .foregroundStyle(t.gold)
-                .modifier(ValueInk(firm: p.gifts))
+                .modifier(ValueInk(firm: p.gifts || p.goldFrame))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background { if p.gifts { Ribbon() } }
+                .background { if p.gifts { Ribbon() } else if p.goldFrame { Sheen() } }
                 .cellBox(fill: AnyShapeStyle(LinearGradient(colors: [Color(hex: top), Color(hex: bottom)],
                                                             startPoint: .top, endPoint: .bottom)),
                          raised: true)
+                .overlay { if p.goldFrame { GoldFrame() } }
                 .overlay(alignment: .top) { if p.gifts { Bow().offset(y: -12) } }
         }
     }
 }
 
-/// Gold numbers: a drop shadow, plus a firm outline on gifts so they stand clear of the ribbon.
+/// Gold numbers: a drop shadow, plus a firm outline on gifts and gold-framed tiles.
 private struct ValueInk: ViewModifier {
     let firm: Bool
     func body(content: Content) -> some View {
         if firm { content.inkOutline(1.6, drop: 4) } else { content.inkShadow() }
+    }
+}
+
+/// New Year's: a soft diagonal sheen across a tile.
+private struct Sheen: View {
+    var body: some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0.38), .init(color: .white.opacity(0.08), location: 0.44),
+                               .init(color: .clear, location: 0.52)],
+                       startPoint: UnitPoint(x: 0, y: -0.04), endPoint: UnitPoint(x: 1, y: 1.04))
+    }
+}
+
+/// New Year's: a gold foil line just inside a tile's outline, with a fainter one inside it.
+private struct GoldFrame: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 9).strokeBorder(Color(hex: "#b8862a"), lineWidth: 4).padding(4)
+            RoundedRectangle(cornerRadius: 5).strokeBorder(Color(hex: "#ffd35a").opacity(0.33), lineWidth: 2.5).padding(8)
+        }
     }
 }
 

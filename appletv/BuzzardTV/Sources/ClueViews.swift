@@ -49,8 +49,8 @@ struct ClueView: View {
     let answering: Player?
     let response: String?
     let window: TimeInterval
-    /// Read aloud: buzzing opens by itself at `opensAt` (the reading countdown), then BUZZ NOW!
-    var opensAt: Date? = nil
+    /// Read aloud: buzzing opens by itself when the reading countdown ends, then BUZZ NOW!
+    var countdown: ReadingCountdown? = nil
     var buzzNow = false
 
     var body: some View {
@@ -82,8 +82,8 @@ struct ClueView: View {
         .overlay(alignment: .bottom) {
             if open, let deadline {
                 CountdownBar(deadline: deadline, window: window)
-            } else if let opensAt {
-                ReadingBar(opensAt: opensAt).id(opensAt)
+            } else if let countdown {
+                ReadingBar(countdown: countdown)
             }
         }
     }
@@ -100,8 +100,8 @@ private struct CountdownBar: View {
             let left = Countdown.remaining(deadline: deadline, window: window, now: tl.date)
             GeometryReader { geo in
                 Group {
-                    if t.palette.candyStripes {
-                        CandyStripe()
+                    if let stripes = t.palette.timerStripes {
+                        Stripes(colors: stripes)
                     } else {
                         LinearGradient(colors: [t.zap, t.gold, t.coral], startPoint: .leading, endPoint: .trailing)
                     }
@@ -115,16 +115,13 @@ private struct CountdownBar: View {
 }
 
 /// While a clue is read aloud: empties as the reading goes, then buzzing opens by itself.
-/// Its length is from when the TV first saw it, as on the web.
 private struct ReadingBar: View {
     @Environment(\.colors) private var t
-    let opensAt: Date
-    @State private var from = Date()
+    let countdown: ReadingCountdown
 
     var body: some View {
         TimelineView(.animation) { tl in
-            let total = max(1, opensAt.timeIntervalSince(from))
-            let left = min(1, max(0, opensAt.timeIntervalSince(tl.date) / total))
+            let left = countdown.remaining(now: tl.date)
             GeometryReader { geo in
                 LinearGradient(colors: [t.gold, t.zap], startPoint: .leading, endPoint: .trailing)
                     .frame(width: geo.size.width * left)

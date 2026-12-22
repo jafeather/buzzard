@@ -1,13 +1,15 @@
 import BuzzardKit
 import SwiftUI
 
-/// Diagonal red and white stripes (the Christmas countdown bar and score cards).
-struct CandyStripe: View {
+/// Diagonal two-color stripes (a theme's countdown bar and score cards): candy canes at
+/// Christmas, gold streamers at New Year's.
+struct Stripes: View {
+    let colors: (String, String)
     var stripe: CGFloat = 17
 
     var body: some View {
         Canvas { ctx, size in
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white))
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: colors.0)))
             var x = -size.height
             while x < size.width + size.height {
                 var p = Path()
@@ -15,7 +17,7 @@ struct CandyStripe: View {
                 p.addLine(to: CGPoint(x: x + stripe, y: size.height))
                 p.addLine(to: CGPoint(x: x + stripe + size.height, y: 0))
                 p.addLine(to: CGPoint(x: x + size.height, y: 0))
-                ctx.fill(p, with: .color(Color(hex: "#e8202f")))
+                ctx.fill(p, with: .color(Color(hex: colors.1)))
                 x += stripe * 2
             }
         }
@@ -45,6 +47,34 @@ struct SnowView: View {
                     ctx.opacity = f.a
                     ctx.fill(Path(ellipseIn: CGRect(x: x - f.r, y: y - f.r, width: f.r * 2, height: f.r * 2)),
                              with: .color(.white))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .ignoresSafeArea()
+    }
+}
+
+/// New Year's: confetti and fireworks over everything (BuzzardKit's NewYearSky), in one Canvas at
+/// 30 fps. `often`: the title screen's frequent fireworks.
+struct FireworksView: View {
+    let often: Bool
+    private static let colors = NewYearSky.colors.map { Color(hex: $0) }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30)) { tl in
+            let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 100_000)
+            Canvas { ctx, _ in
+                for c in NewYearSky.confetti(at: t) {
+                    let turn = CGAffineTransform(translationX: c.x, y: c.y).rotated(by: c.angle)
+                    let rect = CGRect(x: -c.width / 2, y: -c.height / 2, width: c.width, height: c.height)
+                    ctx.opacity = c.opacity
+                    ctx.fill(Path(rect).applying(turn), with: .color(Self.colors[c.color]))
+                }
+                for s in NewYearSky.sparks(at: t, often: often) {
+                    ctx.opacity = s.opacity
+                    ctx.fill(Path(ellipseIn: CGRect(x: s.x - 2.6, y: s.y - 2.6, width: 5.2, height: 5.2)),
+                             with: .color(Self.colors[s.color]))
                 }
             }
         }
@@ -91,20 +121,28 @@ struct StringLights: View {
     }
 }
 
-/// The lid's LED ring, as the web TV draws it: 16 dots; off, dim, solid or pulsing.
+/// The lid's LED ring, as the web TV draws it: 16 dots; off, dim, solid or pulsing. While a clue
+/// is read aloud, violet dots go out clockwise until buzzing opens (the hub's `ring` doesn't say).
 struct RingView: View {
     let ring: Ring?
+    var countdown: ReadingCountdown?
 
     var body: some View {
-        let mode = ring?.mode ?? "off"
-        let color = mode == "off" ? Color(hex: "#2a1a3e") : Color(hex: ring?.color ?? "#000000")
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: mode != "pulse")) { tl in
+        let mode = countdown != nil ? "countdown" : ring?.mode ?? "off"
+        let color = switch mode {
+        case "countdown": Color(hex: ReadingCountdown.ringColor)
+        case "off": Color(hex: "#2a1a3e")
+        default: Color(hex: ring?.color ?? "#000000")
+        }
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: mode != "pulse" && countdown == nil)) { tl in
             let pulse = mode == "pulse" ? 0.6 + 0.4 * cos(2 * .pi * tl.date.timeIntervalSinceReferenceDate) : 1
+            let left = countdown?.remaining(now: tl.date)
             ZStack {
                 ForEach(0..<16, id: \.self) { i in
                     let a = Double(i) / 16 * 2 * .pi - .pi / 2
                     Circle().fill(color).frame(width: 16, height: 16)
                         .shadow(color: mode == "off" ? .clear : color, radius: 6)
+                        .opacity(left.map { ReadingCountdown.ringOpacity(dot: i, remaining: $0) } ?? 1)
                         .offset(x: cos(a) * 39, y: sin(a) * 39)
                 }
             }
