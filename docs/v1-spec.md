@@ -11,7 +11,7 @@ Games are either typed into a web editor or created by anyone's AI assistant
 | # | Feature | v1 | Notes |
 |---|---|---|---|
 | 1 | Tailscale remote management | ✅ | Tailscale SSH + admin pages over the tailnet |
-| 2 | Wi-Fi: first network from Raspberry Pi Imager, more added from the host page; own hotspot as fallback | ✅ | NetworkManager profiles with priorities, plus Ethernet |
+| 2 | Wi-Fi: first network from Raspberry Pi Imager, more added from the settings page; own hotspot as fallback | ✅ | NetworkManager profiles with priorities, plus Ethernet |
 | 3 | AI agent interface, protected | ✅ | MCP server + REST/OpenAPI, new PIN shown on the TV every boot |
 | 4 | Web editor for categories and clues | ✅ | Create, edit, import/export JSON |
 | 5 | Local library, starred sets, offline play | ✅ | SQLite on the Pi |
@@ -31,7 +31,7 @@ Games are either typed into a web editor or created by anyone's AI assistant
 
 ## 2. Wi-Fi
 
-- NetworkManager profiles: the one Raspberry Pi Imager creates, plus any added on the host page (decided: no network names in this public repo). Ethernet always preferred when plugged in.
+- NetworkManager profiles: the one Raspberry Pi Imager creates, plus any added on the settings page (decided: no network names in this public repo). Ethernet always preferred when plugged in.
 - Passwords live only in `secrets.json` on the Pi / your Mac, never in the repo (`.gitignore`d).
 - Last resort: if no known network is found for 2 minutes, the Pi starts its own hotspot `BuzzardSetup` (ad hoc setup mode) so you can still play and add a Wi-Fi network from a phone.
 
@@ -101,7 +101,7 @@ Each remote has a fixed color (red, green, blue, yellow), matching its socket la
 
 ## 9. Handicap (later, but designed in)
 
-Each player gets a `handicap_ms` value (default 0). The winner is the lowest `press_timestamp + handicap_ms`, so a 150 ms handicap on the strongest player gives the younger kids a real chance. Stored per player and set on the host page.
+Each player gets a `handicap_ms` value (default 0). The winner is the lowest `press_timestamp + handicap_ms`, so a 150 ms handicap on the strongest player gives the younger kids a real chance. Stored per player and set on the settings page (linked from the host page).
 
 **Catch-up (automatic, off by default).** A player more than `threshold` points (default 2,500) ahead of second place gets a delay on top of their manual one: `step_ms` (100) per 1,000 points of lead over the threshold, up to `cap_ms` (400). It is worked out from the scores between clues and stays fixed during a clue, and is zero for the Daily Double and the final. The settings are saved per game. The TV shows the delay by the leader's score (🐢 +200 ms), and results are saved with a mark that catch-up was on.
 

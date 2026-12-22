@@ -6,7 +6,7 @@ The relay only stamps the hub id and forwards (docs/fleet-metrics.md has the con
 
 Counters are cumulative since install and live in the hub's SQLite database, so a reboot or a
 lost heartbeat loses nothing: the dashboard works from differences. The owner can turn the
-whole thing off with the `stats_on` setting (host page, or update_settings over MCP).
+whole thing off with the `stats_on` setting (settings page, or update_settings over MCP).
 """
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ class Metrics:
 
     # --- opt-out ---------------------------------------------------------------------------------------
     def set_on(self, on: bool) -> None:
-        """The owner switched stats on or off (host page / MCP). Off: drop what's waiting, send one
+        """The owner switched stats on or off (settings page / MCP). Off: drop what's waiting, send one
         final stats_off marker (no measurements) until the relay acknowledges it, then nothing."""
         on = bool(on)
         if on == self.on:

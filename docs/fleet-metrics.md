@@ -32,7 +32,7 @@ A hub's id is on its diagnostics page (`/diag`, Cloud line: "connected to … as
 
 ## The owner's switch
 
-*Share health stats* on the host page (Cloud AI section), or MCP `update_settings` with
+*Share health stats* on the settings page (Cloud AI section), or MCP `update_settings` with
 `stats_on`. On by default.
 
 Turning it off is a real cutoff:

@@ -24,7 +24,7 @@ Pin-by-pin details, parts and notes: [wiring.md](wiring.md). Diagram source: `im
 
 ```
 Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
-├─ NetworkManager    Wi-Fi: the network set in Pi Imager + any added on the host page → own hotspot "BuzzardSetup"
+├─ NetworkManager    Wi-Fi: the network set in Pi Imager + any added on the settings page → own hotspot "BuzzardSetup"
 ├─ tailscaled        remote SSH + admin over the tailnet (hostname: buzzard)
 ├─ buzzard.service   the app: web pages, MCP, GPIO buttons, light ring   (port 80)
 ├─ buzzard-kiosk     Chromium full-screen on the TV (HDMI), sound over HDMI
@@ -59,7 +59,7 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
 
    It asks only for an optional GitHub fine-grained token with *commit statuses: write* on this repo,
    so the Pi can report deploy results (lets Claude see whether a release worked). No Wi-Fi
-   details: the first network comes from Imager, more are added on the host page.
+   details: the first network comes from Imager, more are added on the settings page.
 
    Then it writes `/etc/buzzard/secrets.json`, installs `git` and `ansible-core`, clones the repo to
    `/opt/buzzard/app` (the `deploy` branch, or `main` until CI has created it) and runs the playbook
@@ -98,13 +98,13 @@ Runs on first install and on every update; it only changes what's different, so 
   `video`, `render`, `audio`, `input`).
 - **Sound:** `/etc/asound.conf` points the default output at HDMI 0 (the port next to USB-C).
 - **Wi-Fi:** the playbook doesn't add networks. The first is the one set in Raspberry Pi Imager;
-  more are added on the host page (same priority, so NetworkManager prefers whichever was used
+  more are added on the settings page (same priority, so NetworkManager prefers whichever was used
   last). No network names or passwords are in this repo. Ethernet always wins when plugged in.
-- **Wi-Fi from the host page:** a polkit rule (`files/buzzard-network.rules`) lets the app's user add,
+- **Wi-Fi from the settings page:** a polkit rule (`files/buzzard-network.rules`) lets the app's user add,
   join and forget Wi-Fi networks through NetworkManager, and nothing else.
 - **Hotspot fallback** (`files/hotspot.sh`): `buzzard-hotspot.service` waits 2 minutes after boot; if
   there's no network, it starts the access point `BuzzardSetup`. The TV title screen shows its name and
-  password and says to open `10.42.0.1/host`, where the **Wi-Fi** section adds a network (see below).
+  password and says to open `10.42.0.1/settings`, where the **Wi-Fi** section adds a network (see below).
   It stays up until the hub joins a network or reboots.
 - **Tailscale:** installed from Tailscale's apt repo; logged in by the bootstrap's QR code (above).
   If `secrets.json` has a `tailscale_authkey` (for an unattended reinstall) the playbook uses it
@@ -227,14 +227,14 @@ Files: `provision/update.sh`, `provision/systemd/buzzard-update.{service,timer}`
   runs down. Someone buzzes: a fast fill in their color, then solid. Early buzz: two blinks in that
   player's color. Wrong: red flashes. Daily Double: fast rainbow. Game over: the winner's color pulses.
   Boot: a white chase.
-- **`/diag` page** (`http://buzzard.local/diag`, linked at the bottom of the host page): each button
+- **`/diag` page** (`http://buzzard.local/diag`, linked at the bottom of the settings page): each button
   lights while held down, recent presses with what the game did and the lag, the ring's live colors
   with test patterns, and CPU temperature, under-voltage/throttling, addresses, version. The same
   data is in the `get_diagnostics` MCP tool, and `test_ring` runs the patterns.
 
-### Wi-Fi from the host page
+### Wi-Fi from the settings page
 
-The host page has a **Wi-Fi** section (`http://buzzard.local/host`, near the bottom):
+The settings page has a **Wi-Fi** section (host page → **Settings** → **Wi-Fi**, or `http://buzzard.local/settings#wifi`):
 
 - shows the network the hub is on, its saved networks (with **Forget**), and **Find networks nearby**;
 - type or pick a network, enter the password, then **Save** (use it later, e.g. at Grandma's) or
@@ -242,7 +242,7 @@ The host page has a **Wi-Fi** section (`http://buzzard.local/host`, near the bot
 - joining happens in the background. If it fails (wrong password, out of range) the hub goes back to
   the network it was on, or to its hotspot, and the page says why;
 - from the **BuzzardSetup** hotspot: Save & join turns the hotspot off, so reconnect your phone to the
-  new network and open `buzzard.local/host`. If the hub can't join, the hotspot comes back and the TV
+  new network and open `buzzard.local/settings`. If the hub can't join, the hotspot comes back and the TV
   says what went wrong;
 - passwords are never shown again or sent back to the page. AI assistants can do the same with the
   `wifi_status`, `add_wifi` and `forget_wifi` MCP tools.
@@ -309,7 +309,7 @@ sudo ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
 
 ## 6c. Feedback (optional)
 
-Bug reports and ideas sent from the host page (**Feedback**) or by an AI assistant (MCP
+Bug reports and ideas sent from the settings page (**Feedback**) or by an AI assistant (MCP
 `send_feedback`, including from claude.ai and ChatGPT) are kept on the hub
 (`feedback.jsonl` in the data folder). Set `feedback_ntfy_url` in `/etc/buzzard/secrets.json` to an
 [ntfy](https://ntfy.sh) topic, for example `https://ntfy.sh/<a long random topic>` or your own

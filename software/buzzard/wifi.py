@@ -1,4 +1,4 @@
-"""Wi-Fi networks the hub knows, from the host page and the MCP tools.
+"""Wi-Fi networks the hub knows, from the settings page and the MCP tools.
 
 On the Pi this drives NetworkManager with `nmcli` (the app's user is allowed to by the polkit
 rule provision/files/buzzard-network.rules). In the simulator, or where nmcli is missing, a
@@ -52,7 +52,7 @@ def validate(ssid: str, password: str | None) -> tuple[str, str]:
 
 
 class Job:
-    """The latest connect attempt, shown on the host page and the TV."""
+    """The latest connect attempt, shown on the settings page and the TV."""
 
     def __init__(self) -> None:
         self.ssid: str | None = None

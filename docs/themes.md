@@ -8,7 +8,7 @@ A theme changes how Buzzard looks and sounds: TV, host page and lid ring. Three 
 | `christmas` | Dec 1–26 | Christmas stage with ornaments, Santa-hat Buzzard (logo and mascot), "Christmas Edition" banner, string lights, falling snow, gift-box board with snow-capped categories, candy-cane timer and score cards, sleigh-bell sounds ("Jingle Bells" when someone wins), red/green/white/gold twinkle on the ring |
 | `newyear` | Dec 31 – Jan 1 | Purple and gold stage with teal ribbons and fireworks, top-hat Buzzard with a gold bow tie (logo and mascot), "New Year's Edition" banner, falling confetti, fireworks bursts (often on the title screen, now and then during play), gold-framed purple board with gold category banners, gold streamer timer and score cards, party-horn and firework sounds ("Auld Lang Syne" when someone wins), a countdown on the ring: gold LEDs go out one by one over 10 s, then a burst of colour |
 
-**Choosing:** host page → Settings → **Theme**: *Automatic (by date)* (the default) or a specific
+**Choosing:** host page → **Settings** → **Look** → **Theme**: *Automatic (by date)* (the default) or a specific
 theme. AI assistants use `update_settings(theme=...)`. Changes reach the TV and phones at once (they
 reload themselves), and at midnight on a theme's first day the TV switches on its own within about
 15 seconds.
@@ -36,7 +36,7 @@ Every file is optional except `theme.json`.
   Several windows are fine. If two themes' windows overlap, the higher `priority` wins.
 - **`css`:** loaded after each page's own styles. Start with the palette variables (`--night`,
   `--plum`, `--gold`, `--zap`, `--cream`, `--ink`…; see `static/theme.css`). Then style what you
-  like per page: `body[data-page="tv"]`, `"host"`, `"diag"`, `"connect"`. Useful TV hooks: `.cell.cat`
+  like per page: `body[data-page="tv"]`, `"host"` (the host page and its settings page), `"diag"`, `"connect"`. Useful TV hooks: `.cell.cat`
   (categories), `.cell.val` and `.used` (board), `.overlay` (clue screens), `.score` (scores),
   `.bar` (buzz timer), `.ov-screen.title` (title screen).
 - **`js`:** an ES module. `export function start({ page })` runs once per page (add decorations,
