@@ -43,6 +43,8 @@ ACTIONS = {
     "name": "Set a player's display name: needs player and name. Loads their saved handicap.",
     "handicap": "Slow a player's buzzer to level the field: needs player and ms (0-500).",
     "catch_up": "Automatic catch-up handicap for the game on the TV (saved with that game): a player far ahead of second place gets a short buzzer delay on top of any manual handicap. Any of: on (true/false), threshold (points of lead where it starts, default 2500), step_ms (delay per 1000 points of lead over that, 10-500, default 100), cap_ms (the most it can reach, 25-500, default 400). During a clue, changes count from the next clue.",
+    "clear_audio": "Delete a game's read-aloud audio to free space: needs game_id. The game stays; its audio is made again when it's next put on the TV. Not for the game being played.",
+    "clear_all_audio": "Delete the read-aloud audio of every game (except the one on the TV, unless it's over). Each game's audio is made again when it's next put on the TV.",
     "read_replay": "Read the clue on screen aloud again (needs read_aloud on and its audio ready).",
     "read_stop": "Stop reading the clue aloud (also cancels opening buzzing when the reading ends).",
     "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or newyear), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length).",
@@ -98,12 +100,18 @@ class Hub:
         if self.tts:
             self.tts.set_speed(self.settings.get("voice_speed"))
             self.tts.order.clear()
-            storage.on_save(lambda gid: self.tts and self.tts.queue(gid))
+            storage.on_save(self._make_audio)
         self.read: dict | None = None              # the clue the TV is reading aloud right now
         self.opens_at: float | None = None         # open_after_reading: when buzzing opens by itself
         self.open_wait = 1.0                       # seconds from the start of that countdown to opens_at
         self._read_target = None                   # what's on screen that could be read
         self._read_seq = 0
+
+    def _make_audio(self, game_id: str, front: bool = False) -> None:
+        """Make a game's audio, also if the host cleared it before."""
+        if self.tts:
+            self.tts.restore(game_id)
+            self.tts.queue(game_id, front=front)
 
     def _new_game(self, game_id: str) -> Game:
         return Game(storage.load(game_id), game_id, self.settings, catch_up=storage.catch_ups().get(game_id))
@@ -275,6 +283,8 @@ class Hub:
         if g.started and self._started_for is not g:
             self._started_for = g
             metrics.game_started()
+            if g.game_id in storage.audio_cleared():    # cleared while it was on the title screen
+                self._make_audio(g.game_id, front=True)
         limit = float(self.settings.get("buzz_timeout_s") or 0)
         if g.phase == "open" and limit > 0 and self._timer_key != (id(g), g.open_seq):
             self._timer_key = (id(g), g.open_seq)
@@ -455,6 +465,19 @@ class Hub:
                 raise ValueError("this clue's audio isn't ready yet")
             elif self.opens_at:
                 self._schedule_open(now[1])
+        elif action in ("clear_audio", "clear_all_audio"):
+            if not self.tts:
+                raise ValueError("read-aloud is turned off on this hub (BUZZARD_TTS=off)")
+            if action == "clear_audio":
+                need(game_id=game_id)
+                storage.find(game_id)                   # raises if unknown
+                if game_id == g.game_id and g.started and g.phase != "done":
+                    raise ValueError("this game is being played: clear its audio when it's over")
+                self.tts.clear({game_id})
+            else:
+                on_tv = set() if g.phase == "done" else {g.game_id}
+                self.tts.clear({x["id"] for x in storage.list_all(include_archived=True)} - on_tv)
+                self.tts.collect_garbage()              # also what no game uses any more
         elif action == "settings":
             vals = (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme, stats_on,
                     read_aloud, voice_speed, open_after_reading)
@@ -521,8 +544,7 @@ class Hub:
             # Keep who's playing: the same people usually play the next game.
             new.joined = set(g.active if g.started and set(g.active) != set(PLAYERS) else g.joined)
             self.game = new
-            if self.tts:
-                self.tts.queue(game_id, front=True)      # its audio first
+            self._make_audio(game_id, front=True)        # its audio first
         await self.broadcast()
 
 

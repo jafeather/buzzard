@@ -82,6 +82,22 @@ def save_catch_up(game_id: str, conf: dict | None) -> None:
     _catch_up_file().write_text(json.dumps(c, indent=2, sort_keys=True))
 
 
+def _audio_cleared_file() -> Path:
+    return data_dir() / "audio_cleared.json"
+
+
+def audio_cleared() -> set[str]:
+    """Games whose read-aloud audio the host cleared: not made again until the game is played."""
+    try:
+        return set(json.loads(_audio_cleared_file().read_text()))
+    except (FileNotFoundError, ValueError):
+        return set()
+
+
+def save_audio_cleared(game_ids: set[str]) -> None:
+    _audio_cleared_file().write_text(json.dumps(sorted(game_ids)))
+
+
 def _valid_id(game_id: str) -> str:
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", game_id or ""):
         raise ValueError("game_id must be lowercase letters, digits and dashes")
@@ -476,3 +492,4 @@ def delete(game_id: str) -> None:
     path.unlink()
     set_star(game_id, False) if game_id in stars() else None
     save_catch_up(game_id, None) if game_id in catch_ups() else None
+    save_audio_cleared(audio_cleared() - {game_id}) if game_id in audio_cleared() else None

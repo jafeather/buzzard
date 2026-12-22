@@ -30,6 +30,18 @@ and everything works offline. Built from [plans/read-aloud.md](plans/read-aloud.
 
 All three settings are off by default (and with reading off, the host opens buzzing as before).
 
+## Clearing audio
+
+`/diag` → **Voice audio by game** shows how much space each game's audio takes (about 1 MB for a
+full 31-clue game) and when the game was last played. **Clear** deletes one game's audio, **Clear all
+voice audio** every game's. The game itself stays. Its audio is made again when the game is next put on
+the TV or saved; that takes a few minutes, and clues play silently until theirs is ready. The hub
+remembers what was cleared (`audio_cleared.json`), so a restart or a new voice speed doesn't make
+it again. A reading that another game also uses is kept. The game being played can't be cleared, and
+**Clear all** also skips a game that's waiting on the title screen.
+
+Assistants: `get_diagnostics` (`storage`) and `game_audio` (`clear`, `clear_all`), local only.
+
 ## Pronunciation: `say`
 
 The hub fixes the usual trivia trouble before reading: blanks (`____` → "blank"), `&`, `%`, `$5`,

@@ -5,12 +5,13 @@ Shared by the /diag page (server.py) and the get_diagnostics MCP tool.
 from __future__ import annotations
 
 import os
+import shutil
 import socket
 import subprocess
 import time
 from pathlib import Path
 
-from . import storage
+from . import history, storage
 
 _START = time.time()
 APP_DIR = Path(__file__).resolve().parents[2]
@@ -148,6 +149,48 @@ def system() -> dict:
         "version": _version(),
         "data_dir": str(storage.data_dir()),
     }
+
+
+def _size(path: Path, skip: tuple[Path, ...] = ()) -> int:
+    """Bytes a folder takes on the disk (whole blocks, like the disk's own total)."""
+    total = 0
+    for root, dirs, files in os.walk(path):
+        dirs[:] = [d for d in dirs if Path(root, d) not in skip]
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(root, f)).st_blocks * 512
+            except OSError:                     # deleted meanwhile
+                pass
+    return total
+
+
+def storage_use(hub) -> dict:
+    """What fills the microSD card, in bytes: game, voice and system data, and each game's audio.
+
+    Reads every file's size, so it's not part of report(), which /diag asks for 4 times a second.
+    System = everything that isn't Buzzard's own data: the OS, the app, its logs.
+    """
+    data = storage.data_dir()
+    disk = shutil.disk_usage(data)
+    audio_dir, backups, logs = data / "tts", data / "backups", data / "logs"
+    voices = Path(os.environ.get("BUZZARD_VOICES") or data / "voices")      # downloaded voices
+    audio = _size(audio_dir)
+    models = _size(voices) + _size(Path("/opt/buzzard/voices"))             # and the installed one
+    library, saved = _size(data, skip=(audio_dir, voices, backups, logs)), _size(backups)
+    tts = getattr(hub, "tts", None)
+    per_game = tts.usage() if tts else {}
+    cleared, played = storage.audio_cleared(), history.last_played()
+    g = hub.game
+    games = [{"id": x["id"], "title": x["title"], "archived": x["archived"], "bytes": per_game.get(x["id"], 0),
+              "cleared": x["id"] in cleared, "last_played": played.get(x["id"]),
+              "in_play": x["id"] == g.game_id and g.started and g.phase != "done"}
+             for x in storage.list_all(include_archived=True)]
+    return {"total": disk.total, "used": disk.used, "free": disk.free,
+            "game": {"bytes": library + saved, "library": library, "backups": saved},
+            "voice": {"bytes": audio + models, "audio": audio, "voices": models, "unused": per_game.get("", 0)},
+            "system": {"bytes": max(0, disk.used - library - saved - audio - models)},
+            "read_aloud_available": bool(tts),
+            "games": sorted(games, key=lambda x: (-x["bytes"], x["title"].lower()))}
 
 
 def report(hub, sim: bool) -> dict:

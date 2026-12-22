@@ -227,9 +227,11 @@ Files: `provision/update.sh`, `provision/systemd/buzzard-update.{service,timer}`
   runs down. Someone buzzes: a fast fill in their color, then solid. Early buzz: two blinks in that
   player's color. Wrong: red flashes. Daily Double: fast rainbow. Game over: the winner's color pulses.
   Boot: a white chase.
-- **`/diag` page** (`http://buzzard.local/diag`, linked at the bottom of the settings page): each button
+- **`/diag` page** (`http://buzzard.local/diag`, linked at the bottom of the host and settings pages): each button
   lights while held down, recent presses with what the game did and the lag, the ring's live colors
-  with test patterns, and CPU temperature, under-voltage/throttling, addresses, version. The same
+  with test patterns, and CPU temperature, under-voltage/throttling, addresses, version. **Storage** shows
+  how full the microSD card is, split into system, voice and game data, and clears games' voice
+  audio ([read-aloud.md](read-aloud.md#clearing-audio)). The same
   data is in the `get_diagnostics` MCP tool, and `test_ring` runs the patterns.
 
 ### Wi-Fi from the settings page

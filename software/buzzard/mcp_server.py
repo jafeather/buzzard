@@ -50,6 +50,7 @@ Typical requests and how to handle them:
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
 - "The kids are playing with us tonight" / "make it fairer when someone runs away with it": set_catch_up.
 - "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
+- "How full is the SD card?" / "clear the audio of the games we've played": get_diagnostics (storage), game_audio.
 - "Is the card reader working?" / "call this card Space": nfc_cards.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
 - "Which AIs are connected?" / "disconnect my old laptop": list_ai_connections, remove_ai_connection.
@@ -489,9 +490,11 @@ def get_diagnostics() -> dict:
     ring (driver, errors, the 16 LED colors being shown); presses (recent button presses, newest
     first, with what the game did: accepted/won/lost/early/ignored/host, and lag_ms from the
     physical press to the app); nfc (the optional card reader, see nfc_cards); system (hostname, IPs, CPU temperature, under-voltage/throttling
-    flags, uptime, app version).
+    flags, uptime, app version); storage (what fills the microSD card, in bytes: total, used, free,
+    split into game, voice and system data, and each game's read-aloud audio with when it was last
+    played; game_audio clears it).
     """
-    return diag.report(hub, SIM)
+    return {**diag.report(hub, SIM), "storage": diag.storage_use(hub)}
 
 
 @tool
@@ -762,19 +765,27 @@ def get_history(game_type: str = "jeopardy") -> dict:
 
 
 @tool
-async def game_audio(game_id: str | None = None, action: Literal["status", "make"] = "status") -> dict:
+async def game_audio(game_id: str | None = None, action: Literal["status", "make", "clear", "clear_all"] = "status") -> dict:
     """Read-aloud audio for a game (the TV reads clues aloud when the read_aloud setting is on).
 
     The hub makes the audio by itself when a game is saved, so this is rarely needed.
     status: how many of the game's readings are ready, and the voice service's state.
     make: move the game to the front of the queue (the loaded game is always first).
-    game_id: default the game on the TV.
+    clear: delete this game's audio to free space (give game_id; not while it's being played). The
+    game itself stays, and its audio is made again when it's next put on the TV, which takes a few
+    minutes: until then its clues play silently. Ask the user first.
+    clear_all: the same for every game, except the one on the TV unless it's over. Ask first.
+    get_diagnostics (storage) shows how much space each game's audio takes.
+    game_id: default the game on the TV (except for clear).
     """
     if not hub.tts:
         raise ValueError("read-aloud is turned off on this hub (BUZZARD_TTS=off)")
+    if action in ("clear", "clear_all"):
+        await hub.do("clear_audio" if action == "clear" else "clear_all_audio", game_id=game_id)
     gid = game_id or hub.game.game_id
     storage.find(gid)
     if action == "make":
+        hub.tts.restore(gid)
         hub.tts.queue(gid, front=gid == hub.game.game_id or not hub.tts.order)
     return {"game_id": gid, **hub.tts.status(gid), "service": hub.tts.view(),
             "read_aloud": bool(hub.settings.get("read_aloud"))}
@@ -790,6 +801,7 @@ ACTION_COVERAGE = {
     "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
     "handicap": "set_handicap", "catch_up": "set_catch_up", "settings": "update_settings",
     "read_replay": "host_action", "read_stop": "host_action",
+    "clear_audio": "game_audio", "clear_all_audio": "game_audio",
 }
 
 # --- HTTP app with PIN check -------------------------------------------------

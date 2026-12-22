@@ -107,6 +107,13 @@ def leaderboard(game_type: str | None = "jeopardy") -> list[dict]:
     return out
 
 
+def last_played() -> dict[str, float]:
+    """{game id: when it was last finished} (games with at least one named player)."""
+    with _db() as con:
+        return {r["game_id"]: r["ts"] for r in con.execute(
+            "SELECT game_id, MAX(ts) AS ts FROM results GROUP BY game_id")}
+
+
 def recent(limit: int = 10) -> list[dict]:
     with _db() as con:
         rows = con.execute(
