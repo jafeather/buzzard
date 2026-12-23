@@ -36,12 +36,13 @@ There are two kinds of game (game_type): "jeopardy", a board of clues for up to 
 "ladder", the Quiz Ladder: one player climbs 15 (or 10) multiple-choice questions for pretend money.
 
 Typical requests and how to handle them:
-- "Make a game about X, Y, Z" / "make us a new game": call plan_game with what the user said
-  (audience: who's playing and their ages, if they said). If it isn't ready, ask the user its
-  questions in one short message (always find out roughly how old the players are; suggest related
-  categories they can pick from), then call plan_game again with the answers. When ready: get_game_format, write the
-  game, save_game (load=true to put it on the TV). Pitch clues to the audience; add 1-3 real sources
-  per clue (and a short note) so the host can fact-check; never invent links.
+- "I want to play a new Buzzard game" / "make us a game" / "make a game about X": call plan_game right
+  away with what the user said, however little that is; never ask them for a list of details first. It
+  guides the conversation: ask the user its one question, call it again with the answer and the asked
+  list it gives you, and repeat until it's ready. One question per message, and nothing they already
+  told you. When ready: get_game_format, write the game, save_game (load=true to put it on the TV).
+  Pitch clues to the players' ages; add 1-3 real sources per clue (and a short note) so the host can
+  fact-check; never invent links.
 - "Make a quiz ladder" / "a multiple-choice game, one player going for the million": the same steps
   with game_type="ladder" in plan_game and get_game_format.
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
@@ -301,6 +302,19 @@ def get_status() -> dict:
     return hub.game.snapshot()
 
 
+@mcp.prompt(name="new_game", title="Start a new Buzzard game",
+            description="Get walked through a new game, one question at a time")
+def new_game_prompt() -> str:
+    """The guided setup as a ready-made command: nothing to fill in."""
+    return """I want to play a new Buzzard game. Walk me through it.
+
+Call plan_game now with that request. It gives you one question at a time (the kind of game, who's
+playing and how old, pictures, what we're into, the categories): ask me only that one, in a short,
+friendly message, then call plan_game again with my answer and the asked list it gave you. Once it's
+ready, call get_game_format, write the game and save it with save_game (load=true unless I say it's
+for later). Don't show me the answers unless I ask (players may be watching)."""
+
+
 @mcp.prompt(name="write_game", title="Write a Buzzard game",
             description="Write a Jeopardy-style board for your family and save it to the hub")
 def write_game_prompt(topics: str = "", players: str = "", difficulty: str = "", kind: str = "") -> str:
@@ -312,11 +326,9 @@ Topics: {topics or "ask me, or suggest some"}
 Players / ages: {players or "ask me"}
 Difficulty: {difficulty or "ask me (easy, medium, hard or mixed)"}
 
-Steps: first call plan_game with what I've told you. While it isn't ready, ask me its questions in
-one short message: ask how old the players are if I haven't said, suggest categories related to
-what I asked for that I can pick from, ask what angle I want for broad topics, and ask about
-anything personal to work in. Then call plan_game
-again with my answers. Once it's ready, call get_game_format, write the board, then save_game
+Steps: first call plan_game with what I've told you. While it isn't ready, ask me its question (one
+at a time, in a short message; suggest categories related to what I asked for that I can pick from),
+then call plan_game again with my answer and the asked list it gave you. Once it's ready, call get_game_format, write the board, then save_game
 (load=true if I want to play now). If save_game returns warnings about repeated clues, replace
 those clues and save again with overwrite=true.
 
@@ -338,7 +350,7 @@ Topics: {topics or "ask me, or suggest some"}
 Players / ages: {players or "ask me"}
 
 Steps: first call plan_game with game_type="ladder" and what I've told you. While it isn't ready, ask
-me its questions in one short message, then call it again with my answers. Once it's ready, call
+me its question (one at a time), then call it again with my answer and the asked list it gave you. Once it's ready, call
 get_game_format with game_type="ladder", write two questions for every level, then save_game
 (load=true if I want to play now). Fix anything it refuses or warns about and save again.
 
@@ -354,23 +366,27 @@ fun fact as the note (the TV shows it after the answer). Don't show me the answe
 def plan_game(request: str, audience: str | None = None, categories: list[str] | None = None,
               difficulty: Literal["easy", "medium", "hard", "mixed"] | None = None,
               size: Literal["standard", "quick"] | None = None, final: bool | None = None,
-              notes: str | None = None, you_choose: bool = False, rounds_asked: int = 0,
-              game_type: Literal["jeopardy", "ladder"] = "jeopardy") -> dict:
-    """Plan a new game with the user before writing it. Call this first when asked to make a game.
+              notes: str | None = None, you_choose: bool = False,
+              asked: list[Literal["game", "players", "ages", "seats", "pictures", "topics", "angle",
+                                  "lineup", "finish"]] | None = None,
+              game_type: Literal["jeopardy", "ladder"] | None = None) -> dict:
+    """Guide the user through setting up a new game, one question at a time. Call this first, right
+    away, when someone wants a new game, even if all they said is "I want to play a new Buzzard game".
 
     Pass what you know so far: request (the user's words), audience (who's playing and their ages,
     e.g. "kindergarten and 1st grade" or "kids 7 and 10 plus parents"; it asks for ages if missing),
     categories (ones the user chose or agreed to, not your own unconfirmed ideas), difficulty,
     size (standard 6x5, quick 3x5), final (Final round; default yes), notes (angles, inside jokes,
-    things to avoid). you_choose: the user said to pick for them. rounds_asked: how many times
-    you've already asked the user (it stops asking after 2 and fills gaps with defaults).
+    things to avoid). you_choose: the user wants no more questions ("just make it", "surprise us" as
+    the whole request); if they only leave one question to you, keep going instead. asked: the steps
+    already asked; send back the list the last answer's next gave you, so nothing is asked twice.
     game_type: "jeopardy" (a board of clues, up to four players) or "ladder" (Quiz Ladder: one player,
     multiple choice; categories are then its topics, and size quick means 10 levels instead of 15).
+    Leave it out if the user hasn't said.
 
     Returns ready, and seats: who's on which buzzer color now and who has a picture. If not ready:
-    ask_user (up to 3 questions to put to the user in one message, including who has which color
-    when no names are set) and next (how to ask, how many related categories to suggest, and an
-    optional offer of player pictures for anyone without one). If ready: the brief, any
+    ask_user (the one question to ask now: ask, how to ask it, options to pick from), still_to_come
+    (steps likely to follow) and next (what to do with the answer). If ready: the brief, any
     assumptions, avoid_categories (already in the library) and next steps. Nothing is saved.
     """
     from . import avatars
@@ -379,8 +395,9 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     can_name = CALLER.get()["kind"] != "cloud" or "set_players" in cloud_allowed()
     return game_plan.plan(request=request, audience=audience, categories=categories,
                           difficulty=difficulty, size=size, final=final, notes=notes,
-                          you_choose=you_choose, rounds_asked=rounds_asked, seats=seats,
-                          can_set_players=can_name, game_type=game_type)
+                          you_choose=you_choose, asked=asked, seats=seats,
+                          can_set_players=can_name, game_type=game_type,
+                          regulars=[p["name"] for p in history.list_players()][:8])
 
 
 @tool

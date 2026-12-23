@@ -198,6 +198,10 @@ See `v1-spec.md` for the full v1 feature list.
   - *Hardware*: a single 4-button controller on one GX12 port, or reuse the four player remotes. It
     builds on read-aloud (the question is read) and the microphone item above.
 
+- [x] **Guided new-game setup** (2026-12-23): "I want to play a new Buzzard game" is enough; `plan_game`
+  asks one question at a time ([mcp.md](mcp.md#guided-setup)).
+  - Not done: remembering each player's age, so a regular crew isn't asked every time.
+
 - [x] **Catch-up handicap (automatic, for mixed ages)** (2026-12-22): a player far ahead of second
   place gets a short buzzer delay that follows the lead. Rules in [v1-spec.md](v1-spec.md) §9; on
   the host page and MCP (`set_catch_up`), saved per game.

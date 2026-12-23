@@ -90,13 +90,14 @@ def too_broad(topic: str) -> bool:
 
 
 def narrowing(topic: str) -> dict | None:
-    """What to ask about a topic that's too broad: {topic, why, ask, examples}, or None if it's fine."""
+    """What to ask about a topic that's too broad: {topic, kind ("grade", "subject" or
+    "open"), why, ask, examples}, or None if it's fine."""
     if not too_broad(topic):
         return None
     grade, rest = _split(topic)
     if grade:
         what = f"in {rest} " if rest in SUBJECTS else ""
-        return {"topic": topic,
+        return {"topic": topic, "kind": "grade",
                 "why": "It covers a whole school year, so clues would jump around and players couldn't "
                        "guess what might come up.",
                 "ask": f"'{topic}' covers a lot. What are they learning {what}right now, or what do they "
@@ -104,13 +105,13 @@ def narrowing(topic: str) -> dict | None:
                 "examples": list(SUBJECTS.get(rest, ("fractions", "the American Revolution", "ecosystems")))}
     if rest in SUBJECTS:
         ex = list(SUBJECTS[rest])
-        return {"topic": topic,
+        return {"topic": topic, "kind": "subject",
                 "why": "It's a whole subject, so clues would jump around and players couldn't guess what "
                        "might come up.",
                 "ask": f"'{topic}' is wide open. Which part would you like: {', '.join(ex[:-1])}, {ex[-1]}, "
                        "or something else?",
                 "examples": ex}
-    return {"topic": topic, "why": "It doesn't name a subject.",
+    return {"topic": topic, "kind": "open", "why": "It doesn't name a subject.",
             "ask": "What are the players into or learning about right now? A few specific topics make a "
                    "better game than a bit of everything.",
             "examples": ["one book or film series", "an animal group", "a place you've been together"]}

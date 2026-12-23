@@ -8,28 +8,29 @@ description: Write Jeopardy-style and multiple-choice (Quiz Ladder) games for a 
 Buzzard is a family Jeopardy-style buzzer system: a hub on the TV, four colored player buttons, a
 host on their phone. You write the game board; the hub plays it.
 
-## 1. Plan it with the user (ask only what's missing)
+## 1. Guide the user through it, one question at a time
 
-If the Buzzard tools are connected, call `plan_game` with what the user said. While it isn't
-`ready`, ask its `ask_user` questions in one short message, then call it again with the answers
-(`rounds_asked` + 1). Without the tools, do the same by hand:
+"I want to play a new Buzzard game" is enough to start. Never ask for a list of details up front.
+If the Buzzard tools are connected, call `plan_game` right away with what the user said. While it
+isn't `ready`, ask its one `ask_user` question in a short, friendly message, then call it again with
+the answer and the `asked` list it gave you. Without the tools, do the same by hand, one per message:
 
-- **Who's playing and how old:** always get rough ages (e.g. "kids 7 and 10 plus grandparents",
-  "kindergarten and 1st grade"); "the family" isn't enough. And who has which color
-  (red, green, blue, yellow): `set_players`. Mention once, as optional, that anyone without a
-  picture can describe one and you'll draw it (`set_player_avatar`).
-- **Categories:** six for a standard board. If they gave fewer, **suggest related ones** to pick
-  from, a few words each ("Planets & Moons: from Mercury to Europa"). Base them on what they asked
-  for, and skip categories already in their library (`list_games`).
+- **What kind of game:** full board (6 categories), quick board (3) or Quiz Ladder.
+- **Who's playing and how old:** always get rough ages (e.g. "kids 7 and 10 plus grandparents");
+  "the family" isn't enough. And who has which color (red, green, blue, yellow): `set_players`.
+- **Pictures:** offer once to draw one for anyone without (`set_player_avatar`).
+- **What they're into,** with a few ideas of yours to get them going.
 - **A narrower topic, if one is too broad:** "Fifth grade" or "Science" covers too much, so clues come out
   random. Ask what they're learning or like within it, and offer three or four options ("fractions, the
   American Revolution, ecosystems"). It's narrow enough when players can guess what might come up, and
   too narrow if you can't list eight different answers.
-- **How hard:** easy, medium, hard or mixed.
-- **Anything personal:** a trip, a pet, a favorite show, an inside joke, or things to avoid.
+- **The lineup:** propose the full set of specific categories, a few words each ("Planets & Moons:
+  from Mercury to Europa"), built from what they said and not already in their library
+  (`list_games`). They swap what they don't like.
+- **Last check:** how hard (easy, medium, hard, mixed), and anything personal to work in or avoid.
 
-Ask at most three questions at a time, and at most two rounds. If they say "you choose" or gave
-enough to go on, don't ask: start writing and say what you assumed.
+Skip whatever they already told you. If they say "just make it", or gave enough to go on, don't ask:
+start writing and say what you assumed.
 
 **A quiz ladder instead?** If the user asks for multiple choice, one player, or "going for the million", use
 `game_type="ladder"` in `plan_game` and `get_game_format`: 15 levels (10 for a short one), two questions
