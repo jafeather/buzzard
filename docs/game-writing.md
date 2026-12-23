@@ -26,7 +26,8 @@ The hub also plays a **Quiz Ladder**: one player, 15 or 10 multiple-choice quest
    pick from. For example, "Harry Potter, Space" might get "Magical Creatures", "Planets & Moons",
    "Famous Wizards (beyond Hogwarts)" and "Astronauts". The assistant leaves out categories already
    in the library, unless the user wants a rematch.
-3. **An angle for broad topics.** For "Sports": a team, an era, the Olympics?
+3. **A narrower topic, if one is too broad.** For "fifth grade": what are they learning right now? For
+   "Sports": a team, an era, the Olympics? See [How narrow a topic should be](#how-narrow-a-topic-should-be).
 4. **How hard:** easy, medium, hard or mixed.
 5. **Anything personal:** a family trip, a pet, a favorite show, an inside joke, or topics to avoid.
 
@@ -35,6 +36,22 @@ There are at most two rounds of questions. If the user says "you choose", the as
 says what it assumed. With the hub connected, the `plan_game` tool does this bookkeeping: call it
 with what you know, ask its `ask_user` questions, and call it again with the answers until it
 says `ready`.
+
+## How narrow a topic should be
+
+A category is the right size when players can guess what might come up, and the writer can list at least
+eight different answers for it, from easy to hard, before writing any clues.
+
+| Asked for | Size | What to do |
+|---|---|---|
+| Fifth grade | Too broad: a whole school year | Ask what they're learning right now. Offer a few units: fractions, the American Revolution, ecosystems |
+| Science | Too broad: a whole subject | Offer parts of it: the human body, weather and the water cycle, magnets and electricity |
+| The American Revolution | About right | People, places, events and dates to spread from easy to hard |
+| Quidditch positions | Too narrow: there are only four | Widen it one step: Quidditch |
+
+For a whole game on a broad theme, give each category its own slice of it. The assistant suggests and the
+user picks. The same advice is in `get_game_format` under `topics`, and the hub's list of broad subjects is in
+`software/buzzard/topics.py`.
 
 ## The format (short)
 

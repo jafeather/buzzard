@@ -63,7 +63,7 @@ the code from the TV.
 | `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores |
 | `send_feedback` ☁ | Send a bug report, idea, question or praise to whoever runs the hub (`kind`, `message`, optional `game_id`). Kept on the hub and pushed to the owner's ntfy topic when set up (`feedback_ntfy_url` in `secrets.json`). Show the user the wording first. At most 20 a day |
 | `plan_game` ☁ | Plan a new game with the user first: give it what you know (request, audience with ages, categories, difficulty, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder); it says whether that's enough (it always asks the players' ages if they're missing), which questions to ask next (up to 3), how many related categories to suggest, and which categories the library already has. Nothing is saved |
-| `get_game_format` ☁ | Game JSON schema, limits, writing tips, example, for `game_type` `jeopardy` (default) or `ladder`. Call before `save_game` |
+| `get_game_format` ☁ | Game JSON schema, limits, writing tips, how narrow a topic should be (`topics`), example, for `game_type` `jeopardy` (default) or `ladder`. Call before `save_game` |
 | `list_games` ☁ | Saved games (id, title, `game_type`, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
 | `list_actions` ☁ | Host actions and what each does |

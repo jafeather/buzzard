@@ -24,7 +24,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 import logging
 from urllib.parse import parse_qs
 
-from . import agents, cards, cloud, diag, feedback, game_plan, history, storage
+from . import agents, cards, cloud, diag, feedback, game_plan, history, storage, topics
 from .engine import COLOR_NAMES, PLAYERS
 from .ladder import LADDERS, SAFE
 from .hub import ACTIONS, PIN, SIM, hub, player_id
@@ -161,6 +161,7 @@ GAME_FORMAT = {
         "daily_doubles": "optional 0-3, how many random Daily Doubles when none are flagged (default 1)",
         "final": "optional {category, clue, response, sources?, image?, note?, say?}: Final Jeopardy after the board",
     },
+    "topics": topics.GUIDE,
     "limits": "1-6 categories, 1-10 clues each. A standard board is 6 categories x 5 clues plus a final.",
     "tips": [
         "Clues get harder as value goes up within a category.",
@@ -242,6 +243,7 @@ LADDER_FORMAT = {
                    "number would be misread. Never put the answer in it",
         }],
     },
+    "topics": topics.GUIDE,
     "limits": "10 or 15 levels, at most 150 questions. Two per level is a good size: 30 (or 20) questions.",
     "prizes": {"15": [f"${p:,}" for p in LADDERS[15]], "10": [f"${p:,}" for p in LADDERS[10]],
                "safe_levels": {"15": list(SAFE[15]), "10": list(SAFE[10])}},

@@ -21,7 +21,10 @@ If the Buzzard tools are connected, call `plan_game` with what the user said. Wh
 - **Categories:** six for a standard board. If they gave fewer, **suggest related ones** to pick
   from, a few words each ("Planets & Moons: from Mercury to Europa"). Base them on what they asked
   for, and skip categories already in their library (`list_games`).
-- **An angle for broad topics:** "Sports": a team, an era, the Olympics?
+- **A narrower topic, if one is too broad:** "Fifth grade" or "Science" covers too much, so clues come out
+  random. Ask what they're learning or like within it, and offer three or four options ("fractions, the
+  American Revolution, ecosystems"). It's narrow enough when players can guess what might come up, and
+  too narrow if you can't list eight different answers.
 - **How hard:** easy, medium, hard or mixed.
 - **Anything personal:** a trip, a pet, a favorite show, an inside joke, or things to avoid.
 
