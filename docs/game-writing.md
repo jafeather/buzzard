@@ -5,8 +5,8 @@ harder, optional Daily Doubles and an optional Final round. This guide covers ho
 that plays well in a living room. An AI assistant connected to the hub gets the same guidance
 three ways:
 
-- the MCP prompt **`write_game`**, which clients that support prompts show as a ready-made command;
-- the tool **`plan_game`**, which works out with the assistant what to ask the user before writing
+- the MCP prompts **`new_game`** (guided, nothing to fill in) and **`write_game`**, which clients that support prompts show as ready-made commands;
+- the tool **`plan_game`**, which guides the user through setting up a game, one question at a time
   (see [Planning with the user](#planning-with-the-user));
 - the tool **`get_game_format`**, which returns the exact format;
 - the Claude skill in [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).
@@ -16,25 +16,26 @@ The hub also plays a **Quiz Ladder**: one player, 15 or 10 multiple-choice quest
 
 ## Planning with the user
 
-"Make us a game" isn't enough to write a good one. Before writing, the assistant finds out:
+Nobody should have to list everything up front. "I want to play a new Buzzard game" is enough: the
+assistant then asks **one easy question per message** and skips what it already knows:
 
-1. **Who's playing, how old, and who has which color.** Ages set how hard each value is, so the
-   assistant always asks them when they're missing, even if it knows who's playing ("the kids"). The
-   names go on the buzzers and the TV. Anyone without a picture can get one by describing it ("a
-   dinosaur in a party hat"). That's optional, and offered once.
-2. **The categories.** If the user gives fewer than six, the assistant suggests related ones to
-   pick from. For example, "Harry Potter, Space" might get "Magical Creatures", "Planets & Moons",
-   "Famous Wizards (beyond Hogwarts)" and "Astronauts". The assistant leaves out categories already
-   in the library, unless the user wants a rematch.
-3. **An angle for broad topics.** For "Sports": a team, an era, the Olympics?
-4. **How hard:** easy, medium, hard or mixed.
-5. **Anything personal:** a family trip, a pet, a favorite show, an inside joke, or topics to avoid.
+1. **What kind of game:** the full board, a quick board or a Quiz Ladder.
+2. **Who's playing, how old, and who has which color.** Ages set how hard each value is, so the
+   assistant always asks for them when they're missing, even if it knows who's playing ("the kids").
+   The names go on the buzzers and the TV.
+3. **Pictures,** for anyone without one: they describe it ("a dinosaur in a party hat") and the
+   assistant draws it. Skipping is fine.
+4. **What everyone is into,** with a few ideas to get started.
+5. **An angle for broad topics.** For "Sports": a team, an era, the Olympics?
+6. **The lineup.** The assistant proposes the full set of categories, built from what they said, and
+   they swap what they don't like. For example, "Harry Potter, Space" might get "Magical Creatures",
+   "Planets & Moons" and "Astronauts". It leaves out categories already in the library, unless the user
+   wants a rematch.
+7. **Last check:** how hard, and anything personal (a pet, a trip, an inside joke, topics to avoid).
 
-These go in one short message, with up to three questions at a time and the most important first.
-There are at most two rounds of questions. If the user says "you choose", the assistant picks and
-says what it assumed. With the hub connected, the `plan_game` tool does this bookkeeping: call it
-with what you know, ask its `ask_user` questions, and call it again with the answers until it
-says `ready`.
+Any question can be skipped, and "just make it" ends them all: the assistant picks and says what it
+assumed. Someone who gives the players' ages and all the categories at once isn't asked anything.
+With the hub connected, the `plan_game` tool leads this conversation ([how](mcp.md#guided-setup)).
 
 ## The format (short)
 

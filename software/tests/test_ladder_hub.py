@@ -200,7 +200,7 @@ def test_ladder_over_mcp(ladder):
 
 def test_ai_can_write_one():
     plan = mcp_server.plan_game("a quiz ladder about animals", audience="ages 8 and 10",
-                                categories=["Animals"], game_type="ladder", rounds_asked=1)
+                                categories=["Animals"], game_type="ladder")
     assert plan["ready"] and plan["brief"]["levels"] == 15 and "ladder" in plan["next"]
     assert not mcp_server.plan_game("a quiz ladder", game_type="ladder")["ready"]
     quick = mcp_server.plan_game("quiz", size="quick", you_choose=True, game_type="ladder")
