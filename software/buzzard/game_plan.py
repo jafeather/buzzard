@@ -51,7 +51,8 @@ def _norm(s: str) -> str:
 def _recent_categories(limit_games: int = 8) -> list[str]:
     seen, out = set(), []
     try:
-        games = storage.list_all()
+        # played games move to the archive (storage.py): still not to repeat, after the ones on hand
+        games = sorted(storage.list_all(include_archived=True), key=lambda g: g.get("archived", False))
     except Exception:
         return []
     for g in games[:limit_games]:

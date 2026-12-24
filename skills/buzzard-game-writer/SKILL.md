@@ -95,5 +95,6 @@ Rules that make it play well:
 
 - Player pictures: `set_player_avatar` with an SVG you draw. Square viewBox, bold, centred, no
   text, no external images.
-- Favorites and clean-up: `star_game`, `archive_game` (reversible).
+- Favorites and clean-up: `star_game`, `archive_game` (reversible). Played games are archived by
+  themselves after 48 hours unless starred; `load_game` still plays them.
 - See what's already there before writing, to avoid repeats: `list_games`, `get_game`.

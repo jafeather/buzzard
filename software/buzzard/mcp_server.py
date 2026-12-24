@@ -46,7 +46,8 @@ Typical requests and how to handle them:
 - "Make a quiz ladder" / "a multiple-choice game, one player going for the million": the same steps
   with game_type="ladder" in plan_game and get_game_format.
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
-- "Archive the old games": archive_game (reversible; list_games include_archived shows them).
+- "Archive the old games": archive_game (reversible; list_games include_archived shows them). Played games
+  are archived by themselves after 48 hours (starred ones stay). "Play that one again": load_game works on them too.
 - "Dad is red, Emma is green...": call set_players.
 - "Emma is 9 and Dad is a grown-up" / "Emma turned 10": set_player_ages (remembered for the next games).
 - "What's the score?": call get_status.
@@ -492,7 +493,9 @@ def get_game_format(game_type: Literal["jeopardy", "ladder"] = "jeopardy") -> di
 def list_games(include_archived: bool = False) -> list[dict]:
     """Saved games: id, title, game_type (jeopardy or ladder), categories, audience, starred, builtin, made_by, number of clues,
     whether they have fact-check sources. Starred first. Archived games are hidden unless
-    include_archived (then marked archived: true)."""
+    include_archived (then marked archived: true). played_at (unix time, null = never) is when a game was
+    last played to the end; archives_at is when it will be archived by itself, 48 hours later (null for
+    starred, restored and already archived games). Archived games can still be loaded and replayed."""
     return storage.list_all(include_archived=include_archived)
 
 
@@ -553,7 +556,9 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
 @tool
 async def archive_game(game_id: str, archived: bool = True) -> dict:
     """Archive a game (hidden from the game lists, not deleted) or restore it (archived=false).
-    Works for built-in games too. Use list_games(include_archived=true) to see archived ones."""
+    Works for built-in games too. Use list_games(include_archived=true) to see archived ones.
+    The hub does this by itself 48 hours after a game was played to the end, except for starred games;
+    a restored game stays in the lists until it's played again. Archived games can be replayed as they are."""
     storage.set_archived(game_id, archived)
     await hub.broadcast()
     return {"game_id": game_id, "archived": archived}
