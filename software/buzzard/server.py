@@ -715,12 +715,14 @@ class Key(BaseModel):
 
 
 @app.get("/api/ai")
+@app.get("/api/chatgpt", include_in_schema=False)     # its first name: installed iOS apps use it
 def ai_account():
     """The account that writes games: the ChatGPT plan, or a Claude or OpenAI key."""
     return ai_accounts.current().view()
 
 
 @app.get("/api/ai/models")
+@app.get("/api/chatgpt/models", include_in_schema=False)     # its first name: installed iOS apps use it
 async def ai_models():
     try:
         return {"models": await ai_accounts.current().models(), "chosen": hub.settings.get("game_model") or ""}
@@ -756,6 +758,7 @@ async def ai_key(k: Key):
 
 
 @app.delete("/api/ai")
+@app.delete("/api/chatgpt", include_in_schema=False)     # its first name: installed iOS apps use it
 async def ai_disconnect():
     out = await ai_accounts.current().disconnect()
     await hub.broadcast()
