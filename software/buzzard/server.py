@@ -22,6 +22,7 @@ from pydantic import BaseModel
 import asyncio
 
 from . import agents, cards, diag, history, storage
+from .chatgpt import account
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
 
@@ -142,6 +143,12 @@ def host_page():
 def settings_page():
     """Setup for the host: game options, handicaps, sound, theme, AI assistants, Wi-Fi, feedback."""
     return FileResponse(STATIC / "settings.html")
+
+
+@app.get("/make")
+def make_page():
+    """Make a new game with the owner's AI account (docs/make-a-game.md)."""
+    return FileResponse(STATIC / "make.html")
 
 
 @app.get("/diag")
@@ -486,6 +493,8 @@ class Action(BaseModel):
     choice: str | None = None
     lifeline: str | None = None
     question_timer_s: int | None = None
+    game_model: str | None = None
+    games_per_day: int | None = None
 
 
 @app.get("/api/ages")
@@ -666,6 +675,110 @@ async def import_game(body: Import):
     except (TypeError, ValueError, AttributeError) as e:
         raise HTTPException(400, str(e))
     return {"game_id": gid, "warnings": (hints + storage.duplicates(storage.load(gid), gid))[:20]}
+
+
+# --- making a game with the owner's AI account (docs/make-a-game.md) ---------
+class Address(BaseModel):
+    address: str
+
+
+@app.get("/api/chatgpt")
+def chatgpt_account():
+    return account.view()
+
+
+@app.get("/api/chatgpt/models")
+async def chatgpt_models():
+    try:
+        return {"models": await account.models(), "chosen": hub.settings.get("game_model") or ""}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/chatgpt/start")
+def chatgpt_start():
+    """The link that signs in with ChatGPT, for the host's own browser."""
+    return {"url": account.start()}
+
+
+@app.post("/api/chatgpt/finish")
+async def chatgpt_finish(a: Address):
+    try:
+        out = await account.finish(a.address)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    await hub.broadcast()
+    return out
+
+
+@app.delete("/api/chatgpt")
+async def chatgpt_disconnect():
+    out = await account.disconnect()
+    await hub.broadcast()
+    return out
+
+
+class Brief(BaseModel):
+    game_type: str = "jeopardy"
+    size: str = "standard"
+    ages: list[int | str] = []
+    topics: list[str] = []
+    difficulty: str = "mixed"
+    final: bool = True
+    notes: str = ""
+
+
+class Approved(BaseModel):
+    categories: list[str]
+
+
+class Replace(BaseModel):
+    game_id: str
+    question: str
+
+
+async def _making(work):
+    try:
+        return await work
+    except (FileNotFoundError, ValueError) as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/make")
+def make_form():
+    """What the form starts with: who's on the buzzers and everyone's saved ages."""
+    from .engine import COLOR_NAMES
+    ages = history.ages()
+    seats = [n for p, n in hub.game.names.items() if n != COLOR_NAMES[p]]
+    return {"seats": seats, "ages": ages,
+            "players": list(dict.fromkeys(seats + [p["name"] for p in history.list_players()] + list(ages)))[:20]}
+
+
+@app.get("/api/make/topic")
+def make_topic(topic: str):
+    """A nudge when a topic is too broad for good questions."""
+    from . import topics
+    return {"narrow": topics.narrowing(topic[:80])}
+
+
+@app.post("/api/make/lineup")
+async def make_lineup(b: Brief):
+    return await _making(hub.maker.lineup(b.model_dump()))
+
+
+@app.post("/api/make/write")
+async def make_write(a: Approved):
+    return await _making(hub.maker.write(categories=a.categories))
+
+
+@app.post("/api/make/replace")
+async def make_replace(r: Replace):
+    return await _making(hub.maker.replace(r.game_id, r.question))
+
+
+@app.post("/api/make/cancel")
+async def make_cancel():
+    return await hub.maker.cancel()
 
 
 @app.websocket("/ws")
