@@ -22,7 +22,7 @@ from pydantic import BaseModel
 import asyncio
 
 from . import agents, cards, diag, history, os_update, storage
-from .chatgpt import account
+from . import ai_accounts, chatgpt
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
 
@@ -710,15 +710,20 @@ class Address(BaseModel):
     address: str
 
 
-@app.get("/api/chatgpt")
-def chatgpt_account():
-    return account.view()
+class Key(BaseModel):
+    key: str
 
 
-@app.get("/api/chatgpt/models")
-async def chatgpt_models():
+@app.get("/api/ai")
+def ai_account():
+    """The account that writes games: the ChatGPT plan, or a Claude or OpenAI key."""
+    return ai_accounts.current().view()
+
+
+@app.get("/api/ai/models")
+async def ai_models():
     try:
-        return {"models": await account.models(), "chosen": hub.settings.get("game_model") or ""}
+        return {"models": await ai_accounts.current().models(), "chosen": hub.settings.get("game_model") or ""}
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -726,22 +731,33 @@ async def chatgpt_models():
 @app.post("/api/chatgpt/start")
 def chatgpt_start():
     """The link that signs in with ChatGPT, for the host's own browser."""
-    return {"url": account.start()}
+    return {"url": chatgpt.account.start()}
 
 
 @app.post("/api/chatgpt/finish")
 async def chatgpt_finish(a: Address):
     try:
-        out = await account.finish(a.address)
+        out = await chatgpt.account.finish(a.address)
+        ai_accounts.forget_key()               # one account at a time
     except ValueError as e:
         raise HTTPException(400, str(e))
     await hub.broadcast()
     return out
 
 
-@app.delete("/api/chatgpt")
-async def chatgpt_disconnect():
-    out = await account.disconnect()
+@app.post("/api/ai/key")
+async def ai_key(k: Key):
+    try:
+        out = await ai_accounts.use_key(k.key)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    await hub.broadcast()
+    return out
+
+
+@app.delete("/api/ai")
+async def ai_disconnect():
+    out = await ai_accounts.current().disconnect()
     await hub.broadcast()
     return out
 

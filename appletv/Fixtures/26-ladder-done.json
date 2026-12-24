@@ -158,6 +158,7 @@
  "games": [
   {
    "archived": false,
+   "archives_at": null,
    "audience": "ages 8 and up",
    "builtin": true,
    "categories": [],
@@ -168,11 +169,13 @@
    "id": "family-quiz-ladder",
    "levels": 15,
    "made_by": "",
+   "played_at": null,
    "starred": false,
    "title": "Family Quiz Ladder"
   },
   {
    "archived": false,
+   "archives_at": null,
    "audience": "ages 6 and up",
    "builtin": true,
    "categories": [
@@ -189,11 +192,13 @@
    "has_sources": false,
    "id": "family-starter",
    "made_by": "",
+   "played_at": null,
    "starred": false,
    "title": "Family Starter"
   },
   {
    "archived": false,
+   "archives_at": 1798311074.0980618,
    "audience": "",
    "builtin": false,
    "categories": [],
@@ -204,11 +209,13 @@
    "id": "fixture-climb",
    "levels": 10,
    "made_by": "",
+   "played_at": 1798138274.0980618,
    "starred": false,
    "title": "Fixture Climb"
   },
   {
    "archived": false,
+   "archives_at": 1798311074.0054204,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -221,11 +228,13 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
+   "played_at": 1798138274.0054204,
    "starred": false,
    "title": "Fixture Night"
   },
   {
    "archived": false,
+   "archives_at": null,
    "audience": "middle school (ages 11-14)",
    "builtin": true,
    "categories": [
@@ -242,6 +251,7 @@
    "has_sources": false,
    "id": "middle-school-challenge",
    "made_by": "",
+   "played_at": null,
    "starred": false,
    "title": "Middle School Challenge"
   }
@@ -258,6 +268,7 @@
   }
  ],
  "maker": {
+  "ai": "",
   "connected": false,
   "left_today": 10,
   "phase": "idle",

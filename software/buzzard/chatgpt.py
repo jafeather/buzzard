@@ -19,6 +19,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import time
 import uuid
@@ -41,6 +42,8 @@ SCOPES = f"openid profile email offline_access resource.invoke {PLAN_SCOPE}"
 NEW_APP = "dynamic_agent_client"        # OpenAI's entry point for a first sign-in; it issues our own id
 SIGN_IN_FOR = 15 * 60                   # seconds a started sign-in stays valid
 USAGE_URL = "https://chatgpt.com/settings/usage"
+# Small, cheap models: their questions aren't good enough, so they're never offered.
+SMALL = re.compile(r"-(haiku|luna|terra|mini|nano|lite|cyber|codex|pro|audio|image|realtime|research)\b")
 _transport = None                       # tests put an httpx.MockTransport here
 
 
@@ -103,7 +106,18 @@ def _check_signature(id_token: str, keys: list[dict]) -> dict:
         raise AccountError("Couldn't confirm that the sign-in came from ChatGPT. Try again.") from e
 
 
+def write_private(file, rec: dict) -> None:
+    """Save something secret so that only the hub's own user can read it."""
+    tmp = file.with_suffix(".tmp")
+    tmp.unlink(missing_ok=True)
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        json.dump(rec, f, indent=2)
+    tmp.replace(file)
+
+
 class Account:
+    provider, name = "chatgpt", "ChatGPT"
+
     def __init__(self) -> None:
         self._pending: dict | None = None       # the sign-in in progress (memory only)
         self._refreshing = asyncio.Lock()       # refresh tokens work once: never two at a time
@@ -120,11 +134,7 @@ class Account:
             return {}
 
     def _save(self, rec: dict) -> None:
-        tmp = self._file().with_suffix(".tmp")
-        tmp.unlink(missing_ok=True)
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
-            json.dump(rec, f, indent=2)
-        tmp.replace(self._file())
+        write_private(self._file(), rec)
 
     def _http(self, **kw) -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=_transport, timeout=kw.pop("timeout", 30),
@@ -137,7 +147,7 @@ class Account:
     def view(self) -> dict:
         rec = self._load()
         on = bool(rec.get("access_token"))
-        return {"connected": on, "account": _mask(rec.get("email", "")) if on else "", "usage_url": USAGE_URL}
+        return {"connected": on, "provider": self.provider, "name": self.name, "account": _mask(rec.get("email", "")) if on else "", "usage_url": USAGE_URL}
 
     # --- signing in ----------------------------------------------------------------------------
     def start(self) -> str:
@@ -266,8 +276,7 @@ class Account:
             return new["access_token"]
 
     # --- using it ------------------------------------------------------------------------------
-    @staticmethod
-    def _refused(status: int, body: bytes) -> AccountError:
+    def _refused(self, status: int, body: bytes) -> AccountError:
         code = _error_code(body)
         log.warning("OpenAI refused a request: %s %s", status, code)
         return AccountError(_WORDS.get(code) or f"ChatGPT refused the request ({code or status}).")
@@ -281,17 +290,20 @@ class Account:
                     token = await self._token(stale=token)
                     r = await c.get(API + "/models", headers={"Authorization": f"Bearer {token}"})
         except httpx.HTTPError as e:
-            raise AccountError("Couldn't reach ChatGPT. Check the hub's internet.") from e
+            raise AccountError(f"Couldn't reach {self.name}. Check the hub's internet.") from e
         if r.status_code != 200:
             raise self._refused(r.status_code, r.content)
-        return [{"id": m["slug"], "name": m.get("display_name") or m["slug"]}
-                for m in r.json().get("models", []) if m.get("visibility") == "list"]
+        return self._list(r.json())
+
+    def _list(self, answer: dict) -> list[dict]:
+        return [{"id": m["slug"], "name": m.get("display_name") or m["slug"]} for m in answer.get("models", [])
+                if m.get("visibility") == "list" and not SMALL.search(m["slug"])]
 
     async def pick_model(self, wanted: str = "") -> str:
         """The chosen model while the plan still has it, else the newest mid-size one."""
         ids = [m["id"] for m in await self.models()]
         if not ids:
-            raise AccountError("This ChatGPT plan doesn't offer any models to other apps.")
+            raise AccountError(f"This {self.name} account doesn't offer a model that writes good games.")
         return wanted if wanted in ids else next((m for m in ids if m.endswith("-sol")), ids[0])
 
     async def ask(self, model: str, instructions: str, prompt: str, schema: dict) -> dict:
@@ -325,12 +337,12 @@ class Account:
                             err = (e.get("response") or {}).get("error") or e.get("error") or e
                             raise self._refused(200, json.dumps({"error": err}).encode())
                 if not done:
-                    raise AccountError("ChatGPT's answer was cut off. Try again.")
+                    raise AccountError(f"{self.name}'s answer was cut off. Try again.")
                 return json.loads(text)
             except httpx.HTTPError as e:
-                raise AccountError("Lost the connection to ChatGPT. Try again.") from e
+                raise AccountError(f"Lost the connection to {self.name}. Try again.") from e
             except json.JSONDecodeError as e:       # a refusal arrives as an answer with no JSON in it
-                raise AccountError("ChatGPT didn't return a game. Try other topics.") from e
+                raise AccountError(f"{self.name} didn't return a game. Try other topics.") from e
         raise AccountError("ChatGPT didn't accept the sign-in. Sign in again on the settings page.")
 
 
