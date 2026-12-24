@@ -156,8 +156,10 @@ def use_uuids(disk: str, fstab: Path, cmdline: Path) -> None:
         if len(f := line.split()) == 2:
             ids[f[0]] = f[1]
     swap = lambda text: re.sub(r"PARTUUID=([\w-]+)", lambda m: f"UUID={ids.get(m[1]) or _unknown(m[1])}", text)
-    for f in (fstab, cmdline):
-        replace(f, swap(f.read_text()))
+    replace(fstab, swap(fstab.read_text()))
+    line = swap(cmdline.read_text()).strip()
+    # Restart, rather than wait forever, when a copy can't start: that ends a trial start (`try`).
+    replace(cmdline, line + ("" if re.search(r"(^| )panic=", line) else " panic=10") + "\n")
 
 
 def _unknown(partuuid: str):
