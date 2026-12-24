@@ -39,8 +39,9 @@ public final class HubConnection: @unchecked Sendable {
     /// How often to ping the hub, for `Latency`.
     public var pingEvery: TimeInterval = 5
 
-    /// How long a try may take until the hub's first message. The system's own limit is a minute,
-    /// which looks like a hung app when the first packets get lost.
+    /// How long the first try may take until the hub's first message; each further try gets twice as
+    /// long, up to 30 s, so a slow network or device still gets through. The system's own limit is a
+    /// minute, which looks like a hung app when the first packets get lost.
     public var giveUpAfter: TimeInterval = 8
 
     /// Every state the hub sends, a `.disconnected` for each failed try while it reconnects, and
@@ -53,7 +54,7 @@ public final class HubConnection: @unchecked Sendable {
     private func feed<State: Sendable>(_ decode: @escaping @Sendable (Data) -> State?) -> AsyncStream<Feed<State>> {
         AsyncStream { cont in
             let loop = Task { [weak self] in
-                var delay: UInt64 = 1
+                var delay: UInt64 = 1, patience = self?.giveUpAfter ?? 0
                 while let self, !self.stopped, !Task.isCancelled {
                     let t = self.session.webSocketTask(with: self.socketURL)
                     self.task = t
@@ -69,7 +70,7 @@ public final class HubConnection: @unchecked Sendable {
                         }
                     }
                     do {
-                        var first: URLSessionWebSocketTask.Message? = try await Self.first(t, within: self.giveUpAfter)
+                        var first: URLSessionWebSocketTask.Message? = try await Self.first(t, within: patience)
                         while true {
                             let msg: URLSessionWebSocketTask.Message
                             if let f = first { msg = f; first = nil } else { msg = try await t.receive() }
@@ -80,7 +81,7 @@ public final class HubConnection: @unchecked Sendable {
                             @unknown default: continue
                             }
                             if let state = decode(data) {
-                                delay = 1
+                                delay = 1; patience = self.giveUpAfter
                                 cont.yield(.state(state))
                             }
                         }
@@ -90,7 +91,7 @@ public final class HubConnection: @unchecked Sendable {
                     pinger.cancel()
                     t.cancel(with: .goingAway, reason: nil)
                     try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
-                    delay = min(delay * 2, 10)
+                    delay = min(delay * 2, 10); patience = min(patience * 2, max(30, self.giveUpAfter))
                 }
                 cont.finish()
             }

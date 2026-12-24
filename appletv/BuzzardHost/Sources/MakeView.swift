@@ -8,6 +8,7 @@ struct MakeView: View {
     let played: () -> Void
     @State private var brief = GameBrief()
     @State private var problem: String?
+    @State private var finished: MakerState?        // the game looked over here, while a question is replaced
     @Environment(HostSession.self) private var session
     @Environment(\.colors) private var t
     @Environment(\.dismiss) private var dismiss
@@ -21,7 +22,12 @@ struct MakeView: View {
                     case .choose: ChooseCategories(maker: m, problem: problem, call: call)
                     case .done: DoneGame(state: state, maker: m, problem: problem, call: call) { dismiss(); played() }
                     case .idle, .error:
-                        BriefForm(brief: $brief, maker: m, problem: problem ?? (m.phase == .error ? m.error : nil), call: call)
+                        let why = problem ?? (m.phase == .error ? m.error : nil)
+                        if m.phase == .error, let finished {        // no better question was found: the game is still fine
+                            DoneGame(state: state, maker: finished, problem: why, call: call) { dismiss(); played() }
+                        } else {
+                            BriefForm(brief: $brief, maker: m, problem: why, call: call)
+                        }
                     }
                 } else {
                     ChatGPTView(state: state)
@@ -39,7 +45,14 @@ struct MakeView: View {
             }
         }
         .tint(t.gold)
-        .onChange(of: state.maker?.phase) { problem = nil }
+        .onChange(of: state.maker?.phase, initial: true) { _, phase in
+            problem = nil
+            switch phase {
+            case .done: finished = state.maker
+            case .replacing, .error, nil: break
+            default: finished = nil
+            }
+        }
     }
 
     private func call(_ c: @escaping @Sendable (HubAPI) async throws -> Void) {

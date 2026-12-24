@@ -16,7 +16,8 @@ WORDS = ("anchor basket candle dragon engine feather garden hammer island jacket
 
 
 def words(n: int) -> str:
-    return " ".join(random.sample(WORDS, n))
+    """Made-up words, so that no two questions look alike to the hub's checks."""
+    return " ".join("".join(random.choice("bdfgklmnprstvz") + random.choice("aeiou") for _ in range(4)) for _ in range(n))
 
 
 def question(ladder: bool, level: int = 1) -> dict:

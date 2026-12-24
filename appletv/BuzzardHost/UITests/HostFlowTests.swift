@@ -23,7 +23,7 @@ final class HostFlowTests: XCTestCase {
 
     func testHostABoardGame() throws {
         app.launch()
-        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 30), "never connected to \(hub)")
+        connected()
 
         openTab("Games")
         let play = app.buttons["Play Family Starter"]
@@ -78,7 +78,7 @@ final class HostFlowTests: XCTestCase {
     func testPlayAnArchivedGame() throws {
         _ = try request("api/games/family-starter/archive", post: ["archived": true])
         app.launch()
-        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 30))
+        connected()
         openTab("Games")
         let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Goes to the archive'")).firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 10), "test_hub.py marks the quiz ladder as played")
@@ -100,9 +100,8 @@ final class HostFlowTests: XCTestCase {
         try act(["action": "load", "game_id": "family-quiz-ladder"])
         try press("G")
         app.launch()
-        let start = app.buttons["Start the game"]
-        XCTAssertTrue(start.waitForExistence(timeout: 30))
-        start.tap()
+        connected()
+        app.buttons["Start the game"].tap()
         try waitForPhase(["choosing"], timeout: 60)     // the answers appear one by one
         try act(["action": "answer", "choice": "B"])
         let lock = app.buttons["Lock in B"]
@@ -119,7 +118,7 @@ final class HostFlowTests: XCTestCase {
         _ = try request("api/make/cancel", post: [:])
         try act(["action": "age", "name": "Emma", "age": 9])
         app.launch()
-        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 30))
+        connected()
         openTab("Games")
         app.buttons["Make a new game"].tap()
 
@@ -156,7 +155,7 @@ final class HostFlowTests: XCTestCase {
         shot("make-done")
         replace.tap()
         XCTAssertTrue(play.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(play.waitForExistence(timeout: 20))
+        XCTAssertTrue(play.waitForExistence(timeout: 20), "no new question:\n\(app.debugDescription)")
         play.tap()
         XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 10))
         XCTAssertEqual(try game()["title"] as? String, "Test Night")
@@ -166,7 +165,7 @@ final class HostFlowTests: XCTestCase {
 
     func testEverySettingsPage() throws {
         app.launch()
-        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 30))
+        connected()
         openTab("Settings")
         // For the pages that load something from the hub, wait for that and not for a fixed label.
         for (page, expect) in [("game", "Time to buzz in"), ("ages", "No ages saved yet."), ("sound", "Volume"), ("look", "Theme"), ("ai", "No AI assistants connected yet."),
@@ -192,6 +191,11 @@ final class HostFlowTests: XCTestCase {
     private func openTab(_ name: String) {
         let bar = app.tabBars.buttons[name].firstMatch
         (bar.waitForExistence(timeout: 2) ? bar : app.buttons[name].firstMatch).tap()
+    }
+
+    /// GitHub's Macs can take most of a minute after a launch.
+    private func connected() {
+        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 90), "never connected to \(hub):\n\(app.debugDescription)")
     }
 
     private func scrollTo(_ e: XCUIElement) {
