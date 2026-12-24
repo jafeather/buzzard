@@ -1,4 +1,5 @@
-// Buzzard host controller: a hand-held box with four 30 mm arcade buttons in a 2x2 grid,
+// Buzzard host controller: a hand-held box with four 16 mm panel pushbuttons (the same type as the
+// buzzer handles and the hub's shutdown button) in a 2x2 grid,
 //   A (red)   B (blue)
 //   C (green) D (yellow)
 // wired to the hub's host socket by a 5-core cable with a GX12-5 plug on the hub end
@@ -15,22 +16,24 @@
 part = "all";
 
 /* ---------------- PARAMETERS ---------------- */
-// Buttons: Sanwa OBSF-30 (snap-in, 30 mm hole, clips for a 2-3.9 mm panel). Other 30 mm arcade
-// buttons fit the same hole; check the panel range of screw-nut ones (they take up to ~5 mm).
-btn_hole   = 30.2;   // panel hole (30 mm + a little for the print)
-btn_bezel  = 34;     // bezel diameter above the panel (OBSF-30 ~33): sets the spacing
-btn_pitch  = 46;     // centre-to-centre, both ways (12 mm between bezels: room for a thumb)
-btn_depth  = 36;     // body + microswitch + quick-disconnect terminals below the panel
+// Buttons. btn_size = 16: 16 mm screw-nut momentary pushbuttons (default; 16.2 mm hole, ~20 mm
+// behind the panel with the wires on). btn_size = 30: 30 mm snap-in arcade buttons (Sanwa OBSF-30).
+btn_size   = 16;
+btn_hole   = btn_size == 16 ? 16.2 : 30.2;   // panel hole
+btn_bezel  = btn_size == 16 ? 22   : 34;     // cap/bezel above the panel: sets the spacing (measure yours)
+btn_nut    = btn_size == 16 ? 24   : 0;      // nut across corners under the panel (0 = snap-in)
+btn_pitch  = btn_size == 16 ? 32   : 46;     // centre-to-centre, both ways
+btn_depth  = btn_size == 16 ? 20   : 36;     // body + switch + terminals below the panel
 
-top_t      = 3;      // top panel (the clips need 2-3.9 mm)
+top_t      = 3;      // top panel (16 mm: the nut's thread takes it easily; 30 mm snap-in: 2-3.9 mm)
 wall       = 2.6;
-in_h       = 40;     // inside height, under the top panel to the bottom plate's top
+in_h       = btn_size == 16 ? 30 : 40;   // inside height, under the top panel to the bottom plate's top
 corner_r   = 6;      // vertical corners ("slight radius")
 edge_r     = 1.5;    // rounded top edge
 
 // Outside footprint: the 2x2 grid plus margin round the bezels for the letters and the posts
-out_w      = 110;
-out_d      = 110;
+out_w      = btn_size == 16 ? 76 : 110;
+out_d      = out_w;
 
 // Bottom plate
 bot_t      = 3;
@@ -57,7 +60,7 @@ gx12_hole    = 12.2;
 
 // Letters next to each button (debossed in the top)
 letters      = ["A", "B", "C", "D"];
-letter_size  = 7;
+letter_size  = btn_size == 16 ? 6 : 7;
 letter_depth = 0.8;
 
 // Feet: 10 mm self-adhesive rubber bumpers
@@ -82,6 +85,8 @@ function letter_pos(i) = let(b = btns[i]) b + letter_k * [sign(b[0] - cx), sign(
 assert(btn_pitch >= btn_bezel + 6, "buttons too close");
 assert(btn_depth <= in_h - 2, "inside height too low for the buttons");
 assert(out_w/2 - btn_pitch/2 - btn_bezel/2 >= letter_size, "no room for the letters");
+// the nut (or snap-in body) must clear the corner posts
+assert(norm(btns[2] - posts[0]) >= max(btn_nut, 24)/2 + post_d/2 + 1, "buttons hit the corner posts");
 
 /* ---------------- HELPERS ---------------- */
 module rbox(w, d, h, r) {
@@ -177,8 +182,9 @@ colors = ["#d32f2f", "#1976d2", "#388e3c", "#fbc02d"];
 module button_dummy(i) {
   b = btns[i];
   translate([b[0], b[1], shell_h]) {
-    color(colors[i]) { cylinder(d=btn_bezel, h=3); translate([0,0,3]) cylinder(d=24, h=4); }
-    color("#555") translate([0,0,-btn_depth]) cylinder(d=24, h=btn_depth - top_t);
+    color(colors[i]) { cylinder(d=btn_bezel, h=3); translate([0,0,3]) cylinder(d=btn_bezel*0.72, h=4); }
+    color("#555") translate([0,0,-top_t - btn_depth]) cylinder(d=btn_hole - 0.4, h=btn_depth);
+    if (btn_nut > 0) color("#999") translate([0,0,-top_t - 4]) cylinder(d=btn_nut, h=4, $fn=6);
   }
 }
 

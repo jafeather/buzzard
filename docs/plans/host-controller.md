@@ -82,9 +82,10 @@ come in on GPIO, and the hub's rule is that every press is a timestamped GPIO ed
 - The current perfboard build is unchanged: the 2-pin host button stays on GPIO26 until the HAT is built.
 
 **Controller**
-- 4 × Sanwa OBSF-30 (red, blue, green, yellow), 2×2 like the show's answer grid (A B over C D).
+- 4 × 16 mm momentary panel pushbuttons (red, blue, green, yellow; changed from 30 mm Sanwa OBSF-30 on 2026-12-22), 2×2 like the show's answer grid (A B over C D).
 - **Case: our own design, in [`hardware/controller/`](../../hardware/controller/README.md)** (started
-  2026-12-21 on Jason's ask: simple rectangular box, 2 × 2 buttons, slightly rounded corners; 110 × 110 × 46 mm,
+  2026-12-21 on Jason's ask: simple rectangular box, 2 × 2 buttons, slightly rounded corners. Remade 2026-12-22 for
+  **16 mm panel pushbuttons** (the buzzer-handle kind, ~20 mm deep; 30 mm inside): 76 × 76 × 36 mm,
   printed shell + screwed bottom plate, not printed yet). Searched first: No free design fits as-is. Closest
   found: the [Adafruit Arcade Button Control Box](https://learn.adafruit.com/arcade-button-control-box/3d-printing)
   2×2 (CC BY-SA, parametric Fusion 360, but drawn for 24 mm buttons), the
