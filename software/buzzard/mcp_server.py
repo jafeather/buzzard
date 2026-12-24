@@ -48,6 +48,7 @@ Typical requests and how to handle them:
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
 - "Archive the old games": archive_game (reversible; list_games include_archived shows them).
 - "Dad is red, Emma is green...": call set_players.
+- "Emma is 9 and Dad is a grown-up" / "Emma turned 10": set_player_ages (remembered for the next games).
 - "What's the score?": call get_status.
 - Running the game yourself: host_action select -> open -> (players buzz) -> correct/wrong -> board.
   Daily Double (phase dd_wager): daily_double_wager. After the last clue: final_jeopardy wager/show_clue/judge.
@@ -75,7 +76,7 @@ _EXPECTED = (ValueError, FileNotFoundError, IndexError, KeyError, TypeError)
 CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("caller", default={"kind": "local", "name": ""})
 
 # What cloud assistants (through the relay, docs/cloud.md) may use. The hub decides, not the relay.
-CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "send_feedback", "get_game_format", "list_games", "get_game", "save_game", "star_game",
+CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "set_player_ages", "send_feedback", "get_game_format", "list_games", "get_game", "save_game", "star_game",
                "archive_game", "list_actions", "get_history", "set_player_avatar"}
 # Running a game from the cloud: only when the host allows it on the settings page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "adjust_score", "fix_result", "daily_double_wager",
@@ -446,7 +447,7 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     multiple choice; categories are then its topics, and size quick means 10 levels instead of 15).
     Leave it out if the user hasn't said.
 
-    Returns ready, and seats: who's on which buzzer color now and who has a picture. If not ready:
+    Returns ready, and seats: who's on which buzzer color now, their saved age and who has a picture. If not ready:
     ask_user (the one question to ask now: ask, how to ask it, options to pick from), still_to_come
     (steps likely to follow) and next (what to do with the answer). If ready: the brief, any
     assumptions, avoid_categories (already in the library) and next steps. Nothing is saved.
@@ -459,7 +460,8 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
                           difficulty=difficulty, size=size, final=final, notes=notes,
                           you_choose=you_choose, asked=asked, seats=seats,
                           can_set_players=can_name, game_type=game_type,
-                          regulars=[p["name"] for p in history.list_players()][:8])
+                          regulars=[p["name"] for p in history.list_players()][:8],
+                          ages=history.ages())
 
 
 @tool
@@ -597,6 +599,21 @@ async def set_players(names: dict[str, str]) -> list[dict]:
     for color, name in names.items():
         await hub.do("name", player=color, name=name)
     return hub.game.snapshot()["players"]
+
+
+@tool
+async def set_player_ages(ages: dict[str, int | str]) -> dict:
+    """Remember roughly how old players are, so plan_game doesn't have to ask next time.
+
+    ages: by player name (not color), e.g. {"Emma": 9, "Dad": "adult"}. A whole number, or "adult"
+    for a grown-up who gave no number; an empty string forgets that person's age. Save only ages the
+    user told you, never guesses. The hub adds a year for each year that passes.
+    Returns every saved age.
+    """
+    checked = [history.check_age(n, a) for n, a in ages.items()]     # all or nothing
+    for name, age in checked:
+        await hub.do("age", name=name, age=age)
+    return {"ages": history.ages()}
 
 
 @tool
@@ -1028,7 +1045,7 @@ ACTION_COVERAGE = {
     "rejudge": "fix_result", "final_rejudge": "fix_result",
     "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",
     "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
-    "handicap": "set_handicap", "catch_up": "set_catch_up", "birthday": "set_birthday", "settings": "update_settings",
+    "handicap": "set_handicap", "catch_up": "set_catch_up", "birthday": "set_birthday", "age": "set_player_ages", "settings": "update_settings",
     "read_replay": "host_action", "read_stop": "host_action",
     "answer": "host_action", "lock": "host_action", "next": "host_action", "walk_away": "host_action",
     "skip": "host_action", "lifeline": "use_lifeline", "accept_answer": "fix_result",

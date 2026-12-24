@@ -22,7 +22,7 @@ assistant then asks **one easy question per message** and skips what it already 
 1. **What kind of game:** the full board, a quick board or a Quiz Ladder.
 2. **Who's playing, how old, and who has which color.** Ages set how hard each value is, so the
    assistant always asks for them when they're missing, even if it knows who's playing ("the kids").
-   The names go on the buzzers and the TV.
+   The names go on the buzzers and the TV, and the hub remembers the ages for next time.
 3. **Pictures,** for anyone without one: they describe it ("a dinosaur in a party hat") and the
    assistant draws it. Skipping is fine.
 4. **What everyone is into,** with a few ideas to get started.

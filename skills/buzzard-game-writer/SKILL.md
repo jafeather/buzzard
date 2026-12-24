@@ -17,7 +17,7 @@ the answer and the `asked` list it gave you. Without the tools, do the same by h
 
 - **What kind of game:** full board (6 categories), quick board (3) or Quiz Ladder.
 - **Who's playing and how old:** always get rough ages (e.g. "kids 7 and 10 plus grandparents");
-  "the family" isn't enough. And who has which color (red, green, blue, yellow): `set_players`.
+  "the family" isn't enough. And who has which color (red, green, blue, yellow): `set_players`. Save the ages they tell you with `set_player_ages`.
 - **Pictures:** offer once to draw one for anyone without (`set_player_avatar`).
 - **What they're into,** with a few ideas of yours to get them going.
 - **A narrower topic, if one is too broad:** "Fifth grade" or "Science" covers too much, so clues come out
