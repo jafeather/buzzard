@@ -16,19 +16,13 @@ from __future__ import annotations
 import json
 import re
 
-from . import storage
+from . import storage, topics
 
 # The conversation, in order. Each step is one short message to the user, asked at most once, and
 # skipped when the answer is already known. `asked` (sent back by the assistant) says which are done.
 STEPS = ("game", "players", "ages", "seats", "pictures", "topics", "angle", "lineup", "finish")
 STANDARD = {"categories": 6, "clues": 5}
 QUICK = {"categories": 3, "clues": 5}
-
-# One-word topics too broad to write good clues for without an angle.
-BROAD = {"science", "history", "sports", "music", "movies", "films", "geography", "animals", "food",
-         "books", "literature", "art", "tv", "television", "math", "maths", "nature", "technology",
-         "games", "video games", "pop culture", "religion", "space", "cars", "travel", "words"}
-
 
 # Words that pin down an age: numbers, school years, life stages ("kids 5 and 7", "1st grade",
 # "teens", "middle school"). Adult words alone count too, but not next to kids/family/class, where
@@ -69,15 +63,16 @@ def _recent_categories(limit_games: int = 8) -> list[str]:
     return out
 
 
-def _angle(categories: list[str]) -> dict | None:
-    """The question that narrows the first topic too broad to write good clues for, if any."""
-    broad = [c for c in categories if _norm(c) in BROAD]
-    if not broad:
+def _angle(categories: list[str], ladder: bool = False) -> dict | None:
+    """The question that narrows the first topic too broad to write good clues for, if any. A ladder
+    can mix whole subjects, so there only a school grade is narrowed."""
+    found = [n for c in categories if (n := topics.narrowing(c)) and (n["kind"] == "grade" or not ladder)]
+    if not found:
         return None
-    return {"about": "angle", "category": broad[0],
-            "ask": f"'{broad[0]}' is wide open. Which part of it do you like most (a favorite era, team, "
-                   "series, part of the world)?",
-            "how": "Give 3 or 4 narrower ideas of your own to pick from, right for the players' ages. "
+    n = found[0]
+    return {"about": "angle", "category": n["topic"], "ask": n["ask"], "examples": n["examples"],
+            "how": f"Why ask: {n['why']} Give 3 or 4 narrower ideas of your own to pick from, right for the "
+                   "players' ages; examples shows the right size. "
                    "Then replace the broad topic in categories with what they pick; if they'd rather "
                    "keep it general, leave it."}
 
@@ -162,7 +157,7 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
              "Or say 'surprise us'.",
              "Offer 4 ideas of your own to spark theirs, right for their ages and not in "
              "avoid_categories. Pass the topics they name as categories.", offer_suggestions=4)
-    if not ladder and (angle := _angle(categories)):
+    if angle := _angle(categories, ladder):
         step(**angle)
     if not ladder and (len(categories) < want or (repeats and not detailed)):
         need = max(want - len(categories), 0)

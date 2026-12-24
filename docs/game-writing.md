@@ -26,7 +26,8 @@ assistant then asks **one easy question per message** and skips what it already 
 3. **Pictures,** for anyone without one: they describe it ("a dinosaur in a party hat") and the
    assistant draws it. Skipping is fine.
 4. **What everyone is into,** with a few ideas to get started.
-5. **An angle for broad topics.** For "Sports": a team, an era, the Olympics?
+5. **A narrower topic, if one is too broad.** For "fifth grade": what are they learning right now? For
+   "Sports": a team, an era, the Olympics? See [How narrow a topic should be](#how-narrow-a-topic-should-be).
 6. **The lineup.** The assistant proposes the full set of categories, built from what they said, and
    they swap what they don't like. For example, "Harry Potter, Space" might get "Magical Creatures",
    "Planets & Moons" and "Astronauts". It leaves out categories already in the library, unless the user
@@ -36,6 +37,22 @@ assistant then asks **one easy question per message** and skips what it already 
 Any question can be skipped, and "just make it" ends them all: the assistant picks and says what it
 assumed. Someone who gives the players' ages and all the categories at once isn't asked anything.
 With the hub connected, the `plan_game` tool leads this conversation ([how](mcp.md#guided-setup)).
+
+## How narrow a topic should be
+
+A category is the right size when players can guess what might come up, and the writer can list at least
+eight different answers for it, from easy to hard, before writing any clues.
+
+| Asked for | Size | What to do |
+|---|---|---|
+| Fifth grade | Too broad: a whole school year | Ask what they're learning right now. Offer a few units: fractions, the American Revolution, ecosystems |
+| Science | Too broad: a whole subject | Offer parts of it: the human body, weather and the water cycle, magnets and electricity |
+| The American Revolution | About right | People, places, events and dates to spread from easy to hard |
+| Quidditch positions | Too narrow: there are only four | Widen it one step: Quidditch |
+
+For a whole game on a broad theme, give each category its own slice of it. The assistant suggests and the
+user picks. The same advice is in `get_game_format` under `topics`, and the hub's list of broad subjects is in
+`software/buzzard/topics.py`.
 
 ## The format (short)
 

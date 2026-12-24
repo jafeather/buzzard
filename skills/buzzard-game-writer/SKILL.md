@@ -20,7 +20,10 @@ the answer and the `asked` list it gave you. Without the tools, do the same by h
   "the family" isn't enough. And who has which color (red, green, blue, yellow): `set_players`.
 - **Pictures:** offer once to draw one for anyone without (`set_player_avatar`).
 - **What they're into,** with a few ideas of yours to get them going.
-- **An angle for broad topics:** "Sports": a team, an era, the Olympics?
+- **A narrower topic, if one is too broad:** "Fifth grade" or "Science" covers too much, so clues come out
+  random. Ask what they're learning or like within it, and offer three or four options ("fractions, the
+  American Revolution, ecosystems"). It's narrow enough when players can guess what might come up, and
+  too narrow if you can't list eight different answers.
 - **The lineup:** propose the full set of specific categories, a few words each ("Planets & Moons:
   from Mercury to Europa"), built from what they said and not already in their library
   (`list_games`). They swap what they don't like.

@@ -97,6 +97,16 @@ def test_broad_topic_gets_narrowed_once():
     assert plan("game", audience="kids 8 and 11", categories=cats, asked=["angle"])["ready"] is True
 
 
+def test_a_whole_school_grade_asks_what_they_are_learning():
+    for kind in ("jeopardy", "ladder"):
+        q = step(plan("game", audience="ages 10 and 11", categories=["Fifth grade"], game_type=kind,
+                      asked=["game", "players", "ages", "topics"]))
+        assert q["about"] == "angle" and "learning right now" in q["ask"] and q["examples"]
+    # a ladder may mix whole subjects
+    r = plan("game", audience="ages 10 and 11", categories=["Science"], game_type="ladder")
+    assert r["ready"] or step(r)["about"] != "angle"
+
+
 def test_you_choose_stops_the_questions():
     r = plan("surprise us", you_choose=True)
     assert r["ready"] is True

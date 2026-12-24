@@ -64,7 +64,7 @@ the code from the TV.
 | `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores |
 | `send_feedback` ☁ | Send a bug report, idea, question or praise to whoever runs the hub (`kind`, `message`, optional `game_id`). Kept on the hub and pushed to the owner's ntfy topic when set up (`feedback_ntfy_url` in `secrets.json`). Show the user the wording first. At most 20 a day |
 | `plan_game` ☁ | Start here for a new game: guides the user through it, one question at a time ([Guided setup](#guided-setup)). Give it what you know (request, audience with ages, categories, difficulty, size, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder) and `asked`, the steps already asked; it returns the next question and how to ask it, or `ready` with the brief. Also returns the categories the library already has. Nothing is saved |
-| `get_game_format` ☁ | Game JSON schema, limits, writing tips, example, for `game_type` `jeopardy` (default) or `ladder`. Call before `save_game` |
+| `get_game_format` ☁ | Game JSON schema, limits, writing tips, how narrow a topic should be (`topics`), example, for `game_type` `jeopardy` (default) or `ladder`. Call before `save_game` |
 | `list_games` ☁ | Saved games (id, title, `game_type`, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
 | `list_actions` ☁ | Host actions and what each does |
@@ -136,7 +136,7 @@ question (`ask_user`), how to ask it, and the `asked` list to send back, so noth
 | **seats** | Who's on which color? | names are set, or `players` was asked |
 | **pictures** | A picture for anyone without one? The assistant draws it (`set_player_avatar`) | everyone has one |
 | **topics** | What are you all into? With four ideas from the assistant | topics are known |
-| **angle** | Which part of a broad topic ("Science")? With narrower ideas to pick from | no topic is too broad (or a quiz ladder) |
+| **angle** | Which part of a broad topic ("Science")? What are they learning now, for a school grade ("fifth grade")? With narrower ideas to pick from | no topic is too broad (a quiz ladder can mix whole subjects, so there only a grade is narrowed) |
 | **lineup** | The assistant's proposed set of categories: happy, or swap any? Mentions repeats from the library | the user named them all (or a quiz ladder) |
 | **finish** | How hard, and anything personal to work in? Or just "go" | both are known |
 
