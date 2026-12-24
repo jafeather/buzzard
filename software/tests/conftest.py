@@ -17,3 +17,10 @@ def client():
     from buzzard.server import app
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture(scope="session")
+def ai_key():
+    """A paired AI assistant's key."""
+    from buzzard import agents
+    return agents.pair("Test assistant")[1]

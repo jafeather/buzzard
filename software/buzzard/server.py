@@ -22,7 +22,7 @@ from pydantic import BaseModel
 import asyncio
 
 from . import agents, cards, diag, history, os_update, storage
-from . import ai_accounts, chatgpt
+from . import ai_accounts, chatgpt, guard
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
 
@@ -38,6 +38,7 @@ def setup_file_log() -> None:
     fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     for name in ("buzzard", "uvicorn.error", "uvicorn.access"):
         lg = logging.getLogger(name)
+        lg.addFilter(guard.HideKeys())
         lg.addHandler(fh)
         lg.setLevel(logging.INFO)
 
@@ -45,8 +46,7 @@ def setup_file_log() -> None:
 @contextlib.asynccontextmanager
 async def lifespan(app):
     setup_file_log()
-    log.info("Buzzard AI PIN: %s  (MCP endpoint: /mcp, log: %s)", PIN,
-             storage.data_dir() / "logs" / "buzzard.log")
+    log.info("Buzzard started (MCP endpoint: /mcp, log: %s)", storage.data_dir() / "logs" / "buzzard.log")
     await start_hardware()
     net_watch = asyncio.create_task(hub.watch_network())
     played_watch = asyncio.create_task(hub.watch_played())
@@ -114,6 +114,7 @@ async def stop_hardware() -> None:
 
 
 app = FastAPI(title="Buzzard", lifespan=lifespan)
+app.add_middleware(guard.Guard)              # no other websites, nothing huge
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -848,5 +849,5 @@ async def ws_endpoint(ws: WebSocket):
         hub.local_tvs.pop(ws, None)
 
 
-# --- MCP (AI assistants), PIN-protected ------------------------------------
+# --- MCP (AI assistants), needs a paired key ------------------------------------
 app.mount("/", mcp_asgi)  # serves /mcp; must be the last route

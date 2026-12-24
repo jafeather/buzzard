@@ -647,6 +647,7 @@
           server {
               listen 443 ssl;
               server_name {{ fqdn }};
+              access_log off;                  # the app keeps its own, without keys
               ssl_certificate     /etc/letsencrypt/live/{{ fqdn }}/fullchain.pem;
               ssl_certificate_key /etc/letsencrypt/live/{{ fqdn }}/privkey.pem;
               location / {

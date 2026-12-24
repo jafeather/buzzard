@@ -22,7 +22,7 @@ from .storage import data_dir
 SIZE = 256
 MAX_BYTES = 6 * 1024 * 1024          # an uploaded or downloaded picture
 MAX_SVG = 300 * 1024
-MAX_PIXELS = 40_000_000              # refuse "decompression bomb" pictures
+MAX_PIXELS = 50_000_000              # a phone's biggest photos; more could use up the hub's memory
 FORMATS = {"PNG", "JPEG", "WEBP", "GIF", "BMP"}
 
 
@@ -48,6 +48,8 @@ def process_image(data: bytes) -> bytes:
         img = Image.open(io.BytesIO(data))
         if img.format not in FORMATS:
             raise ValueError(f"unsupported picture type {img.format}; use PNG, JPEG, WebP or GIF")
+        if img.width * img.height > MAX_PIXELS:        # Pillow itself only refuses twice this
+            raise ValueError(f"the picture is too big (max {MAX_PIXELS // 1_000_000} megapixels)")
         img.seek(0)                                    # first frame of an animation
         img = ImageOps.exif_transpose(img)             # phone photos: upright
         img = img.convert("RGBA")

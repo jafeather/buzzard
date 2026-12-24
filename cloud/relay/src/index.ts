@@ -134,7 +134,7 @@ function page(title: string, body: string, status = 200, headers?: Headers): Res
 function consentPage(d: ConsentDescription, handle: string, error = "", name = ""): string {
   const who = d.clientDomain ? `<strong>${esc(d.clientName)}</strong> (${esc(d.clientDomain)})` : `<strong>${esc(d.clientName)}</strong>`;
   return `<h1>Connect an AI to your Buzzard</h1>
-<p>${who} wants to use your Buzzard hub: write and save games, see the game list and scores.</p>
+<p>${who} wants to use your Buzzard hub: write and save games, see your games with their answers, scores and past results, and set players' names, ages and pictures. It can run a game only if the hub's settings page allows it.</p>
 <p class="sub">Access goes to <strong>${esc(d.redirectHost)}</strong>.${d.redirectIsLoopback ? ` <span class="warn">That's an app on this computer; continue only if you just started connecting from it.</span>` : ""}</p>
 <form method="post" class="card" autocomplete="off">
   <input type="hidden" name="handle" value="${esc(handle)}">
