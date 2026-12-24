@@ -287,7 +287,7 @@ The two cards are the same hub to Tailscale and the relay, so **never run both a
 
 1. **Save, on the old card.** Don't play on it afterwards; keep the card in case the new one doesn't work.
    ```bash
-   ssh <you>@buzzard.local 'sudo buzzard-move save buzzard-move.tgz'
+   ssh -t <you>@buzzard.local sudo buzzard-move save buzzard-move.tgz
    scp <you>@buzzard.local:buzzard-move.tgz .
    ssh -t <you>@buzzard.local sudo poweroff
    ```
