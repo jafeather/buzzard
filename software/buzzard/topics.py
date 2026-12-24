@@ -66,6 +66,8 @@ GUIDE = {
          "offer": ["fractions", "the American Revolution", "ecosystems", "the solar system"]},
         {"asked_for": "Science", "size": "too broad", "offer": list(SUBJECTS["science"])},
         {"asked_for": "The American Revolution", "size": "about right"},
+        {"asked_for": "Weather and the water cycle", "size": "about right"},
+        {"asked_for": "Harry Potter", "size": "about right"},
         {"asked_for": "Quidditch positions", "size": "too narrow", "offer": ["Quidditch"]},
     ],
 }

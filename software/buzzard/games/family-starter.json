@@ -87,8 +87,8 @@
         },
         {
           "value": 1000,
-          "clue": "The only food that never spoils, found edible in ancient Egyptian tombs",
-          "response": "What is honey?"
+          "clue": "This spice, one of the most expensive in the world, is picked by hand from crocus flowers",
+          "response": "What is saffron?"
         }
       ]
     },
@@ -177,8 +177,9 @@
         },
         {
           "value": 1000,
-          "clue": "The longest word you can type using only the top row of a keyboard, by some counts",
-          "response": "What is typewriter?"
+          "clue": "A saying like \"it's raining cats and dogs\", which doesn't mean exactly what it says",
+          "response": "What is an idiom?",
+          "note": "Accept 'figure of speech'."
         }
       ]
     }
