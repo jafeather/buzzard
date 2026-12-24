@@ -38,6 +38,20 @@ _YOUNG = re.compile(r"\b(kids?|child|children|famil(y|ies)|class|students?|pupil
                     r"grandkids?|grandchildren|sons?|daughters?|boys?|girls?|cousins?|scouts?)\b", re.I)
 
 
+# The user's words that mean a Quiz Ladder, for when the assistant leaves game_type out. Only clear
+# ones: "a ladder" counts, "a ladder truck" doesn't. Next to words for the board, or "not", ask instead.
+_LADDER = re.compile(r"\bquiz[- ]?ladder\b|\bladder[- ](game|quiz|style|format|type|one)\b|\bmultiple[- ]choice\b|"
+                     r"\bwants? to be a millionaire\b|\bgo(ing)? for the million\b|"
+                     r"\b(a|an|the|new|another|buzzard) ladder\b(?=\s*($|[.,;:!?]|(for|about|on|with|to|and)\b))", re.I)
+_BOARD = re.compile(r"\b(jeopardy|board|not|no|isn'?t|don'?t|instead of|rather than|or)\b", re.I)
+
+
+def says_ladder(request: str | None) -> bool:
+    """True when the user's own words clearly ask for a Quiz Ladder."""
+    r = request or ""
+    return bool(_LADDER.search(r) and not _BOARD.search(r))
+
+
 def has_ages(audience: str | None) -> bool:
     """True when the audience says roughly how old the players are, so clues can be pitched."""
     a = audience or ""
@@ -94,6 +108,8 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
         return f"{name} ({a})" if a else name
 
     done = {a.strip().lower() for a in asked or []} & set(STEPS)
+    if not game_type and says_ladder(request):
+        game_type = "ladder"
     ladder = game_type == "ladder"
     categories = [c.strip() for c in (categories or []) if c and c.strip()]
     dupes = sorted({c for c in categories if sum(_norm(c) == _norm(x) for x in categories) > 1})
@@ -144,10 +160,13 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
         if about not in done:
             todo.append({"about": about, "ask": ask, **extra, **({"how": how} if how else {})})
 
-    if not (game_type or size or audience or categories):
+    undecided = not game_type and "game" not in done and (
+        not (size or audience or categories) or bool(_LADDER.search(request or "")))
+    if undecided:
         step("game", "What kind of game: the full board (6 categories, everyone buzzes in), a quick board "
              "(3 categories), or a Quiz Ladder (one player at a time, multiple choice, going for the top)?",
-             "Pass game_type and size from the answer.",
+             "Pass the answer as game_type and size: Full board is game_type=\"jeopardy\", size=\"standard\"; "
+             "Quick board is game_type=\"jeopardy\", size=\"quick\"; Quiz Ladder is game_type=\"ladder\".",
              options=["Full board", "Quick board", "Quiz Ladder"])
     if not audience:
         if named:
@@ -207,6 +226,8 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
 
     ready = you_choose or not todo
     assumed: dict = {}
+    if undecided and not ready:       # don't claim a board before the user picked one
+        known = {k: v for k, v in known.items() if k not in ("board", "final")} | {"game_type": None}
     if ready:
         if not audience:
             assumed["audience"] = (f"the players on the buzzers: {', '.join(aged(s['name']) for s in named)}"
@@ -236,7 +257,7 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
                        + (f"no picture yet for {', '.join(no_pic)}; " if no_pic else "")
                        + "anyone can get a picture for the TV by describing it; draw it as an SVG and call "
                        "set_player_avatar.")
-        out["next"] = (f"Write the game now: get_game_format{' with game_type=ladder' if ladder else ''}, then "
+        out["next"] = (f"Write the game now: get_game_format with game_type=\"{known['game_type']}\", then "
                        "save_game with audience and "
                        "difficulty set (load=true if they want to play now). Tell the user the title "
                        f"and {'topics' if ladder else 'categories'}, and mention any assumptions, but never the answers."
@@ -251,7 +272,9 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
             "Ask the user only this one question, in a short, friendly message in your own words, following "
             "its 'how'. React to what they just told you first, don't mention later steps or tools, and if your app can "
             "show choices to tap, use it for 'options' and your suggestions. Wait for the answer; don't write "
-            f"clues yet. Then call plan_game again with everything you know so far and asked={json.dumps(after)}. "
+            f"clues yet. Then call plan_game again with everything you know so far and asked={json.dumps(after)}"
+            + (", and their choice as game_type. " if now["about"] == "game" else
+               f", with game_type=\"{known['game_type']}\" (every time, unless they want the other kind). ") +
             "If they skip a question, or leave that one to you, just go on: leave it blank and keep it in "
             "asked. If they answer more than you asked, pass that too. If they're done with questions ('just "
             "make it'), call it with you_choose=true.")

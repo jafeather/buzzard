@@ -70,6 +70,28 @@ def test_what_the_user_already_said_is_not_asked():
     assert step(r)["about"] == "topics" and r["still_to_come"] == ["lineup"]
 
 
+def test_a_ladder_is_recognized_from_the_users_words():
+    for said in ("Make a new ladder game", "create a quiz ladder about Christmas", "a multiple-choice game",
+                 "make us a ladder for the kids", "Who Wants to Be a Millionaire night", "I want a new ladder"):
+        r = plan(said)
+        assert r["brief"]["game_type"] == "ladder" and r["brief"]["levels"] == 15, said
+        assert step(r)["about"] == "players" and 'game_type="ladder"' in r["next"]
+    r = plan("a new ladder game", audience="ages 5 to 7", categories=["Christmas"])
+    assert r["ready"] and 'get_game_format with game_type="ladder"' in r["next"]
+
+
+def test_unclear_kinds_are_asked_and_an_explicit_kind_wins():
+    for said in ("new game", "a ladder or a board?", "not a ladder this time", "a game about a ladder truck"):
+        r = plan(said)
+        assert step(r)["about"] == "game", said
+        assert r["brief"]["game_type"] is None and "board" not in r["brief"]
+    assert step(plan("the board or a quiz ladder", audience="ages 8 and 9"))["about"] == "game"
+    assert plan("a ladder game", game_type="jeopardy")["brief"]["game_type"] == "jeopardy"
+    r = plan("a game about fire trucks", audience="ages 5 to 7")       # not asked: a board, as before
+    assert r["brief"]["game_type"] == "jeopardy"
+    assert plan("surprise us", you_choose=True)["brief"]["game_type"] == "jeopardy"
+
+
 def test_enough_detail_is_ready_with_defaults_stated():
     r = plan("game night", audience="ages 7-40", categories=SIX, seats=SEATS_DEFAULT)
     assert r["ready"] is True and "ask_user" not in r
