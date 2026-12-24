@@ -105,6 +105,7 @@ private struct JoinSlot: View {
                 .shadow(color: player.joined ? Color(hex: player.color) : .clear, radius: 30)
             Text(player.name).font(.display(28)).foregroundStyle(t.cream).lineLimit(1)
             Text(player.joined ? inText : outText).font(.display(22)).tracking(1.3)
+                .multilineTextAlignment(.center)
                 .foregroundStyle(player.joined ? t.zap : t.soft)
         }
         .frame(width: 210)
