@@ -38,11 +38,12 @@ struct SettingsView: View {
     let state: HostState
     let leave: () -> Void
     @State private var page: Page?
+    @State private var columns = NavigationSplitViewVisibility.all      // the list stays, also on an upright iPad
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.colors) private var t
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             List(Page.allCases, selection: $page) { p in
                 Label(p.title, systemImage: p.icon).tag(p).listRowBackground(p == page && width == .regular ? t.wing : t.plum)
                     .accessibilityIdentifier("settings-\(p.rawValue)")
@@ -69,6 +70,7 @@ struct SettingsView: View {
             }
             .id(page)
         }
+        .navigationSplitViewStyle(.balanced)
         .themedBars(t)
         // On an iPad something is always open; on an iPhone start at the list.
         .onAppear { if page == nil, width == .regular { page = .game } }

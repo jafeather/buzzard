@@ -95,7 +95,7 @@ final class HostFlowTests: XCTestCase {
         openTab("Settings")
         for (page, expect) in [("game", "Time to buzz in"), ("sound", "Volume"), ("look", "Theme"), ("ai", "Open the Connect page"),
                                ("wifi", "Find networks nearby"), ("diagnostics", "Buttons"), ("feedback", "Send"), ("hub", "Choose another hub")] {
-            let row = app.descendants(matching: .any)["settings-\(page)"].firstMatch
+            let row = app.staticTexts["settings-\(page)"].firstMatch      // its icon has the same id
             XCTAssertTrue(row.waitForExistence(timeout: 5), page)
             if page == "game" { shot("settings") }
             row.tap()
@@ -104,8 +104,8 @@ final class HostFlowTests: XCTestCase {
             Thread.sleep(forTimeInterval: 1)            // lists fill in from the hub
             shot("settings-\(page)")
             // An iPad keeps the list beside the page; an iPhone goes back to it.
-            let back = app.navigationBars.buttons["Settings"].firstMatch
-            if !row.isHittable, back.exists { back.tap() }
+            let back = app.navigationBars.buttons.matching(NSPredicate(format: "label == 'Settings' OR identifier == 'BackButton'")).firstMatch
+            if !(row.exists && row.isHittable), back.exists { back.tap() }
         }
     }
 

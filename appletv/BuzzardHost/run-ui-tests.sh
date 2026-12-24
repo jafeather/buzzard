@@ -27,9 +27,11 @@ print(next(x["udid"] for k in reversed(ios) for x in d[k] if x["name"].startswit
 xcodegen
 xcodebuild -project BuzzardHost.xcodeproj -scheme BuzzardHost -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build-for-testing
+FAILED=0
 for kind in "iPhone" "iPad"; do
   echo "== $kind"
   TEST_RUNNER_HUB_ADDRESS="http://localhost:$PORT" TEST_RUNNER_SHOTS_DIR="$SHOTS" \
     xcodebuild -project BuzzardHost.xcodeproj -scheme BuzzardHost -destination "id=$(device "$kind")" \
-    -derivedDataPath build CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO test-without-building
+    -derivedDataPath build CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO test-without-building || FAILED=1      # still try the other one
 done
+exit $FAILED
