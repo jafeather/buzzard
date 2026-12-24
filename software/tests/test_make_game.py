@@ -307,7 +307,7 @@ def test_ladder_is_written_at_once_and_misfits_dropped(ai):
 
 def test_replace_one_question(ai, monkeypatch):
     sign_in(ai)
-    gid = storage.save({"title": "Swap me", **{k: v for k, v in board(1).items() if k != "title"}, "categories": [
+    gid = storage.save({"title": "Swap me", "audience": "ages 6 and 9", **{k: v for k, v in board(1).items() if k != "title"}, "categories": [
         {"name": "Zoo", "clues": [{"value": 200, "clue": "It has a long trunk", "response": "What is an elephant?"},
                                   {"value": 400, "clue": "It hops with a pouch", "response": "What is a kangaroo?"}]}],
         "final": {"category": "Sky", "clue": "It rises in the east", "response": "What is the Sun?"}})
@@ -315,6 +315,7 @@ def test_replace_one_question(ai, monkeypatch):
     ai.answers = [bad, clue(2, clue="The tallest animal on land", response="What is a giraffe?")]
     v = run(lambda: hub.maker.replace(gid, "c1q2"))
     assert v["phase"] == "done" and v["game_id"] == gid and v["left_today"] == 10
+    assert "typical 9-year-old" in ai.asked[0]["input"][0]["content"]
     g = storage.load(gid)
     assert g["categories"][0]["clues"][1]["clue"] == "The tallest animal on land"
     assert g["categories"][0]["clues"][1]["value"] == 400
@@ -379,6 +380,20 @@ def test_over_mcp_only_on_the_home_network(ai):
     assert not {"make_game", "ai_account"} & (mcp_server.CLOUD_TOOLS | mcp_server.CLOUD_HOST_TOOLS)
     call("update_settings", games_per_day=3)
     assert hub.maker.left() == 3
+
+
+def test_say_must_be_the_whole_clue_and_notes_drop_the_value():
+    q = clue(1, clue="This yellow Pokémon with red cheeks travels with Ash", say="Pokémon: POH-kay-mon.",
+             note="$1,000 — Ash's partner.")
+    assert maker._tidy(q)["note"] == "Ash's partner." and "say" not in maker._tidy(q)
+    whole = "This yellow POH-kay-mon with red cheeks travels with Ash"
+    assert maker._tidy({**q, "say": whole})["say"] == whole
+
+
+def test_top_questions_stay_within_reach_of_the_oldest_child():
+    about = lambda *ages: maker._about(maker.check_brief({"ages": list(ages)}))
+    assert "typical 5-year-old" in about(3, 5)
+    assert "year-old" not in about(3, 5, "adult") and "year-old" not in about()
 
 
 @pytest.mark.parametrize("ages, says", [([], "family, mixed ages"), ([9], "age 9"), (["adult"], "an adult"),
