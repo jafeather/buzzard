@@ -13,6 +13,7 @@ import asyncio
 import datetime as dt
 import json
 import logging
+import re
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -88,15 +89,26 @@ def _rules(ladder: bool) -> str:
     return ("You write quiz games for a family game show in the living room. A host reads the questions aloud.\n\n"
             "Rules:\n" + "\n".join(f"- {t}" for t in f["tips"])
             + "\n- note: one short line for the host on why the answer is right and what else to accept. "
-              "say and sources can be empty."
+              "Don't repeat the value in it."
+            + "\n- say: almost always empty. The voice reads it INSTEAD of the clue, so when a word needs help, "
+              "write the whole clue out again with that word respelled, never just the word."
             + "\n- sources: only full https page addresses.\n\n"
             + "How wide a topic should be:\n" + json.dumps(topics.GUIDE, ensure_ascii=False)
             + "\n\nBad examples:\n" + json.dumps(f["bad_examples"], ensure_ascii=False)
             + "\n\nGood examples:\n" + json.dumps(f["good_examples"], ensure_ascii=False))
 
 
+def _reach(audience: str) -> str:
+    """How hard the hardest question may be: "hard" on its own drifts to grown-up trivia."""
+    if not re.fullmatch(r"ages? \d[\d, and]*", audience):     # audience() for children only
+        return ""
+    oldest = max(map(int, re.findall(r"\d+", audience)))
+    return (f"There is no grown-up playing: even the hardest question must be one a typical {oldest}-year-old "
+            "can answer from everyday life, books or shows. Harder means a trickier clue, not a rarer word.\n")
+
+
 def _about(b: dict) -> str:
-    return (f"Players: {b['audience']}.\nDifficulty: {b['difficulty']}.\n"
+    return (f"Players: {b['audience']}.\n{_reach(b['audience'])}Difficulty: {b['difficulty']}.\n"
             f"What they're into: {'; '.join(b['topics']) or 'not said, surprise them'}.\n"
             + (f"The host also asked: {b['notes']}\n" if b["notes"] else ""))
 
@@ -107,7 +119,10 @@ def _tidy(q: dict) -> dict:
     if "sources" in out:
         out["sources"] = [{"url": u.strip()} for u in out["sources"][:3] if isinstance(u, str)]
     if "note" in out:
-        out["note"] = out["note"][:590]
+        out["note"] = re.sub(r"^\$[\d,]+\s*[-–—:]\s*", "", out["note"])[:590]
+    # The voice reads `say` instead of the clue: a bare "Pokémon: POH-kay-mon" would replace the question.
+    if len(out.get("say", "").split()) < 0.7 * len(str(q.get("clue") or q.get("question") or "").split()):
+        out.pop("say", None)
     return out
 
 
@@ -415,7 +430,7 @@ class Maker:
                  (bx[n] for bx, n in _items(game).values())]
         trouble = ""
         for _ in range(FIX_ROUNDS + 1):
-            out = await self._ask(b, f"Players: {b['audience']}.\nWrite one new question for {where}. It must be about "
+            out = await self._ask(b, f"Players: {b['audience']}.\n{_reach(b['audience'])}Write one new question for {where}. It must be about "
                                   "something else than every one of these:\n" + "\n".join(f"- {a}" for a in asked)
                                   + trouble, QUESTION if ladder else CLUE)
             trial = json.loads(json.dumps(game))
