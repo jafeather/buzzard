@@ -50,6 +50,7 @@ struct AIAccountView: View {
                 TextField("127.0.0.1:1455/auth/callback?…", text: $address)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                     .accessibilityLabel("Sign-in address")
+                    .submitLabel(.go).onSubmit { if !address.isEmpty, !working { finish(address) } }
                 Button("Connect") { finish(address) }.buttonStyle(.textRow).disabled(address.isEmpty || working)
             } header: { Text("Signed in, but nothing happened?") } footer: {
                 Note("If the last page couldn't load, copy its whole address (it starts with 127.0.0.1) and paste it here. Don't share it with anyone.")
@@ -59,6 +60,7 @@ struct AIAccountView: View {
         Section {
             SecureField("sk-…", text: $key)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel("API key")
+                .submitLabel(.go).onSubmit(useKey)      // the keyboard can cover the button on an iPad held sideways
             Button("Connect the key", action: useKey).buttonStyle(.textRow)
                 .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || working)
             Link("Get a Claude key", destination: URL(string: "https://platform.claude.com/settings/keys")!).buttonStyle(.textRow)
@@ -141,7 +143,8 @@ struct AIAccountView: View {
     }
 
     private func useKey() {
-        let k = key
+        let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !k.isEmpty, !working else { return }
         hideKeyboard()
         working = true; problem = nil
         Task {
