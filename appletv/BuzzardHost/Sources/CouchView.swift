@@ -29,7 +29,9 @@ struct CouchView: View {
                     CouchBar(state: state, step: CouchStep(g, checking: checking), sound: $sound, ask: $ask,
                              check: { checked = moment }, chooseGame: chooseGame, leave: leave)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 6)
+                .padding(.horizontal, 12).padding(.bottom, 6)
+                // The string of lights hangs from the very top, about 48 points down.
+                .padding(.top, t.palette.lights ? max(6, 48 - geo.safeAreaInsets.top) : 6)
             }
         }
         .foregroundStyle(t.cream)
@@ -82,6 +84,7 @@ private struct GameCanvas: View {
             let wide: CGFloat = geo.size.width > geo.size.height ? 1760 : 1300
             let scale = max(0.05, min(geo.size.width / wide, geo.size.height / 960))
             TVView(frame: frame, backdrop: false)
+                .padding(.horizontal, 24)               // for what grows: whoever buzzed in, a chosen answer
                 .frame(width: geo.size.width / scale, height: geo.size.height / scale)
                 .scaleEffect(scale, anchor: .topLeading)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)

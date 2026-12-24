@@ -30,7 +30,7 @@ struct TVView: View {
             } else {
                 VStack(spacing: 0) {
                     Header(title: frame.title, message: frame.message, ring: frame.ring, countdown: countdown)
-                        .padding(.top, t.palette.lights ? 14 : 0)          // room for the lights
+                        .padding(.top, backdrop && t.palette.lights ? 14 : 0)          // room for the lights
                         .zIndex(1)                         // over the lifeline menu's backdrop
                     middle
                         .padding(.top, 14)

@@ -19,7 +19,7 @@ struct TitleView: View {
                 ?? "Who's playing? Press your button\(orTap) to take the hot seat"
         }
         return joined.isEmpty ? "Players: press your button\(orTap) to join (nobody pressed = everyone plays)"
-                              : "\(joined.count) playing · the others sit out · press again to drop out"
+                              : "\(joined.count) playing · the others sit out · press\(touch == nil ? "" : " or tap") again to drop out"
     }
 
     private var orTap: String { touch == nil ? "" : " or tap your picture" }
@@ -27,6 +27,7 @@ struct TitleView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
+                if touch != nil { Spacer(minLength: 0) }   // centered, with no cards below
                 ThemeImage(kind: .logo).frame(width: 760)
                     .shadow(color: .black.opacity(0.45), radius: 0, y: 11)
                 if let banner = t.palette.banner {
@@ -41,7 +42,7 @@ struct TitleView: View {
                 }
                 HStack(spacing: 46) {
                     ForEach(everyone) { JoinSlot(player: $0, inText: ladderLevels == nil ? "I'M IN!" : "IN THE HOT SEAT",
-                                                 outText: ladderLevels == nil ? "press to join" : joined.isEmpty ? "press to play" : "press to take over")
+                                                 outText: "\(touch == nil ? "press" : "press or tap") to " + (ladderLevels == nil ? "join" : joined.isEmpty ? "play" : "take over"))
                         .tappable(.seat($0.id), id: "seat-\($0.id)", label: "\($0.name), \($0.joined ? "in" : "not in yet")") }
                 }
                 .padding(.top, 28).padding(.bottom, 15)

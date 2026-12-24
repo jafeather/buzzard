@@ -188,6 +188,36 @@ final class HostFlowTests: XCTestCase {
         try act(["action": "load", "game_id": "family-starter"])
     }
 
+    /// The fullest screens: six categories, four players, a long clue. An iPad also upright.
+    func testAFullBoardOnThisDevice() throws {
+        let long = "Built over about two hundred years, this very long wall in the north of a country in Asia was meant to keep raiders on horses out"
+        let names = ["World Landmarks", "Animals of the Sea", "Books for Children", "Around the Kitchen", "Outer Space", "Winter Holidays"]
+        let categories = names.enumerated().map { i, name in
+            ["name": name, "clues": (1...5).map { ["value": $0 * 200, "clue": i == 0 && $0 == 1 ? long : "Clue number \($0) about topic \(i)",
+                                                   "response": "What is thing \(i * 5 + $0)?"] as [String: Any] }] as [String: Any]
+        }
+        _ = try request("api/games", post: ["game": ["title": "Full House Night", "daily_doubles": 0, "categories": categories] as [String: Any], "load": true])
+        try openCouch()
+        tap("Start the game")
+        XCTAssertTrue(app.buttons["board-5-4"].waitForExistence(timeout: 10))
+        shot("couch-full-board")
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        if pad { XCUIDevice.shared.orientation = .portrait; shot("couch-upright-board") }
+        tap("board-0-0")
+        tap("Open buzzing")
+        try waitForPhase(["open"])
+        try press("Y")
+        XCTAssertTrue(app.buttons["Check the answer"].waitForExistence(timeout: 5))
+        if pad { shot("couch-upright-clue"); XCUIDevice.shared.orientation = .landscapeLeft }
+        tap("Check the answer")
+        shot("couch-full-clue")
+        tap("Got it")
+        try waitForPhase(["reveal"])
+        tap("Back to the host screen")
+        try act(["action": "end"])
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
     func testPlayAQuizLadderOnThisDevice() throws {
         try act(["action": "load", "game_id": "family-quiz-ladder"])
         try openCouch()
@@ -339,6 +369,7 @@ final class HostFlowTests: XCTestCase {
     }
 
     private func shot(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.6)          // screens cross-fade
         let s = XCUIScreen.main.screenshot(), device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let a = XCTAttachment(screenshot: s)
         a.name = "\(device)-\(name)"
