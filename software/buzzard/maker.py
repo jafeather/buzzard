@@ -18,15 +18,14 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-from . import game_plan, storage, topics
-from .chatgpt import AccountError, account
+from . import ai_accounts, game_plan, storage, topics
+from .chatgpt import AccountError
 
 log = logging.getLogger("buzzard.maker")
 
 FIX_ROUNDS = 2
 PER_DAY = 10                    # games; the default of the games_per_day setting
 SMALL_ASKS = 5                  # lineups and single questions allowed for each game allowed
-MADE_BY = "Buzzard with ChatGPT"
 LINK_TIMEOUT = 8
 _link_transport = None          # tests
 
@@ -241,7 +240,8 @@ class Maker:
         return bool(self.task and not self.task.done())
 
     def view(self) -> dict:
-        return {**self.now, "connected": account.connected, "left_today": self.left()}
+        ai = ai_accounts.current()
+        return {**self.now, "connected": ai.connected, "ai": ai.name if ai.connected else "", "left_today": self.left()}
 
     # --- the daily limit ---
     @staticmethod
@@ -274,8 +274,8 @@ class Maker:
     def _begin(self, spend: str) -> None:
         if self.busy:
             raise ValueError("Buzzard is already working on a game. Wait for it, or cancel it.")
-        if not account.connected:
-            raise ValueError("Connect a ChatGPT account on the settings page first.")
+        if not ai_accounts.current().connected:
+            raise ValueError("Connect an AI account on the settings page first.")
         self._spend(spend)
 
     async def _run(self, work) -> None:
@@ -367,7 +367,7 @@ class Maker:
             if b["final"]:
                 game["final"] = _tidy(out["final"])
         game = {"title": out["title"].strip()[:60] or "New game", "audience": b["audience"],
-                "difficulty": b["difficulty"], "made_by": MADE_BY, **game}
+                "difficulty": b["difficulty"], "made_by": f"Buzzard with {ai_accounts.current().name}", **game}
 
         found = problems(game)
         for _ in range(FIX_ROUNDS):
@@ -448,6 +448,7 @@ class Maker:
         self._set("done", game_id=game_id, title=game["title"], problems=len(problems(trial, game_id)), replaced=key)
 
     async def _ask(self, b: dict, prompt: str, schema: dict) -> dict:
+        account = ai_accounts.current()
         model = await account.pick_model(self.settings().get("game_model") or "")
         return await account.ask(model, _rules(b["game_type"] == "ladder"), prompt, schema)
 

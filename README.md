@@ -31,7 +31,7 @@ docs/
   themes.md            seasonal looks (holidays, seasons, birthdays) and how to add one
   read-aloud.md        the TV reads clues aloud (Piper voice on the Pi): using it, voices, how it works
   game-writing.md      how to write a good game (ages, difficulty, sources) + a prompt for any AI
-  make-a-game.md       the hub writes a game itself with your ChatGPT plan: sign-in, privacy, limits
+  make-a-game.md       the hub writes a game itself with your ChatGPT plan or a Claude/OpenAI key: setup, privacy, limits
   cloud.md             cloud assistants (claude.ai, Claude app, ChatGPT) through the relay: setup, linking
   cloud-relay.md       how the relay works: architecture, security, decisions
   deploy.md            Raspberry Pi: wiring diagram, first install, what runs at boot, updates

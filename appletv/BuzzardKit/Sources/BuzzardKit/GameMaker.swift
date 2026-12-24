@@ -1,6 +1,6 @@
 import Foundation
 
-// Making a new game with the owner's ChatGPT plan: what /make does on the web (docs/make-a-game.md).
+// Making a new game with the owner's AI account (a ChatGPT plan, or a Claude or OpenAI key): what /make does on the web (docs/make-a-game.md).
 // The hub does the work and one job at a time; every screen sees how far it is in the live state.
 
 /// `maker` in the live state. It never holds a question, an answer or a name.
@@ -16,7 +16,8 @@ public struct MakerState: Decodable, Equatable, Sendable {
 
     public var phase: Phase
     public var step: String             // "Writing the questions…"
-    public var connected: Bool          // signed in with ChatGPT
+    public var connected: Bool          // an AI account is connected
+    public var ai: String               // its name: "ChatGPT", "Claude" or "OpenAI"; empty when none is
     public var leftToday: Int
     public var error: String?
     public var categories: [Category]
@@ -27,7 +28,7 @@ public struct MakerState: Decodable, Equatable, Sendable {
     public var working: Bool { phase == .lineup || phase == .writing || phase == .replacing }
 
     enum CodingKeys: String, CodingKey {
-        case phase, step, connected, error, categories, spares, title, leftToday = "left_today", gameID = "game_id"
+        case phase, step, connected, ai, error, categories, spares, title, leftToday = "left_today", gameID = "game_id"
     }
 
     public init(from d: Decoder) throws {
@@ -35,6 +36,7 @@ public struct MakerState: Decodable, Equatable, Sendable {
         phase = (try? c.decode(String.self, forKey: .phase)).flatMap(Phase.init) ?? .idle
         step = (try? c.decode(String.self, forKey: .step)) ?? ""
         connected = (try? c.decode(Bool.self, forKey: .connected)) ?? false
+        ai = (try? c.decode(String.self, forKey: .ai)) ?? ""
         leftToday = (try? c.decode(Int.self, forKey: .leftToday)) ?? 0
         error = try? c.decode(String.self, forKey: .error)
         categories = (try? c.decode([Category].self, forKey: .categories)) ?? []
@@ -121,13 +123,15 @@ public struct GameBrief: Equatable, Sendable {
     }
 }
 
-/// `GET /api/chatgpt`: the signed-in account.
-public struct ChatGPTAccount: Decodable, Equatable, Sendable {
+/// `GET /api/ai`: the connected account. The hub keeps the key or sign-in and never sends it.
+public struct AIAccount: Decodable, Equatable, Sendable {
     public var connected: Bool
-    public var account: String
+    public var provider: String             // "chatgpt", "claude" or "openai"
+    public var name: String
+    public var account: String              // "j…@example.com", "key ending in Wxyz"
     public var usageURL: String
-    public var confirmed: Bool?             // after signing out: ChatGPT said so, too
-    enum CodingKeys: String, CodingKey { case connected, account, confirmed, usageURL = "usage_url" }
+    public var confirmed: Bool?             // after disconnecting: the provider said so, too
+    enum CodingKeys: String, CodingKey { case connected, provider, name, account, confirmed, usageURL = "usage_url" }
 }
 
 public struct GameModels: Decodable, Equatable, Sendable {
@@ -178,8 +182,8 @@ extension HubAPI {
         return r.ages
     }
 
-    public func chatGPT() async throws -> ChatGPTAccount { try await get(["api", "chatgpt"]) }
-    public func gameModels() async throws -> GameModels { try await get(["api", "chatgpt", "models"], timeout: 30) }
+    public func aiAccount() async throws -> AIAccount { try await get(["api", "ai"]) }
+    public func gameModels() async throws -> GameModels { try await get(["api", "ai", "models"], timeout: 30) }
     public func startSignIn() async throws -> URL {
         struct R: Decodable { var url: URL }
         let r: R = try decode(await send("POST", ["api", "chatgpt", "start"]))
@@ -188,7 +192,11 @@ extension HubAPI {
     public func finishSignIn(_ address: String) async throws {
         _ = try await send("POST", ["api", "chatgpt", "finish"], body: .object(["address": .string(address)]), timeout: 45)
     }
-    public func signOut() async throws -> ChatGPTAccount { try decode(await send("DELETE", ["api", "chatgpt"], timeout: 30)) }
+    /// Connects a Claude or OpenAI API key in place of whatever was connected. The hub checks it first.
+    public func useKey(_ key: String) async throws {
+        _ = try await send("POST", ["api", "ai", "key"], body: .object(["key": .string(key)]), timeout: 45)
+    }
+    public func disconnectAI() async throws -> AIAccount { try decode(await send("DELETE", ["api", "ai"], timeout: 30)) }
 }
 
 extension HubAction {

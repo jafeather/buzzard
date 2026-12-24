@@ -328,7 +328,9 @@ final class LiveHubTests: XCTestCase {
         try await api.act(.settings("games_per_day", 3))
         s = try await state()
         XCTAssertEqual(s.game.settings.gamesPerDay, 3); XCTAssertEqual(s.maker?.phase, .idle)
-        _ = try await api.chatGPT()
+        let ai = try await api.aiAccount()
+        XCTAssertFalse(ai.connected); XCTAssertEqual(ai.provider, "chatgpt"); XCTAssertEqual(s.maker?.ai, "")
+        do { try await api.useKey("nope"); XCTFail("not a key") } catch is HubError {}
 
         let use = try await api.storage()
         XCTAssertGreaterThan(use.total, 0)

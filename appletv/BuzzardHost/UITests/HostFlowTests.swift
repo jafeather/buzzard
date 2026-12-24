@@ -121,7 +121,7 @@ final class HostFlowTests: XCTestCase {
 
     /// Signs in and makes a game with the stand-in for ChatGPT in test_hub.py.
     func testMakeANewGame() throws {
-        _ = try request("api/chatgpt", method: "DELETE")
+        _ = try request("api/ai", method: "DELETE")
         _ = try request("api/make/cancel", post: [:])
         try act(["action": "age", "name": "Emma", "age": 9])
         app.launch()
@@ -132,6 +132,12 @@ final class HostFlowTests: XCTestCase {
         let signIn = app.buttons["Continue with ChatGPT"]
         XCTAssertTrue(signIn.waitForExistence(timeout: 10))
         shot("make-sign-in")
+        let key = app.secureTextFields["API key"]
+        key.tap(); key.typeText("nope")
+        app.buttons["Connect the key"].tap()        // the hub turns it down without asking anyone
+        let no = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'a Claude or OpenAI API key. Copy'")).firstMatch
+        XCTAssertTrue(no.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !signIn.isHittable { app.swipeDown() }
         signIn.tap()                                // the browser opens, is sent back at once, and closes by itself
 
         let emma = app.switches["Emma"].firstMatch

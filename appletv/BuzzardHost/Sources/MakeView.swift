@@ -1,7 +1,7 @@
 import BuzzardKit
 import SwiftUI
 
-/// Making a new game with the owner's ChatGPT plan, like the web's /make: the form, the
+/// Making a new game with the owner's AI account, like the web's /make: the form, the
 /// categories, the wait, and the game to look over. The hub does the work, so this can be closed.
 struct MakeView: View {
     let state: HostState
@@ -30,7 +30,7 @@ struct MakeView: View {
                         }
                     }
                 } else {
-                    ChatGPTView(state: state)
+                    AIAccountView(state: state)
                 }
             }
             .themedForm(t)
@@ -113,7 +113,7 @@ private struct BriefForm: View {
                         .onSubmit(add)
                     Button("Add", action: add).buttonStyle(.text()).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-            } header: { Text("Who's playing") } footer: { Note("Only the ages go to ChatGPT, never the names.") }
+            } header: { Text("Who's playing") } footer: { Note("Only the ages go to \(ai), never the names.") }
             .listRowBackground(t.plum)
             Section("Topics") {
                 TextField("Harry Potter, volcanoes, 90s music… or leave it empty for a surprise", text: $brief.topics, axis: .vertical)
@@ -133,7 +133,7 @@ private struct BriefForm: View {
                 TextField("Our trip to Maine. Nothing scary.", text: $brief.notes, axis: .vertical).lineLimit(2...5)
                     .accessibilityLabel("Anything to include or avoid")
             } header: { Text("Anything to include or avoid") } footer: {
-                Note("This text and the topics are sent to ChatGPT, so leave out private things.")
+                Note("This text and the topics are sent to \(ai), so leave out private things.")
             }
             .listRowBackground(t.plum)
             Section {
@@ -150,6 +150,7 @@ private struct BriefForm: View {
         .onChange(of: inTopics) { _, now in if !now { Task { await checkTopics() } } }
     }
 
+    private var ai: String { maker.ai.isEmpty ? "the AI" : maker.ai }
     private func add() { brief.add(newName); newName = "" }
 
     private func go() {

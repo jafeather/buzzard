@@ -36,7 +36,8 @@ class StandIn(type(chatgpt.account)):
         return self.signed_in
 
     def view(self) -> dict:
-        return {"connected": self.signed_in, "account": "t…@example.com" if self.signed_in else "", "usage_url": chatgpt.USAGE_URL}
+        return {"connected": self.signed_in, "provider": "chatgpt", "name": "ChatGPT",
+                "account": "t…@example.com" if self.signed_in else "", "usage_url": chatgpt.USAGE_URL}
 
     def start(self) -> str:
         return chatgpt.REDIRECT + "?code=test&state=test"

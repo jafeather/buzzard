@@ -3,18 +3,19 @@ import Network
 import SafariServices
 import SwiftUI
 
-/// The owner's ChatGPT plan, which writes new games (docs/make-a-game.md): signing in, and in
-/// Settings also the model, the daily limit and signing out.
-struct ChatGPTView: View {
+/// The owner's AI account, which writes new games (docs/make-a-game.md): a ChatGPT plan, or a Claude
+/// or OpenAI key. Connecting it, and in Settings also the model, the daily limit and disconnecting.
+struct AIAccountView: View {
     let state: HostState
     var inSettings = false
-    @State private var account: ChatGPTAccount?
+    @State private var account: AIAccount?
     @State private var models: GameModels?
     @State private var problem: String?
     @State private var page: SignInPage?
     @State private var catcher: SignInCatcher?
     @State private var started = false              // the browser was open: it may need the pasted address
     @State private var address = ""
+    @State private var key = ""                     // only until it is sent to the hub
     @State private var working = false
     @State private var ask: Ask?
     @Environment(HostSession.self) private var session
@@ -28,9 +29,9 @@ struct ChatGPTView: View {
             if let problem { Section { Note(problem, bad: true) }.listRowBackground(t.plum) }
         }
         .themedForm(t)
-        .navigationTitle(inSettings ? "ChatGPT" : "Make a new game").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(inSettings ? "Your AI account" : "Make a new game").navigationBarTitleDisplayMode(.inline)
         .confirms($ask)
-        .task(id: state.maker?.connected) { await load() }
+        .task(id: [state.maker?.connected.description, state.maker?.ai]) { await load() }
         .sheet(item: $page, onDismiss: { catcher?.stop(); catcher = nil }) { p in
             SafariView(url: p.url).ignoresSafeArea()
         }
@@ -55,11 +56,22 @@ struct ChatGPTView: View {
             }
             .listRowBackground(t.plum)
         }
+        Section {
+            SecureField("sk-…", text: $key)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel("API key")
+            Button("Connect the key", action: useKey).buttonStyle(.textRow)
+                .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || working)
+            Link("Get a Claude key", destination: URL(string: "https://platform.claude.com/settings/keys")!).buttonStyle(.textRow)
+            Link("Get an OpenAI key", destination: URL(string: "https://platform.openai.com/api-keys")!).buttonStyle(.textRow)
+        } header: { Text("Or use a Claude or OpenAI API key") } footer: {
+            Note("Each game is billed to that account, usually well under a dollar. A Claude subscription can't be used directly. The key is kept on the hub, not on this device.")
+        }
+        .listRowBackground(t.plum)
     }
 
     @ViewBuilder private var signedIn: some View {
         Section {
-            LabeledContent("Using ChatGPT plan", value: account?.account ?? "")
+            LabeledContent(account?.provider == "chatgpt" ? "Using ChatGPT plan" : "Using \(account?.name ?? "")", value: account?.account ?? "")
             if let m = models {
                 HubValue(value: m.chosen, send: { id in
                     guard await session.send(.settings("game_model", .string(id))) else { return false }
@@ -79,8 +91,8 @@ struct ChatGPTView: View {
                 await session.send(.settings("games_per_day", .int($0)))
             }
             if let u = account.flatMap({ URL(string: $0.usageURL) }) { Link("Manage usage", destination: u).buttonStyle(.textRow) }
-            Button("Sign out", role: .destructive) {
-                ask = Ask(title: "Sign out of ChatGPT?", message: "Your games stay.", button: "Sign out", destructive: true, action: signOut)
+            Button("Disconnect", role: .destructive) {
+                ask = Ask(title: "Disconnect this AI account?", message: "Your games stay.", button: "Disconnect", destructive: true, action: disconnect)
             }
             .buttonStyle(.textRow)
         } footer: { Note("Anyone on your home network can make games, up to this many a day.") }
@@ -89,7 +101,7 @@ struct ChatGPTView: View {
 
     private func load() async {
         do {
-            account = try await session.api.chatGPT()
+            account = try await session.api.aiAccount()
             models = nil
             if account?.connected == true { models = try await session.api.gameModels() }
             problem = nil
@@ -125,10 +137,23 @@ struct ChatGPTView: View {
         }
     }
 
-    private func signOut() {
+    private func useKey() {
+        let k = key
+        hideKeyboard()
+        working = true; problem = nil
         Task {
             do {
-                if try await session.api.signOut().confirmed != true {
+                try await session.api.useKey(k)
+                key = ""
+            } catch { problem = error.localizedDescription }
+            working = false
+        }
+    }
+
+    private func disconnect() {
+        Task {
+            do {
+                if try await session.api.disconnectAI().confirmed != true {
                     problem = "Signed out here, but ChatGPT didn't confirm it. You can also remove Buzzard in ChatGPT's settings."
                 }
             } catch { problem = error.localizedDescription }

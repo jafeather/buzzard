@@ -11,7 +11,7 @@ import pytest
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from buzzard import chatgpt, maker, mcp_server, storage
+from buzzard import ai_accounts, chatgpt, maker, mcp_server, storage
 from buzzard.chatgpt import account
 from buzzard.hub import hub
 
@@ -66,7 +66,7 @@ class OpenAI:
         if url.endswith("/models"):
             return httpx.Response(200, json={"models": [
                 {"slug": "gpt-9-astra", "visibility": "list", "display_name": "Astra"},
-                {"slug": "gpt-9-sol", "visibility": "list"}, {"slug": "secret", "visibility": "hide"}]})
+                {"slug": "gpt-9-sol", "visibility": "list"}, {"slug": "gpt-9-luna", "visibility": "list"}, {"slug": "secret", "visibility": "hide"}]})
         body = json.loads(req.content)
         assert body["store"] is False and body["stream"] is True and "max_output_tokens" not in body
         self.asked.append(body)
@@ -88,10 +88,12 @@ def ai(monkeypatch):
         lambda r: httpx.Response(200 if r.url.host == "good.example" else 404)))
     monkeypatch.setattr("buzzard.avatars._public_host", lambda host: None)
     account._file().unlink(missing_ok=True)
+    ai_accounts.forget_key()
     maker.Maker._count_file().unlink(missing_ok=True)
     hub.settings.pop("games_per_day", None)
     yield o
     account._file().unlink(missing_ok=True)
+    ai_accounts.forget_key()
     maker.Maker._count_file().unlink(missing_ok=True)
     hub.settings.pop("games_per_day", None)
     hub.maker._set("idle")
@@ -115,7 +117,7 @@ def test_sign_in_by_pasted_address(ai, client):
     r = client.post("/api/chatgpt/finish", json={"address": "  " + came_back(ai, url) + "\n"})
     assert r.status_code == 200 and r.json()["connected"] and r.json()["account"] == "s•••@example.com"
     assert oct(account._file().stat().st_mode & 0o777) == "0o600"
-    for path in ("/api/chatgpt", "/api/state", "/api/make"):       # nothing secret on any screen
+    for path in ("/api/ai", "/api/state", "/api/make"):       # nothing secret on any screen
         text = client.get(path).text
         assert not any(s in text for s in ("AT-first", "RT1", "sam@", "oaiapp_1"))
     assert client.get("/api/state").json()["maker"]["connected"] is True
@@ -343,7 +345,7 @@ def test_refusals_in_plain_words(ai, monkeypatch):
 
 
 def test_daily_limit_and_one_at_a_time(ai, client):
-    with pytest.raises(ValueError, match="Connect a ChatGPT"):
+    with pytest.raises(ValueError, match="Connect an AI account"):
         asyncio.run(hub.maker.write(BRIEF))
     sign_in(ai)
     asyncio.run(hub.do("settings", games_per_day=1))

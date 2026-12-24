@@ -68,8 +68,8 @@ Typical requests and how to handle them:
 - "Is the card reader working?" / "call this card Space": nfc_cards.
 - "Update the hub's system" / "did the update work?": os_update.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
-- "Let Buzzard write the game itself" / "use my ChatGPT plan": make_game. Normally you write games
-  yourself (plan_game, save_game); make_game spends the owner's ChatGPT plan, so only when they ask for it.
+- "Let Buzzard write the game itself" / "use my ChatGPT plan" / "use my Claude key": make_game. Normally you write games
+  yourself (plan_game, save_game); make_game spends the owner's plan or money, so only when they ask for it.
 - "Which AIs are connected?" / "disconnect my old laptop": list_ai_connections, remove_ai_connection.
 Never reveal a clue's response, or a quiz ladder question's right answer, to players unless the user asks; the host sees it on their phone.
 """
@@ -1021,9 +1021,9 @@ async def make_game(action: Literal["status", "lineup", "write", "replace", "can
                     difficulty: Literal["easy", "medium", "hard", "mixed"] = "mixed", final: bool = True,
                     notes: str = "", categories: list[str] | None = None,
                     game_id: str | None = None, question: str | None = None) -> dict:
-    """Have the hub write a game itself with the owner's connected ChatGPT account (the /make page).
+    """Have the hub write a game itself with the owner's own AI account (the /make page).
 
-    Uses the owner's ChatGPT plan, so only when they ask for it; otherwise write the game yourself with
+    Uses the owner's ChatGPT plan, or their Claude or OpenAI key (which costs them money), so only when they ask for it; otherwise write the game yourself with
     plan_game and save_game. It works in the background: call status to follow it. phase: lineup and
     writing (working), choose (show the user the categories and spares, then call write), done (game_id,
     problems left; get_game shows them, load_game puts it on the TV), error, idle.
@@ -1049,12 +1049,14 @@ async def make_game(action: Literal["status", "lineup", "write", "replace", "can
 
 @tool
 async def ai_account(action: Literal["status", "models", "disconnect"] = "status") -> dict:
-    """The ChatGPT account the hub writes games with (make_game). status: connected or not, and which
-    account (partly hidden). models: the models its plan offers; choose one with update_settings
-    game_model. disconnect: sign it out; ask the user first. Signing in only works on the hub's
-    settings page (AI), in the user's own browser: never ask for a sign-in address or code in a chat.
+    """The AI account the hub writes games with (make_game): a ChatGPT plan, or an API key for Claude or
+    OpenAI. status: connected or not, and which (partly hidden). models: the ones it offers that write
+    good games; choose one with update_settings game_model. disconnect: sign it out or remove the key;
+    ask the user first. Connecting only works on the hub's settings page (AI), in the user's own browser:
+    never ask for a key, a sign-in address or a code in a chat.
     """
-    from .chatgpt import account
+    from . import ai_accounts
+    account = ai_accounts.current()
     if action == "models":
         return {"models": await account.models(), "chosen": hub.settings.get("game_model") or "automatic"}
     if action == "disconnect":

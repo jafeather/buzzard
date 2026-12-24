@@ -9,3 +9,4 @@ websockets>=14
 cryptography>=42
 pillow>=10
 cairosvg>=2.7
+anthropic>=2.25,<3

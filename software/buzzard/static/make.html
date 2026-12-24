@@ -39,7 +39,7 @@
   <div id="oops" role="alert"></div>
 
   <div id="p-connect" class="card hide" style="margin-top:16px">
-    <p style="margin:0 0 10px;font-weight:700">Buzzard can write a game for you with your ChatGPT plan. Sign in once on the settings page.</p>
+    <p style="margin:0 0 10px;font-weight:700">Buzzard can write a game for you with your own AI account: a ChatGPT plan, or a Claude or OpenAI key. Connect it once on the settings page.</p>
     <a href="/settings#ai"><button class="gold" style="width:100%">Open settings</button></a>
   </div>
 
@@ -49,7 +49,7 @@
     <h2>Who's playing</h2>
     <div class="card"><div id="who"></div>
       <div class="row"><input type="text" id="new-name" maxlength="20" placeholder="Someone else" autocomplete="off"><button id="new-add">Add</button></div>
-      <p class="sub" style="margin:0">Only the ages go to ChatGPT, never the names.</p></div>
+      <p class="sub" style="margin:0">Only the ages go to <span class="ai"></span>, never the names.</p></div>
     <h2>Topics</h2>
     <textarea id="topics" maxlength="600" placeholder="Harry Potter, volcanoes, 90s music… or leave it empty for a surprise"></textarea>
     <div id="nudge" class="hide"></div>
@@ -59,7 +59,7 @@
       <span class="seg" id="final" style="margin-left:auto"><button data-v="1">On</button><button data-v="">Off</button></span></div>
     <h2>Anything to include or avoid</h2>
     <textarea id="notes" maxlength="500" placeholder="Our trip to Maine. Nothing scary."></textarea>
-    <p class="sub" style="margin:4px 0 0">This text and the topics are sent to ChatGPT, so leave out private things.</p>
+    <p class="sub" style="margin:4px 0 0">This text and the topics are sent to <span class="ai"></span>, so leave out private things.</p>
     <button class="gold big" id="go"></button>
     <p class="sub" id="left" style="text-align:center"></p>
   </div>
@@ -178,6 +178,7 @@ $("play").onclick = async () => {
 
 connect((s) => {
   S = s; M = s.maker;
+  document.querySelectorAll(".ai").forEach((e) => (e.textContent = M.ai || "the AI"));
   $("left").textContent = M.left_today ? `${M.left_today} more today` : "That's today's limit. It can be raised on the settings page.";
   const { left_today, ...rest } = M, key = JSON.stringify(rest);
   if (key === shown) return;                         // something else changed: leave the page alone

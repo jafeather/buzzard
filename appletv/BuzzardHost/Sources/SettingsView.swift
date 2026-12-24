@@ -370,8 +370,8 @@ private struct AISettings: View {
         Form {
             if let m = state.maker {
                 Section {
-                    NavigationLink { ChatGPTView(state: state, inSettings: true) } label: {
-                        LabeledContent("Make games with ChatGPT", value: m.connected ? "Signed in" : "Off")
+                    NavigationLink { AIAccountView(state: state, inSettings: true) } label: {
+                        LabeledContent("Make games with your own AI", value: m.connected ? m.ai : "Off")
                     }
                 }
                 .listRowBackground(t.plum)
