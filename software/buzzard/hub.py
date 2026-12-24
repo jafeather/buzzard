@@ -100,6 +100,7 @@ class Hub:
         self.game = self._new_game(first)
         self.clients: set = set()
         self.client_pages: dict = {}               # websocket -> "tv" / "host" / … (health stats)
+        self.local_tvs: dict = {}                  # websocket -> when the hub's own TV browser connected
         self._started_for = None                   # the Game counted as started (health stats)
         self._timer_key = None
         self._tick_key = None                      # (game, unix time) of the next tick already planned
@@ -215,6 +216,11 @@ class Hub:
         if g.settings.get("read_aloud"):                       # the TV fetches these ahead of time
             out["urls"] = self.tts.urls(g.game_id)
         return out
+
+    def tv_connected_s(self) -> int:
+        """How long the hub's own TV screen has had its page open; 0 if it hasn't."""
+        since = min(self.local_tvs.values(), default=None)
+        return 0 if since is None else int(time.monotonic() - since)
 
     async def _wifi_changed(self) -> None:
         diag.forget_network_cache()

@@ -12,6 +12,16 @@
 set -euo pipefail
 
 main() {
+  # One update at a time: the system updater (files/os-update.py) holds the same lock, and after its
+  # restart the check of the new system comes first.
+  exec 9>/run/buzzard-update.lock
+  if ! flock -n 9; then echo "a system update is running; skipping"; return 0; fi
+  local up
+  up=$(cut -d. -f1 /proc/uptime)
+  if [ -e /var/lib/buzzard-update/os-pending.json ] && [ "$up" -lt 1800 ]; then
+    echo "a system update is being checked; skipping"; return 0
+  fi
+
   local APP=/opt/buzzard/app
   local FAILED=/var/lib/buzzard-update/failed
   local DEPLOYED=/var/lib/buzzard-update/deployed   # last commit fully set up (not just checked out)
@@ -46,13 +56,13 @@ main() {
 
   echo "updating ${cur:0:7} -> ${new:0:7} ($branch)"
   report "$new" pending "Deploying to the hub"
-  if deploy "$new" "$branch" && healthy; then
+  local tv_before=no
+  if tv_up; then tv_before=yes; fi
+  if deploy "$new" "$branch" && healthy && tv_still_up "$tv_before"; then
     echo "deployed ${new:0:7}"
     mkdir -p "$(dirname "$DEPLOYED")"
     echo "$new" >"$DEPLOYED"
     report "$new" success "Running on the hub"
-    # A fresh TV browser, so the screen runs the new code (pages also reload by themselves).
-    systemctl try-restart buzzard-kiosk.service || true
     if [ -e /run/buzzard-reboot-required ]; then
       echo "boot settings changed; rebooting"
       systemctl reboot
@@ -88,6 +98,23 @@ healthy() {  # the app answers within 30 s and stays up
       systemctl is-active -q buzzard.service && return 0
     fi
   done
+  return 1
+}
+
+tv_up() {    # the TV's own browser has the game page open
+  curl -sf --max-time 5 http://localhost/api/health | jq -e '.tv_connected_s > 0' >/dev/null
+}
+
+tv_still_up() {  # tv_still_up yes|no: a fresh TV browser (so it runs the new code) loads the page again
+  systemctl try-restart buzzard-kiosk.service || true
+  [ "$1" = yes ] || return 0      # it wasn't up before: not this release's fault
+  local _
+  echo "waiting for the TV screen..."
+  for _ in $(seq 45); do
+    sleep 2
+    if tv_up; then return 0; fi
+  done
+  echo "the TV screen didn't come back" >&2
   return 1
 }
 

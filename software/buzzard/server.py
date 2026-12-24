@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 import asyncio
 
-from . import agents, cards, diag, history, storage
+from . import agents, cards, diag, history, os_update, storage
 from .chatgpt import account
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
@@ -164,7 +164,7 @@ def get_state():
     return hub.state()
 
 
-def _is_local(request: Request) -> bool:
+def _is_local(request: Request | WebSocket) -> bool:
     """The TV runs on the hub itself; only it may read the PIN (and the QR code holding it)."""
     if request.headers.get("x-forwarded-for"):       # came in through nginx (HTTPS): not the TV
         return False
@@ -425,6 +425,32 @@ async def tap_card(card: str):
         return await hub.handle_card(card, time.monotonic_ns())
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+# --- system updates (docs/deploy.md) -------------------------------------------
+@app.get("/api/health")
+async def get_health(voice: bool = False):
+    """Does everything work? For the updaters; voice=true also makes a test sentence."""
+    return await os_update.health(hub, SIM, voice)
+
+
+@app.get("/api/os-update")
+def os_update_status():
+    return os_update.status()
+
+
+class OsUpdate(BaseModel):
+    confirm: bool
+
+
+@app.post("/api/os-update")
+def os_update_start(body: OsUpdate):
+    if not body.confirm:
+        raise HTTPException(400, "confirm must be true")
+    try:
+        return os_update.start(hub)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
 
 
 # --- Wi-Fi (settings page) ----------------------------------------------------
@@ -788,6 +814,8 @@ async def ws_endpoint(ws: WebSocket):
     await ws.accept()
     hub.clients.add(ws)
     hub.client_pages[ws] = (ws.query_params.get("page") or "other")[:12]
+    if hub.client_pages[ws] == "tv" and _is_local(ws):
+        hub.local_tvs[ws] = time.monotonic()
     await ws.send_text(json.dumps(hub.state()))
     try:
         while True:
@@ -798,6 +826,7 @@ async def ws_endpoint(ws: WebSocket):
         hub.clients.discard(ws)
     finally:
         hub.client_pages.pop(ws, None)
+        hub.local_tvs.pop(ws, None)
 
 
 # --- MCP (AI assistants), PIN-protected ------------------------------------

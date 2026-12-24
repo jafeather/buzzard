@@ -17,7 +17,7 @@
   <div class="brand"><span class="title">Settings</span>
     <a class="tb" id="to-game" href="/host">Back to game</a></div>
   <div id="now"></div>
-  <nav class="jump"><a href="#game">Game</a><a href="#ages">Ages</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#help">Help</a></nav>
+  <nav class="jump"><a href="#game">Game</a><a href="#ages">Ages</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#system">System</a><a href="#help">Help</a></nav>
 </div>
 
 <div class="wrap">
@@ -175,6 +175,18 @@
     <div id="wifi-err"></div>
     <button id="wifi-scan" style="width:100%;margin-top:12px">Find networks nearby</button>
     <div id="wifi-nearby"></div>
+  </div>
+  </section>
+
+  <section id="system">
+  <h2>System update</h2>
+  <div class="card">
+    <p style="margin:0;font-weight:700" id="os-msg"></p>
+    <p class="sub" style="margin:4px 0 0" id="os-when"></p>
+    <div id="os-checks"></div>
+    <button class="gold" id="os-start" style="width:100%;margin-top:10px">Update now</button>
+    <div id="os-err" style="color:var(--coral);font-weight:700;font-size:14px;margin-top:6px"></div>
+    <p class="sub" style="margin:8px 0 0">Updates Raspberry Pi OS and the TV's browser, restarts the hub, then checks that Buzzard still works. It can take up to an hour. Buzzard itself updates on its own.</p>
   </div>
   </section>
 
@@ -488,13 +500,43 @@ $("wifi-show").onclick = () => {
 };
 
 
+// --- System update (docs/deploy.md) ---------------------------------------------
+let osTimer;
+const osDay = (t) => new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const OS_MARK = { ok: "✓", failed: "✗", same: "–" };
+async function loadOs() {
+  clearTimeout(osTimer);
+  let u;
+  try { u = await (await fetch("/api/os-update")).json(); }
+  catch { $("os-when").textContent = "The hub isn't answering. It may be restarting."; osTimer = setTimeout(loadOs, 5000); return; }
+  const busy = u.state === "running";
+  $("os-msg").textContent = busy ? `${u.message}…`.replace(/\.…$/, ".") : u.message || (u.available ? "Not updated from here yet." : "Only on the Raspberry Pi hub.");
+  $("os-msg").style.color = u.state === "failed" ? "var(--coral)" : "";
+  $("os-when").textContent = busy ? "You can close this page." : u.finished_at ? osDay(u.finished_at)
+    + (u.last_ok && u.last_ok !== u.finished_at && u.state !== "ok" ? `. Last successful update: ${osDay(u.last_ok)}` : "") : "";
+  $("os-checks").innerHTML = busy ? "" : u.checks.map((c) => `<div class="net"><span class="n">${esc(c.label)}${c.note ? ` <span class="sub">${esc(c.note)}</span>` : ""}</span>
+    <span style="font-weight:900;color:${c.result === "ok" ? "#5fe08b" : c.result === "failed" ? "var(--coral)" : "var(--muted)"}" aria-label="${c.result === "ok" ? "works" : "not working"}">${OS_MARK[c.result]}</span></div>`).join("");
+  $("os-start").disabled = busy || !u.available;
+  if (busy) osTimer = setTimeout(loadOs, 3000);
+}
+$("os-start").onclick = async () => {
+  if (!confirm("Update the system now? The hub restarts, and can't be used for up to an hour. If the update causes a problem, this hub can't undo it.")) return;
+  $("os-err").textContent = "";
+  try {
+    const r = await fetch("/api/os-update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: true }) });
+    if (!r.ok) $("os-err").textContent = `Not started: ${(await r.json()).detail}.`;
+  } catch { $("os-err").textContent = "Couldn't reach the hub."; }
+  loadOs();
+};
+const osLoaded = loadOs();
+
 // Links like /settings#wifi (the TV shows one when there's no Wi-Fi): the lists above fill in after
 // the page opens and push the section down, so go to it again once they're there.
 const setTop = () => document.documentElement.style.setProperty("--top-h", document.querySelector(".top").offsetHeight + "px");
 new ResizeObserver(setTop).observe(document.querySelector(".top"));
 let touched = false;
 for (const ev of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(ev, () => (touched = true), { once: true, passive: true });
-Promise.allSettled([firstState, agentsLoaded, cloudLoaded, loadWifi()]).then(() => {
+Promise.allSettled([firstState, agentsLoaded, cloudLoaded, osLoaded, loadWifi()]).then(() => {
   const el = location.hash && $(location.hash.slice(1));
   if (el && !touched) { setTop(); el.scrollIntoView(); }
 });

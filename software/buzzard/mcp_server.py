@@ -25,6 +25,7 @@ import logging
 from urllib.parse import parse_qs
 
 from . import agents, cards, cloud, diag, feedback, game_plan, history, storage, topics
+from . import os_update as osupdate
 from .engine import COLOR_NAMES, PLAYERS
 from .ladder import LADDERS, SAFE
 from .hub import ACTIONS, PIN, SIM, hub, player_id
@@ -65,6 +66,7 @@ Typical requests and how to handle them:
 - "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
 - "How full is the SD card?" / "clear the audio of the games we've played": get_diagnostics (storage), game_audio.
 - "Is the card reader working?" / "call this card Space": nfc_cards.
+- "Update the hub's system" / "did the update work?": os_update.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
 - "Let Buzzard write the game itself" / "use my ChatGPT plan": make_game. Normally you write games
   yourself (plan_game, save_game); make_game spends the owner's ChatGPT plan, so only when they ask for it.
@@ -721,6 +723,19 @@ def get_diagnostics() -> dict:
     played; game_audio clears it).
     """
     return {**diag.report(hub, SIM), "storage": diag.storage_use(hub)}
+
+
+@tool
+def os_update(action: Literal["status", "start"] = "status") -> dict:
+    """Raspberry Pi OS and system package updates (Buzzard's own updates are automatic).
+
+    status: state (never, running, ok, failed = installed but something isn't working, refused =
+    nothing was changed), message, checks (each part of the hub: ok, failed, or same = it wasn't
+    working before either), last_ok (unix time). start: install updates now. The hub is busy for up
+    to an hour and restarts once; a failed update is reported but can't be undone, so ask the user
+    first and never start it on your own. Refused during a game. Not available to cloud assistants.
+    """
+    return osupdate.start(hub) if action == "start" else osupdate.status()
 
 
 @tool

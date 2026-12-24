@@ -1,0 +1,10 @@
+[Unit]
+Description=Buzzard: update Raspberry Pi OS, then restart
+After=network-online.target buzzard.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/buzzard/os-update.py run
+# Never cut an install short; the script has its own limits.
+TimeoutStartSec=infinity
