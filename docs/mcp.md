@@ -8,10 +8,11 @@ games, assign players and even host.
 |---|---|
 | Endpoint | `http://<hub>/mcp` (Streamable HTTP, stateless, JSON responses) |
 | Hub address | `buzzard.local` on the home network, `buzzard` on the tailnet, `localhost:8000` in the simulator |
-| Auth | Each assistant gets its **own key** (`bz_…`) by pairing once. Send it as `Authorization: Bearer <key>` (also accepted: `Authorization: <key>`, `X-Buzzard-Pin: <key>`, `?key=<key>`) |
+| Auth | Each assistant gets its **own key** (`bz_…`) by pairing once. Send it as `Authorization: Bearer <key>` (also accepted: `Authorization: <key>`, `X-Buzzard-Pin: <key>`). A key in the address (`?key=`) isn't accepted: addresses end up in logs |
 | Pairing code | The TV's 6-digit code (its PIN), **new every time the hub starts**, used only to pair. Shown only on the TV (the hub won't give it to other devices). Simulator: set `BUZZARD_PIN` to fix it |
 
-Keys keep working after restarts. The TV's current code also still works as a credential, for quick tests.
+Keys keep working after restarts. The TV's code only pairs; it isn't a key. An assistant that used the code or a
+`?key=` address needs pairing again.
 
 **Cloud assistants** (claude.ai on the web and phone, ChatGPT…) can't reach the home network. They connect
 through the Buzzard relay instead, with a one-time code from the hub's settings page: see [cloud.md](cloud.md). They
@@ -32,7 +33,7 @@ see a smaller set of tools (marked ☁ below); running a game from the cloud (�
    | Claude Desktop | **Download the Buzzard extension** (`buzzard.mcpb`, the hub's address and this computer's key filled in): open it, click Install. Nothing else to install. Manual fallback: the `claude_desktop_config.json` block with `mcp-remote` (needs Node.js). For claude.ai on the web or phone, use [cloud.md](cloud.md) |
    | VS Code (Copilot) | a `code --add-mcp '…'` command, or the `mcp.json` block (use Agent mode) |
    | Cursor | an **Add to Cursor** button, or the `~/.cursor/mcp.json` block |
-   | Other agents | URL + header, a `?key=` URL for clients that can't send headers, and a paragraph to paste to an agent |
+   | Other agents | URL + header, and a paragraph to paste to an agent |
 
 4. **Test the connection** on the same page, then ask the assistant for a game.
 
@@ -68,7 +69,7 @@ the code from the TV.
 | `list_games` ☁ | Saved games (id, title, `game_type`, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. `played_at`: when it was last played to the end; `archives_at`: when it goes to the archive by itself (unix times or null; see [Played games](#played-games)). Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
 | `list_actions` ☁ | Host actions and what each does |
-| `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV). Errors say what to fix. Refuses clues that give their answer away: the answer's words in the clue, or, since clues are read aloud, a word that sounds like the answer (“sounds like knight” → night). Warns about clues that only work on screen (spelling, anagrams, letters) |
+| `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV; from the cloud, `load` needs the host's OK like `load_game`, and without it the game is only saved). Errors say what to fix. Refuses clues that give their answer away: the answer's words in the clue, or, since clues are read aloud, a word that sounds like the answer (“sounds like knight” → night). Warns about clues that only work on screen (spelling, anagrams, letters) |
 | `star_game` ☁ | Favorite / unfavorite a game |
 | `archive_game` ☁ | Archive a game (hidden from the lists, not deleted) or restore it (`archived: false`); built-ins too. Played games are archived by themselves ([Played games](#played-games)) |
 | `delete_game` | Delete a user game (not built-ins). Ask the user first |
@@ -228,10 +229,13 @@ full schema and tips.
 
 - **401 / "not connected"**: the key was removed (settings page → AI assistants) or mistyped, or the client
   isn't sending the header. Pair again at `/connect`. The hub logs every refusal with the reason
-  (`nothing sent`, `unknown key via authorization`, `unknown PIN via query`) in `$BUZZARD_DATA/logs/buzzard.log`
+  (`nothing sent`, `unknown key via authorization`, `not a paired key`, `a key in the address isn't accepted`) in `$BUZZARD_DATA/logs/buzzard.log`
   (default `~/.buzzard/logs/buzzard.log`).
 - **"wrong code" when pairing**: use the code currently on the TV (it changes at every restart). After 5 wrong
   codes pairing pauses for 10 minutes.
+- **"that came from another website" / "open the hub by its own address"** (403, web pages only, not `/mcp`): the hub
+  answers its own pages and apps, at `buzzard.local`, an IP address, its HTTPS name or its tailnet name. For another
+  name of your own, set `BUZZARD_HOSTS` (comma-separated).
 - Clients that try an OAuth sign-in: the hub answers discovery probes (`/.well-known/...`) with a plain 404 so clients
   fall back to the header. If a client insists on OAuth, use `mcp-remote` with `--header` (the Connect page's Claude Desktop setup).
 - Can't connect at all: the assistant must run on a computer on the same network (or tailnet) as the hub.

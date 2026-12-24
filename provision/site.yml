@@ -166,6 +166,7 @@
         - {path: "{{ data_dir }}", owner: buzzard, mode: "0750"}
         - {path: /var/lib/buzzard-voices, owner: buzzard, mode: "0755"}   # voices picked on the settings page
         - {path: "{{ data_dir }}/backups", owner: buzzard, mode: "0750"}
+        - {path: /var/lib/buzzard-os, owner: root, mode: "0755"}           # system updates: status, for the app
         - {path: /etc/buzzard, owner: root, mode: "0755"}
         - {path: /run/buzzard, owner: root, mode: "0755"}
 
@@ -353,11 +354,12 @@
       args:
         creates: /usr/share/icons/buzzard-blank/index.theme
 
-    - name: "buzzard-update command (run the updater now and watch its progress)"
+    - name: "Commands: update now, two copies of the system, move to a new card (docs/deploy.md)"
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/files/buzzard-update"
-        dest: /usr/local/bin/buzzard-update
+        src: "{{ playbook_dir }}/files/{{ item }}"
+        dest: "/usr/local/bin/{{ item }}"
         mode: "0755"
+      loop: [buzzard-update, buzzard-system, buzzard-move]
 
     - name: systemd units
       ansible.builtin.copy:
@@ -645,6 +647,7 @@
           server {
               listen 443 ssl;
               server_name {{ fqdn }};
+              access_log off;                  # the app keeps its own, without keys
               ssl_certificate     /etc/letsencrypt/live/{{ fqdn }}/fullchain.pem;
               ssl_certificate_key /etc/letsencrypt/live/{{ fqdn }}/privkey.pem;
               location / {

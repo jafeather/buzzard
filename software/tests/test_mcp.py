@@ -55,30 +55,33 @@ def test_bad_game_is_rejected_with_reason():
         call("save_game", game={"title": "Bad", "categories": [{"name": "X", "clues": [{"value": 100}]}]})
 
 
-def test_http_requires_pin(client):
+def test_http_requires_pin(client, ai_key):
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-06-18", "capabilities": {},
         "clientInfo": {"name": "test", "version": "1"}}}
     c = client
     if True:
         assert c.post("/mcp", json=init, headers=HEADERS).status_code == 401
-        r = c.post("/mcp", json=init, headers={**HEADERS, "Authorization": "Bearer 123456"})
+        r = c.post("/mcp", json=init, headers={**HEADERS, "Authorization": f"Bearer {ai_key}"})
         assert r.status_code == 200, r.text
         assert "Buzzard" in json.dumps(r.json())
 
 
-def test_pin_formats_and_no_oauth_challenge(client):
+def test_key_formats_and_no_oauth_challenge(client, ai_key):
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-06-18", "capabilities": {},
         "clientInfo": {"name": "test", "version": "1"}}}
     c = client
     if True:
-        for extra, url in [({"Authorization": "bearer 123456"}, "/mcp"),
-                           ({"Authorization": "123456"}, "/mcp"),
-                           ({"X-Buzzard-Pin": "123456"}, "/mcp"),
-                           ({}, "/mcp?pin=123456"),
-                           ({"Authorization": "Bearer 123456"}, "/mcp/")]:
+        for extra, url in [({"Authorization": f"bearer {ai_key}"}, "/mcp"),
+                           ({"Authorization": ai_key}, "/mcp"),
+                           ({"X-Buzzard-Pin": ai_key}, "/mcp"),
+                           ({"Authorization": f"Bearer {ai_key}"}, "/mcp/")]:
             assert c.post(url, json=init, headers={**HEADERS, **extra}).status_code == 200, (extra, url)
+        # The TV's code only pairs, and nothing in the address counts.
+        for extra, url in [({"Authorization": "Bearer 123456"}, "/mcp"), ({"X-Buzzard-Pin": "123456"}, "/mcp"),
+                           ({}, "/mcp?pin=123456"), ({}, f"/mcp?key={ai_key}")]:
+            assert c.post(url, json=init, headers={**HEADERS, **extra}).status_code == 401, (extra, url)
         r = c.post("/mcp", json=init, headers={**HEADERS, "Authorization": "Bearer 000000"})
         assert r.status_code == 401 and "www-authenticate" not in r.headers
         # OAuth discovery probes must not look like an auth challenge
@@ -100,7 +103,6 @@ def test_pair_an_assistant_and_use_its_key(client):
             "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}
     hdr = {"Accept": "application/json, text/event-stream"}
     assert client.post("/mcp", json=init, headers={**hdr, "Authorization": f"Bearer {key}"}).status_code == 200
-    assert client.post(f"/mcp?key={key}", json=init, headers=hdr).status_code == 200
     assert client.post("/mcp", json=init, headers={**hdr, "Authorization": "Bearer bz_nope"}).status_code == 401
     call("list_ai_connections")
     listed = {a["id"]: a for a in client.get("/api/agents").json()}
@@ -175,6 +177,30 @@ def test_cloud_callers_get_a_limited_tool_set(client):
         assert _cloud_post(client, {"jsonrpc": "2.0", "id": 5, "method": "tools/list"}).status_code == 403
     finally:
         hub.settings.pop("cloud_on")
+
+
+def test_cloud_save_only_loads_when_hosting_is_allowed(client):
+    from buzzard import storage
+    from buzzard.hub import hub
+    game = {"title": "Cloud Load", "categories": [{"name": "A", "clues": [{"value": 100, "clue": "c", "response": "r"}]}]}
+
+    def save():
+        r = _cloud_post(client, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "save_game", "arguments": {"game": game, "game_id": "cloud-load", "overwrite": True, "load": True}}})
+        assert not r.json()["result"].get("isError"), r.text
+        return json.loads(r.json()["result"]["content"][0]["text"])
+
+    before, on_tv = hub.game, hub.game.game_id
+    hub.settings["cloud_can_host"] = False
+    out = save()
+    assert out["loaded"] is False and "settings page" in out["not_loaded"]
+    assert hub.game is before and storage.load("cloud-load")["title"] == "Cloud Load"      # saved all the same
+    hub.settings["cloud_can_host"] = True
+    try:
+        assert save()["loaded"] is True and hub.game.game_id == "cloud-load"
+    finally:
+        hub.settings["cloud_can_host"] = False
+        client.post("/api/action", json={"action": "load", "game_id": on_tv})
 
 
 def test_cloud_saved_games_are_marked(client):

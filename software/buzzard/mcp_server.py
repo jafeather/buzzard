@@ -1,7 +1,7 @@
 """MCP interface so AI assistants (Claude, Copilot, ChatGPT...) can run Buzzard.
 
 Endpoint: http://<hub>/mcp  (Streamable HTTP)
-Auth:     header  Authorization: Bearer <PIN>   (PIN shown on the TV, new every start)
+Auth:     header  Authorization: Bearer <key>   (each assistant's own, from pairing at /connect)
 
 RULE: every feature a person can use must also be reachable here. When you add
 an action, a game type or a setting, add/extend a tool and update docs/mcp.md.
@@ -28,7 +28,7 @@ from . import agents, cards, cloud, diag, feedback, game_plan, history, storage,
 from . import os_update as osupdate
 from .engine import COLOR_NAMES, PLAYERS
 from .ladder import LADDERS, SAFE
-from .hub import ACTIONS, PIN, SIM, hub, player_id
+from .hub import ACTIONS, SIM, hub, player_id
 
 INSTRUCTIONS = """\
 Buzzard is a family game-show buzzer system (Jeopardy-style) running on a box connected to the TV.
@@ -523,7 +523,8 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
     """Validate and save a game to the hub's library (works offline afterwards).
 
     game: see get_game_format. game_id: optional lowercase-dashed id (default: from title).
-    overwrite: replace an existing user game with the same id. load: also put it on the TV now.
+    overwrite: replace an existing user game with the same id. load: also put it on the TV now
+    (from the cloud only when the host allows running games; otherwise it's saved, not loaded).
     Returns the saved id. Validation errors explain exactly what to fix.
     """
     game = dict(game)
@@ -541,12 +542,18 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
     gid = storage.save(game, game_id, overwrite)
     from .metrics import metrics
     metrics.bump("ai_games_saved")
+    # Saved either way: the relay may have kept this game while the hub was off.
+    held = load and CALLER.get()["kind"] == "cloud" and "load_game" not in cloud_allowed()
+    load = load and not held
     if load:
         await hub.do("load", game_id=gid)
     else:
         await hub.broadcast()
     warnings = hints + storage.duplicates(storage.load(gid), gid)
     out = {"game_id": gid, "loaded": load}
+    if held:
+        out["not_loaded"] = ("Saved, but not put on the TV: the host hasn't allowed cloud assistants to run games "
+                             "(hub's settings page, Cloud AI). The host can choose it on the host page.")
     if warnings:
         out["warnings"] = warnings[:20]
         out["about_warnings"] = ("Saved anyway. Fix these (clues that repeat or ask about the same "
@@ -1132,10 +1139,10 @@ ACTION_COVERAGE = {
     "clear_audio": "game_audio", "clear_all_audio": "game_audio",
 }
 
-# --- HTTP app with PIN check -------------------------------------------------
+# --- HTTP app with key check -------------------------------------------------
 _inner = mcp.streamable_http_app(
     streamable_http_path="/mcp", stateless_http=True, json_response=True,
-    # The PIN is the protection; the hub is reached as buzzard.local, an IP, or a tailnet name.
+    # The paired key is the protection; the hub is reached as buzzard.local, an IP, or a tailnet name.
     transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
 )
 
@@ -1144,9 +1151,9 @@ log = logging.getLogger("buzzard.mcp")
 
 
 def _token(scope) -> tuple[str, str]:
-    """The credential: a paired assistant's key (bz_...) or the TV's PIN, sent as
-    'Authorization: Bearer X' (any case), 'Authorization: X', 'X-Buzzard-Pin: X',
-    '?key=X' or '?pin=X'. Returns (credential, where it came from)."""
+    """The credential: a paired assistant's key (bz_...), sent as 'Authorization: Bearer X' (any
+    case), 'Authorization: X' or 'X-Buzzard-Pin: X'. Never in the address, which ends up in logs
+    and histories. Returns (credential, where it came from)."""
     headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers") or []}
     auth = headers.get("authorization", "").strip()
     if auth:
@@ -1155,8 +1162,7 @@ def _token(scope) -> tuple[str, str]:
     if headers.get("x-buzzard-pin"):
         return headers["x-buzzard-pin"].strip(), "x-buzzard-pin"
     qs = parse_qs(scope.get("query_string", b"").decode())
-    q = qs.get("key") or qs.get("pin")
-    return (q[0].strip(), "query") if q else ("", "none")
+    return "", "address" if qs.get("key") or qs.get("pin") else "none"
 
 
 async def _reply(send, status: int, body: bytes) -> None:
@@ -1192,12 +1198,10 @@ async def mcp_asgi(scope, receive, send):
     agent = agents.check(token) if token else None
     if agent:
         CALLER.set({"kind": "local", "name": agent.get("name") or "AI assistant"})
-    elif token and hmac.compare_digest(token, PIN):
-        CALLER.set({"kind": "local", "name": "AI assistant"})
-    if not (token and (hmac.compare_digest(token, PIN) or agent)):
+    else:
         client = (scope.get("client") or ("?",))[0]
-        kind = "key" if token.startswith(agents.PREFIX) else "PIN"
-        reason = "nothing sent" if source == "none" else f"unknown {kind} via {source} ({len(token)} chars)"
+        reason = {"none": "nothing sent", "address": "a key in the address isn't accepted"}.get(source) or (
+            f"unknown key via {source}" if token.startswith(agents.PREFIX) else f"not a paired key, via {source}")
         log.warning("MCP refused from %s: %s", client, reason)
         return await _reply(send, 401, b'{"error":"not connected: pair this assistant at http://<hub>/connect '
                             b'(code on the TV) and send its key as Authorization: Bearer <key>"}')

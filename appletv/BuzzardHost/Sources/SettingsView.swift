@@ -561,6 +561,7 @@ private struct WifiSettings: View {
                         else { SecureField("Password (empty if open)", text: $password) }
                     }
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .submitLabel(.join).onSubmit { if !ssid.trimmingCharacters(in: .whitespaces).isEmpty { join() } }
                     Button(showing ? "Hide" : "Show") { showing.toggle() }.buttonStyle(.text())
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }      // not only under "Show"

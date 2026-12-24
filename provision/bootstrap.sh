@@ -33,9 +33,46 @@ ask() {         # ask VAR "prompt" [secret]
   printf -v "$1" '%s' "$__v"
 }
 
-say "Packages: git, ansible, jq"
+say "Packages: git, ansible and disk tools"
 apt-get update -q
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q git ansible-core jq curl
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q git ansible-core jq curl \
+  rsync dosfstools fdisk e2fsprogs initramfs-tools
+
+say "Getting the app"
+if [ -d "$APP/.git" ]; then
+  git -C "$APP" fetch -q origin
+else
+  mkdir -p /opt/buzzard
+  git clone -q "$REPO" "$APP"
+fi
+# Approved releases live on the deploy branch (CI moves it after tests pass); main until it exists.
+if git -C "$APP" rev-parse -q --verify origin/deploy >/dev/null; then BRANCH=deploy; else BRANCH=main; fi
+git -C "$APP" checkout -q --detach "origin/$BRANCH"
+echo "Using $BRANCH at $(git -C "$APP" log -1 --format='%h %s')"
+
+# Two copies of the system on the card, so a bad system update can be undone (docs/deploy.md §5b).
+# Only on a new card: this can't be added to a hub that's already in use.
+if [ ! -s "$SECRETS" ] && [ "${BUZZARD_ONE_COPY:-}" != 1 ]; then
+  say "Dividing the card"
+  rc=0
+  "$APP/provision/files/buzzard-system" divide </dev/null || rc=$?
+  case $rc in
+    0) echo "Done: there's room for two copies of the system." ;;
+    10) say "The Pi restarts now. Keep the power on. In about 5 minutes, log in again and run the same command again."
+        sleep 5; systemctl reboot; exit 0 ;;
+    *) die "see above. To set up without it, so that a bad system update means reinstalling the card:
+  curl -fsSL https://raw.githubusercontent.com/jafeather/buzzard/main/provision/bootstrap.sh | sudo BUZZARD_ONE_COPY=1 bash" ;;
+  esac
+fi
+
+MOVED=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)/buzzard-move.tgz
+if [ ! -s "$SECRETS" ] && [ -s "$MOVED" ]; then
+  ask restore "Found this hub's data from its old card ($MOVED). Restore it? [Y/n]"
+  case "${restore:-y}" in
+    [Nn]*) ;;
+    *) "$APP/provision/files/buzzard-move" restore "$MOVED" </dev/null ;;
+  esac
+fi
 
 mkdir -p "$ETC"
 chmod 755 "$ETC"
@@ -85,18 +122,6 @@ fi
 chown root:root "$SECRETS"
 chmod 600 "$SECRETS"
 
-say "Getting the app"
-if [ -d "$APP/.git" ]; then
-  git -C "$APP" fetch -q origin
-else
-  mkdir -p /opt/buzzard
-  git clone -q "$REPO" "$APP"
-fi
-# Approved releases live on the deploy branch (CI moves it after tests pass); main until it exists.
-if git -C "$APP" rev-parse -q --verify origin/deploy >/dev/null; then BRANCH=deploy; else BRANCH=main; fi
-git -C "$APP" checkout -q --detach "origin/$BRANCH"
-echo "Using $BRANCH at $(git -C "$APP" log -1 --format='%h %s')"
-
 say "Setting up the Pi (Ansible; takes a few minutes the first time)"
 ansible-playbook -i localhost, -c local "$APP/provision/site.yml" -e "buzzard_branch=$BRANCH"
 
@@ -116,6 +141,12 @@ else
         echo "Not connected. Later, over SSH: sudo tailscale up --ssh --hostname=buzzard --qr"
       fi ;;
   esac
+fi
+
+if grep -q '^Two copies' <<<"$("$APP/provision/files/buzzard-system" status)"; then
+  say "Making the spare copy of the system (a few minutes)"
+  "$APP/provision/files/buzzard-system" copy </dev/null ||
+    echo "That didn't work, but the hub does. Later, over SSH: sudo buzzard-system copy"
 fi
 
 say "Done. Rebooting into Buzzard in 5 seconds (Ctrl-C to stay)."

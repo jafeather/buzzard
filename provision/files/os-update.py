@@ -3,6 +3,8 @@
 
     os-update.py run      check the hub, install updates, restart       (buzzard-os-update.service)
     os-update.py finish   after the restart: check again and report     (buzzard-os-check.service)
+    os-update.py trial    on a hub with two copies of the system: copy the running one to the spare and
+                          try it (buzzard-system try). `finish` keeps it, or restarts into the old one
     os-update.py check    print the health check; changes nothing
 
 Runs as root. Started from the settings page or the os_update MCP tool: the app only creates the
@@ -18,6 +20,8 @@ Standard library only: it must run when the app's own Python packages don't.
 from __future__ import annotations
 
 import fcntl
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
@@ -30,9 +34,9 @@ import urllib.request
 from pathlib import Path
 
 REQUEST = Path("/var/lib/buzzard/os-update.request")    # made by the app; only its existence matters
-STATE = Path("/var/lib/buzzard-update")                 # root's; the app can read it
-STATUS = STATE / "os-status.json"
-PENDING = STATE / "os-pending.json"                     # an update is under way; survives the restart
+STATE = Path("/var/lib/buzzard-os")                     # root's; the app can read it. Both copies share it
+STATUS = STATE / "status.json"
+PENDING = STATE / "pending.json"                        # an update is under way; survives the restart
 LOCK = Path("/run/buzzard-update.lock")                 # shared with update.sh
 HOLD = Path("/etc/buzzard/hold")
 FEEDBACK = Path("/etc/buzzard/feedback.json")
@@ -353,6 +357,77 @@ def end_badly(message: str, changed: bool) -> int:
     return 1
 
 
+def card():
+    """buzzard-system as a module, or None on a hub with one copy of the system."""
+    path = Path("/usr/local/bin/buzzard-system")
+    if not path.exists():
+        return None
+    loader = importlib.machinery.SourceFileLoader("buzzard_system", str(path))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader("buzzard_system", loader))
+    sys.dont_write_bytecode = True
+    loader.exec_module(m)
+    return m if m.two_copies(m.layout()) else None
+
+
+def trial() -> int:
+    """Copy the running system to the spare copy, and try that one."""
+    lock = open(LOCK, "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    write(STATUS, {"started_at": time.time(), "boot_id": boot_id(), "last_ok": read(STATUS).get("last_ok")})
+    try:
+        if not (c := card()):
+            raise Stop("This hub has only one copy of the system.")
+        if why := reason_not_to():
+            raise Stop(why)
+        say("running", "Checking that Buzzard works now")
+        before = collect()
+        if problems := bad(judge({}, before)):
+            raise Stop(f"Not started, because something needs fixing first: {problems}. "
+                       "If the hub was just switched on, wait a few minutes and try again.")
+        say("running", "Copying the system")
+        c.copy(c.layout())
+        if playing():
+            raise Stop("A game started, so the hub wasn't restarted.")
+        say("running", "Restarting into the other copy")
+        c.try_spare(c.layout(), before)
+        time.sleep(300)                     # keep the lock until the restart stops us
+        raise Stop("The hub didn't restart. Restart it.")
+    except Exception as e:                  # noqa: BLE001
+        PENDING.unlink(missing_ok=True)
+        say("refused", str(e) or type(e).__name__, finished_at=time.time(), checks=[])
+        return 1
+
+
+def finish_trial(pending: dict) -> int:
+    """Running after a trial start (keep this copy, or go back), or after going back (say so)."""
+    c = card()
+    d = c.layout()
+    now, _ = c.slots(d)
+    if now[0] == pending["trial"]:
+        say("running", "Checking that Buzzard works on the new copy")
+        rows = wait_healthy(pending.get("before") or {})
+        if problems := bad(rows):
+            say("running", "Something isn't working. Going back to the old copy", checks=rows)
+            write(PENDING, {**pending, "boot_id": boot_id(), "problems": problems, "checks": rows})
+            c.restart(trial=False)          # a normal start still uses the old copy
+            time.sleep(300)
+            return 1
+        c.make_default(d, now)
+        done, checks = True, rows
+    else:
+        done, checks = False, pending.get("checks") or []
+    PENDING.unlink(missing_ok=True)
+    if done:
+        say("ok", "The new copy of the system works, and the hub now uses it.", finished_at=time.time(),
+            last_ok=time.time(), checks=checks)
+        alert("Buzzard: system updated", "The new copy of the system works.", "white_check_mark")
+        return 0
+    why = f"not working: {pending['problems']}" if pending.get("problems") else "the new copy didn't start"
+    say("failed", f"Undone ({why}). The hub is back on the old copy.", finished_at=time.time(), checks=checks)
+    alert("Buzzard: system update undone", f"The hub went back to the old copy; {why}.", "warning")
+    return 1
+
+
 def finish() -> int:
     """After the restart. Also after a power cut partway through installing."""
     pending = read(PENDING)
@@ -360,6 +435,8 @@ def finish() -> int:
         return 0
     lock = open(LOCK, "w")
     fcntl.flock(lock, fcntl.LOCK_EX)
+    if pending.get("trial"):
+        return finish_trial(pending)
     try:
         if pending.get("phase") == "installing":
             say("running", "The hub restarted during the update; finishing it")
@@ -391,8 +468,8 @@ def main() -> int:
         rows = judge({}, collect())
         print(json.dumps(rows, indent=2))
         return 1 if bad(rows) else 0
-    if cmd in ("run", "finish"):
-        return run() if cmd == "run" else finish()
+    if cmd in ("run", "finish", "trial"):
+        return {"run": run, "finish": finish, "trial": trial}[cmd]()
     print(__doc__)
     return 2
 

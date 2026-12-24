@@ -1,7 +1,7 @@
 """System updates (Raspberry Pi OS): ask for one, and see how it went. Settings page and MCP os_update.
 
 The app may not install anything itself. It creates a request file; systemd then runs
-provision/files/os-update.py as root, which writes its progress to os-status.json.
+provision/files/os-update.py as root, which writes its progress to status.json.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import storage
 
-UPDATE_DIR = Path(os.environ.get("BUZZARD_UPDATE_DIR", "/var/lib/buzzard-update"))
+STATE_DIR = Path(os.environ.get("BUZZARD_OS_DIR", "/var/lib/buzzard-os"))
 UNIT = Path("/etc/systemd/system/buzzard-os-update.path")
 # Until a hub keeps two copies of its system, a bad update can leave it unusable, and the people who
 # use it can't repair that. So this is off unless the owner created this file.
@@ -26,19 +26,19 @@ def _request() -> Path:
 
 
 def _cut_off(s: dict) -> bool:
-    """Did the updater die (power cut) before it installed anything? Afterwards os-pending.json is
+    """Did the updater die (power cut) before it installed anything? Afterwards pending.json is
     there and the check at startup finishes the job."""
     try:
         boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     except OSError:
         return False
-    return s.get("boot_id") != boot and not (UPDATE_DIR / "os-pending.json").exists()
+    return s.get("boot_id") != boot and not (STATE_DIR / "pending.json").exists()
 
 
 def status() -> dict:
     """state: never, running, ok, failed (updates were installed) or refused (nothing was changed)."""
     try:
-        s = json.loads((UPDATE_DIR / "os-status.json").read_text())
+        s = json.loads((STATE_DIR / "status.json").read_text())
     except (OSError, ValueError):
         s = {}
     if s.get("state") == "running" and _cut_off(s):

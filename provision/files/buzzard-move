@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Moves a hub to a new card: games, players, history, settings, sign-ins, saved Wi-Fi networks.
+#
+#   sudo buzzard-move save FILE       on the old card
+#   sudo buzzard-move restore FILE    on the new one (bootstrap.sh offers it during setup)
+#
+# FILE holds passwords and sign-ins, so only its owner can read it: delete it when the new card
+# works. The two cards are the same hub to Tailscale and the relay, so never run both at once.
+set -euo pipefail
+
+die() { echo "Error: $*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "run with sudo"
+[ $# -eq 2 ] || { sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2; }
+file=$2
+
+# Wi-Fi networks added on the settings page are in one of the last two folders. cloud-init's own
+# file (the network typed into Raspberry Pi Imager) stays behind: the new card has its own.
+places=(var/lib/buzzard var/lib/buzzard-voices var/lib/tailscale etc/buzzard etc/letsencrypt
+        etc/NetworkManager/system-connections etc/netplan)
+
+case $1 in
+  save)
+    umask 077
+    have=()
+    for p in "${places[@]}"; do [ -e "/$p" ] && have+=("$p"); done
+    [ -s /etc/buzzard/secrets.json ] || die "this isn't a Buzzard hub"
+    running=$(systemctl is-active buzzard.service || true)
+    # Stopped for a moment, so the databases are complete.
+    trap '[ "$running" != active ] || systemctl start buzzard.service' EXIT
+    systemctl stop buzzard.service 2>/dev/null || true
+    tar -czf "$file.part" -C / --exclude=var/lib/buzzard/logs --exclude=var/lib/buzzard/tts \
+        --exclude=var/lib/buzzard/os-update.request --exclude=etc/buzzard/divide --exclude=etc/buzzard/hold \
+        --exclude='etc/netplan/50-cloud-init.yaml' "${have[@]}"
+    tar -tzf "$file.part" >/dev/null || die "the file is damaged; try again"
+    mv "$file.part" "$file"
+    [ -z "${SUDO_USER:-}" ] || chown "$SUDO_USER" "$file"
+    echo "Saved to $file ($(du -h "$file" | cut -f1)). Games played on this card from now on aren't in it."
+    ;;
+  restore)
+    [ -r "$file" ] || die "can't read $file"
+    tar -tzf "$file" etc/buzzard/secrets.json >/dev/null 2>&1 || die "$file isn't from buzzard-move, or is damaged"
+    systemctl stop buzzard.service tailscaled.service 2>/dev/null || true
+    # Same as in site.yml. It has to exist first, so that its files get the right owner.
+    id buzzard >/dev/null 2>&1 ||
+      useradd --system --shell /usr/sbin/nologin --home-dir /var/lib/buzzard --no-create-home buzzard
+    tar -xzf "$file" -C / --exclude='etc/NetworkManager/*' --exclude='etc/netplan/*'
+    # Wi-Fi: add what's missing, keep what this card already has.
+    tar -xzf "$file" -C / --skip-old-files --wildcards 'etc/NetworkManager/*' 2>/dev/null || true
+    tar -xzf "$file" -C / --skip-old-files --wildcards 'etc/netplan/*' 2>/dev/null || true
+    echo "Restored."
+    ;;
+  *) die "unknown command: $1" ;;
+esac

@@ -1,0 +1,480 @@
+#!/usr/bin/env python3
+"""Two copies of the system on one card, so that a bad system update can be undone (docs/deploy.md §5b).
+
+    buzzard-system status     which copy is running, and the card's layout; changes nothing
+    buzzard-system divide     divide a freshly set up card (bootstrap.sh runs it; twice, with a restart between)
+    buzzard-system copy       make the spare copy the same as the running one
+    buzzard-system try        restart into the spare copy once; keep it only if Buzzard works
+    buzzard-system back       go back to the other copy
+
+The card afterwards (GPT). Numbers 2 and 4 are what Raspberry Pi OS made; nothing moves:
+
+    1 start   FAT   autoboot.txt: which copy the Pi's bootloader starts
+    2 boot A  FAT   /boot/firmware of copy A        3 boot B  FAT   of copy B
+    4 root A  ext4  copy A                          5 root B  ext4  copy B
+    6 data    ext4  games, scores, settings: shared by both copies
+
+Dividing: the root file system can't shrink while it's in use, so a step in the initramfs does it
+before it's mounted, then writes the new partition table in one go. Standard library only.
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+MIB = 1 << 20
+SECTOR = 512
+START_MIB, BOOT_MIB = 128, 512
+ROOT_MIB = 10 * 1024
+DATA_MIN_MIB = 4 * 1024
+FIRMWARE = Path("/boot/firmware")
+DATA = Path("/srv/buzzard-data")
+SHARED = {"buzzard": "/var/lib/buzzard", "buzzard-os": "/var/lib/buzzard-os"}    # on DATA -> where it's used
+PENDING = Path("/var/lib/buzzard-os/pending.json")
+LOCK = Path("/run/buzzard-update.lock")
+SPARE = Path("/run/buzzard-spare")
+HOOK = Path("/etc/initramfs-tools/hooks/buzzard-divide")
+SCRIPT = Path("/etc/initramfs-tools/scripts/local-premount/buzzard-divide")
+WORK = Path("/etc/buzzard/divide")
+BOOTLOADER_TRIED = Path("/var/lib/buzzard-bootloader-updated")
+# What people change on a hub, but each copy has its own of: a Go back takes the newest along.
+SETTINGS = ("/etc/buzzard", "/etc/letsencrypt", "/etc/NetworkManager/system-connections", "/etc/netplan",
+            "/var/lib/tailscale", "/var/lib/buzzard-voices")
+OLDEST_BOOTLOADER = 1713312000                 # 2024-04-17: two-copy starts are fixed and settled by then
+SLOTS = {4: ("A", 2, 4), 5: ("B", 3, 5)}       # root partition number -> name, boot number, root number
+FAT, LINUX = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7", "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+
+
+class Stop(Exception):
+    pass
+
+
+def sh(*cmd: str, check: bool = True, **kw) -> str:
+    p = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}, **kw)
+    if check and p.returncode:
+        raise Stop(f"{' '.join(cmd[:3])} failed: {(p.stderr or p.stdout).strip()[-400:]}")
+    return p.stdout
+
+
+def say(text: str) -> None:
+    print(text, flush=True)
+
+
+# --- what's on the card --------------------------------------------------------------------------
+def layout() -> dict:
+    """{"disk", "label", "size" (sectors), "parts": {number: {"node", "start", "size"}}, "root": number}"""
+    root = sh("findmnt", "-no", "SOURCE", "/").strip()
+    disk = "/dev/" + sh("lsblk", "-no", "PKNAME", root).strip()
+    t = json.loads(sh("sfdisk", "--json", disk))["partitiontable"]
+    if t.get("unit", "sectors") != "sectors" or t.get("sectorsize", 512) != SECTOR:
+        raise Stop("This card's sector size isn't supported.")
+    parts = {int(re.search(r"(\d+)$", p["node"]).group(1)): p for p in t["partitions"]}
+    number = next((n for n, p in parts.items() if p["node"] == root), None)
+    size = int(sh("blockdev", "--getsz", disk))
+    return {"disk": disk, "label": t["label"], "size": size, "parts": parts, "root": number}
+
+
+def two_copies(d: dict) -> bool:
+    return d["label"] == "gpt" and set(d["parts"]) == {1, 2, 3, 4, 5, 6} and d["root"] in SLOTS
+
+
+def new_table(d: dict) -> tuple[str, dict[int, tuple[int, int]]]:
+    """The sfdisk script for the divided card, and {number: (start, size)} in sectors."""
+    if d["label"] != "dos" or set(d["parts"]) != {1, 2} or d["root"] != 2:
+        raise Stop("This isn't a card as Raspberry Pi Imager makes it, so it can't be divided.")
+    boot, root = d["parts"][1], d["parts"][2]
+    mib = MIB // SECTOR
+    if root["start"] % 8 or boot["start"] < 2048 or boot["start"] + boot["size"] > root["start"]:
+        raise Stop("The card's partitions aren't where Raspberry Pi Imager puts them.")
+    at = -(-(root["start"] + ROOT_MIB * mib) // mib) * mib          # the next whole MiB
+    where = {2: (boot["start"], boot["size"]), 4: (root["start"], at - root["start"])}
+    for n, size in ((1, START_MIB), (3, max(BOOT_MIB, -(-boot["size"] // mib))), (5, ROOT_MIB)):
+        where[n] = (at, size * mib)
+        at += size * mib
+    end = (d["size"] - mib) // mib * mib                            # room for the backup table
+    if end - at < DATA_MIN_MIB * mib:
+        raise Stop("The card is too small for two copies of the system (32 GB or larger is needed).")
+    where[6] = (at, end - at)
+    names = {1: "start", 2: "boot-a", 3: "boot-b", 4: "root-a", 5: "root-b", 6: "data"}
+    lines = ["label: gpt", "unit: sectors", ""]
+    lines += [f"{n} : start={s}, size={z}, type={FAT if n < 4 else LINUX}, name=buzzard-{names[n]}"
+              for n, (s, z) in sorted(where.items())]
+    return "\n".join(lines) + "\n", where
+
+
+# --- dividing, part 1: get ready, then restart ---------------------------------------------------
+HOOK_TEXT = """#!/bin/sh
+# Buzzard: tools for dividing the card once (buzzard-system). Removed afterwards.
+[ "$1" = prereqs ] && { echo; exit 0; }
+. /usr/share/initramfs-tools/hook-functions
+copy_exec /usr/sbin/e2fsck /sbin
+copy_exec /usr/sbin/resize2fs /sbin
+copy_exec "$(command -v sfdisk)" /sbin
+mkdir -p "$DESTDIR/buzzard-divide"
+cp /etc/buzzard/divide/* "$DESTDIR/buzzard-divide/"
+"""
+
+# Order matters. Up to the last step the old table is untouched, and it still describes a working
+# system: a smaller file system in a bigger partition. Only a power cut while resize2fs is moving
+# data can do damage.
+SCRIPT_TEXT = """#!/bin/sh
+[ "$1" = prereqs ] && { echo; exit 0; }
+cd /buzzard-divide || exit 0
+. ./plan
+log=/run/initramfs/buzzard-divide.log; mkdir -p /run/initramfs
+divide() {
+  [ -b "$ROOT" ] || { echo "no $ROOT"; return 1; }
+  # A Pi has no clock of its own: here it's 1970, and resize2fs refuses a file system that was used
+  # "after" its last check.
+  [ "$(date +%s)" -ge "$NOW" ] || date -s "@$NOW" || return 1
+  e2fsck -f -y "$ROOT"; [ $? -le 3 ] || return 1
+  resize2fs "$ROOT" "$ROOT_K"K || return 1
+  e2fsck -f -n "$ROOT" || return 1
+  gzip -dc start.img.gz | dd of="$DISK" bs=1048576 seek="$START_AT_MIB" || return 1
+  sync
+  sfdisk --no-reread --force --wipe never --wipe-partitions never "$DISK" < table || return 1
+  sync
+}
+i=0; while [ ! -b "$ROOT" ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+sfdisk -d "$DISK" | grep -q "^label: gpt" && exit 0         # done; this step goes away once the system is up
+echo "Buzzard: dividing the card. Do not unplug the hub." > /dev/console
+if divide > "$log" 2>&1; then
+  echo "Buzzard: done, restarting." > /dev/console
+  sleep 2; reboot -f
+fi
+echo "Buzzard: the card was not divided; starting as before." > /dev/console
+exit 0
+"""
+
+
+def use_uuids(disk: str, fstab: Path, cmdline: Path) -> None:
+    """Refer to file systems by their own IDs: partition IDs change with the new table."""
+    ids = {}
+    for line in sh("lsblk", "-lnpo", "PARTUUID,UUID", disk).splitlines():
+        if len(f := line.split()) == 2:
+            ids[f[0]] = f[1]
+    swap = lambda text: re.sub(r"PARTUUID=([\w-]+)", lambda m: f"UUID={ids.get(m[1]) or _unknown(m[1])}", text)
+    replace(fstab, swap(fstab.read_text()))
+    line = swap(cmdline.read_text()).strip()
+    # Restart, rather than wait forever, when a copy can't start: that ends a trial start (`try`).
+    replace(cmdline, line + ("" if re.search(r"(^| )panic=", line) else " panic=10") + "\n")
+
+
+def _unknown(partuuid: str):
+    raise Stop(f"unknown partition {partuuid} in fstab or cmdline.txt")
+
+
+def replace(path: Path, text: str) -> None:
+    """Whole file or nothing, and on the card."""
+    if path.exists() and path.read_text() == text:
+        return
+    tmp = path.with_name(path.name + ".new")
+    with open(tmp, "w") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    if path.exists():
+        shutil.copymode(path, tmp)
+    os.replace(tmp, path)
+    fd = os.open(path.parent, os.O_RDONLY)
+    os.fsync(fd)
+    os.close(fd)
+
+
+def autoboot(default: int, other: int) -> str:
+    """default, other: boot partition numbers. The one-time trial start uses `other`."""
+    return f"[all]\ntryboot_a_b=1\nboot_partition={default}\n[tryboot]\nboot_partition={other}\n"
+
+
+def divide() -> int:
+    """0: done. 10: ready; restart, then run it again."""
+    d = layout()
+    if two_copies(d):
+        finish_dividing(d)
+        return 0
+    if WORK.exists():
+        log = Path("/run/initramfs/buzzard-divide.log")
+        why = f"\n{log.read_text()[-1500:]}" if log.exists() else ""
+        undo_preparing()
+        sh("resize2fs", d["parts"][d["root"]]["node"], check=False)     # it may have been made smaller already
+        raise Stop(f"The card couldn't be divided. It works as before.{why}")
+    table, where = new_table(d)
+    if old_bootloader():
+        return 10
+    used = shutil.disk_usage("/").used
+    if used > ROOT_MIB * MIB * 0.7:
+        raise Stop(f"Too much is on this card already ({used / 1e9:.0f} GB).")
+    if not list(FIRMWARE.glob("initramfs*")):
+        raise Stop("There's no initramfs in /boot/firmware, so the card can't be divided.")
+    WORK.mkdir(parents=True)
+    try:
+        img = Path("/run/buzzard-start.img")
+        img.unlink(missing_ok=True)
+        with open(img, "wb") as f:
+            f.truncate(START_MIB * MIB)
+        sh("mkfs.vfat", "-F", "32", "-n", "BUZZSTART", str(img))
+        SPARE.mkdir(exist_ok=True)
+        sh("mount", "-o", "loop", str(img), str(SPARE))
+        (SPARE / "autoboot.txt").write_text(autoboot(2, 3))
+        sh("umount", str(SPARE))
+        with open(WORK / "start.img.gz", "wb") as f:
+            subprocess.run(["gzip", "-9c", str(img)], stdout=f, check=True)
+        img.unlink()
+        (WORK / "table").write_text(table)
+        (WORK / "plan").write_text(f"DISK={d['disk']}\nROOT={d['parts'][2]['node']}\n"
+                                   f"ROOT_K={where[4][1] // 2}\nSTART_AT_MIB={where[1][0] * SECTOR // MIB}\n"
+                                   f"NOW={int(time.time()) + 300}\n")
+        use_uuids(d["disk"], Path("/etc/fstab"), FIRMWARE / "cmdline.txt")
+        for path, text in ((HOOK, HOOK_TEXT), (SCRIPT, SCRIPT_TEXT)):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+            path.chmod(0o755)
+        sh("update-initramfs", "-u", "-k", "all")
+    except Exception:
+        undo_preparing()
+        raise
+    os.sync()
+    return 10
+
+
+def old_bootloader() -> bool:
+    """The Pi's bootloader is in a chip, not on the card, and an old one can't start a divided card.
+    True: a newer one is installed at the next start; restart first."""
+    m = re.search(r"timestamp (\d+)", sh("vcgencmd", "bootloader_version", check=False)) if shutil.which("vcgencmd") else None
+    if not m or int(m[1]) >= OLDEST_BOOTLOADER:
+        BOOTLOADER_TRIED.unlink(missing_ok=True)
+        return False
+    if BOOTLOADER_TRIED.exists():
+        raise Stop("The Pi's bootloader is too old and couldn't be updated. See `sudo rpi-eeprom-update`.")
+    say("Updating the Pi's bootloader first.")
+    sh("rpi-eeprom-update", "-d", "-a")
+    BOOTLOADER_TRIED.parent.mkdir(parents=True, exist_ok=True)
+    BOOTLOADER_TRIED.touch()
+    return True
+
+
+def undo_preparing() -> None:
+    had = HOOK.exists()
+    HOOK.unlink(missing_ok=True)
+    SCRIPT.unlink(missing_ok=True)
+    shutil.rmtree(WORK, ignore_errors=True)
+    if had:
+        sh("update-initramfs", "-u", "-k", "all")
+
+
+# --- dividing, part 2: fill the new partitions ---------------------------------------------------
+def node(d: dict, n: int) -> str:
+    return d["parts"][n]["node"]
+
+
+def uuid(dev: str) -> str:
+    return sh("blkid", "-p", "-s", "UUID", "-o", "value", dev, check=False).strip()
+
+
+def finish_dividing(d: dict) -> None:
+    """Safe to repeat: only does what isn't done yet."""
+    if HOOK.exists() or WORK.exists():
+        undo_preparing()
+    if not uuid(node(d, 3)):
+        sh("mkfs.vfat", "-F", "32", "-n", "BOOTB", node(d, 3))
+    for n, label in ((5, "rootb"), (6, "buzzard-data")):
+        if not uuid(node(d, n)):
+            sh("mkfs.ext4", "-q", "-E", "nodiscard", "-L", label, node(d, n))
+    share_data(d)
+
+
+def fstab_with_data(text: str, data_uuid: str) -> str:
+    keep = [line for line in text.splitlines() if "/srv/buzzard-data" not in line]
+    keep.append(f"UUID={data_uuid} {DATA} ext4 defaults,noatime,nofail,x-systemd.device-timeout=30 0 2")
+    keep += [f"{DATA}/{k} {v} none bind,nofail,x-systemd.requires-mounts-for={DATA} 0 0" for k, v in SHARED.items()]
+    return "\n".join(keep) + "\n"
+
+
+def share_data(d: dict) -> None:
+    """Put the shared folders on the data partition."""
+    DATA.mkdir(exist_ok=True)
+    if not os.path.ismount(DATA):
+        sh("mount", node(d, 6), str(DATA))
+    running = sh("systemctl", "is-active", "buzzard.service", check=False).strip() == "active"
+    for name, place in SHARED.items():
+        if os.path.ismount(place):
+            continue
+        if running:
+            sh("systemctl", "stop", "buzzard.service")
+        Path(place).mkdir(parents=True, exist_ok=True)
+        (DATA / name).mkdir(exist_ok=True)
+        sh("rsync", "-aHAX", f"{place}/", f"{DATA / name}/")
+        sh("mount", "--bind", str(DATA / name), place)
+    replace(Path("/etc/fstab"), fstab_with_data(Path("/etc/fstab").read_text(), uuid(node(d, 6))))
+    sh("systemctl", "daemon-reload", check=False)
+    if running:
+        sh("systemctl", "start", "buzzard.service")
+
+
+# --- the spare copy ------------------------------------------------------------------------------
+def slots(d: dict) -> tuple[tuple, tuple]:
+    """(the running copy, the spare one), each (name, boot number, root number)."""
+    if not two_copies(d):
+        raise Stop("This hub has only one copy of the system.")
+    return SLOTS[d["root"]], SLOTS[9 - d["root"]]
+
+
+def mount_spare(d: dict) -> None:
+    _, (_, boot, root) = slots(d)
+    umount_spare()
+    SPARE.mkdir(exist_ok=True)
+    sh("mount", node(d, root), str(SPARE))
+    (SPARE / "boot/firmware").mkdir(parents=True, exist_ok=True)
+    sh("mount", node(d, boot), str(SPARE / "boot/firmware"))
+
+
+def umount_spare() -> None:
+    if os.path.ismount(SPARE):
+        sh("umount", "-R", str(SPARE))
+
+
+def swap_ids(text: str, ids: dict[str, str]) -> str:
+    for old, new in ids.items():
+        if f"UUID={old}" not in text and f"UUID={new}" not in text:
+            continue
+        text = text.replace(f"UUID={old}", f"UUID={new}")
+    return text
+
+
+def copy(d: dict) -> None:
+    (_, boot, root), (_, sboot, sroot) = slots(d)
+    ids = {uuid(node(d, boot)): uuid(node(d, sboot)), uuid(node(d, root)): uuid(node(d, sroot))}
+    mount_spare(d)
+    try:
+        sh("rsync", "-aHAXx", "--delete", "--numeric-ids",
+           "--exclude=/boot/firmware/*", "--exclude=/tmp/*", "--exclude=/var/tmp/*", "--exclude=/var/swap",
+           "--exclude=/var/cache/apt/archives/*.deb", "--exclude=/lost+found", "/", f"{SPARE}/")
+        # FAT keeps no owners and whole 2-second times only.
+        sh("rsync", "-rt", "--modify-window=2", "--delete", f"{FIRMWARE}/", f"{SPARE}/boot/firmware/")
+        for f in (SPARE / "etc/fstab", SPARE / "boot/firmware/cmdline.txt"):
+            replace(f, swap_ids(f.read_text(), ids))
+        fstab, cmdline = (SPARE / "etc/fstab").read_text(), (SPARE / "boot/firmware/cmdline.txt").read_text()
+        if f"root=UUID={uuid(node(d, sroot))}" not in cmdline or any(f"UUID={o}" in fstab + cmdline for o in ids):
+            raise Stop("The spare copy would start the wrong system.")
+        os.sync()
+    finally:
+        umount_spare()
+
+
+def default_boot(d: dict) -> int:
+    """The boot partition number a normal start uses."""
+    with start_partition(d) as p:
+        m = re.search(r"\[all\][^\[]*boot_partition=(\d)", (p / "autoboot.txt").read_text())
+    return int(m[1])
+
+
+class start_partition:
+    def __init__(self, d: dict):
+        self.dev, self.at = node(d, 1), Path("/run/buzzard-start")
+
+    def __enter__(self) -> Path:
+        self.at.mkdir(exist_ok=True)
+        if not os.path.ismount(self.at):
+            sh("mount", self.dev, str(self.at))
+        return self.at
+
+    def __exit__(self, *exc) -> None:
+        sh("umount", str(self.at))
+
+
+def make_default(d: dict, slot: tuple) -> None:
+    other = 5 - slot[1]
+    with start_partition(d) as p:
+        replace(p / "autoboot.txt", autoboot(slot[1], other))
+        os.sync()
+
+
+def boot_id() -> str:
+    return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+
+
+def restart(trial: bool) -> None:
+    os.sync()
+    sh("systemctl", "reboot", *(["--reboot-argument=0 tryboot"] if trial else []))
+
+
+def try_spare(d: dict, before: dict | None = None, packages: int = 0) -> None:
+    """Restart into the spare copy once. `os-update.py finish` keeps it or goes back."""
+    now, spare = slots(d)
+    make_default(d, now)                # so that anything but this one start means "go back"
+    replace(PENDING, json.dumps({"boot_id": boot_id(), "phase": "trial", "trial": spare[0], "from": now[0],
+                                 "before": before or {}, "packages": packages}))
+    restart(trial=True)
+
+
+def back(d: dict) -> None:
+    now, spare = slots(d)
+    mount_spare(d)
+    try:
+        if not (SPARE / "boot/firmware/cmdline.txt").exists():
+            raise Stop("There's no other copy to go back to.")
+        # The app's updater must look at what that copy really runs.
+        (SPARE / "var/lib/buzzard-update/deployed").unlink(missing_ok=True)
+        for place in SETTINGS:
+            if Path(place).is_dir():
+                (SPARE / place[1:]).mkdir(parents=True, exist_ok=True)
+                sh("rsync", "-aHAX", "--delete", f"{place}/", f"{SPARE}{place}/")
+    finally:
+        umount_spare()
+    PENDING.unlink(missing_ok=True)
+    make_default(d, spare)
+    restart(trial=False)
+
+
+def status() -> int:
+    d = layout()
+    if not two_copies(d):
+        say("One copy of the system. A bad system update can't be undone.")
+        return 0
+    now, spare = slots(d)
+    say(f"Two copies of the system. Running: {now[0]}. A normal start uses: {'A' if default_boot(d) == 2 else 'B'}.")
+    say(sh("lsblk", "-o", "NAME,SIZE,FSTYPE,PARTLABEL,FSUSED,MOUNTPOINTS", d["disk"]))
+    return 0
+
+
+def main() -> int:
+    cmd = sys.argv[1] if len(sys.argv) == 2 else ""
+    if cmd not in ("status", "divide", "copy", "try", "back"):
+        print(__doc__)
+        return 2
+    if os.geteuid():
+        say("Run it with sudo.")
+        return 1
+    try:
+        if cmd == "status":
+            return status()
+        if cmd == "try":                # checks the hub first, and keeps the result for afterwards
+            return subprocess.run(["/usr/bin/python3", "/usr/local/lib/buzzard/os-update.py", "trial"]).returncode
+        with open(LOCK, "w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                raise Stop("An update is running. Try again in a few minutes.") from None
+            if cmd == "divide":
+                return divide()
+            d = layout()
+            if cmd == "copy":
+                copy(d)
+                say("The spare copy is up to date.")
+            elif cmd == "back":
+                back(d)
+    except (Stop, OSError, subprocess.SubprocessError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

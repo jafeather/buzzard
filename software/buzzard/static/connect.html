@@ -193,7 +193,7 @@ const CLIENTS = {
   "other": ["Other agents", () => `
     <p>Any MCP client that can reach your home network:</p>
     ${block(`URL:       ${URL_}\nTransport: Streamable HTTP\nHeader:    Authorization: Bearer ${KEY}`)}
-    <p class="muted">Clients that can't set headers: use <code>${esc(URL_)}?key=${esc(KEY)}</code>. Or paste this to an agent that can set it up itself:</p>
+    <p class="muted">Or paste this to an agent that can set it up itself:</p>
     ${block(`Connect to my Buzzard game hub. It's an MCP server (Streamable HTTP) at ${URL_} ; send the header "Authorization: Bearer ${KEY}" on every request. Then call get_status and get_game_format to see what you can do.`)}`],
 };
 const tabs = $("tabs");

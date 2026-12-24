@@ -253,8 +253,7 @@ final class HostFlowTests: XCTestCase {
         XCTAssertTrue(signIn.waitForExistence(timeout: 10))
         shot("make-sign-in")
         let key = app.secureTextFields["API key"]
-        key.tap(); key.typeText("nope")
-        app.buttons["Connect the key"].tap()        // the hub turns it down without asking anyone
+        key.tap(); key.typeText("nope\n")          // Go; the hub turns it down without asking anyone
         let no = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'a Claude or OpenAI API key. Copy'")).firstMatch
         XCTAssertTrue(no.waitForExistence(timeout: 10))
         for _ in 0..<4 where !signIn.isHittable { app.swipeDown() }

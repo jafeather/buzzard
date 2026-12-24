@@ -10,7 +10,7 @@ python -m buzzard
 ```
 
 - **TV view:** http://localhost:8000. Press **H R G B Y** on the keyboard (or click the on-screen buttons) to act as the host button and the red, green, blue and yellow remotes. The circle at top right is the simulated lid ring.
-- **AI assistants:** MCP endpoint at http://localhost:8000/mcp, PIN shown at the bottom of the TV and in the log (set `BUZZARD_PIN=123456` to fix it while developing). See [../docs/mcp.md](../docs/mcp.md).
+- **AI assistants:** MCP endpoint at http://localhost:8000/mcp, pairing code shown on the TV page (set `BUZZARD_PIN=123456` to fix it while developing). See [../docs/mcp.md](../docs/mcp.md).
 - **Host view:** http://localhost:8000/host (open on a phone on the same network with your computer's IP). Pick clues, mark answers right or wrong, rename players, adjust scores, switch games.
 - **Settings:** http://localhost:8000/settings (the **Settings** button on the host view). Buzz-in time, handicaps, sound, theme, AI assistants, Wi-Fi, feedback, and a link to diagnostics.
 
@@ -48,7 +48,8 @@ pytest
 | `buzzard/jeopardy.py` | Jeopardy rules, scores, game loading/validation, ring state |
 | `buzzard/hub.py` | Running hub: current game, `ACTIONS`, `do()` and `handle_press()`, the single path for web, MCP and (later) GPIO |
 | `buzzard/server.py` | FastAPI app: pages, REST API, WebSocket live state, mounts `/mcp` |
-| `buzzard/mcp_server.py` | MCP tools for AI assistants (PIN-protected) |
+| `buzzard/guard.py` | Checked before every request: refuses other websites and huge requests, keeps keys out of the logs |
+| `buzzard/mcp_server.py` | MCP tools for AI assistants (need a paired key) |
 | `buzzard/chatgpt.py`, `buzzard/ai_accounts.py`, `buzzard/maker.py` | Making a game with the owner's ChatGPT plan or Claude/OpenAI key: the accounts, and the job that writes and checks the game. See [../docs/make-a-game.md](../docs/make-a-game.md) |
 | `buzzard/voices.py`, `voices.json` | The voices the host can pick, and downloading them |
 | `buzzard/tts.py` | Read clues aloud: text preparation, audio cache, the queue that asks the voice service (`tts/`, GPL-3.0, its own program) for audio |
