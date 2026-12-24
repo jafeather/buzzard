@@ -37,7 +37,7 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
 | `/opt/buzzard/venv` | Python virtualenv for the app |
 | `/var/lib/buzzard` | `BUZZARD_DATA`: saved games, players, scores, settings, logs. Never touched by updates |
 | `/etc/buzzard/buzzard.env` | non-secret settings (`BUZZARD_SIM=0`, port, branch, ring brightness) |
-| `/etc/buzzard/secrets.json` | Wi-Fi passwords, Tailscale key, GitHub status token, hotspot password (root only, mode 600). Never in git |
+| `/etc/buzzard/secrets.json` | Optional keys: GitHub status token, Tailscale key, Cloudflare and relay tokens (root only, mode 600). Never in git |
 | `/var/lib/buzzard-os` | system updates: last result, and one under way |
 | `/etc/buzzard/hold` | if present, automatic updates pause |
 
@@ -106,8 +106,12 @@ Runs on first install and on every update; it only changes what's different, so 
 - **Wi-Fi from the settings page:** a polkit rule (`files/buzzard-network.rules`) lets the app's user add,
   join and forget Wi-Fi networks through NetworkManager, and nothing else.
 - **Hotspot fallback** (`files/hotspot.sh`): `buzzard-hotspot.service` waits 2 minutes after boot; if
-  there's no network, it starts the access point `BuzzardSetup`. The TV title screen shows its name and
-  password and says to open `10.42.0.1/settings`, where the **Wi-Fi** section adds a network (see below).
+  there's no network, it starts the access point `BuzzardSetup`, password `buzzard1`. Join it on a phone and open
+  `10.42.0.1/settings`, where the **Wi-Fi** section adds a network (see below). No TV or cable is needed;
+  if a TV is connected, its title screen says the same.
+  The password is the same on every hub and public, on purpose (Jason, 2026-12-24). While the hotspot is on,
+  anyone in range can join it and use the hub, and someone recording the radio traffic could read the
+  house's Wi-Fi password as it's sent. A `hotspot_password` in an older hub's `secrets.json` is ignored.
   It stays up until the hub joins a network or reboots.
 - **Tailscale:** installed from Tailscale's apt repo; logged in by the bootstrap's QR code (above).
   If `secrets.json` has a `tailscale_authkey` (for an unattended reinstall) the playbook uses it
@@ -128,7 +132,7 @@ Runs on first install and on every update; it only changes what's different, so 
 | ~12 s | `buzzard.service` is up: web pages, MCP (new PIN), GPIO buttons, ring (plays a short boot sweep). |
 | ~15 s | `buzzard-kiosk.service` starts Chromium full-screen on tty1 once the app answers. |
 | ~25–35 s | TV shows the title screen. Phones can open `http://buzzard.local/host`. |
-| +2 min | If no Wi-Fi joined: hotspot `BuzzardSetup` starts. |
+| +2 min | If no Wi-Fi joined: hotspot `BuzzardSetup` (password `buzzard1`) starts. |
 
 ### `buzzard.service`
 
@@ -336,7 +340,7 @@ The settings page has a **Wi-Fi** section (host page → **Settings** → **Wi-F
   **Save & join** (switch now);
 - joining happens in the background. If it fails (wrong password, out of range) the hub goes back to
   the network it was on, or to its hotspot, and the page says why;
-- from the **BuzzardSetup** hotspot: Save & join turns the hotspot off, so reconnect your phone to the
+- from the **BuzzardSetup** hotspot (password `buzzard1`): Save & join turns the hotspot off, so reconnect your phone to the
   new network and open `buzzard.local/settings`. If the hub can't join, the hotspot comes back and the TV
   says what went wrong;
 - passwords are never shown again or sent back to the page. AI assistants can do the same with the

@@ -18,6 +18,7 @@ import time
 log = logging.getLogger("buzzard.wifi")
 
 HOTSPOT = "BuzzardSetup"
+HOTSPOT_PASSWORD = "buzzard1"   # same on every hub, so no TV is needed; set in provision/files/hotspot.sh
 NEW_PRIORITY = 0        # same as the network set up in Raspberry Pi Imager; NetworkManager prefers the last one used
 
 
@@ -227,7 +228,8 @@ class WifiManager:
     async def overview(self, scan: bool = False) -> dict:
         st = await self.backend.status()
         res = {"backend": self.backend.name, **st, "saved": await self.backend.saved(),
-               "job": self.job.view()}
+               "job": self.job.view(),
+               "setup_wifi": {"ssid": HOTSPOT, "password": HOTSPOT_PASSWORD, "url": "http://10.42.0.1/settings"}}
         if scan:
             try:
                 res["nearby"] = await self.backend.nearby(rescan=True)

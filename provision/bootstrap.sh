@@ -4,8 +4,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/jafeather/buzzard/main/provision/bootstrap.sh | sudo bash
 #
 # Wi-Fi comes from Raspberry Pi Imager (the first network) and the host page (any others), so no
-# network names or passwords live here. Saves an optional GitHub token and a generated hotspot
-# password to /etc/buzzard/secrets.json (root only, never in git), clones the repo to
+# network names or passwords live here. Saves an optional GitHub token and other
+# optional keys to /etc/buzzard/secrets.json (root only, never in git), clones the repo to
 # /opt/buzzard/app, runs the Ansible
 # playbook, logs in to Tailscale (QR code / link, no key to type), and reboots.
 # Safe to run again: it keeps existing secrets unless you replace them.
@@ -102,13 +102,11 @@ if [ "$keep" != y ]; then
   say "Feedback (optional)"
   echo "Bug reports and ideas sent from the host page or an AI go to this ntfy topic (e.g. https://ntfy.sh/your-topic)."
   ask FEEDBACK "ntfy topic URL (Enter to skip)"
-  HOTSPOT=$(tr -dc 'a-km-np-z2-9' </dev/urandom | head -c 10 || true)
 
   umask 077
-  jq -n --arg gh "$GHTOKEN" --arg hp "$HOTSPOT" --arg hd "$HTTPS_DOMAIN" --arg cf "$CFTOKEN" \
+  jq -n --arg gh "$GHTOKEN" --arg hd "$HTTPS_DOMAIN" --arg cf "$CFTOKEN" \
         --arg hn "$HTTPS_NAME" --arg ru "$RELAY" --arg et "$ENROLL" --arg fb "$FEEDBACK" '{
     github_token: $gh,
-    hotspot_password: $hp,
     https_domain: $hd,
     https_name: $hn,
     cloudflare_api_token: $cf,

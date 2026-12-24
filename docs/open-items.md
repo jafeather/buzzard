@@ -36,6 +36,7 @@ See `v1-spec.md` for the full v1 feature list.
 ## Decided (2026-12-13)
 - Name: **Buzzard** (repo `buzzard`, hostname `buzzard`)
 - Wi-Fi: first network set in Raspberry Pi Imager; others added on the settings page (incl. from the hotspot); no network names in the repo (2026-12-16)
+- Setup hotspot: `BuzzardSetup` with the fixed password `buzzard1` on every hub, so a phone can set up Wi-Fi with no TV or cable (2026-12-24)
 - Tailscale: interactive login by QR code / link during install, no auth key (2026-12-16)
 - AI PIN: new every boot
 - Tailscale Funnel: off for now

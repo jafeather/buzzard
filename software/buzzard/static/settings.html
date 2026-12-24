@@ -181,6 +181,7 @@
     <div id="wifi-err"></div>
     <button id="wifi-scan" style="width:100%;margin-top:12px">Find networks nearby</button>
     <div id="wifi-nearby"></div>
+    <p class="sub" id="wifi-setup" style="margin-bottom:0"></p>
   </div>
   </section>
 
@@ -467,6 +468,7 @@ function renderWifi() {
     : w.ssid ? `(on ${w.ssid})` : w.ethernet ? "(on Ethernet)" : "(not connected)";
   $("wifi-note").textContent = w.backend === "simulator" ? "Simulator: these are pretend networks; your computer's Wi-Fi isn't touched. Password 'wrongpassword' fails on purpose." : "";
   const job = w.job;
+  $("wifi-setup").textContent = `Somewhere new? If the hub finds no network it knows, it starts its own Wi-Fi 2 minutes after power-on. Join ${w.setup_wifi.ssid} on your phone (password ${w.setup_wifi.password}), then open ${w.setup_wifi.url.replace("http://", "")}. No TV or cable needed.`;
   $("wifi-job").className = job ? (job.state === "connected" ? "ok" : job.state === "failed" ? "bad" : "") : "";
   $("wifi-job").textContent = !job ? "" : job.state === "connecting" ? `Joining ${job.ssid}…`
     : job.state === "connected" ? `Joined ${job.ssid}.` : `Couldn't join ${job.ssid}: ${job.error.replace(/[.?!]?$/, (m) => m || ".")} ${w.hotspot ? "Still on the hotspot." : "Back on the previous network."}`;
