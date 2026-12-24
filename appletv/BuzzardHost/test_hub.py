@@ -3,11 +3,12 @@ straight back to the app, and the "AI" makes up games in a second or two. Never 
 import asyncio
 import random
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "software"))
 
-from buzzard import chatgpt  # noqa: E402
+from buzzard import chatgpt, storage  # noqa: E402
 from buzzard.__main__ import main  # noqa: E402
 
 WORDS = ("anchor basket candle dragon engine feather garden hammer island jacket kettle ladder magnet needle "
@@ -72,4 +73,5 @@ class StandIn(type(chatgpt.account)):
 
 
 chatgpt.account.__class__ = StandIn
+storage.mark_played("family-quiz-ladder", time.time())
 main()

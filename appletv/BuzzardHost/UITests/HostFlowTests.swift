@@ -80,6 +80,9 @@ final class HostFlowTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 30))
         openTab("Games")
+        let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Goes to the archive'")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "test_hub.py marks the quiz ladder as played")
+        shot("played")
         let show = app.buttons["Show archived games"]
         scrollTo(show)
         show.tap()
