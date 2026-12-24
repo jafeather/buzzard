@@ -75,6 +75,7 @@ final class CouchTests: XCTestCase {
         let c = try game("ladder-choosing"), s = try game("ladder-selected")
         XCTAssertEqual(CouchStep(try game("ladder-question"), checking: false), .wait)
         XCTAssertEqual(CouchStep(c, checking: false), .choose)
+        XCTAssertEqual(CouchStep(try game("ladder-menu"), checking: false), .menu)
         XCTAssertEqual(ScreenTap.answer("B").action(c), .answer("B"))
         XCTAssertNil(ScreenTap.answer("B").action(try game("ladder-question")))
         let chosen = try XCTUnwrap(s.ladder?.selected)

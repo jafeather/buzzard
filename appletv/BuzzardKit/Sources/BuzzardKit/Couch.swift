@@ -55,6 +55,8 @@ public enum CouchStep: Equatable, Sendable {
     case finalCheck(answer: String, waiting: [Player])
     // The quiz ladder
     case choose
+    /// The hub's host button brought up the lifeline menu.
+    case menu
     case confirm(String)
     case next(String)
     case wait
@@ -79,6 +81,7 @@ public enum CouchStep: Equatable, Sendable {
             guard checking, let f = g.final else { self = .finalClue; return }
             self = .finalCheck(answer: f.response, waiting: g.players.filter { f.finalists.contains($0.id) && f.results[$0.id] == nil })
         case .question, .locked: self = .wait
+        case .choosing where g.ladder?.menu == true: self = .menu
         case .choosing: self = g.ladder?.selected.map(CouchStep.confirm) ?? .choose
         case .result: self = .next(LadderControls(g)?.nextTitle ?? "Next")
         case .done: self = .done

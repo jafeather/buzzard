@@ -239,6 +239,60 @@ final class HostFlowTests: XCTestCase {
         try act(["action": "load", "game_id": "family-starter"])
     }
 
+    /// Two climbs without leaving the game's screen, starting from a board game: one walks away, one gets to the top.
+    func testClimbAWholeQuizLadderOnThisDevice() throws {
+        let questions: [[String: Any]] = (1...10).flatMap { n in ["one", "two", "three"].map { which in
+            ["level": n, "question": "Test question \(which) of level \(n)?", "correct": "Yes \(n)", "wrong": ["No \(n)", "Never \(n)", "Nope \(n)"]] } }
+        _ = try request("api/games", post: ["game": ["game_type": "ladder", "title": "Couch Climb", "levels": 10, "questions": questions] as [String: Any]])
+        try act(["action": "load", "game_id": "family-starter"])
+        try openCouch()
+        tap("Choose a game")
+        let play = app.buttons["Play Couch Climb"]
+        XCTAssertTrue(app.buttons["Make a new game"].waitForExistence(timeout: 10))
+        scrollTo(play)
+        play.tap()
+        app.alerts.buttons["Play"].firstMatch.tap()
+
+        tap("seat-R")                               // straight back on the players' screen
+        shot("couch-climb-title")
+        tap("Start the game")
+        try waitForPhase(["choosing"], timeout: 30)
+        for (id, name) in [("A", "fifty_fifty"), ("C", "swap"), ("B", "ask_family")] {
+            tap("lifeline-\(id)")
+            app.alerts.buttons["Use it"].firstMatch.tap()
+            let end = Date().addingTimeInterval(10)
+            while (try ladder()["lifelines"] as? [String: Bool])?[name] != false, Date() < end { Thread.sleep(forTimeInterval: 0.2) }
+            XCTAssertEqual((try ladder()["lifelines"] as? [String: Bool])?[name], false, name)
+            try waitForPhase(["choosing"], timeout: 30)     // a new question's answers appear one by one
+        }
+        shot("couch-climb-family")
+        try answerRight()
+        tap("Next question")
+        try waitForPhase(["choosing"], timeout: 30)
+        tap("Walk away: $100")
+        app.alerts.buttons["Walk away"].firstMatch.tap()
+        try waitForPhase(["result"])
+        shot("couch-climb-walked")
+        tap("Finish")
+        try waitForPhase(["done"])
+        XCTAssertEqual(try ladder()["take_home"] as? Int, 100)
+
+        tap("Play it again")
+        tap("seat-G")
+        tap("Start the game")
+        for level in 1...10 {
+            try waitForPhase(["choosing"], timeout: 30)
+            XCTAssertEqual(try ladder()["level"] as? Int, level)
+            try answerRight()
+            if level == 10 { shot("couch-climb-top") }
+            tap(level < 10 ? "Next question" : "Finish")
+        }
+        try waitForPhase(["done"])
+        XCTAssertEqual(try ladder()["take_home"] as? Int, 1_000_000)
+        shot("couch-climb-done")
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
     /// Signs in and makes a game with the stand-in for ChatGPT in test_hub.py.
     func testMakeANewGame() throws {
         _ = try request("api/ai", method: "DELETE")
@@ -339,6 +393,17 @@ final class HostFlowTests: XCTestCase {
         let end = Date().addingTimeInterval(5)
         while !(b.isHittable && b.isEnabled), Date() < end { Thread.sleep(forTimeInterval: 0.1) }
         b.tap()
+    }
+
+    private func ladder() throws -> [String: Any] { try game()["ladder"] as? [String: Any] ?? [:] }
+
+    /// Taps the right answer (the hub knows it) and locks it in.
+    private func answerRight() throws {
+        let right = try XCTUnwrap(try ladder()["correct"] as? String)
+        tap("answer-\(right)")
+        tap("Lock in \(right)")
+        try waitForPhase(["result"], timeout: 30)
+        XCTAssertEqual(try ladder()["outcome"] as? String, "right")
     }
 
     /// Two answers are gone: the letter of one that's left.

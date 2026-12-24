@@ -222,6 +222,8 @@ private struct CouchBar: View {
             }
         case .choose:
             row("Tap your answer, or press its color") { walkAway(g) }
+        case .menu:
+            line("Tap one, or press the host button to go back")
         case let .confirm(letter):
             HStack(spacing: 12) {
                 Button("Lock in \(letter)") { session.act(.lock) }.buttonStyle(.chunky(.go))

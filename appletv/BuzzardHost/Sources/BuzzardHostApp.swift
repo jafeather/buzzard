@@ -72,13 +72,15 @@ struct HostView: View {
     @State private var tab = Tab.play
     /// This device shows the game to the players, instead of the host's screens.
     @State private var couch = false
+    /// The players went to the game list from there: back to them with the game they choose.
+    @State private var choosing = false
     @Environment(\.colors) private var t
 
     var body: some View {
         @Bindable var session = session
         Group {
             if let state = session.state, couch {
-                CouchView(state: state, chooseGame: { tab = .games; couch = false }, leave: { couch = false })
+                CouchView(state: state, chooseGame: { tab = .games; choosing = true; couch = false }, leave: { couch = false })
                     .safeAreaInset(edge: .top, spacing: 0) {
                         if !session.connected { ReconnectBar(session: session, leave: leave) }
                     }
@@ -86,7 +88,7 @@ struct HostView: View {
                 TabView(selection: $tab) {
                     PlayView(state: state, chooseGame: { tab = .games }, showGame: { tab = .play; couch = true })
                         .tabItem { Label("Play", systemImage: "play.circle.fill") }.tag(Tab.play)
-                    GamesView(state: state) { tab = .play }
+                    GamesView(state: state) { couch = choosing; choosing = false; tab = .play }
                         .tabItem { Label("Games", systemImage: "square.grid.2x2.fill") }.tag(Tab.games)
                     SettingsView(state: state, leave: leave)
                         .tabItem { Label("Settings", systemImage: "gearshape.fill") }.tag(Tab.settings)
@@ -98,6 +100,7 @@ struct HostView: View {
                 ConnectingView(session: session, leave: leave)
             }
         }
+        .onChange(of: tab) { _, now in if now != .games { choosing = false } }
         .background(t.night.ignoresSafeArea())
         .alert("That didn't work", isPresented: Binding(get: { session.alert != nil }, set: { if !$0 { session.alert = nil } })) {
             Button("OK", role: .cancel) {}
