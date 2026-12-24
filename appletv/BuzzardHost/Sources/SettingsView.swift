@@ -6,7 +6,7 @@ import SwiftUI
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
         case game, sound, look, ai, wifi, diagnostics, feedback, hub
-        var id: String { rawValue }
+        var id: Self { self }               // the list selects by id, so it must be the page itself
 
         var title: String {
             switch self {

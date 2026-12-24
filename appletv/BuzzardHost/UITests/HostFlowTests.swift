@@ -100,7 +100,7 @@ final class HostFlowTests: XCTestCase {
             if page == "game" { shot("settings") }
             row.tap()
             let there = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@ OR label BEGINSWITH[c] %@", expect, expect)).firstMatch
-            XCTAssertTrue(there.waitForExistence(timeout: 10), "\(page): no \"\(expect)\"")
+            XCTAssertTrue(there.waitForExistence(timeout: 10), "\(page): no \"\(expect)\" in:\n\(app.debugDescription)")
             Thread.sleep(forTimeInterval: 1)            // lists fill in from the hub
             shot("settings-\(page)")
             // An iPad keeps the list beside the page; an iPhone goes back to it.

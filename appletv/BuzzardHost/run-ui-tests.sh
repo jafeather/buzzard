@@ -31,5 +31,5 @@ for kind in "iPhone" "iPad"; do
   echo "== $kind"
   TEST_RUNNER_HUB_ADDRESS="http://localhost:$PORT" TEST_RUNNER_SHOTS_DIR="$SHOTS" \
     xcodebuild -project BuzzardHost.xcodeproj -scheme BuzzardHost -destination "id=$(device "$kind")" \
-    -derivedDataPath build CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO -quiet test-without-building
+    -derivedDataPath build CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO test-without-building
 done
