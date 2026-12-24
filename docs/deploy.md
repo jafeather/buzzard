@@ -191,7 +191,7 @@ Claude/you push to main ──▶ GitHub Actions: tests ──pass──▶ fast
                                                                   │
 Pi: buzzard-update.timer (every 5 min) ─── git fetch deploy ◀─────┘
     new commit? AND no game in progress? AND not on hold? AND not a commit that already failed?
-      ├─ yes ▶ checkout + ansible-playbook site.yml ▶ restart buzzard ▶ health check (/api/state within 30 s)
+      ├─ yes ▶ checkout + ansible-playbook site.yml ▶ restart buzzard ▶ health check (/api/state within 30 s, then the TV screen)
       │          ├─ healthy  ▶ report "deployed ✓" to GitHub (commit status)
       │          └─ unhealthy ▶ roll back to previous commit, re-run, report "failed ✗" + log tail
       └─ no  ▶ try again next time
@@ -208,7 +208,51 @@ Pi: buzzard-update.timer (every 5 min) ─── git fetch deploy ◀───�
 - **CI** (`.github/workflows/ci.yml`): app tests, shellcheck, playbook syntax check, systemd unit check;
   on `main` it then fast-forwards `deploy`.
 
+- **The TV screen counts too:** if the TV's browser had the game page open before the update, it must
+  open it again within 90 seconds, or the release is rolled back.
+
 Files: `provision/update.sh`, `provision/systemd/buzzard-update.{service,timer}`, `.github/workflows/ci.yml`.
+
+## 5b. System updates
+
+Raspberry Pi OS and its packages (Chromium, the kernel…) are updated only when someone asks: settings page →
+**System** → **Update now**, or the MCP tool `os_update`. Both are off, and the button hidden, until the hub's owner
+turns them on with `sudo touch /etc/buzzard/allow-os-update` (off again: `sudo rm` that file). Only do that on a
+hub whose card you can reinstall yourself.
+
+> **A system update can't be undone yet.** If the check afterwards fails, the hub says what isn't working
+> but keeps the new packages. If it can't start at all, it can't send an alert either, and the card has to be
+> reinstalled. So copy a backup off the hub first (the nightly ones are on the same card):
+>
+> ```bash
+> ssh <you>@buzzard 'sudo sh -c "cat \$(ls -t /var/lib/buzzard/backups/buzzard-*.tgz | head -1)"' > buzzard-backup.tgz
+> ```
+
+1. The app creates `/var/lib/buzzard/os-update.request`; `buzzard-os-update.path` sees it and runs
+   `provision/files/os-update.py run` as root. The app itself can't install anything.
+2. It stops, changing nothing, if a game is being played, `/etc/buzzard/hold` exists, less than 1.5 GB is free, the
+   power is weak, the app, TV screen, saved games or packages aren't healthy already, or the update would
+   remove a package Buzzard needs.
+3. It backs up the games, downloads everything, installs it (`apt-get full-upgrade`; the boot chip's firmware,
+   `rpi-eeprom`, is left alone) and restarts, waiting for a game that started meanwhile.
+4. `buzzard-os-check.service` then checks for up to 10 minutes, shows the result on the settings page and
+   sends it to the feedback ntfy topic (§6c), if there is one.
+
+| Check | Passes when | |
+|---|---|---|
+| App | running for 3 minutes without a restart, and answering | must pass |
+| TV screen | the hub's own browser has had the page open for a minute | must pass |
+| Saved games | the library and scores open, with no fewer games than before | must pass |
+| Packages, kernel | nothing half-installed; the newest kernel is running | must pass |
+| Buttons, ring, sound, voice, network, Tailscale, HTTPS, relay | no driver error / present / makes a test sentence / connected | must pass if it did before |
+
+It can't tell whether a button physically works, the ring's colors are right, or the TV can be heard: look at `/diag`.
+
+Only one updater runs at a time (`/run/buzzard-update.lock`), and app updates wait until the check is done. A power
+cut while installing is finished at the next start. Check now, changing nothing:
+`sudo python3 /usr/local/lib/buzzard/os-update.py check`. Logs: `journalctl -u buzzard-os-update -u buzzard-os-check`.
+
+A new major version (Debian 14) needs a fresh install.
 
 ## 6. Hardware in the app
 

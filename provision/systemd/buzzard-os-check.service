@@ -1,0 +1,13 @@
+[Unit]
+Description=Buzzard: check that everything works after a system update
+After=buzzard.service buzzard-kiosk.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/buzzard-update/os-pending.json
+
+[Service]
+# Not oneshot: it takes minutes, and starting up mustn't wait for it.
+Type=exec
+ExecStart=/usr/bin/python3 /usr/local/lib/buzzard/os-update.py finish
+
+[Install]
+WantedBy=multi-user.target

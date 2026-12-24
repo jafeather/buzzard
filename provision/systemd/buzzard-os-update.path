@@ -1,0 +1,8 @@
+[Unit]
+Description=Start a system update when the settings page or an AI assistant asks for one
+
+[Path]
+PathExists=/var/lib/buzzard/os-update.request
+
+[Install]
+WantedBy=multi-user.target

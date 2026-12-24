@@ -346,7 +346,7 @@
         src: "{{ playbook_dir }}/files/{{ item }}"
         dest: "/usr/local/lib/buzzard/{{ item }}"
         mode: "0755"
-      loop: [hotspot.sh, backup.sh, dns-update.py, blank-cursors.py]
+      loop: [hotspot.sh, backup.sh, dns-update.py, blank-cursors.py, os-update.py]
 
     - name: Invisible pointer on the TV (a blank cursor theme for the kiosk)
       ansible.builtin.command: /usr/bin/python3 /usr/local/lib/buzzard/blank-cursors.py /usr/share/icons
@@ -374,6 +374,9 @@
         - buzzard-backup.timer
         - buzzard-dns.service
         - buzzard-dns.timer
+        - buzzard-os-update.path
+        - buzzard-os-update.service
+        - buzzard-os-check.service
       register: units
       notify: Reload systemd
 
@@ -425,8 +428,15 @@
         - buzzard-hotspot.service
         - buzzard-update.timer
         - buzzard-backup.timer
+        - buzzard-os-check.service
         - avahi-daemon.service
         - NetworkManager.service
+
+    - name: Listen for system update requests (settings page)
+      ansible.builtin.systemd:
+        name: buzzard-os-update.path
+        enabled: true
+        state: started
 
     # ------------------------------------------------------------------ Cloud AI (optional)
     # On when secrets.json has cloud_relay_url (and cloud_enroll_token for the first connection).

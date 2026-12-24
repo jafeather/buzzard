@@ -27,6 +27,10 @@ See `v1-spec.md` for the full v1 feature list.
 - [ ] Make a game with your own AI account (`make-a-game.md`): ChatGPT sign-in, the `/make` screen and the same in the iOS app are built;
   still to do: API keys for Claude and OpenAI
 
+- [ ] System updates (`deploy.md` §5b). Built 2026-12-24: health check, **Update now** on the settings page (off unless the owner allows it), MCP `os_update`.
+  Still to do: two copies of the system so a failed update is undone by itself (set up that way from
+  the first install; people who use a hub never touch the card), failure tests on the real Pi, then a monthly update at about 4 AM (never at power-on)
+
 ## Decided (2026-12-13)
 - Name: **Buzzard** (repo `buzzard`, hostname `buzzard`)
 - Wi-Fi: first network set in Raspberry Pi Imager; others added on the settings page (incl. from the hotspot); no network names in the repo (2026-12-16)
