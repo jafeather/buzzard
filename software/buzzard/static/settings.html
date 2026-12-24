@@ -17,7 +17,7 @@
   <div class="brand"><span class="title">Settings</span>
     <a class="tb" id="to-game" href="/host">Back to game</a></div>
   <div id="now"></div>
-  <nav class="jump"><a href="#game">Game</a><a href="#ages">Ages</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#system">System</a><a href="#help">Help</a></nav>
+  <nav class="jump"><a href="#game">Game</a><a href="#ages">Ages</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#system" id="os-nav" class="hide">System</a><a href="#help">Help</a></nav>
 </div>
 
 <div class="wrap">
@@ -178,7 +178,7 @@
   </div>
   </section>
 
-  <section id="system">
+  <section id="system" class="hide">
   <h2>System update</h2>
   <div class="card">
     <p style="margin:0;font-weight:700" id="os-msg"></p>
@@ -509,14 +509,15 @@ async function loadOs() {
   let u;
   try { u = await (await fetch("/api/os-update")).json(); }
   catch { $("os-when").textContent = "The hub isn't answering. It may be restarting."; osTimer = setTimeout(loadOs, 5000); return; }
+  for (const id of ["system", "os-nav"]) $(id).classList.toggle("hide", !u.available);
   const busy = u.state === "running";
-  $("os-msg").textContent = busy ? `${u.message}…`.replace(/\.…$/, ".") : u.message || (u.available ? "Not updated from here yet." : "Only on the Raspberry Pi hub.");
+  $("os-msg").textContent = busy ? `${u.message}…`.replace(/\.…$/, ".") : u.message || "Not updated from here yet.";
   $("os-msg").style.color = u.state === "failed" ? "var(--coral)" : "";
   $("os-when").textContent = busy ? "You can close this page." : u.finished_at ? osDay(u.finished_at)
     + (u.last_ok && u.last_ok !== u.finished_at && u.state !== "ok" ? `. Last successful update: ${osDay(u.last_ok)}` : "") : "";
   $("os-checks").innerHTML = busy ? "" : u.checks.map((c) => `<div class="net"><span class="n">${esc(c.label)}${c.note ? ` <span class="sub">${esc(c.note)}</span>` : ""}</span>
     <span style="font-weight:900;color:${c.result === "ok" ? "#5fe08b" : c.result === "failed" ? "var(--coral)" : "var(--muted)"}" aria-label="${c.result === "ok" ? "works" : "not working"}">${OS_MARK[c.result]}</span></div>`).join("");
-  $("os-start").disabled = busy || !u.available;
+  $("os-start").disabled = busy;
   if (busy) osTimer = setTimeout(loadOs, 3000);
 }
 $("os-start").onclick = async () => {

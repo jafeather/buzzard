@@ -733,7 +733,8 @@ def os_update(action: Literal["status", "start"] = "status") -> dict:
     nothing was changed), message, checks (each part of the hub: ok, failed, or same = it wasn't
     working before either), last_ok (unix time). start: install updates now. The hub is busy for up
     to an hour and restarts once; a failed update is reported but can't be undone, so ask the user
-    first and never start it on your own. Refused during a game. Not available to cloud assistants.
+    first and never start it on your own. Refused during a game, and on hubs where
+    the owner hasn't turned it on (available: false). Not available to cloud assistants.
     """
     return osupdate.start(hub) if action == "start" else osupdate.status()
 

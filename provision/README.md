@@ -128,7 +128,7 @@ joins whichever known network is in range.
 | Get updates | Nothing: the Pi checks every 5 minutes and updates itself between games |
 | See whether the hub took an update | On GitHub, the commit shows a **deploy/buzzard-hub** check: *Running on the hub* or *Rolled back* (only if you saved a GitHub token at setup) |
 | Update right now | `ssh <you>@buzzard` (Tailscale) → `sudo buzzard-update` (shows progress, then "Done") |
-| Update Raspberry Pi OS | [Copy a backup off the hub](../docs/deploy.md#5b-system-updates), then host page → **Settings** → **System** → **Update now** |
+| Update Raspberry Pi OS (off unless you [turn it on](../docs/deploy.md#5b-system-updates)) | [Copy a backup off the hub](../docs/deploy.md#5b-system-updates), then host page → **Settings** → **System** → **Update now** |
 | Pause updates | `sudo touch /etc/buzzard/hold` (resume: `sudo rm /etc/buzzard/hold`) |
 | Add another Wi-Fi network (e.g. a second one at home) | Host page → **Settings** → **Wi-Fi** → pick it, enter the password → **Save** |
 | Change a saved network's password | Host page → **Settings** → **Wi-Fi** → enter the same network name with the new password → **Save** |

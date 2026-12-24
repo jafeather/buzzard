@@ -156,6 +156,7 @@ def on_pi(tmp_path, monkeypatch):
     unit = tmp_path / "unit"
     unit.touch()
     monkeypatch.setattr(os_update, "UNIT", unit)
+    monkeypatch.setattr(os_update, "ALLOWED", unit)
     monkeypatch.setattr(os_update, "UPDATE_DIR", tmp_path)
     monkeypatch.setattr(os_update, "HOLD", tmp_path / "hold")
     yield tmp_path
@@ -165,6 +166,13 @@ def on_pi(tmp_path, monkeypatch):
 def test_simulator_cannot_update(client):
     assert client.get("/api/os-update").json()["available"] is False
     assert client.post("/api/os-update", json={"confirm": True}).status_code == 409
+
+
+def test_off_until_the_owner_allows_it(client, on_pi, monkeypatch):
+    monkeypatch.setattr(os_update, "ALLOWED", on_pi / "allow")
+    assert client.get("/api/os-update").json()["available"] is False
+    assert client.post("/api/os-update", json={"confirm": True}).status_code == 409
+    assert not os_update._request().exists()
 
 
 def test_request_once_and_only_when_confirmed(client, on_pi, monkeypatch):

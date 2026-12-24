@@ -14,6 +14,9 @@ from . import storage
 
 UPDATE_DIR = Path(os.environ.get("BUZZARD_UPDATE_DIR", "/var/lib/buzzard-update"))
 UNIT = Path("/etc/systemd/system/buzzard-os-update.path")
+# Until a hub keeps two copies of its system, a bad update can leave it unusable, and the people who
+# use it can't repair that. So this is off unless the owner created this file.
+ALLOWED = Path("/etc/buzzard/allow-os-update")
 HOLD = Path("/etc/buzzard/hold")
 IDLE_S = 1800               # same rule as the updaters
 
@@ -40,7 +43,7 @@ def status() -> dict:
         s = {}
     if s.get("state") == "running" and _cut_off(s):
         s.update(state="refused", message="The hub was switched off before anything was installed.")
-    out = {"available": UNIT.exists(), "state": s.get("state", "never"), "message": s.get("message", ""),
+    out = {"available": UNIT.exists() and ALLOWED.exists(), "state": s.get("state", "never"), "message": s.get("message", ""),
            "started_at": s.get("started_at"), "finished_at": s.get("finished_at"), "last_ok": s.get("last_ok"),
            "checks": s.get("checks") or [], "can_undo": False}
     if _request().exists():
@@ -52,7 +55,7 @@ def start(hub) -> dict:
     """Ask for a system update now. Raises ValueError with the reason if it can't start."""
     s = status()
     if not s["available"]:
-        raise ValueError("system updates only work on the Raspberry Pi hub")
+        raise ValueError("system updates aren't turned on for this hub (docs/deploy.md, System updates)")
     if s["state"] == "running":
         raise ValueError("a system update is already running")
     if HOLD.exists():

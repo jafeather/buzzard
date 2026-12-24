@@ -216,7 +216,9 @@ Files: `provision/update.sh`, `provision/systemd/buzzard-update.{service,timer}`
 ## 5b. System updates
 
 Raspberry Pi OS and its packages (Chromium, the kernel…) are updated only when someone asks: settings page →
-**System** → **Update now**, or the MCP tool `os_update`.
+**System** → **Update now**, or the MCP tool `os_update`. Both are off, and the button hidden, until the hub's owner
+turns them on with `sudo touch /etc/buzzard/allow-os-update` (off again: `sudo rm` that file). Only do that on a
+hub whose card you can reinstall yourself.
 
 > **A system update can't be undone yet.** If the check afterwards fails, the hub says what isn't working
 > but keeps the new packages. If it can't start at all, it can't send an alert either, and the card has to be
