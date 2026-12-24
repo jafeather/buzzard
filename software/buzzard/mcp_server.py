@@ -24,7 +24,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 import logging
 from urllib.parse import parse_qs
 
-from . import agents, cards, cloud, diag, feedback, game_plan, history, storage
+from . import agents, cards, cloud, diag, feedback, game_plan, history, storage, topics
 from .engine import COLOR_NAMES, PLAYERS
 from .ladder import LADDERS, SAFE
 from .hub import ACTIONS, PIN, SIM, hub, player_id
@@ -36,12 +36,13 @@ There are two kinds of game (game_type): "jeopardy", a board of clues for up to 
 "ladder", the Quiz Ladder: one player climbs 15 (or 10) multiple-choice questions for pretend money.
 
 Typical requests and how to handle them:
-- "Make a game about X, Y, Z" / "make us a new game": call plan_game with what the user said
-  (audience: who's playing and their ages, if they said). If it isn't ready, ask the user its
-  questions in one short message (always find out roughly how old the players are; suggest related
-  categories they can pick from), then call plan_game again with the answers. When ready: get_game_format, write the
-  game, save_game (load=true to put it on the TV). Pitch clues to the audience; add 1-3 real sources
-  per clue (and a short note) so the host can fact-check; never invent links.
+- "I want to play a new Buzzard game" / "make us a game" / "make a game about X": call plan_game right
+  away with what the user said, however little that is; never ask them for a list of details first. It
+  guides the conversation: ask the user its one question, call it again with the answer and the asked
+  list it gives you, and repeat until it's ready. One question per message, and nothing they already
+  told you. When ready: get_game_format, write the game, save_game (load=true to put it on the TV).
+  Pitch clues to the players' ages; add 1-3 real sources per clue (and a short note) so the host can
+  fact-check; never invent links.
 - "Make a quiz ladder" / "a multiple-choice game, one player going for the million": the same steps
   with game_type="ladder" in plan_game and get_game_format.
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
@@ -161,6 +162,7 @@ GAME_FORMAT = {
         "daily_doubles": "optional 0-3, how many random Daily Doubles when none are flagged (default 1)",
         "final": "optional {category, clue, response, sources?, image?, note?, say?}: Final Jeopardy after the board",
     },
+    "topics": topics.GUIDE,
     "limits": "1-6 categories, 1-10 clues each. A standard board is 6 categories x 5 clues plus a final.",
     "tips": [
         "Clues get harder as value goes up within a category.",
@@ -180,6 +182,14 @@ GAME_FORMAT = {
         "spelling (homophones, 'sounds like', anagrams, silent letters, 'starts with the letter'): read "
         "aloud, 'a word that sounds like knight' just says the answer. save_game refuses clues that "
         "name a sound-alike of their answer.",
+        "Kids who can't read yet play too, so every clue has to work by ear alone, heard once. That also "
+        "rules out sums with several steps and anything that needs a keyboard, a map or a picture.",
+        "Don't ask for a date or year. A year in the clue is a fine hint; the answer should be the event, "
+        "person or place.",
+        "The answer is a name or a few words, not a sentence or an explanation the host has to judge.",
+        "High values are harder, not more obscure: a good $1000 can be worked out or remembered. No trivia "
+        "counts ('how many staircases') and no opinions ('the greatest player').",
+        "An easy $200 is good, even for older kids: everyone should get to answer something.",
         "Clues may be read aloud by the TV. Add 'say' only where a name, symbol, formula or number would "
         "be misread; plain clues need nothing.",
         "Add 1-3 sources per clue (an encyclopedia page, an official or reputable site) so the host can "
@@ -205,6 +215,48 @@ GAME_FORMAT = {
          "response": "What is night?",
          "why_bad": "Read aloud, 'knight' and 'night' sound the same, so the clue says the answer and makes no sense heard.",
          "better": {"clue": "The dark hours between sunset and sunrise", "response": "What is night?"}},
+        {"clue": "The Berlin Wall fell in this year", "response": "What is 1989?",
+         "why_bad": "The answer is a year: you know it or you don't, and near misses feel unfair.",
+         "better": {"clue": "In 1989 this barrier came down, reuniting a divided German city",
+                    "response": "What is the Berlin Wall?"}},
+        {"clue": "The capital city of a country in South America", "response": "What is Brasília?",
+         "why_bad": "A dozen answers fit.",
+         "better": {"clue": "Lima is the capital of this South American country", "response": "What is Peru?"}},
+        {"clue": "47 times 23, minus 186, divided by 5", "response": "What is 179?",
+         "why_bad": "Nobody can hold that in their head after hearing it once.",
+         "better": {"clue": "The bottom number of a fraction", "response": "What is the denominator?"}},
+        {"clue": "Born into slavery in Maryland around 1822, this woman escaped in 1849, then went back about 13 "
+                 "times and led some 70 people, including members of her own family, north to freedom along a "
+                 "secret network of routes and safe houses",
+         "response": "Who is Harriet Tubman?",
+         "why_bad": "Good facts, but far too long to take in by ear.",
+         "better": {"clue": "After escaping slavery, she went back again and again to lead others north on the "
+                            "Underground Railroad", "response": "Who is Harriet Tubman?"}},
+        {"clue": "He is the greatest basketball player of all time", "response": "Who is Michael Jordan?",
+         "why_bad": "That's an opinion, and it starts an argument.",
+         "better": {"clue": "This Chicago Bulls star won six NBA championships and starred with Bugs Bunny in "
+                            "'Space Jam'", "response": "Who is Michael Jordan?"}},
+        {"clue": "The number of staircases at Hogwarts", "response": "What is 142?",
+         "why_bad": "It's true to the book, but hard only because it's obscure.",
+         "better": {"clue": "Hogwarts students catch their train from this oddly numbered spot at King's Cross",
+                    "response": "What is Platform Nine and Three-Quarters?"}},
+        {"clue": "The reason you see lightning before you hear its thunder",
+         "response": "What is light travels faster than sound?",
+         "why_bad": "The answer is a whole sentence, so the host has to judge every wording.",
+         "better": {"clue": "You see this flash before you hear its thunder, because light travels faster than sound",
+                    "response": "What is lightning?"}},
+    ],
+    "good_examples": [
+        {"clue": "This planet is called the Red Planet", "response": "What is Mars?", "for": "ages 8-12, $200",
+         "why_good": "One idea and one answer, and most players get to answer it."},
+        {"clue": "Florida is in this country", "response": "What is the United States?", "for": "ages 10-11, $200",
+         "why_good": "A $200 can be this easy, even for older kids."},
+        {"clue": "A nervous clownfish crosses the ocean to bring his son home in this Pixar film",
+         "response": "What is Finding Nemo?", "for": "kids and parents, $400",
+         "why_good": "It paints a picture, and kids and parents have the same chance."},
+        {"clue": "This 1803 land deal with France roughly doubled the size of the United States",
+         "response": "What is the Louisiana Purchase?", "for": "ages 10-11, $800",
+         "why_good": "The year, the country and the size all point to one answer, so you can work it out."},
     ],
     "example": {
         "title": "Family Starter",
@@ -242,6 +294,7 @@ LADDER_FORMAT = {
                    "number would be misread. Never put the answer in it",
         }],
     },
+    "topics": topics.GUIDE,
     "limits": "10 or 15 levels, at most 150 questions. Two per level is a good size: 30 (or 20) questions.",
     "prizes": {"15": [f"${p:,}" for p in LADDERS[15]], "10": [f"${p:,}" for p in LADDERS[10]],
                "safe_levels": {"15": list(SAFE[15]), "10": list(SAFE[10])}},
@@ -254,6 +307,8 @@ LADDER_FORMAT = {
         "defended, and avoid facts that change (records, 'the most', office holders) unless you add a year.",
         "Wrong answers must be believable: the same kind of thing as the right one, similar in length and "
         "detail. If the right answer is usually the longest, players notice (save_game warns).",
+        "Don't ask for a year or date: ask for the event, person or place instead. No opinions, no obscure "
+        "counts, and no sums with several steps.",
         "One plain, true question a host can read aloud once. Don't use the answer's words in it.",
         "Mix the topics from level to level, and don't ask two questions about the same thing.",
         "Add 1-3 sources per question for the host to check. Only use URLs you are confident exist; "
@@ -269,6 +324,16 @@ LADDER_FORMAT = {
          "why_bad": "The right answer is too long for the TV and stands out from the others.",
          "better": {"question": "What is a cat's purr made with?", "correct": "Its voice box",
                     "wrong": ["Its stomach", "Its whiskers", "Its nose"]}},
+        {"question": "Which gas do plants take in to make their food?", "correct": "Carbon dioxide",
+         "wrong": ["Pizza", "Homework", "A bicycle"],
+         "why_bad": "Too easy: the other choices are silly, so only one answer is possible.",
+         "better": {"question": "Which gas do plants take in to make their food?", "correct": "Carbon dioxide",
+                    "wrong": ["Hydrogen", "Helium", "Carbon monoxide"]}},
+    ],
+    "good_examples": [
+        {"question": "What is the capital of Australia?", "correct": "Canberra",
+         "wrong": ["Sydney", "Melbourne", "Perth"], "for": "ages 12 and up, level 7",
+         "why_good": "The wrong answers are ones people really believe."},
     ],
     "example": {
         "game_type": "ladder", "title": "Quick Climb", "audience": "ages 6 and up", "levels": 10,
@@ -299,6 +364,19 @@ def get_status() -> dict:
     return hub.game.snapshot()
 
 
+@mcp.prompt(name="new_game", title="Start a new Buzzard game",
+            description="Get walked through a new game, one question at a time")
+def new_game_prompt() -> str:
+    """The guided setup as a ready-made command: nothing to fill in."""
+    return """I want to play a new Buzzard game. Walk me through it.
+
+Call plan_game now with that request. It gives you one question at a time (the kind of game, who's
+playing and how old, pictures, what we're into, the categories): ask me only that one, in a short,
+friendly message, then call plan_game again with my answer and the asked list it gave you. Once it's
+ready, call get_game_format, write the game and save it with save_game (load=true unless I say it's
+for later). Don't show me the answers unless I ask (players may be watching)."""
+
+
 @mcp.prompt(name="write_game", title="Write a Buzzard game",
             description="Write a Jeopardy-style board for your family and save it to the hub")
 def write_game_prompt(topics: str = "", players: str = "", difficulty: str = "", kind: str = "") -> str:
@@ -310,11 +388,9 @@ Topics: {topics or "ask me, or suggest some"}
 Players / ages: {players or "ask me"}
 Difficulty: {difficulty or "ask me (easy, medium, hard or mixed)"}
 
-Steps: first call plan_game with what I've told you. While it isn't ready, ask me its questions in
-one short message: ask how old the players are if I haven't said, suggest categories related to
-what I asked for that I can pick from, ask what angle I want for broad topics, and ask about
-anything personal to work in. Then call plan_game
-again with my answers. Once it's ready, call get_game_format, write the board, then save_game
+Steps: first call plan_game with what I've told you. While it isn't ready, ask me its question (one
+at a time, in a short message; suggest categories related to what I asked for that I can pick from),
+then call plan_game again with my answer and the asked list it gave you. Once it's ready, call get_game_format, write the board, then save_game
 (load=true if I want to play now). If save_game returns warnings about repeated clues, replace
 those clues and save again with overwrite=true.
 
@@ -336,7 +412,7 @@ Topics: {topics or "ask me, or suggest some"}
 Players / ages: {players or "ask me"}
 
 Steps: first call plan_game with game_type="ladder" and what I've told you. While it isn't ready, ask
-me its questions in one short message, then call it again with my answers. Once it's ready, call
+me its question (one at a time), then call it again with my answer and the asked list it gave you. Once it's ready, call
 get_game_format with game_type="ladder", write two questions for every level, then save_game
 (load=true if I want to play now). Fix anything it refuses or warns about and save again.
 
@@ -352,23 +428,27 @@ fun fact as the note (the TV shows it after the answer). Don't show me the answe
 def plan_game(request: str, audience: str | None = None, categories: list[str] | None = None,
               difficulty: Literal["easy", "medium", "hard", "mixed"] | None = None,
               size: Literal["standard", "quick"] | None = None, final: bool | None = None,
-              notes: str | None = None, you_choose: bool = False, rounds_asked: int = 0,
-              game_type: Literal["jeopardy", "ladder"] = "jeopardy") -> dict:
-    """Plan a new game with the user before writing it. Call this first when asked to make a game.
+              notes: str | None = None, you_choose: bool = False,
+              asked: list[Literal["game", "players", "ages", "seats", "pictures", "topics", "angle",
+                                  "lineup", "finish"]] | None = None,
+              game_type: Literal["jeopardy", "ladder"] | None = None) -> dict:
+    """Guide the user through setting up a new game, one question at a time. Call this first, right
+    away, when someone wants a new game, even if all they said is "I want to play a new Buzzard game".
 
     Pass what you know so far: request (the user's words), audience (who's playing and their ages,
     e.g. "kindergarten and 1st grade" or "kids 7 and 10 plus parents"; it asks for ages if missing),
     categories (ones the user chose or agreed to, not your own unconfirmed ideas), difficulty,
     size (standard 6x5, quick 3x5), final (Final round; default yes), notes (angles, inside jokes,
-    things to avoid). you_choose: the user said to pick for them. rounds_asked: how many times
-    you've already asked the user (it stops asking after 2 and fills gaps with defaults).
+    things to avoid). you_choose: the user wants no more questions ("just make it", "surprise us" as
+    the whole request); if they only leave one question to you, keep going instead. asked: the steps
+    already asked; send back the list the last answer's next gave you, so nothing is asked twice.
     game_type: "jeopardy" (a board of clues, up to four players) or "ladder" (Quiz Ladder: one player,
     multiple choice; categories are then its topics, and size quick means 10 levels instead of 15).
+    Leave it out if the user hasn't said.
 
     Returns ready, and seats: who's on which buzzer color now and who has a picture. If not ready:
-    ask_user (up to 3 questions to put to the user in one message, including who has which color
-    when no names are set) and next (how to ask, how many related categories to suggest, and an
-    optional offer of player pictures for anyone without one). If ready: the brief, any
+    ask_user (the one question to ask now: ask, how to ask it, options to pick from), still_to_come
+    (steps likely to follow) and next (what to do with the answer). If ready: the brief, any
     assumptions, avoid_categories (already in the library) and next steps. Nothing is saved.
     """
     from . import avatars
@@ -377,8 +457,9 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     can_name = CALLER.get()["kind"] != "cloud" or "set_players" in cloud_allowed()
     return game_plan.plan(request=request, audience=audience, categories=categories,
                           difficulty=difficulty, size=size, final=final, notes=notes,
-                          you_choose=you_choose, rounds_asked=rounds_asked, seats=seats,
-                          can_set_players=can_name, game_type=game_type)
+                          you_choose=you_choose, asked=asked, seats=seats,
+                          can_set_players=can_name, game_type=game_type,
+                          regulars=[p["name"] for p in history.list_players()][:8])
 
 
 @tool

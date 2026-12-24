@@ -5,8 +5,8 @@ harder, optional Daily Doubles and an optional Final round. This guide covers ho
 that plays well in a living room. An AI assistant connected to the hub gets the same guidance
 three ways:
 
-- the MCP prompt **`write_game`**, which clients that support prompts show as a ready-made command;
-- the tool **`plan_game`**, which works out with the assistant what to ask the user before writing
+- the MCP prompts **`new_game`** (guided, nothing to fill in) and **`write_game`**, which clients that support prompts show as ready-made commands;
+- the tool **`plan_game`**, which guides the user through setting up a game, one question at a time
   (see [Planning with the user](#planning-with-the-user));
 - the tool **`get_game_format`**, which returns the exact format;
 - the Claude skill in [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).
@@ -16,25 +16,43 @@ The hub also plays a **Quiz Ladder**: one player, 15 or 10 multiple-choice quest
 
 ## Planning with the user
 
-"Make us a game" isn't enough to write a good one. Before writing, the assistant finds out:
+Nobody should have to list everything up front. "I want to play a new Buzzard game" is enough: the
+assistant then asks **one easy question per message** and skips what it already knows:
 
-1. **Who's playing, how old, and who has which color.** Ages set how hard each value is, so the
-   assistant always asks them when they're missing, even if it knows who's playing ("the kids"). The
-   names go on the buzzers and the TV. Anyone without a picture can get one by describing it ("a
-   dinosaur in a party hat"). That's optional, and offered once.
-2. **The categories.** If the user gives fewer than six, the assistant suggests related ones to
-   pick from. For example, "Harry Potter, Space" might get "Magical Creatures", "Planets & Moons",
-   "Famous Wizards (beyond Hogwarts)" and "Astronauts". The assistant leaves out categories already
-   in the library, unless the user wants a rematch.
-3. **An angle for broad topics.** For "Sports": a team, an era, the Olympics?
-4. **How hard:** easy, medium, hard or mixed.
-5. **Anything personal:** a family trip, a pet, a favorite show, an inside joke, or topics to avoid.
+1. **What kind of game:** the full board, a quick board or a Quiz Ladder.
+2. **Who's playing, how old, and who has which color.** Ages set how hard each value is, so the
+   assistant always asks for them when they're missing, even if it knows who's playing ("the kids").
+   The names go on the buzzers and the TV.
+3. **Pictures,** for anyone without one: they describe it ("a dinosaur in a party hat") and the
+   assistant draws it. Skipping is fine.
+4. **What everyone is into,** with a few ideas to get started.
+5. **A narrower topic, if one is too broad.** For "fifth grade": what are they learning right now? For
+   "Sports": a team, an era, the Olympics? See [How narrow a topic should be](#how-narrow-a-topic-should-be).
+6. **The lineup.** The assistant proposes the full set of categories, built from what they said, and
+   they swap what they don't like. For example, "Harry Potter, Space" might get "Magical Creatures",
+   "Planets & Moons" and "Astronauts". It leaves out categories already in the library, unless the user
+   wants a rematch.
+7. **Last check:** how hard, and anything personal (a pet, a trip, an inside joke, topics to avoid).
 
-These go in one short message, with up to three questions at a time and the most important first.
-There are at most two rounds of questions. If the user says "you choose", the assistant picks and
-says what it assumed. With the hub connected, the `plan_game` tool does this bookkeeping: call it
-with what you know, ask its `ask_user` questions, and call it again with the answers until it
-says `ready`.
+Any question can be skipped, and "just make it" ends them all: the assistant picks and says what it
+assumed. Someone who gives the players' ages and all the categories at once isn't asked anything.
+With the hub connected, the `plan_game` tool leads this conversation ([how](mcp.md#guided-setup)).
+
+## How narrow a topic should be
+
+A category is the right size when players can guess what might come up, and the writer can list at least
+eight different answers for it, from easy to hard, before writing any clues.
+
+| Asked for | Size | What to do |
+|---|---|---|
+| Fifth grade | Too broad: a whole school year | Ask what they're learning right now. Offer a few units: fractions, the American Revolution, ecosystems |
+| Science | Too broad: a whole subject | Offer parts of it: the human body, weather and the water cycle, magnets and electricity |
+| The American Revolution | About right | People, places, events and dates to spread from easy to hard |
+| Quidditch positions | Too narrow: there are only four | Widen it one step: Quidditch |
+
+For a whole game on a broad theme, give each category its own slice of it. The assistant suggests and the
+user picks. The same advice is in `get_game_format` under `topics`, and the hub's list of broad subjects is in
+`software/buzzard/topics.py`.
 
 ## The format (short)
 
@@ -103,7 +121,22 @@ Bad clues, and how to fix them:
 | This temporary tattoo-like body art used sticky designs popular at malls and fairs | What are stick-on tattoos (or temporary tattoos)? | "Temporary tattoo" is in the clue | Kids pressed these on with a wet paper towel, and they washed off in a few days |
 | This 1993 Jurassic Park sequel's actual first film introduced audiences to living dinosaurs | What is Jurassic Park? | Answer in the clue, and it contradicts itself | Dinosaurs cloned from DNA in amber-trapped mosquitoes run loose in this 1993 Steven Spielberg film |
 | A word that sounds like "knight" but means after dark | What is night? | Read aloud, "knight" and "night" sound the same: the clue just says the answer | The dark hours between sunset and sunrise |
-- Short: the host reads it aloud. Under about 25 words.
+| The Berlin Wall fell in this year | What is 1989? | The answer is a year | In 1989 this barrier came down, reuniting a divided German city |
+| The capital city of a country in South America | What is Brasília? | A dozen answers fit | Lima is the capital of this South American country |
+| He is the greatest basketball player of all time | Who is Michael Jordan? | An opinion | This Chicago Bulls star won six NBA championships and starred with Bugs Bunny in "Space Jam" |
+
+More examples, good and bad, are in `get_game_format` (`good_examples`, `bad_examples`). They come from a
+family's own verdicts on sample questions.
+
+- No dates as answers. "The Berlin Wall fell in this year" is know-it-or-don't, and near misses feel unfair.
+  A year in the clue is a fine hint. The hub warns when an answer is just a year.
+- Answers are a name or a few words, not a sentence the host has to judge.
+- Hard, not obscure: a good $1000 can be worked out or remembered. No counting trivia ("the number of
+  staircases at Hogwarts"), no opinions ("the greatest player of all time").
+- Kids who can't read yet play too. A clue has to work by ear alone, so no sums with several steps and
+  nothing that needs a keyboard or a map.
+- An easy $200 is good, even for older kids ("Florida is in this country").
+- Short: the host reads it aloud. Under about 25 words; the hub warns above 30.
 - Heard, not seen: no wordplay that needs the spelling (homophones, "sounds like", anagrams, silent
   letters, "starts with the letter…"). The hub refuses a clue that names a word sounding like its
   answer, and warns about other spelling-only clues.
@@ -164,6 +197,7 @@ with answers to accept. No two clues with the same answer.
   that change (records, office holders) unless you give a year.
 - **Wrong answers must be believable**: the same kind of thing as the right one, and about as long. If the right
   answer is usually the longest, players notice.
+- **No silly wrong answers** past the first levels: with "Pizza" and "Homework" as choices, only one is possible.
 - **No "all of the above"** and no answers that name a letter: the hub mixes up the order every time.
 - **A fun fact as the `note`.** The TV shows it after the answer.
 - Short: 140 characters for a question, 40 for an answer.
