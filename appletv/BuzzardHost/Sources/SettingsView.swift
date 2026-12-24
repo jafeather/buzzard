@@ -5,12 +5,13 @@ import SwiftUI
 /// beside it on an iPad; one after the other on an iPhone.
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case game, sound, look, ai, wifi, diagnostics, feedback, hub
+        case game, ages, sound, look, ai, wifi, diagnostics, feedback, hub
         var id: Self { self }               // the list selects by id, so it must be the page itself
 
         var title: String {
             switch self {
             case .game: "Game"
+            case .ages: "Players' ages"
             case .sound: "Sound and voice"
             case .look: "Theme and birthdays"
             case .ai: "AI assistants"
@@ -24,6 +25,7 @@ struct SettingsView: View {
         var icon: String {
             switch self {
             case .game: "timer"
+            case .ages: "person.2.fill"
             case .sound: "speaker.wave.2.fill"
             case .look: "paintpalette.fill"
             case .ai: "sparkles"
@@ -84,6 +86,7 @@ struct SettingsView: View {
         Group {
             switch p {
             case .game: GameSettings(state: state)
+            case .ages: AgeSettings()
             case .sound: SoundSettings(state: state)
             case .look: LookSettings(state: state)
             case .ai: AISettings(state: state)
@@ -164,6 +167,66 @@ private struct GameSettings: View {
             Note("A player far ahead of second place gets a short buzzer delay, shown on the TV. It grows with the lead and goes away as the gap closes. Saved with this game.")
         }
         .listRowBackground(t.plum)
+    }
+}
+
+// MARK: players' ages
+
+private struct AgeSettings: View {
+    @State private var ages: [String: PlayerAge]?
+    @State private var name = ""
+    @State private var age = PlayerAge.years(8)
+    @State private var problem: String?
+    @Environment(HostSession.self) private var session
+    @Environment(\.colors) private var t
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach((ages ?? [:]).sorted { $0.key.localizedCaseInsensitiveCompare($1.key) == .orderedAscending }, id: \.key) { who, age in
+                    HStack {
+                        Text(who)
+                        Spacer()
+                        Text(age.text).foregroundStyle(t.soft)
+                        Button("Remove", systemImage: "trash") { save(who, nil) }
+                            .labelStyle(.iconOnly).buttonStyle(.borderless).tint(t.coral)
+                            .accessibilityLabel("Forget \(who)'s age")
+                    }
+                }
+                if ages?.isEmpty == true { Note("No ages saved yet.") }
+                if ages == nil, problem == nil { ProgressView() }
+                if let problem { Note(problem, bad: true) }
+            }
+            .listRowBackground(t.plum)
+            Section {
+                TextField("Name", text: $name).textInputAutocapitalization(.words).autocorrectionDisabled()
+                Picker("Age", selection: $age) { ForEach(PlayerAge.choices, id: \.self) { Text($0.text).tag($0) } }
+                Button("Save") {
+                    let who = String(name.trimmingCharacters(in: .whitespaces).prefix(24))
+                    hideKeyboard()
+                    save(who, age)
+                }
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            } footer: {
+                Note("So a new game can be pitched to everyone without asking each time. Saved on this hub; your connected AI assistants can read them when they plan a game. A year is added each year.")
+            }
+            .listRowBackground(t.plum)
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        do { ages = try await session.api.ages(); problem = nil }
+        catch is CancellationError {}
+        catch { problem = error.localizedDescription }
+    }
+
+    private func save(_ who: String, _ age: PlayerAge?) {
+        Task {
+            guard await session.send(.age(who, age)) else { return }
+            if age != nil { name = "" }
+            await load()
+        }
     }
 }
 
@@ -304,6 +367,14 @@ private struct AISettings: View {
     var body: some View {
         let connect = session.hub.url.appendingPathComponent("connect")
         Form {
+            if let m = state.maker {
+                Section {
+                    NavigationLink { ChatGPTView(state: state, inSettings: true) } label: {
+                        LabeledContent("Make games with ChatGPT", value: m.connected ? "Signed in" : "Off")
+                    }
+                }
+                .listRowBackground(t.plum)
+            }
             Section {
                 ForEach(agents ?? []) { a in
                     assistant(a.name, nil, a.lastUsed) {

@@ -89,12 +89,64 @@ final class HostFlowTests: XCTestCase {
         shot("ladder-result")
     }
 
+    /// Signs in and makes a game with the stand-in for ChatGPT in test_hub.py.
+    func testMakeANewGame() throws {
+        _ = try request("api/chatgpt", method: "DELETE")
+        _ = try request("api/make/cancel", post: [:])
+        try act(["action": "age", "name": "Emma", "age": 9])
+        defer { try? act(["action": "age", "name": "Emma", "age": ""]) }
+        app.launch()
+        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 30))
+        openTab("Games")
+        app.buttons["Make a new game"].tap()
+
+        let signIn = app.buttons["Continue with ChatGPT"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 10))
+        shot("make-sign-in")
+        signIn.tap()                                // the browser opens, is sent back at once, and closes by itself
+
+        let emma = app.buttons["Emma"].firstMatch
+        XCTAssertTrue(emma.waitForExistence(timeout: 30), "not signed in:\n\(app.debugDescription)")
+        emma.tap()
+        app.buttons["Quick board"].tap()
+        shot("make-form")
+        let suggest = app.buttons["Suggest categories"]
+        scrollTo(suggest)
+        suggest.tap()
+
+        let write = app.buttons["Make the game"]
+        XCTAssertTrue(write.waitForExistence(timeout: 20))
+        let first = app.textFields["Category 1"]
+        let before = first.value as? String
+        app.buttons["Swap category 1"].tap()
+        XCTAssertNotEqual(first.value as? String, before)
+        shot("make-categories")
+        scrollTo(write)
+        write.tap()
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
+        shot("make-working")
+
+        let play = app.buttons["Play now"]
+        XCTAssertTrue(play.waitForExistence(timeout: 40))
+        let replace = app.buttons["Replace this one"].firstMatch
+        scrollTo(replace)
+        shot("make-done")
+        replace.tap()
+        XCTAssertTrue(play.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(play.waitForExistence(timeout: 20))
+        play.tap()
+        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 10))
+        XCTAssertEqual(try game()["title"] as? String, "Test Night")
+        XCTAssertFalse(app.buttons["Play now"].exists)
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
     func testEverySettingsPage() throws {
         app.launch()
         XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 30))
         openTab("Settings")
         // For the pages that load something from the hub, wait for that and not for a fixed label.
-        for (page, expect) in [("game", "Time to buzz in"), ("sound", "Volume"), ("look", "Theme"), ("ai", "No AI assistants connected yet."),
+        for (page, expect) in [("game", "Time to buzz in"), ("ages", "No ages saved yet."), ("sound", "Volume"), ("look", "Theme"), ("ai", "No AI assistants connected yet."),
                                ("wifi", "On Home WiFi"), ("diagnostics", "Buttons"), ("feedback", "Send"), ("hub", "Choose another hub")] {
             // Its icon has the same id, but can't be tapped.
             let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND elementType IN %@", "settings-\(page)",
@@ -152,8 +204,10 @@ final class HostFlowTests: XCTestCase {
         try JSONSerialization.jsonObject(with: request(path, post: nil)) as? [String: Any] ?? [:]
     }
 
-    private func request(_ path: String, post: [String: Any]?) throws -> Data {
+    @discardableResult
+    private func request(_ path: String, method: String = "GET", post: [String: Any]? = nil) throws -> Data {
         var r = URLRequest(url: try XCTUnwrap(URL(string: "\(hub)/\(path)")), timeoutInterval: 10)
+        r.httpMethod = method
         if let post {
             r.httpMethod = "POST"
             r.httpBody = try JSONSerialization.data(withJSONObject: post)

@@ -159,6 +159,8 @@ final class HostTests: XCTestCase {
         """#))
         XCTAssertEqual(l.sections.map(\.title), ["Level 1", "Level 2"])
         XCTAssertEqual(l.sections[1].entries[0].wrong.count, 3)
+        XCTAssertEqual(g.sections.flatMap(\.entries).map(\.key), ["c1q1", "final"])
+        XCTAssertEqual(l.sections.flatMap(\.entries).map(\.key), ["q2", "q1"])     // in the file's order, not the screen's
     }
 
     func testAudioInWords() throws {
@@ -166,6 +168,45 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(try p(#"{"ready": 12, "total": 31, "making": true}"#).text, "Making audio… 12 of 31")
         XCTAssertEqual(try p(#"{"ready": 31, "total": 31}"#).text, "Audio ready")
         XCTAssertNil(try p(#"{"ready": 0, "total": 31}"#).tag)
+    }
+
+    func testAGameBriefSendsAgesAndNeverNames() throws {
+        XCTAssertEqual(try load("board").maker?.phase, .idle)
+        let f = try JSONDecoder().decode(MakeForm.self, from: json(
+            #"{"seats": ["Emma"], "players": ["Emma", "Dad", "Kim"], "ages": {"Emma": 9, "Dad": "adult", "Kim": 44}}"#))
+        var b = GameBrief()
+        b.fill(f)
+        XCTAssertEqual(b.players.map(\.plays), [true, false, false])
+        XCTAssertEqual(b.players.map(\.age), [.years(9), .adult, .adult])
+        b.players[1].plays = true
+        b.add(" Sam "); b.add("Sam"); b.add(" ")
+        XCTAssertEqual(b.players.count, 4); XCTAssertEqual(b.missingAge, "Sam")
+        b.players[3].age = .years(7)
+        XCTAssertNil(b.missingAge)
+        b.topics = "volcanoes, 90s music\n\nLego; "
+        b.kind = .quick
+        let sent = String(decoding: try JSONEncoder().encode(b.body), as: UTF8.self)
+        for name in ["Emma", "Dad", "Sam", "Kim"] { XCTAssertFalse(sent.contains(name)) }
+        let o = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: Any])
+        XCTAssertEqual(o["topics"] as? [String], ["volcanoes", "90s music", "Lego"])
+        XCTAssertEqual((o["ages"] as? [Any])?.map { "\($0)" }, ["9", "adult", "7"])
+        XCTAssertEqual(o["size"] as? String, "quick"); XCTAssertEqual(o["game_type"] as? String, "jeopardy")
+    }
+
+    func testMakerState() throws {
+        let m = try JSONDecoder().decode(MakerState.self, from: json(
+            #"{"phase": "choose", "step": "", "categories": [{"name": "A", "about": "a"}], "spares": [], "connected": true, "left_today": 9}"#))
+        XCTAssertEqual(m.phase, .choose); XCTAssertFalse(m.working); XCTAssertEqual(m.categories.map(\.name), ["A"])
+        let w = try JSONDecoder().decode(MakerState.self, from: json(#"{"phase": "writing", "step": "Fixing 2 questions…"}"#))
+        XCTAssertTrue(w.working); XCTAssertFalse(w.connected)
+    }
+
+    func testOnlyTheSignInReplyIsPassedOn() {
+        XCTAssertEqual(SignInReply.address(from: json("GET /auth/callback?code=a&state=b HTTP/1.1\r\nHost: 127.0.0.1:1455\r\n\r\n")),
+                       "http://127.0.0.1:1455/auth/callback?code=a&state=b")
+        XCTAssertNil(SignInReply.address(from: json("GET /favicon.ico HTTP/1.1\r\n\r\n")))
+        XCTAssertNil(SignInReply.address(from: json("POST /auth/callback?code=a HTTP/1.1\r\n\r\n")))
+        XCTAssertNil(SignInReply.address(from: Data([0xff, 0x00])))
     }
 
     func testTypedAddresses() {
@@ -237,6 +278,17 @@ final class LiveHubTests: XCTestCase {
         try await api.star("family-starter", true); try await api.star("family-starter", false)
         try await api.archive("family-starter", true); try await api.archive("family-starter", false)
         do { _ = try await api.importGame("nope", load: false); XCTFail("not JSON") } catch is HubError {}
+
+        try await api.act(.age("Emma", .years(9)))
+        let ages = try await api.ages(), form = try await api.makeForm()
+        XCTAssertEqual(ages["Emma"], .years(9)); XCTAssertTrue(form.players.contains("Emma"))
+        try await api.act(.age("Emma", nil))
+        let broad = try await api.narrow("science"), fine = try await api.narrow("volcanoes")
+        XCTAssertNotNil(broad); XCTAssertNil(fine)
+        try await api.act(.settings("games_per_day", 3))
+        s = try await state()
+        XCTAssertEqual(s.game.settings.gamesPerDay, 3); XCTAssertEqual(s.maker?.phase, .idle)
+        _ = try await api.chatGPT()
 
         let use = try await api.storage()
         XCTAssertGreaterThan(use.total, 0)

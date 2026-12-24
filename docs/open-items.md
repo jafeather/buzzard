@@ -24,8 +24,8 @@ See `v1-spec.md` for the full v1 feature list.
 - [x] Phone host page: player names, pictures, host controls. Setup (game options, handicaps, sound, theme,
   AI, Wi-Fi, feedback) moved to its own settings page, `/settings` (2026-12-21)
 - [x] Press your button to join (2026-12-17): title screen check-in, only checked-in players play
-- [ ] Make a game with your own AI account (`make-a-game.md`): ChatGPT sign-in and the `/make` screen are built;
-  still to do: API keys for Claude and OpenAI, the same screen in the iOS app
+- [ ] Make a game with your own AI account (`make-a-game.md`): ChatGPT sign-in, the `/make` screen and the same in the iOS app are built;
+  still to do: API keys for Claude and OpenAI
 
 ## Decided (2026-12-13)
 - Name: **Buzzard** (repo `buzzard`, hostname `buzzard`)

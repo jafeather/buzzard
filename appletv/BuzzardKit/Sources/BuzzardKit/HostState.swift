@@ -12,10 +12,11 @@ public struct HostState: Decodable, Equatable, Sendable {
     public var audio: AudioState
     public var cloud: CloudStatus?
     public var wifiJob: WifiJob?
+    public var maker: MakerState?       // nil: the hub is older than game making
 
     public var game: GameState { hub.game }
 
-    enum CodingKeys: String, CodingKey { case games, birthdays, audio, cloud, wifiJob = "wifi_job" }
+    enum CodingKeys: String, CodingKey { case games, birthdays, audio, cloud, maker, wifiJob = "wifi_job" }
 
     public init(from d: Decoder) throws {
         hub = try HubState(from: d)
@@ -25,6 +26,7 @@ public struct HostState: Decodable, Equatable, Sendable {
         audio = (try? c.decode(AudioState.self, forKey: .audio)) ?? AudioState()
         cloud = try? c.decode(CloudStatus.self, forKey: .cloud)
         wifiJob = try? c.decode(WifiJob.self, forKey: .wifiJob)
+        maker = try? c.decode(MakerState.self, forKey: .maker)
     }
 
     public static func decode(_ data: Data) throws -> HostState {
@@ -314,6 +316,7 @@ public struct WifiOverview: Decodable, Equatable, Sendable {
 
 public struct SavedGame: Decodable, Equatable, Sendable {
     public struct Entry: Decodable, Equatable, Sendable {
+        public var key = ""             // how the hub names it: c1q3, final, or q12 in a quiz ladder
         public var text: String         // the clue or the question
         public var answer: String
         public var wrong: [String]      // quiz ladder
@@ -364,7 +367,12 @@ public struct SavedGame: Decodable, Equatable, Sendable {
         madeBy = (try? c.decode(String.self, forKey: .madeBy)) ?? ""
         var parts: [(String, [Entry])] = ((try? c.decode([RawCategory].self, forKey: .categories)) ?? []).map { ($0.name, $0.clues) }
         if let f = try? c.decode(Entry.self, forKey: .final) { parts.append(("Final: \(f.category ?? "")", [f])) }
-        let byLevel = Dictionary(grouping: (try? c.decode([Entry].self, forKey: .questions)) ?? []) { $0.level ?? 0 }
+        for (n, part) in parts.enumerated() {
+            for i in part.1.indices { parts[n].1[i].key = part.1[i].category == nil ? "c\(n + 1)q\(i + 1)" : "final" }
+        }
+        var questions = (try? c.decode([Entry].self, forKey: .questions)) ?? []
+        for i in questions.indices { questions[i].key = "q\(i + 1)" }
+        let byLevel = Dictionary(grouping: questions) { $0.level ?? 0 }
         parts += byLevel.sorted { $0.key < $1.key }.map { ("Level \($0.key)", $0.value) }
         sections = parts.enumerated().map { Section(id: $0.offset, title: $0.element.0, entries: $0.element.1) }
     }

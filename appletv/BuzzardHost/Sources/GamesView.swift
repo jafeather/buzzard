@@ -10,6 +10,7 @@ struct GamesView: View {
     @State private var preview: GameInfo?
     @State private var playNext: GameInfo?          // asked for in the preview: once that's closed
     @State private var importing = false
+    @State private var making = false
     @State private var ask: Ask?
     @Environment(HostSession.self) private var session
     @Environment(\.colors) private var t
@@ -21,6 +22,7 @@ struct GamesView: View {
                 if playing {
                     Section { Note("A game is on. End it on the Play tab to start another one.") }.listRowBackground(t.plum)
                 }
+                if let m = state.maker { Section { maker(m) }.listRowBackground(t.plum) }
                 Section {
                     ForEach(state.games) { row($0, playing: playing) }
                     if state.games.isEmpty { Note("No games.") }
@@ -52,9 +54,22 @@ struct GamesView: View {
         }) { g in
             GamePreview(info: g, audio: state.audio, playable: !playing && !g.archived) { playNext = g }
         }
+        .sheet(isPresented: $making) { MakeView(state: state, played: played) }
         .sheet(isPresented: $importing) { ImportView(playable: !playing, played: played) }
         // Something changed on the hub (here or on another device): the archive may have, too.
         .onChange(of: state.games) { if archived != nil { Task { await loadArchived() } } }
+    }
+
+    @ViewBuilder private func maker(_ m: MakerState) -> some View {
+        Button { making = true } label: { Label("Make a new game", systemImage: "sparkles") }
+            .buttonStyle(.chunky(.gold)).padding(.vertical, 4)
+        if m.working {
+            HStack(spacing: 10) { ProgressView(); Text(m.step) }
+        } else if m.phase == .done, let title = m.title {
+            Note("\"\(title)\" is ready. Look it over before you play.")
+        } else if m.phase == .choose {
+            Note("The categories for your new game are ready to look at.")
+        }
     }
 
     private func row(_ g: GameInfo, playing: Bool) -> some View {
@@ -149,7 +164,7 @@ private struct GamePreview: View {
                 }
                 ForEach(game?.sections ?? []) { s in
                     Section(s.title) {
-                        ForEach(s.entries.indices, id: \.self) { entry(s.entries[$0]) }
+                        ForEach(s.entries.indices, id: \.self) { EntryView(q: s.entries[$0]) }
                     }
                     .listRowBackground(t.plum)
                 }
@@ -169,7 +184,14 @@ private struct GamePreview: View {
         }
     }
 
-    private func entry(_ q: SavedGame.Entry) -> some View {
+}
+
+/// A question with its answer, sources and notes.
+struct EntryView: View {
+    let q: SavedGame.Entry
+    @Environment(\.colors) private var t
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if let v = q.value { Text(Money.format(v)).font(.nunito(15, bold: true)).foregroundStyle(t.gold) }

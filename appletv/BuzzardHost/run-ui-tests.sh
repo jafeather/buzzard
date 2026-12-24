@@ -9,7 +9,7 @@ SHOTS=$(cd "${1:-build/shots}" && pwd)
 PORT=8765
 DATA=$(mktemp -d)
 
-(cd ../../software && BUZZARD_SIM=1 BUZZARD_PORT=$PORT BUZZARD_DATA="$DATA" exec python3 -m buzzard) > "$SHOTS/hub.log" 2>&1 &
+(BUZZARD_SIM=1 BUZZARD_PORT=$PORT BUZZARD_DATA="$DATA" exec python3 test_hub.py) > "$SHOTS/hub.log" 2>&1 &
 HUB=$!
 trap 'kill $HUB 2>/dev/null || true; rm -rf "$DATA"' EXIT
 for _ in $(seq 60); do curl -sf "localhost:$PORT/api/state" > /dev/null && break; sleep 0.5; done

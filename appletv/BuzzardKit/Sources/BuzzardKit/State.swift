@@ -305,12 +305,13 @@ public struct Settings: Decodable, Equatable, Sendable {
     public var cloudOn = true
     public var cloudCanHost = false
     public var statsOn = true
+    public var gamesPerDay = 10
 
     enum CodingKeys: String, CodingKey {
         case soundOn = "sound_on", volume, buzzTimeoutS = "buzz_timeout_s"
         case readAloud = "read_aloud", openAfterReading = "open_after_reading"
         case questionTimerS = "question_timer_s", voiceSpeed = "voice_speed", theme, hubName = "hub_name"
-        case cloudOn = "cloud_on", cloudCanHost = "cloud_can_host", statsOn = "stats_on"
+        case cloudOn = "cloud_on", cloudCanHost = "cloud_can_host", statsOn = "stats_on", gamesPerDay = "games_per_day"
     }
 
     public init() {}
@@ -329,6 +330,7 @@ public struct Settings: Decodable, Equatable, Sendable {
         cloudOn = (try? c.decode(Bool.self, forKey: .cloudOn)) ?? true
         cloudCanHost = (try? c.decode(Bool.self, forKey: .cloudCanHost)) ?? false
         statsOn = (try? c.decode(Bool.self, forKey: .statsOn)) ?? true
+        gamesPerDay = (try? c.decode(Int.self, forKey: .gamesPerDay)) ?? 10
     }
 }
 

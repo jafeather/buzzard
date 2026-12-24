@@ -236,21 +236,21 @@ public struct HubAPI: Sendable {
         return c.url!
     }
 
-    private func get<T: Decodable>(_ path: [String], query: [String: String] = [:], timeout: TimeInterval = 15) async throws -> T {
+    func get<T: Decodable>(_ path: [String], query: [String: String] = [:], timeout: TimeInterval = 15) async throws -> T {
         try decode(await send("GET", path, query: query, timeout: timeout))
     }
 
-    private func decode<T: Decodable>(_ data: Data) throws -> T {
+    func decode<T: Decodable>(_ data: Data) throws -> T {
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch { throw HubError.refused("The hub sent something this app doesn't understand. Update both to the newest version.") }
     }
 
-    private func send(_ method: String, _ path: [String], query: [String: String] = [:], body: JSONValue,
+    func send(_ method: String, _ path: [String], query: [String: String] = [:], body: JSONValue,
                       timeout: TimeInterval = 15) async throws -> Data {
         try await send(method, path, query: query, data: JSONEncoder().encode(body), type: "application/json", timeout: timeout)
     }
 
-    private func send(_ method: String, _ path: [String], query: [String: String] = [:], data: Data? = nil,
+    func send(_ method: String, _ path: [String], query: [String: String] = [:], data: Data? = nil,
                       type: String? = nil, timeout: TimeInterval = 15) async throws -> Data {
         var r = URLRequest(url: url(path, query: query), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         r.httpMethod = method
