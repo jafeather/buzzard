@@ -285,16 +285,16 @@ class Hub:
         g = self.game
         if g.game_type == "ladder":
             now = g.reading()
-            return now and ((id(g), *now[0]), self._ladder_text(g, now[1], now[0][1]))
+            return now and ((g, *now[0]), self._ladder_text(g, now[1], now[0][1]))
         final = g.data.get("final")
         if g.phase == "reading" and g.current:
-            return (id(g), "clue", tuple(g.current)), tts.speech_text(g.clue())
+            return (g, "clue", tuple(g.current)), tts.speech_text(g.clue())
         if g.phase == "answering" and g.current in g.daily_doubles and g.wager is not None:
-            return (id(g), "clue", tuple(g.current)), tts.speech_text(g.clue())
+            return (g, "clue", tuple(g.current)), tts.speech_text(g.clue())
         if g.phase == "final_wager" and final:
-            return (id(g), "final_category"), tts.final_category_text(final)
+            return (g, "final_category"), tts.final_category_text(final)
         if g.phase == "final_clue" and final:
-            return (id(g), "final"), tts.speech_text(final)
+            return (g, "final"), tts.speech_text(final)
         return None
 
     @staticmethod
@@ -368,17 +368,17 @@ class Hub:
         due = g.next_due()
         if due is None:
             self._tick_key = None
-        elif self._tick_key != (id(g), due):
-            self._tick_key = (id(g), due)
+        elif self._tick_key != (g, due):
+            self._tick_key = (g, due)
             asyncio.get_running_loop().create_task(self._tick(g, due))
-        if g.game_type == "ladder" and self._asked != (id(g), g.asked):
-            self._asked = (id(g), g.asked)
+        if g.game_type == "ladder" and self._asked != (g, g.asked):
+            self._asked = (g, g.asked)
             if g.asked:                                 # a new question: don't pick it again soon
                 metrics.bump("clues_played")
                 storage.save_ladder_seen(g.game_id, g.seen)
         limit = float(self.settings.get("buzz_timeout_s") or 0)
-        if g.phase == "open" and limit > 0 and self._timer_key != (id(g), g.open_seq):
-            self._timer_key = (id(g), g.open_seq)
+        if g.phase == "open" and limit > 0 and self._timer_key != (g, g.open_seq):
+            self._timer_key = (g, g.open_seq)
             g.deadline = time.time() + limit
             asyncio.get_running_loop().create_task(self._expire(g, g.open_seq, limit))
         if g.phase == "done" and not (self._recorded[0] is g and self._recorded[1] == g.revision):

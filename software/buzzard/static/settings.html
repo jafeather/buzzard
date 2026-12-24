@@ -98,10 +98,10 @@
   </section>
 
   <section id="ai">
-  <h2>Make games with your ChatGPT plan</h2>
+  <h2>Make games with your own AI</h2>
   <div class="card">
     <div id="gpt-off" class="hide">
-      <p class="sub" style="margin:0 0 10px">Sign in once and Buzzard can write new games for you. It needs a ChatGPT Plus or Pro plan, and games count toward that plan's usage.</p>
+      <p class="sub" style="margin:0 0 10px">Connect an account once and Buzzard can write new games for you. ChatGPT needs a Plus or Pro plan, and games count toward that plan's usage.</p>
       <button class="gold" id="gpt-start" style="width:100%">Continue with ChatGPT</button>
       <div id="gpt-paste" class="hide" style="margin-top:12px">
         <p style="margin:0 0 6px;font-weight:700;font-size:14px">After you approve, the page can't load. That's expected.</p>
@@ -109,10 +109,16 @@
         <div class="row"><input type="text" id="gpt-address" placeholder="127.0.0.1:1455/auth/callback?…" autocomplete="off" autocapitalize="off" spellcheck="false">
           <button class="gold" id="gpt-finish">Connect</button></div>
       </div>
+      <p style="margin:16px 0 4px;font-weight:700;font-size:14px">Or use a Claude or OpenAI API key</p>
+      <p class="sub" style="margin:0 0 8px">Get one from <a style="color:var(--soft)" href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Claude</a>
+        or <a style="color:var(--soft)" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI</a>. Each game is billed to that account, usually well under a dollar.
+        A Claude subscription can't be used directly.</p>
+      <div class="row"><input type="password" id="key-in" placeholder="sk-…" autocomplete="off" aria-label="API key">
+        <button class="gold" id="key-add">Connect</button></div>
     </div>
     <div id="gpt-on" class="hide">
-      <div class="row"><span style="flex:1">Using ChatGPT plan <span class="sub" id="gpt-who"></span></span>
-        <button id="gpt-out">Sign out</button></div>
+      <div class="row"><span style="flex:1"><span id="gpt-what"></span> <span class="sub" id="gpt-who"></span></span>
+        <button id="gpt-out">Disconnect</button></div>
       <div class="row">AI model <select id="gpt-model" style="flex:1;margin-left:auto"></select></div>
       <div class="row">Games a day, at most
         <input type="range" id="gpt-day" min="0" max="50" step="1"><span id="gpt-day-v" class="s"></span></div>
@@ -301,7 +307,7 @@ const firstState = new Promise((r) => (stateIn = r));
 let lastWifiJob = "";
 connect((s) => {
   S = s; render(); stateIn();
-  if (s.maker.connected !== gptOn) { gptOn = s.maker.connected; loadGpt(); }
+  if (s.maker.ai !== gptOn) { gptOn = s.maker.ai; loadGpt(); }
   if (document.activeElement !== $("gpt-day")) {
     $("gpt-day").value = $("gpt-day-v").textContent = s.game.settings.games_per_day ?? 10;
   }
@@ -334,23 +340,24 @@ async function loadAgents() {
 }
 const agentsLoaded = loadAgents();
 
-// --- ChatGPT account (docs/make-a-game.md) ---------------------------------------
+// --- the AI account that makes games (docs/make-a-game.md) ---------------------------------------
 const gpt = async (path, method = "POST", body) => {
-  const r = await fetch("/api/chatgpt" + path, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+  const r = await fetch("/api/" + path, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "Something went wrong.");
   return j;
 };
 let gptOn = null;
 async function loadGpt() {
-  const a = await gpt("", "GET");
+  const a = await gpt("ai", "GET");
   $("gpt-on").classList.toggle("hide", !a.connected); $("gpt-off").classList.toggle("hide", a.connected);
+  $("gpt-what").textContent = a.provider === "chatgpt" ? "Using ChatGPT plan" : `Using ${a.name}`;
   $("gpt-who").textContent = a.account; $("gpt-usage").href = a.usage_url;
   if (!a.connected) return;
   $("gpt-err").textContent = "";
   $("gpt-model").innerHTML = `<option value="">Automatic</option>`;
   try {
-    const { models, chosen } = await gpt("/models", "GET");
+    const { models, chosen } = await gpt("ai/models", "GET");
     $("gpt-model").innerHTML += models.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
     $("gpt-model").value = models.some((m) => m.id === chosen) ? chosen : "";
   } catch (e) { $("gpt-err").textContent = e.message; }
@@ -359,7 +366,7 @@ $("gpt-start").onclick = async () => {
   $("gpt-err").textContent = "";
   const tab = window.open("", "_blank");              // now, while it's still the tap: later would be blocked
   try {
-    const { url } = await gpt("/start");
+    const { url } = await gpt("chatgpt/start");
     $("gpt-paste").classList.remove("hide");
     if (tab) { tab.opener = null; tab.location = url; } else location.href = url;
   } catch (e) { if (tab) tab.close(); $("gpt-err").textContent = e.message; }
@@ -367,15 +374,21 @@ $("gpt-start").onclick = async () => {
 $("gpt-finish").onclick = async () => {
   $("gpt-err").textContent = ""; $("gpt-finish").disabled = true;
   try {
-    await gpt("/finish", "POST", { address: $("gpt-address").value });
+    await gpt("chatgpt/finish", "POST", { address: $("gpt-address").value });
     $("gpt-paste").classList.add("hide");
   } catch (e) { $("gpt-err").textContent = e.message; }
   $("gpt-address").value = ""; $("gpt-finish").disabled = false;
 };
 $("gpt-out").onclick = async () => {
-  if (!confirm("Sign out of ChatGPT? Your games stay.")) return;
-  const r = await gpt("", "DELETE");
+  if (!confirm("Disconnect this AI account? Your games stay.")) return;
+  const r = await gpt("ai", "DELETE");
   if (!r.confirmed) $("gpt-err").textContent = "Signed out here, but ChatGPT didn't confirm it. You can also remove Buzzard in ChatGPT's settings.";
+};
+$("key-add").onclick = async () => {
+  $("gpt-err").textContent = ""; $("key-add").disabled = true;
+  try { await gpt("ai/key", "POST", { key: $("key-in").value }); $("key-in").value = ""; }
+  catch (e) { $("gpt-err").textContent = e.message; }
+  $("key-add").disabled = false;
 };
 $("gpt-model").onchange = (e) => act("settings", { game_model: e.target.value });
 $("gpt-day").oninput = (e) => ($("gpt-day-v").textContent = e.target.value);

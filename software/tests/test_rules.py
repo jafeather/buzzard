@@ -80,6 +80,22 @@ def test_no_final_ends_game():
     assert g.phase == "done"
 
 
+def test_buzz_timer_starts_when_a_game_reuses_an_old_address():
+    """Python gives a new game the memory address of one that's gone, so id() can't tell them apart."""
+    async def run():
+        gid = storage.save(small(final=False), "small-hub", overwrite=True)
+        await hub.do("load", game_id=gid)
+        hub._timer_key = (id(hub.game), 1)          # what an earlier game at this address left behind
+        await hub.do("settings", buzz_timeout_s=0.01)
+        await hub.do("select", category=0, clue=0)
+        await hub.do("open")
+        assert hub.game.open_seq == 1
+        await asyncio.sleep(0.05)
+        assert hub.game.phase == "reveal"
+        await hub.do("settings", buzz_timeout_s=5)
+    asyncio.run(run())
+
+
 def test_hub_timer_handicap_and_history():
     async def run():
         gid = storage.save(small(final=False), "small-hub", overwrite=True)

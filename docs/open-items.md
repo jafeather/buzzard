@@ -24,8 +24,8 @@ See `v1-spec.md` for the full v1 feature list.
 - [x] Phone host page: player names, pictures, host controls. Setup (game options, handicaps, sound, theme,
   AI, Wi-Fi, feedback) moved to its own settings page, `/settings` (2026-12-21)
 - [x] Press your button to join (2026-12-17): title screen check-in, only checked-in players play
-- [ ] Make a game with your own AI account (`make-a-game.md`): ChatGPT sign-in and the `/make` screen are built;
-  still to do: API keys for Claude and OpenAI, the same screen in the iOS app
+- [ ] Make a game with your own AI account (`make-a-game.md`): ChatGPT sign-in, Claude and OpenAI
+  keys and the `/make` screen are built; still to do: a real game with a Claude key, the same screen in the iOS app
 
 - [ ] System updates (`deploy.md` §5b). Built 2026-12-24: health check, **Update now** on the settings page (off unless the owner allows it), MCP `os_update`.
   Still to do: two copies of the system so a failed update is undone by itself (set up that way from
