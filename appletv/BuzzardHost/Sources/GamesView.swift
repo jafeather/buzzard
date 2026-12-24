@@ -1,0 +1,257 @@
+import BuzzardKit
+import SwiftUI
+
+/// The game library: play, look through, star, archive and import games.
+struct GamesView: View {
+    let state: HostState
+    let played: () -> Void
+
+    @State private var archived: [GameInfo]?
+    @State private var preview: GameInfo?
+    @State private var playNext: GameInfo?          // asked for in the preview: once that's closed
+    @State private var importing = false
+    @State private var ask: Ask?
+    @Environment(HostSession.self) private var session
+    @Environment(\.colors) private var t
+
+    var body: some View {
+        let playing = HostScreen(state.game).playing
+        NavigationStack {
+            List {
+                if playing {
+                    Section { Note("A game is on. End it on the Play tab to start another one.") }.listRowBackground(t.plum)
+                }
+                Section {
+                    ForEach(state.games) { row($0, playing: playing) }
+                    if state.games.isEmpty { Note("No games.") }
+                }
+                .listRowBackground(t.plum)
+                Section {
+                    if let archived {
+                        ForEach(archived) { row($0, playing: playing) }
+                        if archived.isEmpty { Note("No archived games.") }
+                        Button("Hide archived games") { self.archived = nil }
+                    } else {
+                        Button("Show archived games") { Task { await loadArchived() } }
+                    }
+                }
+                .listRowBackground(t.plum)
+            }
+            .themedForm(t)
+            .themedBars(t)
+            .navigationTitle("Games")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Import", systemImage: "square.and.arrow.down") { importing = true }
+                }
+            }
+        }
+        .confirms($ask)
+        .sheet(item: $preview, onDismiss: {
+            if let g = playNext { playNext = nil; play(g) }
+        }) { g in
+            GamePreview(info: g, audio: state.audio, playable: !playing && !g.archived) { playNext = g }
+        }
+        .sheet(isPresented: $importing) { ImportView(playable: !playing, played: played) }
+        // Something changed on the hub (here or on another device): the archive may have, too.
+        .onChange(of: state.games) { if archived != nil { Task { await loadArchived() } } }
+    }
+
+    private func row(_ g: GameInfo, playing: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { preview = g } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        if g.starred { Image(systemName: "star.fill").foregroundStyle(t.gold).accessibilityLabel("Starred") }
+                        Text(g.title).font(.lilita(18)).foregroundStyle(t.cream)
+                    }
+                    Note(g.summary)
+                    HStack(spacing: 6) {
+                        if g.id == state.game.id { Tag(text: "on the TV") }
+                        if g.hasSources { Tag(text: "sources") }
+                        if state.audio.voice != nil, let a = state.audio.games[g.id]?.tag { Tag(text: a) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Shows the questions and answers")
+            HStack(spacing: 8) {
+                if g.archived {
+                    Button("Restore") { archive(g, false) }.buttonStyle(.chunky(small: true))
+                } else {
+                    Button("Play") { play(g) }.buttonStyle(.chunky(.gold, small: true)).disabled(playing)
+                        .accessibilityLabel("Play \(g.title)")
+                    Button { Task { await session.run { try await $0.star(g.id, !g.starred) } } } label: {
+                        Image(systemName: g.starred ? "star.slash" : "star")
+                    }
+                    .buttonStyle(.chunky(small: true, fill: false)).accessibilityLabel(g.starred ? "Remove star" : "Star")
+                    Button { archive(g, true) } label: { Image(systemName: "archivebox") }
+                        .buttonStyle(.chunky(small: true, fill: false)).accessibilityLabel("Archive")
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func play(_ g: GameInfo) {
+        ask = Ask(title: "Put \"\(g.title)\" on the TV?", message: "Scores reset.", button: "Play") {
+            Task { if await session.send(.load(g.id)) { played() } }
+        }
+    }
+
+    private func archive(_ g: GameInfo, _ on: Bool) {
+        let go: () -> Void = { Task { await session.run { try await $0.archive(g.id, on) } } }
+        guard on else { return go() }
+        ask = Ask(title: "Archive \"\(g.title)\"?", message: "It's hidden from the list, not deleted. Restore it any time.",
+                  button: "Archive", action: go)
+    }
+
+    private func loadArchived() async {
+        do { archived = try await session.api.games(archived: true).filter(\.archived) }
+        catch { session.alert = error.localizedDescription }
+    }
+}
+
+/// Every question and answer of a saved game, with its sources.
+private struct GamePreview: View {
+    let info: GameInfo
+    let audio: AudioState
+    let playable: Bool
+    let play: () -> Void
+    @State private var game: SavedGame?
+    @State private var warnings: [String] = []
+    @State private var problem: String?
+    @Environment(HostSession.self) private var session
+    @Environment(\.colors) private var t
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(info.title).font(.lilita(22)).foregroundStyle(t.gold)
+                    Note(info.summary)
+                    Note("Answers are shown: keep this screen from the players.")
+                    if audio.voice != nil, let a = audio.games[info.id] { Note(a.text) }
+                    if let problem { Note(problem, bad: true) }
+                    if game == nil, problem == nil { ProgressView() }
+                }
+                .listRowBackground(t.plum)
+                if !warnings.isEmpty {
+                    Section {
+                        ForEach(warnings, id: \.self) { Text($0).font(.nunito(14)) }
+                    } header: { Text("Problems in this game") } footer: {
+                        Note("Ask your AI to \"fix the problems in this game\" (it can read this list too).")
+                    }
+                    .listRowBackground(t.plum)
+                }
+                ForEach(game?.sections ?? []) { s in
+                    Section(s.title) {
+                        ForEach(s.entries.indices, id: \.self) { entry(s.entries[$0]) }
+                    }
+                    .listRowBackground(t.plum)
+                }
+            }
+            .themedForm(t)
+            .navigationTitle("Preview").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                if playable {
+                    ToolbarItem(placement: .confirmationAction) { Button("Play") { play(); dismiss() } }
+                }
+            }
+        }
+        .task {
+            do { game = try await session.api.game(info.id) } catch { problem = error.localizedDescription }
+            warnings = (try? await session.api.check(info.id)) ?? []
+        }
+    }
+
+    private func entry(_ q: SavedGame.Entry) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let v = q.value { Text(Money.format(v)).font(.nunito(15, bold: true)).foregroundStyle(t.gold) }
+                Text(q.text)
+            }
+            Text(q.answer).font(.nunito(16, bold: true)).foregroundStyle(t.zap)
+            if q.dailyDouble { Tag(text: "Daily Double") }
+            if !q.wrong.isEmpty { Note("Wrong: " + q.wrong.joined(separator: " · ")) }
+            if let say = q.say { Note("Read aloud as: \(say)") }
+            if let r = q.refs, !r.isEmpty { ReferencesView(refs: r) }
+        }
+        .buttonStyle(.borderless)               // so each link in the row is its own button
+    }
+}
+
+/// Paste a game written by any AI assistant.
+private struct ImportView: View {
+    let playable: Bool
+    let played: () -> Void
+    @State private var text = ""
+    @State private var problem: String?
+    @State private var saved: String?
+    @State private var giveaways: (list: [String], load: Bool)?
+    @State private var working = false
+    @Environment(HostSession.self) private var session
+    @Environment(\.colors) private var t
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextEditor(text: $text).font(.system(size: 13, design: .monospaced)).frame(minHeight: 180)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityLabel("Game JSON")
+                    PasteButton(payloadType: String.self) { items in
+                        Task { @MainActor in text = items.first ?? "" }
+                    }
+                } footer: {
+                    Note("Paste a game (JSON) from any AI assistant. AIs connected to the hub can save games directly.")
+                }
+                .listRowBackground(t.plum)
+                if let giveaways {
+                    Section {
+                        ForEach(giveaways.list, id: \.self) { Text($0).font(.nunito(14)) }
+                        Button("Save anyway") { save(load: giveaways.load, anyway: true) }
+                    } header: { Text("These clues give their answer away") } footer: {
+                        Note("Ask your AI to rewrite them, or save the game as it is.")
+                    }
+                    .listRowBackground(t.plum)
+                }
+                Section {
+                    Button("Save") { save(load: false) }
+                    if playable { Button("Save and play") { save(load: true) } }
+                    if let problem { Note(problem, bad: true) }
+                    if let saved { Text(saved).foregroundStyle(t.zap) }
+                }
+                .disabled(working || text.isEmpty)
+                .listRowBackground(t.plum)
+            }
+            .themedForm(t)
+            .navigationTitle("Import a game").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
+    }
+
+    private func save(load: Bool, anyway: Bool = false) {
+        working = true
+        problem = nil; saved = nil; giveaways = nil
+        Task {
+            do {
+                let r = try await session.api.importGame(text, load: load, allowGiveaways: anyway)
+                let w = r.warnings ?? []
+                text = ""
+                if load, w.isEmpty { dismiss(); played() }
+                else { saved = "Saved." + (w.isEmpty ? "" : " Heads up: " + w.prefix(4).joined(separator: "; ") + (w.count > 4 ? "…" : "")) }
+            } catch HubError.giveaways(let list) {
+                giveaways = (list, load)
+            } catch {
+                problem = error.localizedDescription
+            }
+            working = false
+        }
+    }
+}

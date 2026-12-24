@@ -204,6 +204,12 @@ See `v1-spec.md` for the full v1 feature list.
   - Decided for now: the TV shows it by the leader's score (🐢 +200 ms).
   - [x] Show it in the Apple TV app too (done 2026-12-21).
 
+- [ ] **iPhone and iPad host app** ([appletv/BuzzardHost](../appletv/BuzzardHost/README.md)): running the
+  game, the game library, settings and diagnostics. Built and tested in the simulators.
+  - [ ] Try it on a real iPhone and iPad with the real hub.
+  - [ ] Phones as players (decided 2026-12-24: later). The hub would need to let phones join, and
+    mixing Wi-Fi buzzing with the wired buttons needs a fairness fix.
+
 ## Longer term
 - **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to
   the TV; a TV app draws the hub's live game state and plays the sounds. First step for any app: a

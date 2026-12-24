@@ -1,24 +1,31 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking          // so the tests also run on Linux
+#endif
 
-/// Keeps a WebSocket open to a hub's /ws and turns each message into a `HubState`.
-/// Reconnects by itself (1 s, then backing off to 10 s). Use `states()` from a SwiftUI task.
+/// Keeps a WebSocket open to a hub's /ws and turns each message into a `HubState` (or, for the
+/// host app, a `HostState`). Reconnects by itself (1 s, then backing off to 10 s). Use `states()`
+/// or `hostStates()` from a SwiftUI task.
 public final class HubConnection: @unchecked Sendable {
     public let base: URL                          // http(s)://<hub>
+    /// Which screen this is, for the hub's count of connected screens: "tv" or "host".
+    public let page: String
     private var task: URLSessionWebSocketTask?
     private let session: URLSession
     private var stopped = false
 
-    public init(base: URL, session: URLSession = .shared) {
+    public init(base: URL, page: String = "tv", session: URLSession = .shared) {
         self.base = base
+        self.page = page
         self.session = session
     }
 
-    /// ws(s)://<hub>/ws?page=tv
+    /// ws(s)://<hub>/ws?page=<page>
     public var socketURL: URL {
         var c = URLComponents(url: base, resolvingAgainstBaseURL: false)!
         c.scheme = (c.scheme == "https") ? "wss" : "ws"
         c.path = "/ws"
-        c.queryItems = [URLQueryItem(name: "page", value: "tv")]
+        c.queryItems = [URLQueryItem(name: "page", value: page)]
         return c.url!
     }
 
@@ -26,14 +33,20 @@ public final class HubConnection: @unchecked Sendable {
     public func url(_ path: String) -> URL? { URL(string: path, relativeTo: base)?.absoluteURL }
 
     /// A state, a drop (while it reconnects), or a ping's round trip.
-    public enum Update: Sendable { case state(HubState), disconnected(String), roundTrip(TimeInterval) }
+    public enum Feed<State: Sendable>: Sendable { case state(State), disconnected(String), roundTrip(TimeInterval) }
+    public typealias Update = Feed<HubState>
 
     /// How often to ping the hub, for `Latency`.
     public var pingEvery: TimeInterval = 5
 
     /// Every state the hub sends, a `.disconnected` for each failed try while it reconnects, and
     /// a `.roundTrip` every `pingEvery` seconds.
-    public func states() -> AsyncStream<Update> {
+    public func states() -> AsyncStream<Update> { feed { try? HubState.decode($0) } }
+
+    /// The same, with everything the host needs.
+    public func hostStates() -> AsyncStream<Feed<HostState>> { feed { try? HostState.decode($0) } }
+
+    private func feed<State: Sendable>(_ decode: @escaping @Sendable (Data) -> State?) -> AsyncStream<Feed<State>> {
         AsyncStream { cont in
             let loop = Task { [weak self] in
                 var delay: UInt64 = 1
@@ -60,7 +73,7 @@ public final class HubConnection: @unchecked Sendable {
                             case .data(let d): data = d
                             @unknown default: continue
                             }
-                            if let state = try? HubState.decode(data) {
+                            if let state = decode(data) {
                                 delay = 1
                                 cont.yield(.state(state))
                             }

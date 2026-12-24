@@ -2,52 +2,6 @@ import BuzzardKit
 import Foundation
 import Observation
 
-/// The hub the TV shows, remembered in UserDefaults so the picker only appears on first launch
-/// (and when the Menu button goes back to it).
-struct SavedHub: Codable, Equatable {
-    var name: String            // "Buzzard on buzzard", or the address typed in
-    var url: URL                // http(s)://<hub>
-    /// The hub's Bonjour TXT `id`, when it was picked from the list: lets the TV follow it to a
-    /// new address. Nil for an address typed by hand.
-    var id: String? = nil
-
-    private static let key = "hub"
-
-    static func load() -> SavedHub? {
-        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(SavedHub.self, from: $0) }
-    }
-
-    static func save(_ hub: SavedHub?) {
-        if let hub, let data = try? JSONEncoder().encode(hub) {
-            UserDefaults.standard.set(data, forKey: key)
-        } else {
-            UserDefaults.standard.removeObject(forKey: key)
-        }
-    }
-
-    /// An address typed on the TV: "buzzard.local", "192.168.1.20", "https://s1.example.com".
-    /// Without a scheme, LAN names and IPs get http (the hub listens on port 80) and anything
-    /// else gets https.
-    static func from(typed text: String) -> SavedHub? {
-        var s = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !s.isEmpty else { return nil }
-        if !s.contains("://") {
-            let host = s.split(separator: "/").first.map(String.init)?.split(separator: ":").first.map(String.init) ?? s
-            let local = host.hasSuffix(".local") || !host.contains(".")
-                || host.allSatisfy { $0.isNumber || $0 == "." }
-            s = (local ? "http://" : "https://") + s
-        }
-        guard let c = URLComponents(string: s), let host = c.host, !host.isEmpty,
-              c.scheme == "http" || c.scheme == "https" else { return nil }
-        var base = URLComponents()
-        base.scheme = c.scheme
-        base.host = host
-        base.port = c.port
-        guard let url = base.url else { return nil }
-        return SavedHub(name: host, url: url)
-    }
-}
-
 /// One hub connection: the latest frame (screen, header, scores), whether the socket is up,
 /// and what the debug overlay shows. While the hub can't be reached, the last frame stays on
 /// screen under a banner, and Bonjour looks for the same hub at a new address.
@@ -71,7 +25,7 @@ final class HubSession {
     }
     @ObservationIgnored private var connection: HubConnection?
     @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var discovery: HubDiscovery?
+    @ObservationIgnored private let finder = MovedHubFinder()
     @ObservationIgnored private var preview = false
 
     init(hub: SavedHub) { self.hub = hub }
@@ -136,30 +90,16 @@ final class HubSession {
         stopLooking()
     }
 
-    /// Bonjour, while disconnected: the same hub (by id) at another address?
     private func lookForMovedHub() {
-        guard discovery == nil, hub.id != nil else { return }
-        let d = HubDiscovery()
-        discovery = d
-        d.start { [weak self] list in
-            Task { @MainActor in await self?.check(list) }
+        finder.look(for: hub) { [weak self] new in
+            guard let self, !self.connected else { return }
+            self.stop()
+            self.hub.url = new
+            SavedHub.save(self.hub)
+            self.policy = ReconnectPolicy()
+            self.start()
         }
     }
 
-    private func check(_ list: [HubDiscovery.Found]) async {
-        guard !connected, let id = hub.id, let f = list.first(where: { $0.txt["id"] == id }) else { return }
-        var url = f.preferredURL
-        if url == nil { url = await HubDiscovery.resolve(f) }
-        guard !connected, let new = ReconnectPolicy.moved(id: id, current: hub.url, found: [(id, url)]) else { return }
-        stop()
-        hub.url = new
-        SavedHub.save(hub)
-        policy = ReconnectPolicy()
-        start()
-    }
-
-    private func stopLooking() {
-        discovery?.stop()
-        discovery = nil
-    }
+    private func stopLooking() { finder.stop() }
 }

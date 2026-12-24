@@ -52,7 +52,7 @@ jobs:
           python -m pytest -q tts          # the voice service's socket protocol (stand-in voice)
 
       - name: Shell scripts
-        run: shellcheck provision/*.sh provision/files/*.sh provision/files/buzzard-update
+        run: shellcheck provision/*.sh provision/files/*.sh provision/files/buzzard-update appletv/BuzzardHost/*.sh
 
       - name: Playbook syntax
         run: |
@@ -122,6 +122,31 @@ jobs:
           xcodegen
           xcodebuild -project BuzzardTV.xcodeproj -scheme BuzzardTV \
             -destination 'generic/platform=tvOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build-for-testing
+
+  host-app:
+    # The iPhone and iPad host app (appletv/BuzzardHost): builds, then hosts a game on an iPhone
+    # and an iPad simulator against a hub in simulator mode. The screenshots are kept as an artifact.
+    # Not needed by promote, like the TV app.
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: software/requirements*.txt
+      - name: Install the hub's packages and XcodeGen
+        run: |
+          pip install -q -r software/requirements.txt
+          brew install xcodegen
+      - name: Build, and host a game on an iPhone and an iPad
+        run: appletv/BuzzardHost/run-ui-tests.sh "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: host-app-screenshots
+          path: ${{ runner.temp }}/shots
 
   relay-deploy:
     # Deploys the relay to Cloudflare when it changed on main (or on a manual run). Skipped until

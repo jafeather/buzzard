@@ -1,0 +1,252 @@
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import XCTest
+@testable import BuzzardKit
+
+/// The host app's rules (which buttons work when, what they send), against the hub's real states.
+final class HostTests: XCTestCase {
+    func load(_ name: String) throws -> HostState {
+        let dir = FixtureTests.dir
+        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        let file = try XCTUnwrap(files.first { $0.dropFirst(3) == "\(name).json" }, "no fixture \(name)")
+        return try HostState.decode(Data(contentsOf: dir.appendingPathComponent(file)))
+    }
+    func screen(_ name: String) throws -> HostScreen { HostScreen(try load(name).game) }
+    func ladder(_ name: String) throws -> LadderControls { try XCTUnwrap(LadderControls(try load(name).game)) }
+    func json(_ s: String) -> Data { Data(s.utf8) }
+
+    func testStateHasTheLibraryAndTheHostsFields() throws {
+        let s = try load("board")
+        XCTAssertEqual(s.games.map(\.id), ["family-quiz-ladder", "family-starter", "fixture-night", "middle-school-challenge"])
+        XCTAssertEqual(s.games[0].summary, "ages 8 and up · mixed · Quiz ladder · 15 levels · 30 questions · built-in")
+        XCTAssertEqual(s.games[2].summary, "2 categories · 5 clues")
+        XCTAssertEqual(s.game.id, "fixture-night")
+        XCTAssertNotNil(s.game.catchUp)
+        XCTAssertFalse(s.audio.available)
+        XCTAssertGreaterThan(try XCTUnwrap(s.game.player("R")).maxWager, 0)
+    }
+
+    func testTitle() throws {
+        let t = try screen("title")
+        XCTAssertTrue(t.canStart); XCTAssertFalse(t.playing); XCTAssertFalse(t.showsClueButtons); XCTAssertFalse(t.canPick)
+    }
+
+    func testClueButtonsFollowTheGame() throws {
+        // [open, judge, reveal, back, fix, pick]
+        let want: [(String, [Bool])] = [
+            ("board", [false, false, false, false, false, true]),
+            ("reading", [true, false, true, false, false, false]),
+            ("open", [false, false, true, false, false, false]),
+            ("answering", [false, true, true, false, false, false]),
+            ("after-wrong", [false, false, true, false, false, false]),
+            ("reveal", [false, false, false, true, true, false]),
+        ]
+        for (name, buttons) in want {
+            let h = try screen(name)
+            XCTAssertEqual([h.canOpen, h.canJudge, h.canReveal, h.canGoBack, h.canFix, h.canPick], buttons, name)
+            XCTAssertTrue(h.showsClueButtons, name)
+        }
+    }
+
+    func testTheHostSeesTheAnswerAndItsSources() throws {
+        let h = try screen("reading")
+        XCTAssertEqual(h.clue, "$200: The planet we live on")
+        XCTAssertEqual(h.answer, "What is Earth?")
+        XCTAssertEqual(h.check?.refs?.sources.map(\.title), ["Earth (Wikipedia)"])
+        XCTAssertEqual(h.check?.wikipedia?.absoluteString, "https://en.wikipedia.org/w/index.php?search=Earth")
+        XCTAssertNil(try screen("board").answer)
+        XCTAssertNil(try screen("board").check)
+    }
+
+    func testFinal() throws {
+        let w = try screen("final-wager")
+        XCTAssertFalse(w.showsClueButtons); XCTAssertNil(w.check)
+        let c = try screen("final-clue")
+        XCTAssertEqual(c.answer, "What is the Pacific?"); XCTAssertNotNil(c.check)
+        let d = try screen("done")
+        XCTAssertFalse(d.playing); XCTAssertFalse(d.showsClueButtons)
+    }
+
+    func testLadderControls() throws {
+        XCTAssertNil(LadderControls(try load("board").game))
+        XCTAssertFalse(try screen("ladder-choosing").showsClueButtons)
+        let q = try ladder("ladder-question")
+        XCTAssertFalse(q.answers.contains(where: \.enabled)); XCTAssertFalse(q.canWalk)
+        let c = try ladder("ladder-choosing")
+        XCTAssertEqual(c.answers.count, 4)
+        XCTAssertTrue(c.answers.allSatisfy(\.enabled)); XCTAssertFalse(c.canLock); XCTAssertTrue(c.canWalk)
+        XCTAssertEqual(c.lifelines.map(\.enabled), [true, true, false])      // the fixture has no spare to swap to
+        let s = try ladder("ladder-selected")
+        XCTAssertTrue(s.canLock); XCTAssertEqual(s.answers.filter(\.selected).count, 1)
+        let f = try ladder("ladder-fifty")
+        XCTAssertEqual(f.answers.filter(\.gone).count, 2)
+        XCTAssertFalse(f.answers.contains { $0.gone && $0.enabled }); XCTAssertFalse(f.lifelines[0].enabled)
+        XCTAssertFalse(try ladder("ladder-locked").canLock)
+        let r = try ladder("ladder-right")
+        XCTAssertTrue(r.over); XCTAssertEqual(r.nextTitle, "Next question"); XCTAssertFalse(r.canAccept)
+        let w = try ladder("ladder-wrong")
+        XCTAssertEqual(w.nextTitle, "Finish"); XCTAssertTrue(w.canAccept)
+        XCTAssertTrue(try ladder("ladder-done").canAccept); XCTAssertTrue(try ladder("ladder-done").answers.isEmpty)
+    }
+
+    func testFixingAResult() throws {
+        let g = try load("reveal").game
+        var f = try XCTUnwrap(ResultFix(g, category: 0, clue: 0))
+        XCTAssertEqual(f.results, ["G": false])
+        XCTAssertTrue(f.stillValid(g))
+        f.set("G", true); f.set("R", true)                  // only one can be right
+        XCTAssertEqual(f.results, ["G": false, "R": true])
+        XCTAssertEqual(f.summary(g), "Result: Dad +$200, Emma \u{2212}$200")
+        XCTAssertEqual(f.action.fields["results"], .object(["G": false, "R": true]))
+        XCTAssertNil(f.action.fields["amount"])
+        f.set("G", nil); f.set("R", nil)
+        XCTAssertEqual(f.summary(g), "Result: nobody answered (no points).")
+        XCTAssertNil(ResultFix(g, category: 9, clue: 0))
+        XCTAssertFalse(try XCTUnwrap(ResultFix(g, category: 1, clue: 0)).stillValid(g))
+    }
+
+    func testFixingADailyDoubleKeepsOnePlayerAndTheWager() throws {
+        let g = try load("daily-double-correct").game
+        var f = try XCTUnwrap(ResultFix(g, category: 0, clue: 1))
+        XCTAssertTrue(f.dailyDouble); XCTAssertEqual(f.wager, 300)
+        f.set("G", false)
+        XCTAssertEqual(f.results, ["G": false])
+        XCTAssertEqual(f.action.fields["amount"], .int(300))
+    }
+
+    func testActionsSendWhatTheHubExpects() throws {
+        let data = try JSONEncoder().encode(HubAction.select(1, 2).body)
+        let o = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(o["action"] as? String, "select")
+        XCTAssertEqual(o["category"] as? Int, 1); XCTAssertEqual(o["clue"] as? Int, 2)
+        XCTAssertEqual(HubAction.join("R", false).name, "leave")
+        XCTAssertEqual(HubAction.settings("volume", 40).fields, ["volume": 40])
+    }
+
+    func testAddressesEscapeNames() throws {
+        let api = HubAPI(base: URL(string: "http://buzzard.local:8765")!)
+        XCTAssertEqual(api.url(["api", "wifi", "Mom & Dad/5G"]).absoluteString,
+                       "http://buzzard.local:8765/api/wifi/Mom%20%26%20Dad%2F5G")
+        XCTAssertEqual(api.url(["api", "wifi"], query: ["scan": "true"]).absoluteString, "http://buzzard.local:8765/api/wifi?scan=true")
+        XCTAssertEqual(HubConnection(base: api.base, page: "host").socketURL.absoluteString, "ws://buzzard.local:8765/ws?page=host")
+    }
+
+    func testErrorsReadLikeTheHubsWords() {
+        XCTAssertEqual(HubError.from(status: 400, json(#"{"detail": "volume must be 0 to 100"}"#)), .refused("volume must be 0 to 100"))
+        XCTAssertEqual(HubError.from(status: 422, json(#"{"detail": {"giveaways": ["a", "b"]}}"#)), .giveaways(["a", "b"]))
+        XCTAssertEqual(HubError.from(status: 500, Data()), .refused("The hub answered with an error (500)."))
+    }
+
+    func testOnlyWebLinksAreOpened() throws {
+        let r = try JSONDecoder().decode(References.self, from: json(
+            #"{"sources": [{"url": "javascript:alert(1)"}, {"url": "https://www.nasa.gov/x"}], "image": "file:///etc/passwd"}"#))
+        XCTAssertEqual(r.sources.map(\.title), ["nasa.gov"]); XCTAssertNil(r.image)
+        let plain = try JSONDecoder().decode(References.self, from: json(#"{"sources": ["https://a.example/b"]}"#))
+        XCTAssertEqual(plain.sources.count, 1)
+    }
+
+    func testSavedGamePreview() throws {
+        let g = try JSONDecoder().decode(SavedGame.self, from: json(#"""
+        {"title": "T", "categories": [{"name": "A", "clues": [{"value": 200, "clue": "c", "response": "r", "daily_double": true}]}],
+         "final": {"category": "F", "clue": "fc", "response": "fr"}}
+        """#))
+        XCTAssertEqual(g.sections.map(\.title), ["A", "Final: F"])
+        XCTAssertTrue(g.sections[0].entries[0].dailyDouble)
+        let l = try JSONDecoder().decode(SavedGame.self, from: json(#"""
+        {"title": "L", "questions": [{"level": 2, "question": "q2", "correct": "x", "wrong": ["a", "b", "c"]},
+                                     {"level": 1, "question": "q1", "correct": "y", "wrong": []}]}
+        """#))
+        XCTAssertEqual(l.sections.map(\.title), ["Level 1", "Level 2"])
+        XCTAssertEqual(l.sections[1].entries[0].wrong.count, 3)
+    }
+
+    func testAudioInWords() throws {
+        func p(_ s: String) throws -> AudioState.Progress { try JSONDecoder().decode(AudioState.Progress.self, from: json(s)) }
+        XCTAssertEqual(try p(#"{"ready": 12, "total": 31, "making": true}"#).text, "Making audio… 12 of 31")
+        XCTAssertEqual(try p(#"{"ready": 31, "total": 31}"#).text, "Audio ready")
+        XCTAssertNil(try p(#"{"ready": 0, "total": 31}"#).tag)
+    }
+
+    func testTypedAddresses() {
+        XCTAssertEqual(SavedHub.from(typed: " buzzard.local ")?.url.absoluteString, "http://buzzard.local")
+        XCTAssertEqual(SavedHub.from(typed: "192.168.1.20:8000/host")?.url.absoluteString, "http://192.168.1.20:8000")
+        XCTAssertEqual(SavedHub.from(typed: "s1.example.com")?.url.absoluteString, "https://s1.example.com")
+        XCTAssertNil(SavedHub.from(typed: "  "))
+    }
+}
+
+/// Plays a game and visits every settings call on a real hub in simulator mode. Skipped unless
+/// HUB_ADDRESS is set (CI starts a hub and sets it; see appletv/BuzzardHost/README.md).
+final class LiveHubTests: XCTestCase {
+    func testHostAGameAndReadEverySetting() async throws {
+        guard let a = ProcessInfo.processInfo.environment["HUB_ADDRESS"], let base = URL(string: a) else {
+            throw XCTSkip("set HUB_ADDRESS to a simulator hub to run this")
+        }
+        let api = HubAPI(base: base)
+        let sim = try await api.diagnostics().simulator
+        try XCTSkipUnless(sim, "only against a simulator hub: this changes games and settings")
+        func state() async throws -> HostState {
+            try HostState.decode(try await URLSession.shared.data(from: base.appendingPathComponent("api/state")).0)
+        }
+
+        try await api.act(.load("family-starter"))
+        try await api.act(.name("R", "Dad"))
+        try await api.act(.join("R", true)); try await api.act(.join("G", true))
+        try await api.act(.start)
+        try await api.act(.select(0, 0))
+        var s = try await state()
+        if s.game.phase == .ddWager { try await api.act(.dailyDouble("R", 100)) } else {
+            try await api.act(.open)
+            try await api.press("R")
+            s = try await state()
+            XCTAssertEqual(s.game.winner, "R")
+        }
+        try await api.act(.correct)
+        s = try await state()
+        XCTAssertGreaterThan(s.game.player("R")?.score ?? 0, 0)
+        var fix = try XCTUnwrap(ResultFix(s.game, category: 0, clue: 0))
+        fix.set("R", false)
+        try await api.act(fix.action)
+        s = try await state()
+        XCTAssertLessThan(s.game.player("R")?.score ?? 0, 0)
+        try await api.act(.end)
+        do { try await api.act(.end); XCTFail("nothing to end") }
+        catch let e as HubError { guard case .refused = e else { return XCTFail("\(e)") } }
+
+        try await api.act(.settings("volume", 35)); try await api.act(.catchUp("on", true))
+        try await api.act(.birthday("Emma", "03-14")); try await api.act(.handicap("R", 50))
+        s = try await state()
+        XCTAssertEqual(s.game.settings.volume, 35); XCTAssertEqual(s.birthdays.map(\.day), [14])
+        XCTAssertEqual(s.game.catchUp?.on, true); XCTAssertEqual(s.game.player("R")?.handicapMs, 50)
+        try await api.act(.birthday("Emma", ""))
+
+        let themes = try await api.themes(), voices = try await api.voices(), wifi = try await api.wifi(scan: true)
+        XCTAssertFalse(themes.isEmpty); XCTAssertFalse(voices.isEmpty); XCTAssertFalse(wifi.nearby?.isEmpty ?? true)
+        try await api.addWifi("Mom & Dad/5G", password: "longenough", join: false)
+        let saved = try await api.wifi().saved.map(\.ssid)
+        XCTAssertTrue(saved.contains("Mom & Dad/5G"))
+        let left = try await api.agents()
+        XCTAssertTrue(left.isEmpty)
+        _ = try await api.cloud()
+
+        let games = try await api.games(archived: true)
+        let preview = try await api.game(games[0].id)
+        XCTAssertFalse(preview.sections.isEmpty)
+        _ = try await api.check(games[0].id)
+        try await api.star("family-starter", true); try await api.star("family-starter", false)
+        try await api.archive("family-starter", true); try await api.archive("family-starter", false)
+        do { _ = try await api.importGame("nope", load: false); XCTFail("not JSON") } catch is HubError {}
+
+        let use = try await api.storage()
+        XCTAssertGreaterThan(use.total, 0)
+        let cal = try await api.calibrate(["gamma": .double(2.0)])
+        XCTAssertEqual(cal.gamma, 2.0)
+        _ = try await api.calibrate(["reset": true])
+        try await api.testRing("rainbow"); try await api.showOnRing("#ff0000")
+        try await api.tapCard("04:A2:2B:C1:5D:6E:80"); try await api.nameCard("04:A2:2B:C1:5D:6E:80", "Space")
+        let d = try await api.diagnostics()
+        XCTAssertEqual(d.nfc?.cards.first?.name, "Space"); XCTAssertFalse(d.presses.isEmpty)
+        try await api.forgetCard("04:A2:2B:C1:5D:6E:80")
+    }
+}

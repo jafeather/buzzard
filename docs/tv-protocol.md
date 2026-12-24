@@ -16,6 +16,12 @@ player answering, a wrong answer, the reveal, a Daily Double (wager, clue, corre
   when the hub has a certificate. Prefer the `https` address when there is one.
 - **By hand:** `buzzard.local`, the hub's IP, or its HTTPS name (`/diag` shows all three).
 
+## Host apps
+
+The iPhone and iPad host app (`appletv/BuzzardHost`) connects the same way with `?page=host`, reads the
+other top-level fields too, and acts through the REST API the web pages use (`POST /api/action`, and
+the rest in `software/buzzard/server.py`). The hub checks every action.
+
 ## Connection
 
 `ws(s)://<hub>/ws?page=tv` is a WebSocket. Each message the hub sends is the **whole state** as JSON

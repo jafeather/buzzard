@@ -24,6 +24,7 @@ targets:
     platform: tvOS
     sources:
       - path: Sources
+      - path: ../Shared             # drawing the iPhone and iPad app uses too
       - path: ../Art/Assets.xcassets
       - path: ../Art/Fonts
         includes: ["*.ttf"]

@@ -1,0 +1,61 @@
+# Buzzard Host (the iPhone and iPad app)
+
+SwiftUI, iOS 17, one app for both. It does what the hub's web pages for the host do: run a game
+(`/host`), change settings (`/settings`) and check the hardware (`/diag`). It has no player side:
+players use the physical buttons.
+
+| Tab | What's there |
+| --- | --- |
+| Play | The buttons for this moment, the clue and its answer, wagers, the final round, quiz ladder controls, read-aloud, the board (tap a played clue to fix its result), players, the all-time table |
+| Games | The library: play, preview with answers and sources, star, archive, import JSON |
+| Settings | Game, sound and voice, theme and birthdays, AI assistants, Wi-Fi, diagnostics (buttons, ring, ring colors, cards, storage), feedback, this hub |
+
+An iPad shows the buttons and the board side by side, and the settings list next to the open page.
+
+It uses the hub's existing WebSocket and REST API, so there is nothing to add to the hub or to its
+MCP server for it. The hub checks every action; the app only decides which buttons make sense
+right now, with the same rules as the web pages. Those rules, the requests and the state types are
+in [`../BuzzardKit`](../BuzzardKit) (`HostScreen`, `LadderControls`, `ResultFix`, `HubAPI`,
+`HostState`, `Diagnostics`) with tests. `../Shared` has the drawing code the Apple TV app also uses.
+
+**When you change `host.html`, `settings.html`, `ladder-host.js` or `diag.html`, change this app too.**
+
+Left to the web pages: the step-by-step Connect page for AI assistants (the app links to it), the
+health stats details on `/diag`, and taking a new photo for a player (the app picks one from the
+photo library).
+
+## Build
+
+The Xcode project is generated from `project.yml` (and not committed):
+
+```
+brew install xcodegen
+cd appletv/BuzzardHost && xcodegen && open BuzzardHost.xcodeproj
+```
+
+- Previews use the hub states in `appletv/Fixtures`.
+- Debug builds take `-connect http://localhost:8765` to skip the hub picker.
+- `./run-ui-tests.sh` starts a hub in simulator mode, then hosts a board game and a quiz ladder and
+  opens every settings page on an iPhone and an iPad simulator. CI runs it on every pull request
+  and keeps the screenshots (artifact `host-app-screenshots`).
+- `HUB_ADDRESS=http://localhost:8765 swift test --filter LiveHubTests` in `../BuzzardKit` checks
+  every request against a simulator hub, without the app.
+
+## Install on your iPhone or iPad
+
+1. Xcode → Settings → Accounts: add your Apple ID. A free one works, but the app stops opening
+   after 7 days and has to be installed again. With a paid membership it lasts a year, and
+   TestFlight works.
+2. Connect the device with a cable, and turn on Settings → Privacy & Security → Developer Mode on it.
+3. BuzzardHost target → Signing & Capabilities: pick your team. If the bundle id `dev.buzzard.host`
+   is taken, use one of your own. Don't commit either.
+4. Choose the device as the run destination and press Run.
+
+On first launch iOS asks to let the app find devices on the local network. It needs that to reach
+the hub. If it was refused: Settings → Privacy & Security → Local Network.
+
+## TestFlight (paid membership)
+
+In App Store Connect, create an app with the bundle id. Then in Xcode: Product → Archive →
+Distribute App → TestFlight. Raise `CURRENT_PROJECT_VERSION` in `project.yml` for each upload. A
+build expires after 90 days.

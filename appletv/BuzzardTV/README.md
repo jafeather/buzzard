@@ -1,7 +1,8 @@
 # BuzzardTV (the Apple TV app)
 
 SwiftUI, tvOS 17. The drawing only: the state, screen rules, connection and discovery live in
-[`../BuzzardKit`](../BuzzardKit). The plan is [docs/plans/apple-tv.md](../../docs/plans/apple-tv.md).
+[`../BuzzardKit`](../BuzzardKit), and the drawing code it shares with the iPhone and iPad
+[host app](../BuzzardHost/README.md) in `../Shared`. The plan is [docs/plans/apple-tv.md](../../docs/plans/apple-tv.md).
 
 ## Build
 

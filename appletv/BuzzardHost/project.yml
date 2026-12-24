@@ -1,0 +1,86 @@
+# The Buzzard host app for iPhone and iPad. XcodeGen makes BuzzardHost.xcodeproj (and Info.plist)
+# from this file; both are generated, so edit this instead:
+#   brew install xcodegen
+#   cd appletv/BuzzardHost && xcodegen && open BuzzardHost.xcodeproj
+name: BuzzardHost
+options:
+  bundleIdPrefix: dev.buzzard
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    # Set your own team here or in Xcode (Signing & Capabilities); it is per person.
+    DEVELOPMENT_TEAM: ""
+packages:
+  BuzzardKit:
+    path: ../BuzzardKit
+targets:
+  BuzzardHost:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: ../Shared             # drawing the Apple TV app uses too
+      - path: ../Art/Host.xcassets
+      - path: ../Art/Fonts
+        includes: ["*.ttf"]
+        buildPhase: resources
+    dependencies:
+      - package: BuzzardKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.host
+        PRODUCT_NAME: Buzzard Host
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Buzzard Host
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: Night
+          UIImageName: LaunchLogo
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIAppFonts:
+          - LilitaOne-Regular.ttf
+          - Nunito-Regular.ttf
+          - Nunito-Bold.ttf
+          - Nunito-Black.ttf
+        NSLocalNetworkUsageDescription: Buzzard looks for your Buzzard hub on the local network, so you can host the game from here.
+        NSBonjourServices: [_buzzard._tcp]
+        # Hubs without an HTTPS name are reached as http://buzzard.local or by IP.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        # Only the encryption that comes with iOS (HTTPS), so TestFlight needn't ask each time.
+        ITSAppUsesNonExemptEncryption: false
+  BuzzardHostUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: BuzzardHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.host.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        # The test presses the simulator hub's buttons over http.
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES
+schemes:
+  BuzzardHost:
+    build:
+      targets:
+        BuzzardHost: all
+    test:
+      targets: [BuzzardHostUITests]
+    run:
+      config: Debug
