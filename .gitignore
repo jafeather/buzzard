@@ -21,3 +21,4 @@ __pycache__/
 
 # Xcode builds, and the UI tests' screenshots (a real device's can show its notifications)
 appletv/*/build/
+/build/
