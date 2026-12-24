@@ -20,7 +20,7 @@ def script(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("os_update_script", PROVISION / "files/os-update.py")
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    for name, f in {"REQUEST": "request", "STATUS": "state/os-status.json", "PENDING": "state/os-pending.json",
+    for name, f in {"REQUEST": "request", "STATUS": "state/status.json", "PENDING": "state/pending.json",
                     "LOCK": "lock", "HOLD": "hold", "FEEDBACK": "feedback.json"}.items():
         monkeypatch.setattr(m, name, tmp_path / f)
     monkeypatch.setattr(m.time, "sleep", lambda s: None)
@@ -157,7 +157,7 @@ def on_pi(tmp_path, monkeypatch):
     unit.touch()
     monkeypatch.setattr(os_update, "UNIT", unit)
     monkeypatch.setattr(os_update, "ALLOWED", unit)
-    monkeypatch.setattr(os_update, "UPDATE_DIR", tmp_path)
+    monkeypatch.setattr(os_update, "STATE_DIR", tmp_path)
     monkeypatch.setattr(os_update, "HOLD", tmp_path / "hold")
     yield tmp_path
     os_update._request().unlink(missing_ok=True)
@@ -194,9 +194,9 @@ def test_not_during_a_game(client, on_pi, monkeypatch):
 
 
 def test_power_cut_before_installing_does_not_block_forever(on_pi):
-    (on_pi / "os-status.json").write_text(json.dumps({"state": "running", "message": "Downloading", "boot_id": "old"}))
+    (on_pi / "status.json").write_text(json.dumps({"state": "running", "message": "Downloading", "boot_id": "old"}))
     assert os_update.status()["state"] == "refused"
-    (on_pi / "os-pending.json").touch()
+    (on_pi / "pending.json").touch()
     assert os_update.status()["state"] == "running"
 
 
@@ -216,3 +216,60 @@ def test_cloud_assistants_cannot_update():
     from buzzard.mcp_server import CLOUD_HOST_TOOLS, CLOUD_TOOLS, mcp
     assert "os_update" in {t.name for t in asyncio.run(mcp.list_tools())}
     assert "os_update" not in CLOUD_TOOLS | CLOUD_HOST_TOOLS
+
+
+# --- two copies of the system: trying the spare one ----------------------------------------------
+@pytest.fixture
+def two(script, monkeypatch):
+    """A hub running copy A. `two.root` is the root partition of the running copy."""
+    c = types.SimpleNamespace(root=4, default="A", trial=[], copied=0)
+    spec = {4: ("A", 2, 4), 5: ("B", 3, 5)}
+    c.layout = lambda: None
+    c.slots = lambda d: (spec[c.root], spec[9 - c.root])
+    c.make_default = lambda d, slot: setattr(c, "default", slot[0])
+    c.restart = lambda trial: c.trial.append(trial)
+
+    def copy(d):
+        c.copied += 1
+
+    def try_spare(d, before):
+        script.write(script.PENDING, {"phase": "trial", "trial": "B", "from": "A", "before": before})
+        c.restart(True)
+    c.copy, c.try_spare = copy, try_spare
+    monkeypatch.setattr(script, "card", lambda: c)
+    monkeypatch.setattr(script.wait_healthy, "__defaults__", (0,))
+    script.trial()
+    script.boot = "two"
+    return c
+
+
+def test_a_working_copy_is_kept(script, two):
+    assert two.copied == 1 and two.trial == [True] and two.default == "A"
+    script.write(script.PENDING, {"phase": "trial", "trial": "B", "from": "A", "before": script.now})
+    two.root = 5
+    assert script.finish() == 0
+    assert two.default == "B" and status(script)["state"] == "ok" and not script.PENDING.exists()
+
+
+def test_a_broken_copy_is_undone(script, two):
+    script.write(script.PENDING, {"phase": "trial", "trial": "B", "from": "A", "before": script.now})
+    two.root, script.now["ok"]["tv"] = 5, False
+    assert script.finish() == 1
+    assert two.trial == [True, False] and two.default == "A"        # a normal start: back to A
+    two.root, script.boot = 4, "three"
+    assert script.finish() == 1
+    s = status(script)
+    assert s["state"] == "failed" and "TV screen" in s["message"] and script.alerts[-1][0].endswith("undone")
+    assert not script.PENDING.exists() and two.default == "A"
+
+
+def test_a_copy_that_never_started_is_reported(script, two):
+    script.write(script.PENDING, {"phase": "trial", "trial": "B", "from": "A", "before": script.now})
+    assert script.finish() == 1                                     # still A
+    assert "didn't start" in status(script)["message"]
+
+
+def test_nothing_is_tried_on_a_broken_hub(script, two):
+    script.now["ok"]["app"] = False
+    assert script.trial() == 1
+    assert two.copied == 1 and status(script)["state"] == "refused"

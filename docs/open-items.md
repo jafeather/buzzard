@@ -28,8 +28,10 @@ See `v1-spec.md` for the full v1 feature list.
   keys and the `/make` screen are built; still to do: a real game with a Claude key, the same screen in the iOS app
 
 - [ ] System updates (`deploy.md` §5b). Built 2026-12-24: health check, **Update now** on the settings page (off unless the owner allows it), MCP `os_update`.
-  Still to do: two copies of the system so a failed update is undone by itself (set up that way from
-  the first install; people who use a hub never touch the card), failure tests on the real Pi, then a monthly update at about 4 AM (never at power-on)
+  Two copies of the system from first setup, and moving a hub to a new card (§5c, §5d), built 2026-12-24; not yet tried on a real Pi.
+  Still to do: *Update now* updates the spare copy and tries it, *Go back* in settings and MCP, restart by itself when a
+  new copy hangs while starting (`kernel_watchdog_timeout` in config.txt), failure tests on the real Pi, then a monthly
+  update at about 4 AM (never at power-on)
 
 ## Decided (2026-12-13)
 - Name: **Buzzard** (repo `buzzard`, hostname `buzzard`)

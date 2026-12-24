@@ -38,6 +38,7 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
 | `/var/lib/buzzard` | `BUZZARD_DATA`: saved games, players, scores, settings, logs. Never touched by updates |
 | `/etc/buzzard/buzzard.env` | non-secret settings (`BUZZARD_SIM=0`, port, branch, ring brightness) |
 | `/etc/buzzard/secrets.json` | Wi-Fi passwords, Tailscale key, GitHub status token, hotspot password (root only, mode 600). Never in git |
+| `/var/lib/buzzard-os` | system updates: last result, and one under way |
 | `/etc/buzzard/hold` | if present, automatic updates pause |
 
 ## 3. First-time install
@@ -61,9 +62,11 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
    so the Pi can report deploy results (lets Claude see whether a release worked). No Wi-Fi
    details: the first network comes from Imager, more are added on the settings page.
 
-   Then it writes `/etc/buzzard/secrets.json`, installs `git` and `ansible-core`, clones the repo to
-   `/opt/buzzard/app` (the `deploy` branch, or `main` until CI has created it) and runs the playbook
-   (below).
+   First it installs `git`, `ansible-core` and disk tools, clones the repo to `/opt/buzzard/app` (the
+   `deploy` branch, or `main` until CI has created it) and **divides the card** for two copies of the
+   system (§5c). That needs a restart: log in again after about 5 minutes and **run the same command
+   again**. Then it asks its questions, writes `/etc/buzzard/secrets.json`, runs the playbook (below) and
+   makes the spare copy. Moving a hub from another card: §5d.
 
    **Tailscale, no key to type:** at the end it shows a **QR code and a login link**. Scan it with
    your phone (or open the link anywhere) and log in to Tailscale; the hub joins your tailnet as
@@ -253,6 +256,52 @@ cut while installing is finished at the next start. Check now, changing nothing:
 `sudo python3 /usr/local/lib/buzzard/os-update.py check`. Logs: `journalctl -u buzzard-os-update -u buzzard-os-check`.
 
 A new major version (Debian 14) needs a fresh install.
+
+## 5c. Two copies of the system
+
+So that a bad system update can be undone, the card holds the system twice and starts one of the two. Games,
+scores and settings are on a partition both use. `provision/files/buzzard-system` (on the hub:
+`sudo buzzard-system`) does all of it; the layout is described at its top.
+
+| Command | Does |
+|---|---|
+| `status` | which copy is running, and the card's layout |
+| `copy` | makes the spare copy the same as the running one (a few minutes; the game keeps working) |
+| `try` | checks the hub, copies, restarts into the spare copy **once**, and checks again (as in §5b). Works: it becomes the normal one. Doesn't work, or never starts: the hub goes back to the old copy by itself |
+| `back` | restarts into the other copy and stays there. Games, scores, settings, Wi-Fi networks and sign-ins come along |
+
+- **Only at first setup.** `bootstrap.sh` divides a new card of 32 GB or more. A hub already in use can't be
+  divided; it keeps working with one copy. To set up a smaller card with one copy, see the message
+  `bootstrap.sh` shows (`BUZZARD_ONE_COPY=1`).
+- **How the one-time start works:** the Pi's own `tryboot`. `autoboot.txt` on partition 1 names the normal copy and the
+  one to try. Any start other than that one restart uses the normal copy, so a power cut also goes back.
+- **What it doesn't cover:** a copy that hangs without crashing needs the power switched off and on once. The
+  bootloader is in a chip on the Pi, not on the card.
+- **Not connected yet:** *Update now* (§5b) still updates the running copy. Making it update the spare copy and `try` it is next.
+- Tried in virtual machines, with today's Raspberry Pi OS among others; **not yet on a real Pi** (2026-12-24).
+
+## 5d. Moving a hub to a new card
+
+Games, players, history, settings, sign-ins (Tailscale, ChatGPT, relay), certificates and saved Wi-Fi networks move along.
+The two cards are the same hub to Tailscale and the relay, so **never run both at once**.
+
+1. **Save, on the old card.** Don't play on it afterwards; keep the card in case the new one doesn't work.
+   ```bash
+   ssh <you>@buzzard.local 'sudo buzzard-move save buzzard-move.tgz'
+   scp <you>@buzzard.local:buzzard-move.tgz .
+   ssh -t <you>@buzzard.local sudo poweroff
+   ```
+2. **Flash the new card and log in** ([steps 1–3](../provision/README.md)). The old card's fingerprint has to go first:
+   ```bash
+   ssh-keygen -R buzzard.local
+   scp buzzard-move.tgz <you>@buzzard.local:
+   ```
+3. **Run the setup command** (step 4 there), and again after the restart. The second time it finds the file and offers to restore it;
+   say yes, and yes to keeping the settings. No Tailscale login is needed.
+4. **When it works, delete the file** on both: it holds passwords and sign-ins.
+   ```bash
+   ssh <you>@buzzard.local rm buzzard-move.tgz && rm buzzard-move.tgz
+   ```
 
 ## 6. Hardware in the app
 
