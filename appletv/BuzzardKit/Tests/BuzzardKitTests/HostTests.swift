@@ -209,6 +209,34 @@ final class HostTests: XCTestCase {
         XCTAssertNil(SignInReply.address(from: Data([0xff, 0x00])))
     }
 
+    #if canImport(Darwin)                   // Linux's URLSession ignores a request's time limit
+    /// Something that accepts the connection and never answers must not hold the app up for a minute.
+    func testAHubThatNeverAnswersIsGivenUpOn() async throws {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        defer { close(fd) }
+        var a = sockaddr_in()
+        a.sin_family = sa_family_t(AF_INET)
+        a.sin_addr.s_addr = inet_addr("127.0.0.1")
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let bound = withUnsafeMutablePointer(to: &a) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, size) == 0 && listen(fd, 5) == 0 && getsockname(fd, $0, &size) == 0 }
+        }
+        XCTAssertTrue(bound)
+        let base = try XCTUnwrap(URL(string: "http://127.0.0.1:\(UInt16(bigEndian: a.sin_port))"))
+        let start = Date()
+        let there = await HubAPI(base: base).answers(within: 1)
+        XCTAssertFalse(there)
+        let c = HubConnection(base: base, page: "host")
+        c.giveUpAfter = 1
+        for await update in c.hostStates() {
+            guard case .disconnected = update else { continue }
+            break
+        }
+        c.stop()
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10)
+    }
+    #endif
+
     func testTypedAddresses() {
         XCTAssertEqual(SavedHub.from(typed: " buzzard.local ")?.url.absoluteString, "http://buzzard.local")
         XCTAssertEqual(SavedHub.from(typed: "192.168.1.20:8000/host")?.url.absoluteString, "http://192.168.1.20:8000")

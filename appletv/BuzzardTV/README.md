@@ -33,7 +33,7 @@ Run `xcodegen` again after adding files or changing `project.yml`.
 ## Using it
 
 - First launch: the hubs Bonjour finds (`_buzzard._tcp`; the HTTPS name is used when the hub
-  has one), or **Enter address**: `buzzard.local`, an IP (both http), or a full name (https).
+  has one and answers there), or **Enter address**: `buzzard.local`, an IP (both http), or a full name (https).
 - The choice is remembered. **Menu** on the game goes back to the picker (it asks first while
   connected). **Play/Pause** shows the hub address, connection state and round-trip times.
 

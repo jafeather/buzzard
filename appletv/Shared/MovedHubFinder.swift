@@ -1,8 +1,8 @@
 import BuzzardKit
 import Foundation
 
-/// Bonjour, while the connection is down: is the same hub (by its id) at another address now?
-/// For example after its DHCP lease changed.
+/// Bonjour, while the connection is down: does the same hub (by its id) answer at another address?
+/// For example after its DHCP lease changed, or when its HTTPS name can't be looked up.
 @MainActor
 final class MovedHubFinder {
     private var discovery: HubDiscovery?
@@ -15,13 +15,17 @@ final class MovedHubFinder {
         d.start { [weak self] list in
             Task { @MainActor in
                 guard let f = list.first(where: { $0.txt["id"] == id }) else { return }
-                var url = f.preferredURL
-                if url == nil { url = await HubDiscovery.resolve(f) }
-                // stop() while resolving means the connection came back by itself.
-                guard let self, self.discovery === d,
-                      let new = ReconnectPolicy.moved(id: id, current: hub.url, found: [(id, url)]) else { return }
-                self.stop()
-                moved(new)
+                // Again until it's found: a hub that's starting up announces itself before it answers.
+                // stop() means the connection came back by itself.
+                while let self, self.discovery === d {
+                    let url = await HubDiscovery.resolve(f)
+                    guard self.discovery === d else { return }
+                    if let new = ReconnectPolicy.moved(id: id, current: hub.url, found: [(id, url)]) {
+                        self.stop()
+                        return moved(new)
+                    }
+                    try? await Task.sleep(for: .seconds(5))
+                }
             }
         }
     }

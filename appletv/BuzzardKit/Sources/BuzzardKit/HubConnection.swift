@@ -39,6 +39,10 @@ public final class HubConnection: @unchecked Sendable {
     /// How often to ping the hub, for `Latency`.
     public var pingEvery: TimeInterval = 5
 
+    /// How long a try may take until the hub's first message. The system's own limit is a minute,
+    /// which looks like a hung app when the first packets get lost.
+    public var giveUpAfter: TimeInterval = 8
+
     /// Every state the hub sends, a `.disconnected` for each failed try while it reconnects, and
     /// a `.roundTrip` every `pingEvery` seconds.
     public func states() -> AsyncStream<Update> { feed { try? HubState.decode($0) } }
@@ -65,8 +69,10 @@ public final class HubConnection: @unchecked Sendable {
                         }
                     }
                     do {
+                        var first: URLSessionWebSocketTask.Message? = try await Self.first(t, within: self.giveUpAfter)
                         while true {
-                            let msg = try await t.receive()
+                            let msg: URLSessionWebSocketTask.Message
+                            if let f = first { msg = f; first = nil } else { msg = try await t.receive() }
                             let data: Data
                             switch msg {
                             case .string(let s): data = Data(s.utf8)
@@ -92,8 +98,39 @@ public final class HubConnection: @unchecked Sendable {
         }
     }
 
+    /// The first message, or an error once `limit` has passed. It doesn't wait for a cancelled
+    /// task to report back, because one that is still connecting may not.
+    private static func first(_ t: URLSessionWebSocketTask, within limit: TimeInterval) async throws -> URLSessionWebSocketTask.Message {
+        try await withCheckedThrowingContinuation { cont in
+            let race = Race(cont)
+            Task {
+                do { race.end(.success(try await t.receive())) } catch { race.end(.failure(error)) }
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + limit) { race.end(.failure(NoAnswer())) }
+        }
+    }
+
     public func stop() {
         stopped = true
         task?.cancel(with: .goingAway, reason: nil)
+    }
+}
+
+/// The hub accepted nothing, or said nothing, within the time a try may take.
+private struct NoAnswer: LocalizedError {
+    var errorDescription: String? { "The hub didn't answer in time." }
+}
+
+/// Resumes a continuation with whichever comes first.
+private final class Race<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cont: CheckedContinuation<T, Error>?
+    init(_ cont: CheckedContinuation<T, Error>) { self.cont = cont }
+    func end(_ r: Result<T, Error>) {
+        lock.lock()
+        let c = cont
+        cont = nil
+        lock.unlock()
+        c?.resume(with: r)
     }
 }

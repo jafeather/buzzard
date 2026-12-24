@@ -16,6 +16,7 @@ final class HostFlowTests: XCTestCase {
         hub = a
         try XCTSkipUnless(try get("api/state")["sim"] as? Bool == true, "only against a simulator hub")
         if try game()["started"] as? Bool == true { try act(["action": "end"]) }
+        try act(["action": "age", "name": "Emma", "age": ""])      // from a test that failed halfway
         app.launchArguments = ["-connect", hub]
     }
 
@@ -32,9 +33,10 @@ final class HostFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 10))
         try press("R"); try press("G")
         shot("title")
-        app.buttons["Start the game"].tap()
-
-        let cell = app.buttons["cell-0-0"]
+        let start = app.buttons["Start the game"], cell = app.buttons["cell-0-0"]
+        start.tap()
+        // The presses above move the button a little; a tap at that moment can miss, like a finger's.
+        if !cell.waitForExistence(timeout: 5), start.exists { start.tap() }
         XCTAssertTrue(cell.waitForExistence(timeout: 10))
         shot("board")
         scrollTo(cell)
@@ -94,7 +96,6 @@ final class HostFlowTests: XCTestCase {
         _ = try request("api/chatgpt", method: "DELETE")
         _ = try request("api/make/cancel", post: [:])
         try act(["action": "age", "name": "Emma", "age": 9])
-        defer { try? act(["action": "age", "name": "Emma", "age": ""]) }
         app.launch()
         XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 30))
         openTab("Games")
@@ -105,7 +106,7 @@ final class HostFlowTests: XCTestCase {
         shot("make-sign-in")
         signIn.tap()                                // the browser opens, is sent back at once, and closes by itself
 
-        let emma = app.buttons["Emma"].firstMatch
+        let emma = app.switches["Emma"].firstMatch
         XCTAssertTrue(emma.waitForExistence(timeout: 30), "not signed in:\n\(app.debugDescription)")
         emma.tap()
         app.buttons["Quick board"].tap()

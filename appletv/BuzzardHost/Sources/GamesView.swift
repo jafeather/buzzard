@@ -22,7 +22,11 @@ struct GamesView: View {
                 if playing {
                     Section { Note("A game is on. End it on the Play tab to start another one.") }.listRowBackground(t.plum)
                 }
-                if let m = state.maker { Section { maker(m) }.listRowBackground(t.plum) }
+                Section {
+                    if let m = state.maker { maker(m) }
+                    else { Note("This hub can't make new games yet. It updates by itself when no game is on.") }
+                }
+                .listRowBackground(t.plum)
                 Section {
                     ForEach(state.games) { row($0, playing: playing) }
                     if state.games.isEmpty { Note("No games.") }

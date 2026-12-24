@@ -119,6 +119,11 @@ public struct HubAPI: Sendable {
 
     public init(base: URL, session: URLSession = .shared) { self.base = base; self.session = session }
 
+    /// Whether a hub answers here, for choosing between its addresses.
+    public func answers(within seconds: TimeInterval = 4) async -> Bool {
+        (try? await send("GET", ["api", "state"], timeout: seconds)) != nil
+    }
+
     // MARK: actions and games
 
     public func act(_ a: HubAction) async throws { _ = try await send("POST", ["api", "action"], body: a.body) }
