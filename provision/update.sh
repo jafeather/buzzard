@@ -18,7 +18,7 @@ main() {
   if ! flock -n 9; then echo "a system update is running; skipping"; return 0; fi
   local up
   up=$(cut -d. -f1 /proc/uptime)
-  if [ -e /var/lib/buzzard-update/os-pending.json ] && [ "$up" -lt 1800 ]; then
+  if [ -e /var/lib/buzzard-os/pending.json ] && [ "$up" -lt 1800 ]; then
     echo "a system update is being checked; skipping"; return 0
   fi
 

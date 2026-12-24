@@ -4,7 +4,7 @@ From a blank microSD card to the game on the TV. About 30 minutes, most of it wa
 
 **You need**
 - Raspberry Pi 4 in the case, its USB-C power supply (5.1 V 3 A), a micro-HDMI to HDMI cable
-- A microSD card, 16 GB or larger, and a way to plug it into your computer
+- A microSD card, 32 GB or larger, and a way to plug it into your computer
 - Your home Wi-Fi name and password
 - A computer with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) and a terminal
 - Your phone, logged in to Tailscale (for the QR code step)
@@ -63,7 +63,13 @@ Paste this on the Pi:
 curl -fsSL https://raw.githubusercontent.com/jafeather/buzzard/main/provision/bootstrap.sh | sudo bash
 ```
 
-It installs a few packages, then asks one thing:
+It installs a few packages, divides the card so it can hold two copies of the system (a bad system update can
+then be undone), and **restarts**. Keep the power on. After about 5 minutes log in again (step 3) and **run the same
+command again**.
+
+> Moving an existing hub to this card? Copy its data over first: [Moving a hub to a new card](../docs/deploy.md#5d-moving-a-hub-to-a-new-card).
+
+The second time it asks one thing:
 
 - **GitHub token:** press **Enter** to skip. (Optional: a fine-grained token with *Commit statuses:
    read and write* on `jafeather/buzzard` lets the Pi report on GitHub whether each update worked.)
@@ -129,6 +135,7 @@ joins whichever known network is in range.
 | See whether the hub took an update | On GitHub, the commit shows a **deploy/buzzard-hub** check: *Running on the hub* or *Rolled back* (only if you saved a GitHub token at setup) |
 | Update right now | `ssh <you>@buzzard` (Tailscale) → `sudo buzzard-update` (shows progress, then "Done") |
 | Update Raspberry Pi OS (off unless you [turn it on](../docs/deploy.md#5b-system-updates)) | [Copy a backup off the hub](../docs/deploy.md#5b-system-updates), then host page → **Settings** → **System** → **Update now** |
+| See the two copies of the system, or go back to the other | `sudo buzzard-system status` / `sudo buzzard-system back` ([details](../docs/deploy.md#5c-two-copies-of-the-system)) |
 | Pause updates | `sudo touch /etc/buzzard/hold` (resume: `sudo rm /etc/buzzard/hold`) |
 | Add another Wi-Fi network (e.g. a second one at home) | Host page → **Settings** → **Wi-Fi** → pick it, enter the password → **Save** |
 | Change a saved network's password | Host page → **Settings** → **Wi-Fi** → enter the same network name with the new password → **Save** |
@@ -143,6 +150,7 @@ joins whichever known network is in range.
 |---|---|
 | `ssh: Could not resolve hostname buzzard.local` | Wait another minute; use the IP from your router; check the Pi joined your Wi-Fi (TV shows its IP at the login prompt) |
 | `Permission denied (publickey)` | The key pasted into Imager doesn't match this computer; re-flash with the right key |
+| Setup says the card can't be divided | The reason is above it. Card smaller than 32 GB: use a larger one. Otherwise flash it again and retry |
 | Setup stopped with red `fatal` | Read the message just above it. Network hiccup: run the step 4 command again. Otherwise copy the error to Claude |
 | TV shows a desktop wallpaper, not the game | You flashed the desktop edition. Setup now switches it to console boot; on an older install: `sudo systemctl set-default multi-user.target && sudo systemctl disable --now lightdm && sudo reboot` |
 | TV blank after reboot | Right TV input? Cable in the port **next to USB-C**? `systemctl status buzzard-kiosk` |
