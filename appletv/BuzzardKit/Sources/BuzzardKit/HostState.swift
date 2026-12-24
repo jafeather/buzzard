@@ -49,10 +49,15 @@ public struct GameInfo: Decodable, Equatable, Sendable, Identifiable {
     public var starred: Bool
     public var archived: Bool
     public var hasSources: Bool
+    /// When it was last played to the end; nil = never.
+    public var playedAt: Date?
+    /// When the hub archives it by itself; nil = it doesn't (never played, starred, restored or archived).
+    public var archivesAt: Date?
 
     enum CodingKeys: String, CodingKey {
         case id, title, categories, levels, clues, audience, difficulty, builtin, starred, archived
         case gameType = "game_type", madeBy = "made_by", hasSources = "has_sources"
+        case playedAt = "played_at", archivesAt = "archives_at"
     }
 
     public init(from d: Decoder) throws {
@@ -70,6 +75,8 @@ public struct GameInfo: Decodable, Equatable, Sendable, Identifiable {
         starred = (try? c.decode(Bool.self, forKey: .starred)) ?? false
         archived = (try? c.decode(Bool.self, forKey: .archived)) ?? false
         hasSources = (try? c.decode(Bool.self, forKey: .hasSources)) ?? false
+        playedAt = (try? c.decode(Double.self, forKey: .playedAt)).map(Date.init(timeIntervalSince1970:))
+        archivesAt = (try? c.decode(Double.self, forKey: .archivesAt)).map(Date.init(timeIntervalSince1970:))
     }
 
     /// "ages 8 and up · mixed · Quiz ladder · 15 levels · 30 questions · built-in"

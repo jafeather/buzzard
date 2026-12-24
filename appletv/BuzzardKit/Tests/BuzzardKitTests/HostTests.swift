@@ -146,6 +146,16 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(plain.sources.count, 1)
     }
 
+    func testPlayedGames() throws {
+        let g = try JSONDecoder().decode(GameInfo.self, from: json(#"{"id": "a", "played_at": 1000.5, "archives_at": 173800.5}"#))
+        XCTAssertEqual(g.playedAt, Date(timeIntervalSince1970: 1000.5))
+        XCTAssertEqual(g.archivesAt, Date(timeIntervalSince1970: 173800.5))
+        let new = try JSONDecoder().decode(GameInfo.self, from: json(#"{"id": "b", "played_at": null, "archives_at": null}"#))
+        XCTAssertNil(new.playedAt); XCTAssertNil(new.archivesAt)
+        let oldHub = try JSONDecoder().decode(GameInfo.self, from: json(#"{"id": "c"}"#))
+        XCTAssertNil(oldHub.playedAt)
+    }
+
     func testSavedGamePreview() throws {
         let g = try JSONDecoder().decode(SavedGame.self, from: json(#"""
         {"title": "T", "categories": [{"name": "A", "clues": [{"value": 200, "clue": "c", "response": "r", "daily_double": true}]}],

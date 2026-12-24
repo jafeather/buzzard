@@ -17,6 +17,7 @@ final class HostFlowTests: XCTestCase {
         try XCTSkipUnless(try get("api/state")["sim"] as? Bool == true, "only against a simulator hub")
         if try game()["started"] as? Bool == true { try act(["action": "end"]) }
         try act(["action": "age", "name": "Emma", "age": ""])      // from a test that failed halfway
+        _ = try request("api/games/family-starter/archive", post: ["archived": false])
         app.launchArguments = ["-connect", hub]
     }
 
@@ -72,6 +73,24 @@ final class HostFlowTests: XCTestCase {
         app.buttons["End game"].firstMatch.tap()
         app.alerts.buttons["End game"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 10))
+    }
+
+    func testPlayAnArchivedGame() throws {
+        _ = try request("api/games/family-starter/archive", post: ["archived": true])
+        app.launch()
+        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 30))
+        openTab("Games")
+        let show = app.buttons["Show archived games"]
+        scrollTo(show)
+        show.tap()
+        let play = app.buttons["Play Family Starter"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        scrollTo(play)
+        shot("archived")
+        play.tap()
+        app.alerts.buttons["Play"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 10))
+        XCTAssertEqual(try game()["game_id"] as? String, "family-starter")
     }
 
     func testHostAQuizLadder() throws {

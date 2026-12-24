@@ -56,12 +56,13 @@ struct GamesView: View {
         .sheet(item: $preview, onDismiss: {
             if let g = playNext { playNext = nil; play(g) }
         }) { g in
-            GamePreview(info: g, audio: state.audio, playable: !playing && !g.archived) { playNext = g }
+            GamePreview(info: g, audio: state.audio, playable: !playing) { playNext = g }
         }
         .sheet(isPresented: $making) { MakeView(state: state, played: played) }
         .sheet(isPresented: $importing) { ImportView(playable: !playing, played: played) }
         // Something changed on the hub (here or on another device): the archive may have, too.
         .onChange(of: state.games) { if archived != nil { Task { await loadArchived() } } }
+        .onChange(of: playing) { if archived != nil { Task { await loadArchived() } } }
     }
 
     @ViewBuilder private func maker(_ m: MakerState) -> some View {
@@ -87,8 +88,13 @@ struct GamesView: View {
                     Note(g.summary)
                     HStack(spacing: 6) {
                         if g.id == state.game.id { Tag(text: "on the TV") }
+                        if let d = g.playedAt { Tag(text: "played \(d.formatted(.dateTime.month(.abbreviated).day()))") }
                         if g.hasSources { Tag(text: "sources") }
                         if state.audio.voice != nil, let a = state.audio.games[g.id]?.tag { Tag(text: a) }
+                    }
+                    .lineLimit(1)
+                    if let d = g.archivesAt, d > .now {
+                        Note("Goes to the archive \(d.formatted(.dateTime.weekday(.abbreviated).hour().minute())). Star it to keep it here.")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,11 +103,11 @@ struct GamesView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Shows the questions and answers")
             HStack(spacing: 8) {
+                Button("Play") { play(g) }.buttonStyle(.chunky(.gold, small: true)).disabled(playing)
+                    .accessibilityLabel("Play \(g.title)")
                 if g.archived {
                     Button("Restore") { archive(g, false) }.buttonStyle(.chunky(small: true))
                 } else {
-                    Button("Play") { play(g) }.buttonStyle(.chunky(.gold, small: true)).disabled(playing)
-                        .accessibilityLabel("Play \(g.title)")
                     Button { Task { await session.run { try await $0.star(g.id, !g.starred) } } } label: {
                         Image(systemName: g.starred ? "star.slash" : "star")
                     }
@@ -128,7 +134,10 @@ struct GamesView: View {
     }
 
     private func loadArchived() async {
-        do { archived = try await session.api.games(archived: true).filter(\.archived) }
+        do {
+            archived = try await session.api.games(archived: true).filter(\.archived)
+                .sorted { ($0.playedAt ?? .distantPast) > ($1.playedAt ?? .distantPast) }       // last played first
+        }
         catch { session.alert = error.localizedDescription }
     }
 }
