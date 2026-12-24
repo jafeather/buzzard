@@ -219,7 +219,7 @@ final class HostTests: XCTestCase {
         a.sin_addr.s_addr = inet_addr("127.0.0.1")
         var size = socklen_t(MemoryLayout<sockaddr_in>.size)
         let bound = withUnsafeMutablePointer(to: &a) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, size) == 0 && listen(fd, 5) == 0 && getsockname(fd, $0, &size) == 0 }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, size) == 0 && listen(fd, 5) == 0 && getsockname(fd, $0, &size) == 0 }
         }
         XCTAssertTrue(bound)
         let base = try XCTUnwrap(URL(string: "http://127.0.0.1:\(UInt16(bigEndian: a.sin_port))"))
