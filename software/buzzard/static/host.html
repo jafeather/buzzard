@@ -104,14 +104,18 @@ let showArchived = false;
 const gameMeta = (x) => [x.audience, x.difficulty, x.game_type === "ladder"
   ? `Quiz ladder · ${x.levels} levels · ${x.clues} questions` : `${x.categories.length} categories · ${x.clues} clues`,
   x.made_by ? "by " + x.made_by : "", x.builtin ? "built-in" : ""].filter(Boolean).map(esc).join(" · ");
+const playedDay = (t) => new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric" });
+const archiveNote = (x) => x.archives_at && x.archives_at * 1000 > Date.now()
+  ? `<div class="m">Goes to the archive ${esc(new Date(x.archives_at * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}. Star it to keep it here.</div>` : "";
 function gameItem(x, current) {
   return `<div class="gitem ${x.id === current ? "on" : ""}">
     <div class="t">${x.starred ? "★ " : ""}${x.made_by ? "✨ " : ""}${esc(x.title)}
-      ${x.id === current ? `<span class="tag">on the TV</span>` : ""} ${x.has_sources ? `<span class="tag">sources</span>` : ""}
+      ${x.id === current ? `<span class="tag">on the TV</span>` : ""} ${x.played_at ? `<span class="tag">played ${esc(playedDay(x.played_at))}</span>` : ""} ${x.has_sources ? `<span class="tag">sources</span>` : ""}
       ${S.audio && S.audio.voice && audioText(S.audio.games?.[x.id], true) ? `<span class="tag">${esc(audioText(S.audio.games[x.id], true))}</span>` : ""}</div>
-    <div class="m">${gameMeta(x)}</div>
+    <div class="m">${gameMeta(x)}</div>${archiveNote(x)}
     <div class="b">${x.archived
-      ? `<button class="grow" data-pv="${esc(x.id)}">Preview</button><button data-arch="${esc(x.id)}" data-v="0">Restore</button>`
+      ? `<button class="grow" data-pv="${esc(x.id)}">Preview</button><button data-arch="${esc(x.id)}" data-v="0">Restore</button>
+         <button class="gold grow" data-play="${esc(x.id)}">Play</button>`
       : `<button class="grow" data-pv="${esc(x.id)}">Preview</button>
          <button data-star="${esc(x.id)}" data-v="${x.starred ? 0 : 1}" title="Star">${x.starred ? "★" : "☆"}</button>
          <button data-arch="${esc(x.id)}" data-v="1" title="Archive">Archive</button>
@@ -135,7 +139,7 @@ function renderGames() {
 }
 async function loadArchived() {
   const all = await (await fetch("/api/games?archived=true")).json();
-  const arch = all.filter((x) => x.archived);
+  const arch = all.filter((x) => x.archived).sort((a, b) => (b.played_at || 0) - (a.played_at || 0));   // last played first
   $("garch").innerHTML = arch.length ? arch.map((x) => gameItem(x, S.game.game_id)).join("") : `<p class="sub">No archived games.</p>`;
   wireGames($("garch"));
 }
@@ -200,7 +204,7 @@ async function openPreview(id) {
         ${q.daily_double ? `<span class="tag">Daily Double</span>` : ""}<div class="a">${esc(q.response)}</div>${q.say ? `<div class="sub">🔊 Read aloud as: ${esc(q.say)}</div>` : ""}${refsHtml(q, false)}</div>`).join("")).join("")) +
     (g.final ? `<h4>Final: ${esc(g.final.category)}</h4><div class="pq">${esc(g.final.clue)}<div class="a">${esc(g.final.response)}</div>${refsHtml(g.final, false)}</div>` : "") +
     `<div class="btns" style="margin-top:14px"><button data-close="1">Close</button>${info.archived
-      ? `<button data-arch-sheet="0">Restore</button>` : `<button class="gold" data-play-sheet="1">Play this game</button>`}</div>`);
+      ? `<button data-arch-sheet="0">Restore</button>` : ""}<button class="gold" data-play-sheet="1">Play this game</button></div>`);
   const p = $("sheet").querySelector("[data-play-sheet]"); if (p) p.onclick = () => playGame(id);
   const a = $("sheet").querySelector("[data-arch-sheet]"); if (a) a.onclick = () => archiveGame(id, false);
 }

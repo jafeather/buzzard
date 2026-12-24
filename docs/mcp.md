@@ -65,14 +65,14 @@ the code from the TV.
 | `send_feedback` ☁ | Send a bug report, idea, question or praise to whoever runs the hub (`kind`, `message`, optional `game_id`). Kept on the hub and pushed to the owner's ntfy topic when set up (`feedback_ntfy_url` in `secrets.json`). Show the user the wording first. At most 20 a day |
 | `plan_game` ☁ | Start here for a new game: guides the user through it, one question at a time ([Guided setup](#guided-setup)). Give it what you know (request, audience with ages, categories, difficulty, size, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder) and `asked`, the steps already asked; it returns the next question and how to ask it, or `ready` with the brief. Also returns the categories the library already has. Nothing is saved |
 | `get_game_format` ☁ | Game JSON schema, limits, writing tips, good and bad examples, how narrow a topic should be (`topics`), example, for `game_type` `jeopardy` (default) or `ladder`. Call before `save_game` |
-| `list_games` ☁ | Saved games (id, title, `game_type`, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |
+| `list_games` ☁ | Saved games (id, title, `game_type`, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. `played_at`: when it was last played to the end; `archives_at`: when it goes to the archive by itself (unix times or null; see [Played games](#played-games)). Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
 | `list_actions` ☁ | Host actions and what each does |
 | `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV). Errors say what to fix. Refuses clues that give their answer away: the answer's words in the clue, or, since clues are read aloud, a word that sounds like the answer (“sounds like knight” → night). Warns about clues that only work on screen (spelling, anagrams, letters) |
 | `star_game` ☁ | Favorite / unfavorite a game |
-| `archive_game` ☁ | Archive a game (hidden from the lists, not deleted) or restore it (`archived: false`); built-ins too |
+| `archive_game` ☁ | Archive a game (hidden from the lists, not deleted) or restore it (`archived: false`); built-ins too. Played games are archived by themselves ([Played games](#played-games)) |
 | `delete_game` | Delete a user game (not built-ins). Ask the user first |
-| `load_game` ☁· | Put a saved game on the TV (scores reset, names kept) |
+| `load_game` ☁· | Put a saved game on the TV (scores reset, names kept). Works on archived games too |
 | `end_game` ☁· | End the game in progress early: back to the title screen with the same game, fresh. Scores and progress are lost, nothing goes on the leaderboard. Ask the user first |
 | `set_player_avatar` ☁ | A player's picture (TV score row, buzz-in, leaderboard), saved with their name: `svg` (a drawing the AI writes; best for "a cartoon dog with sunglasses"), `image_base64` (PNG/JPEG/WebP/GIF) or `image_url` (public https); `remove: true`. Player = color or saved name; needs a real name |
 | `set_players` ☁ | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
@@ -117,6 +117,17 @@ the other game type are refused with the list of those that work. Rules: [plans/
 Read-only tools (`READ_ONLY` in `mcp_server.py`: status, games, planning, history, diagnostics)
 carry the MCP `readOnlyHint` annotation. Apps like ChatGPT then run them without asking the user to
 approve each call, and still ask before anything that changes the hub.
+
+## Played games
+
+A game that is played to the end is marked as played (`played_at`) and goes to the archive by itself 48 hours
+later (`archives_at`), so the host page's list stays short. Playing it again restarts the 48 hours. Nothing is
+deleted: archived games are in `list_games` with `include_archived`, and `load_game` plays them as they are.
+
+- **Starred games** stay in the list. Taking the star off starts 48 hours from then.
+- **Restored games** (`archive_game` with `archived: false`) stay until they are played again.
+- **The game on the TV** isn't archived while it's on the title screen or being played.
+- **Games ended early** (`end_game`) don't count as played.
 
 ## Writing games
 

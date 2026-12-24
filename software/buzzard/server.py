@@ -49,6 +49,7 @@ async def lifespan(app):
              storage.data_dir() / "logs" / "buzzard.log")
     await start_hardware()
     net_watch = asyncio.create_task(hub.watch_network())
+    played_watch = asyncio.create_task(hub.watch_played())
     if hub.tts:                                # read clues aloud: make missing audio in the background
         hub.tts.on_progress = hub.broadcast
         hub.tts.queue_all()
@@ -69,6 +70,7 @@ async def lifespan(app):
             yield
     finally:
         net_watch.cancel()
+        played_watch.cancel()
         stats.cancel()
         if hub.tts:
             await hub.tts.stop()

@@ -116,7 +116,7 @@ def test_you_choose_stops_the_questions():
 
 def test_library_repeats_and_duplicates_are_flagged(monkeypatch):
     monkeypatch.setattr(game_plan.storage, "list_all",
-                        lambda: [{"categories": ["Space Food", "Oceans"]}, {"categories": ["Pixar Movies"]}])
+                        lambda include_archived=False: [{"categories": ["Space Food", "Oceans"]}, {"categories": ["Pixar Movies"]}])
     r = plan("rematch", audience="family, kids 6 and 9", categories=["space food", "Volcanoes", "Volcanoes"],
              asked=["topics"])
     assert r["avoid_categories"] == ["Space Food", "Oceans", "Pixar Movies"]
