@@ -166,7 +166,7 @@ private struct PromptLine: View {
             case .none:
                 EmptyView()
             case let .text(s):
-                Text(s)
+                Text(touch == nil ? s : s.replacingOccurrences(of: "ress any button", with: "ress any button, or tap below,"))
             case let .confirm(letter, family) where touch != nil:
                 Text(family ? "Ask the family! Is it \(letter)?" : "Is \(letter) your final answer?")
             case let .confirm(letter, family):
