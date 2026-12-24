@@ -47,7 +47,7 @@ Then they tell their assistant: "Connect to the game server at buzzard.local wit
 
 - **MCP server** (Streamable HTTP at `/mcp`): works with Claude Desktop, Claude Code, VS Code Copilot and ChatGPT (developer mode).
 - **REST API with an OpenAPI spec** at `/api`: for anything that doesn't speak MCP (custom GPT actions, scripts).
-- **Auth**: a 6-digit PIN shown on the TV, **new every boot** (decided). Sent as a bearer token on every request. Setup and tool reference: `docs/mcp.md`.
+- **Auth**: a 6-digit PIN shown on the TV, **new every boot** (decided). Since 2026-12-24 it only pairs an assistant, which then sends its own key. Setup and tool reference: `docs/mcp.md`.
 - **Tools**: `list_games`, `get_game`, `create_game` (categories, clues, Daily Doubles, Final Jeopardy), `update_game`, `star_game`, `load_game`, `set_players` (socket → name and color), `start_game`, `get_scores`, `get_history`.
 - v1 supports assistants running on a computer on the home network or tailnet (Claude Desktop, Claude Code, VS Code Copilot, ChatGPT desktop). claude.ai in a browser and the phone apps connect from the cloud and would need Funnel, which is off for now. Fallback for them: the assistant writes the game JSON and you paste it into the editor's import box.
 - Validation: the server checks a game is complete (6 × 5 board, values, no blanks) and returns friendly errors the AI can fix.
