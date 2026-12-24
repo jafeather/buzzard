@@ -55,7 +55,7 @@ echo "Using $BRANCH at $(git -C "$APP" log -1 --format='%h %s')"
 if [ ! -s "$SECRETS" ] && [ "${BUZZARD_ONE_COPY:-}" != 1 ]; then
   say "Dividing the card"
   rc=0
-  "$APP/provision/files/buzzard-system" divide || rc=$?
+  "$APP/provision/files/buzzard-system" divide </dev/null || rc=$?
   case $rc in
     0) echo "Done: there's room for two copies of the system." ;;
     10) say "The Pi restarts now. Keep the power on. In about 5 minutes, log in again and run the same command again."
@@ -70,7 +70,7 @@ if [ ! -s "$SECRETS" ] && [ -s "$MOVED" ]; then
   ask restore "Found this hub's data from its old card ($MOVED). Restore it? [Y/n]"
   case "${restore:-y}" in
     [Nn]*) ;;
-    *) "$APP/provision/files/buzzard-move" restore "$MOVED" ;;
+    *) "$APP/provision/files/buzzard-move" restore "$MOVED" </dev/null ;;
   esac
 fi
 
@@ -145,7 +145,7 @@ fi
 
 if grep -q '^Two copies' <<<"$("$APP/provision/files/buzzard-system" status)"; then
   say "Making the spare copy of the system (a few minutes)"
-  "$APP/provision/files/buzzard-system" copy ||
+  "$APP/provision/files/buzzard-system" copy </dev/null ||
     echo "That didn't work, but the hub does. Later, over SSH: sudo buzzard-system copy"
 fi
 
