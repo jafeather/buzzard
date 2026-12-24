@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 MIB = 1 << 20
@@ -131,7 +132,10 @@ log=/run/initramfs/buzzard-divide.log; mkdir -p /run/initramfs
 divide() {
   i=0; while [ ! -b "$ROOT" ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
   [ -b "$ROOT" ] || { echo "no $ROOT"; return 1; }
-  e2fsck -f -y "$ROOT"; [ $? -le 2 ] || return 1
+  # A Pi has no clock of its own: here it's 1970, and resize2fs refuses a file system that was used
+  # "after" its last check.
+  [ "$(date +%s)" -ge "$NOW" ] || date -s "@$NOW" || return 1
+  e2fsck -f -y "$ROOT"; [ $? -le 3 ] || return 1
   resize2fs "$ROOT" "$ROOT_K"K || return 1
   e2fsck -f -n "$ROOT" || return 1
   gzip -dc start.img.gz | dd of="$DISK" bs=1048576 seek="$START_AT_MIB" || return 1
@@ -224,7 +228,8 @@ def divide() -> int:
         img.unlink()
         (WORK / "table").write_text(table)
         (WORK / "plan").write_text(f"DISK={d['disk']}\nROOT={d['parts'][2]['node']}\n"
-                                   f"ROOT_K={where[4][1] // 2}\nSTART_AT_MIB={where[1][0] * SECTOR // MIB}\n")
+                                   f"ROOT_K={where[4][1] // 2}\nSTART_AT_MIB={where[1][0] * SECTOR // MIB}\n"
+                                   f"NOW={int(time.time()) + 300}\n")
         use_uuids(d["disk"], Path("/etc/fstab"), FIRMWARE / "cmdline.txt")
         for path, text in ((HOOK, HOOK_TEXT), (SCRIPT, SCRIPT_TEXT)):
             path.parent.mkdir(parents=True, exist_ok=True)
