@@ -286,7 +286,7 @@ def finish_dividing(d: dict) -> None:
         sh("mkfs.vfat", "-F", "32", "-n", "BOOTB", node(d, 3))
     for n, label in ((5, "rootb"), (6, "buzzard-data")):
         if not uuid(node(d, n)):
-            sh("mkfs.ext4", "-q", "-L", label, node(d, n))
+            sh("mkfs.ext4", "-q", "-E", "nodiscard", "-L", label, node(d, n))
     share_data(d)
 
 
