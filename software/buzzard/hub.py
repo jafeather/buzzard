@@ -92,7 +92,10 @@ class Hub:
     def __init__(self) -> None:
         self.settings = {**DEFAULT_SETTINGS, **storage.load_settings()}
         metrics.on = bool(self.settings.get("stats_on", True))
-        games = storage.list_all()                 # a starred game if there is one, else a board
+        storage.import_played(history.last_played())
+        storage.archive_played()
+        # a starred game if there is one, else a board (from the archive if everything is there)
+        games = storage.list_all() or storage.list_all(include_archived=True)
         first = next((x for x in games if x["starred"] or x["game_type"] == "jeopardy"), games[0])["id"]
         self.game = self._new_game(first)
         self.clients: set = set()
@@ -233,6 +236,22 @@ class Hub:
                 last, last_theme = now, theme
                 await self.broadcast()
 
+    async def archive_played(self) -> None:
+        """Archive the games finished 48 hours ago. Not the one on the TV, unless it's over."""
+        g = self.game
+        gone = storage.archive_played(keep=None if g.phase == "done" else g.game_id)
+        if gone:
+            log.info("archived 48 hours after they were played: %s", ", ".join(gone))
+            await self.broadcast()
+
+    async def watch_played(self, every: float = 60.0) -> None:
+        while True:
+            await asyncio.sleep(every)
+            try:
+                await self.archive_played()
+            except Exception:                               # e.g. a full card: try again next time
+                log.exception("archiving played games failed")
+
     def calibrate_ring(self, colors: dict | None = None, gamma: float | None = None,
                        balance: list | None = None, reset: bool = False) -> dict:
         """Change the LED ring's colour calibration (saved with the settings); applies at once."""
@@ -361,6 +380,7 @@ class Hub:
             ts = self._recorded[2] if not first else time.time()
             if first:
                 metrics.game_finished(len(g.active), g.played)
+                storage.mark_played(g.game_id, ts)
             self._recorded = (g, g.revision, ts)
             n = history.record(g.game_type, g.game_id, g.data["title"],
                                [(g.names[p], COLOR_NAMES[p], score, won) for p, score, won in g.results()],

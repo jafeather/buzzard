@@ -202,6 +202,10 @@ See `v1-spec.md` for the full v1 feature list.
   asks one question at a time ([mcp.md](mcp.md#guided-setup)).
   - [x] Players' ages are remembered (2026-12-24), so a regular crew only confirms. Settings page and `set_player_ages`.
 
+- [x] **Played games go to the archive** (2026-12-24): marked as played when they end, archived 48 hours
+  later unless starred ([mcp.md](mcp.md#played-games)). Archived games have a Play button too.
+  - [ ] Show the played mark in the iPhone and iPad host app.
+
 - [x] **Catch-up handicap (automatic, for mixed ages)** (2026-12-22): a player far ahead of second
   place gets a short buzzer delay that follows the lead. Rules in [v1-spec.md](v1-spec.md) §9; on
   the host page and MCP (`set_catch_up`), saved per game.

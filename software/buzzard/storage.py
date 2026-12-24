@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 BUILTIN_DIR = Path(__file__).parent / "games"
@@ -37,6 +38,8 @@ def stars() -> set[str]:
 def set_star(game_id: str, starred: bool) -> None:
     find(game_id)  # raises if unknown
     s = stars()
+    if not starred and game_id in s:
+        _archive_clock(game_id, time.time())    # no longer kept as a favorite: 48 hours from now
     s.add(game_id) if starred else s.discard(game_id)
     _stars_file().write_text(json.dumps(sorted(s)))
 
@@ -56,8 +59,77 @@ def set_archived(game_id: str, archive: bool) -> None:
     """Archive (hide from the game lists, keep the file) or restore a game. Built-ins too."""
     find(game_id)  # raises if unknown
     a = archived()
+    if not archive and game_id in a:
+        _archive_clock(game_id, None)           # restored on purpose: stays until it's played again
     a.add(game_id) if archive else a.discard(game_id)
     _archive_file().write_text(json.dumps(sorted(a)))
+
+
+# --- played games: marked when they end, archived by themselves 48 hours later -----------------
+ARCHIVE_AFTER_S = 48 * 3600
+
+
+def _played_file() -> Path:
+    return data_dir() / "played.json"
+
+
+def played() -> dict[str, dict]:
+    """{game id: {"at": when it was last finished, "clock": when its 48 hours began, or None}}.
+    Unix times. No clock: the game was restored, so it isn't archived again until it's replayed."""
+    try:
+        return json.loads(_played_file().read_text())
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def _save_played(p: dict[str, dict]) -> None:
+    _played_file().write_text(json.dumps(p, indent=1, sort_keys=True))
+
+
+def mark_played(game_id: str, at: float) -> None:
+    """A game was played to the end: mark it, and (re)start its 48 hours."""
+    try:
+        find(game_id)
+    except (ValueError, FileNotFoundError):     # deleted while it was on the TV
+        return
+    _save_played({**played(), game_id: {"at": at, "clock": at}})
+
+
+def _archive_clock(game_id: str, start: float | None) -> None:
+    p = played()
+    if game_id in p:
+        p[game_id]["clock"] = start
+        _save_played(p)
+
+
+def import_played(last_played: dict[str, float]) -> None:
+    """Once, on the first start with this feature: mark the games already in the history. Their
+    48 hours begin now, so an update never empties the list at once."""
+    if _played_file().exists():
+        return
+    out = {}
+    for game_id, at in last_played.items():
+        try:
+            find(game_id)
+        except (ValueError, FileNotFoundError):
+            continue
+        out[game_id] = {"at": at, "clock": time.time()}
+    _save_played(out)
+
+
+def _archives_at(entry: dict | None) -> float | None:
+    return entry["clock"] + ARCHIVE_AFTER_S if entry and entry["clock"] is not None else None
+
+
+def archive_played(keep: str | None = None) -> list[str]:
+    """Archive the games whose 48 hours are over, except favorites and `keep` (the game on the TV).
+    Returns the ids archived now."""
+    now, skip = time.time(), stars() | archived() | {keep}
+    due = [i for i, e in played().items()
+           if i not in skip and (at := _archives_at(e)) is not None and at <= now]
+    if due:
+        _archive_file().write_text(json.dumps(sorted(archived() | set(due))))
+    return due
 
 
 def _catch_up_file() -> Path:
@@ -573,8 +645,9 @@ def load(game_id: str) -> dict:
 
 
 def list_all(include_archived: bool = False) -> list[dict]:
-    """Games for the lists. Archived games only with include_archived (marked archived: true)."""
-    starred, hidden, out, seen = stars(), archived(), [], set()
+    """Games for the lists. Archived games only with include_archived (marked archived: true).
+    played_at: when it was last finished; archives_at: when it goes to the archive by itself."""
+    starred, hidden, done, out, seen = stars(), archived(), played(), [], set()
     for d, builtin in ((user_dir(), False), (BUILTIN_DIR, True)):
         for f in sorted(d.glob("*.json")):
             if f.stem in seen:
@@ -598,6 +671,8 @@ def list_all(include_archived: bool = False) -> list[dict]:
                 "made_by": data.get("made_by", ""),
                 "difficulty": data.get("difficulty", ""),
                 "archived": f.stem in hidden,
+                "played_at": done.get(f.stem, {}).get("at"),
+                "archives_at": None if f.stem in hidden | starred else _archives_at(done.get(f.stem)),
                 "clues": len(entries(data)),
                 "has_sources": any(q.get("sources") for q in data["questions"]) if ladder else
                 any(q.get("sources") for c in data["categories"] for q in c["clues"]),
@@ -638,7 +713,10 @@ def delete(game_id: str) -> None:
     if builtin:
         raise ValueError("built-in games can't be deleted")
     path.unlink()
-    set_star(game_id, False) if game_id in stars() else None
+    if game_id in stars() | archived() | set(played()):     # a later game may get the same id
+        _stars_file().write_text(json.dumps(sorted(stars() - {game_id})))
+        _archive_file().write_text(json.dumps(sorted(archived() - {game_id})))
+        _save_played({i: e for i, e in played().items() if i != game_id})
     save_catch_up(game_id, None) if game_id in catch_ups() else None
     save_ladder_seen(game_id, None) if game_id in ladder_seen() else None
     save_audio_cleared(audio_cleared() - {game_id}) if game_id in audio_cleared() else None
