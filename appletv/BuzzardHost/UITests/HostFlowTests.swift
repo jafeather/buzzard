@@ -93,9 +93,12 @@ final class HostFlowTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 30))
         openTab("Settings")
-        for (page, expect) in [("game", "Time to buzz in"), ("sound", "Volume"), ("look", "Theme"), ("ai", "Open the Connect page"),
-                               ("wifi", "Find networks nearby"), ("diagnostics", "Buttons"), ("feedback", "Send"), ("hub", "Choose another hub")] {
-            let row = app.staticTexts["settings-\(page)"].firstMatch      // its icon has the same id
+        // For the pages that load something from the hub, wait for that and not for a fixed label.
+        for (page, expect) in [("game", "Time to buzz in"), ("sound", "Volume"), ("look", "Theme"), ("ai", "No AI assistants connected yet."),
+                               ("wifi", "On Home WiFi"), ("diagnostics", "Buttons"), ("feedback", "Send"), ("hub", "Choose another hub")] {
+            // Its icon has the same id, but can't be tapped.
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND elementType IN %@", "settings-\(page)",
+                [XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue])).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 5), page)
             if page == "game" { shot("settings") }
             row.tap()

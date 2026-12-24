@@ -198,7 +198,8 @@ public struct HubAPI: Sendable {
 
     // MARK: diagnostics
 
-    public func diagnostics() async throws -> Diagnostics { try await get(["api", "diag"]) }
+    /// Asked for over and over, so one that hangs is given up on soon.
+    public func diagnostics() async throws -> Diagnostics { try await get(["api", "diag"], timeout: 5) }
     public func storage() async throws -> StorageUse { try await get(["api", "diag", "storage"], timeout: 30) }
     public func calibration() async throws -> RingCalibration { try await get(["api", "diag", "ring", "calibration"]) }
     public func calibrate(_ change: [String: JSONValue]) async throws -> RingCalibration {

@@ -43,37 +43,58 @@ struct SettingsView: View {
     @Environment(\.colors) private var t
 
     var body: some View {
+        // Not a split view on an iPhone: folded into one column, it shows the page but never starts
+        // the page's .task, so nothing is loaded from the hub.
+        if width == .regular { split } else { stack }
+    }
+
+    private var split: some View {
         NavigationSplitView(columnVisibility: $columns) {
             List(Page.allCases, selection: $page) { p in
-                Label(p.title, systemImage: p.icon).tag(p).listRowBackground(p == page && width == .regular ? t.wing : t.plum)
-                    .accessibilityIdentifier("settings-\(p.rawValue)")
+                row(p).tag(p).listRowBackground(p == page ? t.wing : t.plum)
             }
             .themedForm(t)
             .navigationTitle("Settings")
         } detail: {
             // Its own stack, for the pages that open another one (a picker, the ring's colors).
-            NavigationStack {
-                Group {
-                    switch page ?? .game {
-                    case .game: GameSettings(state: state)
-                    case .sound: SoundSettings(state: state)
-                    case .look: LookSettings(state: state)
-                    case .ai: AISettings(state: state)
-                    case .wifi: WifiSettings(state: state)
-                    case .diagnostics: DiagnosticsView()
-                    case .feedback: FeedbackView(state: state)
-                    case .hub: HubSettings(state: state, leave: leave)
-                    }
-                }
-                .themedForm(t)
-                .navigationTitle((page ?? .game).title).navigationBarTitleDisplayMode(.inline)
-            }
-            .id(page)
+            NavigationStack { screen(page ?? .game) }.id(page)
         }
         .navigationSplitViewStyle(.balanced)
         .themedBars(t)
-        // On an iPad something is always open; on an iPhone start at the list.
-        .onAppear { if page == nil, width == .regular { page = .game } }
+        .onAppear { if page == nil { page = .game } }       // something is always open
+    }
+
+    private var stack: some View {
+        NavigationStack {
+            List(Page.allCases) { p in
+                NavigationLink(value: p) { row(p) }.listRowBackground(t.plum)
+            }
+            .themedForm(t)
+            .navigationTitle("Settings")
+            .navigationDestination(for: Page.self) { screen($0) }
+        }
+        .themedBars(t)
+    }
+
+    private func row(_ p: Page) -> some View {
+        Label(p.title, systemImage: p.icon).accessibilityIdentifier("settings-\(p.rawValue)")
+    }
+
+    private func screen(_ p: Page) -> some View {
+        Group {
+            switch p {
+            case .game: GameSettings(state: state)
+            case .sound: SoundSettings(state: state)
+            case .look: LookSettings(state: state)
+            case .ai: AISettings(state: state)
+            case .wifi: WifiSettings(state: state)
+            case .diagnostics: DiagnosticsView()
+            case .feedback: FeedbackView(state: state)
+            case .hub: HubSettings(state: state, leave: leave)
+            }
+        }
+        .themedForm(t)
+        .navigationTitle(p.title).navigationBarTitleDisplayMode(.inline)
     }
 }
 

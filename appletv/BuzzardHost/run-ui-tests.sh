@@ -34,4 +34,5 @@ for kind in "iPhone" "iPad"; do
     xcodebuild -project BuzzardHost.xcodeproj -scheme BuzzardHost -destination "id=$(device "$kind")" \
     -derivedDataPath build CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO test-without-building || FAILED=1      # still try the other one
 done
+[ $FAILED = 0 ] || { echo "== the end of the hub's log"; tail -200 "$SHOTS/hub.log"; }
 exit $FAILED

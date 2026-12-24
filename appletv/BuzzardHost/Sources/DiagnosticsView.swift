@@ -46,7 +46,7 @@ struct DiagnosticsView: View {
         .task {                                                 // twice a second, so a press shows at once
             while !Task.isCancelled {
                 do { d = try await session.api.diagnostics(); problem = nil }
-                catch is CancellationError { return }
+                catch is CancellationError {}                   // the loop ends if the page went away; else ask again
                 catch { problem = error.localizedDescription }
                 try? await Task.sleep(for: .milliseconds(500))
             }
