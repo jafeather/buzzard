@@ -195,6 +195,13 @@ def test_ended_sign_in_says_so_but_a_hiccup_keeps_it(ai):
     assert not account.connected
 
 
+def test_installed_ios_apps_still_find_the_account(ai, client):
+    sign_in(ai)
+    assert client.get("/api/chatgpt").json() == client.get("/api/ai").json()
+    assert client.get("/api/chatgpt/models").json()["models"][0]["id"] == "gpt-9-astra"
+    assert client.delete("/api/chatgpt").json()["confirmed"] and not account.connected
+
+
 # --- writing a game ------------------------------------------------------------------------------
 WORDS = ("anchor badger candle donkey engine falcon garlic hammer island jigsaw kettle ladder magnet needle orange "
          "pepper quartz rocket saddle tunnel umpire violin walnut yogurt zipper basket cactus dragon eraser feather "
