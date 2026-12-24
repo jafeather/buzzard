@@ -5,7 +5,7 @@ import time
 import pytest
 
 from buzzard import game_plan, storage
-from buzzard.hub import Hub, hub
+from buzzard.hub import Hub
 
 H = 3600
 
@@ -17,10 +17,11 @@ def small(title):
 
 @pytest.fixture(autouse=True)
 def own_library(tmp_path, monkeypatch):
+    # A hub of its own: the shared one may be broadcasting from the test server's thread, and a game
+    # that ends just then is marked as played twice.
+    monkeypatch.setenv("BUZZARD_TTS", "off")
+    monkeypatch.setitem(globals(), "hub", Hub())
     monkeypatch.setenv("BUZZARD_DATA", str(tmp_path))
-    before = hub.game
-    yield
-    hub.game = before
 
 
 def item(gid):
