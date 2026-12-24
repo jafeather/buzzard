@@ -5,7 +5,7 @@ import time
 import pytest
 
 from buzzard import game_plan, storage
-from buzzard.hub import Hub, hub
+from buzzard.hub import Hub
 
 H = 3600
 
@@ -17,10 +17,11 @@ def small(title):
 
 @pytest.fixture(autouse=True)
 def own_library(tmp_path, monkeypatch):
+    # A hub of its own: the shared one may be broadcasting from the test server's thread, and a game
+    # that ends just then is marked as played twice.
+    monkeypatch.setenv("BUZZARD_TTS", "off")
+    monkeypatch.setitem(globals(), "hub", Hub())
     monkeypatch.setenv("BUZZARD_DATA", str(tmp_path))
-    before = hub.game
-    yield
-    hub.game = before
 
 
 def item(gid):
@@ -155,3 +156,13 @@ def test_mcp_and_web_show_it(client):
     row = next(g for g in client.get("/api/games").json() if g["id"] == gid)
     assert row["played_at"] == 1000.0 and row["archives_at"] == 1000.0 + 48 * H
     assert next(g for g in mcp_server.list_games() if g["id"] == gid) == row
+
+
+def test_a_new_database_opened_by_many_threads_at_once(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from buzzard import history
+    for i in range(20):
+        (tmp_path / str(i)).mkdir()
+        monkeypatch.setenv("BUZZARD_DATA", str(tmp_path / str(i)))
+        with ThreadPoolExecutor(8) as pool:
+            assert list(pool.map(lambda _: history.list_players(), range(8))) == [[]] * 8
