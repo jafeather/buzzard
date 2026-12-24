@@ -564,8 +564,11 @@ private struct WifiSettings: View {
                     Button(showing ? "Hide" : "Show") { showing.toggle() }.buttonStyle(.text())
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }      // not only under "Show"
-                Button("Save and join") { join() }.buttonStyle(.textRow)
-                Button("Save for later") { add(join: false) }.buttonStyle(.textRow)
+                Group {
+                    Button("Save and join") { join() }
+                    Button("Save for later") { add(join: false) }
+                }
+                .buttonStyle(.textRow).disabled(ssid.trimmingCharacters(in: .whitespaces).isEmpty)
                 if let problem { Note(problem, bad: true) }
             } header: { Text("Add a network") } footer: { Note("It's tried after the ones above.") }
             .disabled(saving)

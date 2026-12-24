@@ -114,6 +114,8 @@ final class HostFlowTests: XCTestCase {
         shot("ladder")
         lock.tap()
         try waitForPhase(["result", "done"], timeout: 30)
+        let right = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Right answer:'")).firstMatch
+        XCTAssertTrue(right.waitForExistence(timeout: 10))      // the app shows it a moment after the hub
         shot("ladder-result")
     }
 
