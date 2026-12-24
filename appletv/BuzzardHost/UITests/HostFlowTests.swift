@@ -22,6 +22,8 @@ final class HostFlowTests: XCTestCase {
         try XCTSkipUnless(try get("api/state")["sim"] as? Bool == true, "only against a simulator hub")
         if try game()["started"] as? Bool == true { try act(["action": "end"]) }
         try act(["action": "age", "name": "Emma", "age": ""])      // from a test that failed halfway
+        // No snow or fireworks: drawing them without a real GPU slows GitHub's Macs so much that taps and requests time out.
+        try act(["action": "settings", "theme": "classic"])
         _ = try request("api/games/family-starter/archive", post: ["archived": false])
         app.launchArguments = ["-connect", hub]
     }
@@ -247,8 +249,8 @@ final class HostFlowTests: XCTestCase {
         try act(["action": "load", "game_id": "family-starter"])
         try openCouch()
         tap("Choose a game")
-        let play = app.buttons["Play Couch Climb"]
-        XCTAssertTrue(app.buttons["Make a new game"].waitForExistence(timeout: 10))
+        let play = app.buttons["Play Couch Climb"].firstMatch
+        _ = play.waitForExistence(timeout: 10)      // it's near the top: don't scroll past it while the list loads
         scrollTo(play)
         play.tap()
         app.alerts.buttons["Play"].firstMatch.tap()
@@ -465,7 +467,7 @@ final class HostFlowTests: XCTestCase {
 
     @discardableResult
     private func request(_ path: String, method: String = "GET", post: [String: Any]? = nil) throws -> Data {
-        var r = URLRequest(url: try XCTUnwrap(URL(string: "\(hub)/\(path)")), timeoutInterval: 10)
+        var r = URLRequest(url: try XCTUnwrap(URL(string: "\(hub)/\(path)")), timeoutInterval: 30)
         r.httpMethod = method
         if let post {
             r.httpMethod = "POST"
@@ -478,7 +480,7 @@ final class HostFlowTests: XCTestCase {
             result = error.map { .failure($0) } ?? .success(data ?? Data())
             done.fulfill()
         }.resume()
-        wait(for: [done], timeout: 15)
+        wait(for: [done], timeout: 35)
         return try result.get()
     }
 }

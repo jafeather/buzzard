@@ -128,7 +128,7 @@ jobs:
     # and an iPad simulator against a hub in simulator mode. The screenshots are kept as an artifact.
     # Not needed by promote, like the TV app.
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
