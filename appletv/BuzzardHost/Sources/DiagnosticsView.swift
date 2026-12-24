@@ -132,7 +132,7 @@ struct DiagnosticsView: View {
         Section("NFC cards") {
             if let e = n.reader.error { Note(e, bad: true) }
             Note(n.note)
-            if simulator { Button("Tap a test card") { call { try await $0.tapCard("04:A2:2B:C1:5D:6E:80") } } }
+            if simulator { Button("Tap a test card") { call { try await $0.tapCard("04:A2:2B:C1:5D:6E:80") } }.buttonStyle(.textRow) }
             ForEach(n.taps.prefix(5).indices, id: \.self) { i in
                 let tap = n.taps[i]
                 HStack {
@@ -141,7 +141,7 @@ struct DiagnosticsView: View {
                         Note("\(tap.result ?? "") · \(Diagnostics.ago(tap.agoS)) ago")
                     }
                     Spacer()
-                    if n.name(tap.card) == nil { Button("Name it") { rename(tap.card, "") }.buttonStyle(.borderless) }
+                    if n.name(tap.card) == nil { Button("Name it") { rename(tap.card, "") }.buttonStyle(.text()) }
                 }
             }
             if !n.cards.isEmpty {
@@ -150,11 +150,11 @@ struct DiagnosticsView: View {
                         HStack {
                             VStack(alignment: .leading) { Text(c.name); Note(c.id) }
                             Spacer()
-                            Button("Rename") { rename(c.id, c.name) }.buttonStyle(.borderless)
+                            Button("Rename") { rename(c.id, c.name) }.buttonStyle(.text())
                             Button("Forget") {
                                 ask = Ask(title: "Forget \"\(c.name)\"?", button: "Forget", destructive: true) { call { try await $0.forgetCard(c.id) } }
                             }
-                            .buttonStyle(.borderless).tint(t.coral)
+                            .buttonStyle(.text(t.coral))
                         }
                     }
                 }
@@ -208,7 +208,7 @@ struct DiagnosticsView: View {
                     ask = Ask(title: "Clear the voice audio of every game?", message: "The game on the TV keeps its audio unless it's over.",
                               button: "Clear", destructive: true) { clear(.clearAllAudio) }
                 }
-                .tint(t.coral)
+                .buttonStyle(TextButton(color: t.coral, row: true))
             }
         } footer: {
             Note("Clearing deletes only a game's voice audio; the game stays. The audio is made again when you next play the game. That takes a few minutes, and clues play silently until it's ready.")
@@ -231,7 +231,7 @@ struct DiagnosticsView: View {
                 Button("Clear") {
                     ask = Ask(title: "Clear the voice audio for \"\(g.title)\"?", button: "Clear", destructive: true) { clear(.clearAudio(g.id)) }
                 }
-                .buttonStyle(.borderless).tint(t.coral).disabled(g.inPlay)
+                .buttonStyle(.text(t.coral)).disabled(g.inPlay)
             }
         }
     }
@@ -276,7 +276,7 @@ struct RingColorsView: View {
                         HStack {
                             ColorPicker(name, selection: Binding(get: { Color(hex: c.colors[id] ?? "#888888") }, set: { pick(id, $0) }),
                                         supportsOpacity: false)
-                            Button("Show") { show(c.colors[id] ?? "#ffffff") }.buttonStyle(.borderless)
+                            Button("Show") { show(c.colors[id] ?? "#ffffff") }.buttonStyle(.text())
                         }
                     }
                 } footer: { Note("Show holds a color on the ring for 20 seconds. Changes are saved as you go.") }
@@ -298,10 +298,10 @@ struct RingColorsView: View {
                             if let b = balance { save(["balance": .array(b.map(JSONValue.double))], thenShow: "#ffffff") }
                         }
                     }
-                    Button("Show white") { show("#ffffff") }
+                    Button("Show white") { show("#ffffff") }.buttonStyle(.textRow)
                 } header: { Text("White balance") }
                 .listRowBackground(t.plum)
-                Section { Button("Reset to defaults", role: .destructive) { asking = true } }.listRowBackground(t.plum)
+                Section { Button("Reset to defaults", role: .destructive) { asking = true }.buttonStyle(.textRow) }.listRowBackground(t.plum)
             }
         }
         .themedForm(t)

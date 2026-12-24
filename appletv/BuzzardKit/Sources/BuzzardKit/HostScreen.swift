@@ -91,6 +91,7 @@ public struct LadderControls: Equatable, Sendable {
         public var gone: Bool
         public var selected: Bool
         public var enabled: Bool
+        public var right: Bool          // known only once the result is up
     }
 
     public struct Lifeline: Equatable, Sendable, Identifiable {
@@ -117,10 +118,11 @@ public struct LadderControls: Equatable, Sendable {
     public init?(_ g: GameState) {
         guard let l = g.ladder else { return nil }
         let choosing = g.phase == .choosing
-        over = g.phase == .result
+        let result = g.phase == .result
+        over = result
         answers = g.phase == .done || !g.started ? [] : l.choices.map {
             Answer(id: $0.id, color: $0.color, text: $0.text, gone: $0.gone, selected: $0.id == l.selected,
-                   enabled: choosing && !$0.gone)
+                   enabled: choosing && !$0.gone, right: result && $0.id == l.correct)
         }
         nextTitle = l.outcome == "right" && l.won < l.levels ? "Next question" : "Finish"
         canLock = choosing && l.selected != nil

@@ -27,14 +27,13 @@ struct ChunkyButton: ButtonStyle {
         c.label
             .font(.lilita(small ? 15 : 18))
             .multilineTextAlignment(.center)
-            .foregroundStyle(text)
+            .foregroundStyle(enabled ? text : t.cream.opacity(0.6))
             .padding(.horizontal, small ? 12 : 14)
             .frame(maxWidth: fill ? .infinity : nil, minHeight: small ? 40 : 50)
-            .background(face, in: shape)
-            .overlay(shape.strokeBorder(kind == .quiet ? t.coral : .ink, lineWidth: 2))
+            .background(face.opacity(enabled ? 1 : 0.3), in: shape)
+            .overlay(shape.strokeBorder(kind == .quiet ? t.coral.opacity(enabled ? 1 : 0.4) : .ink, lineWidth: 2))
             .background(shape.fill(Color.ink).offset(y: c.isPressed || kind == .quiet ? 0 : 3))
             .offset(y: c.isPressed ? 2 : 0)
-            .opacity(enabled ? 1 : 0.35)
             .contentShape(shape)
     }
 
@@ -62,6 +61,28 @@ extension ButtonStyle where Self == ChunkyButton {
     static func chunky(_ kind: ChunkyButton.Kind = .plain, small: Bool = false, fill: Bool = true) -> ChunkyButton {
         ChunkyButton(kind: kind, small: small, fill: fill)
     }
+}
+
+/// A button (or link) that is only text, in a form or list. Gold, because the forms' own text color
+/// would otherwise make it look like a label; coral for something that removes.
+struct TextButton: ButtonStyle {
+    var color: Color?
+    var row = false                     // alone in its row, so all of the row can be tapped
+    @Environment(\.colors) private var t
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label
+            .foregroundStyle(color ?? (c.role == .destructive ? t.coral : t.gold))
+            .frame(maxWidth: row ? .infinity : nil, minHeight: 28, alignment: .leading)
+            .opacity(!enabled ? 0.45 : c.isPressed ? 0.6 : 1)
+            .contentShape(Rectangle())
+    }
+}
+
+extension ButtonStyle where Self == TextButton {
+    static func text(_ color: Color? = nil) -> TextButton { TextButton(color: color) }
+    static var textRow: TextButton { TextButton(row: true) }
 }
 
 /// A titled panel on the Play screen.

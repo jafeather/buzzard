@@ -14,6 +14,11 @@ final class HostFlowTests: XCTestCase {
         let env = ProcessInfo.processInfo.environment
         guard let a = env["HUB_ADDRESS"], !a.isEmpty else { throw XCTSkip("set TEST_RUNNER_HUB_ADDRESS to run this") }
         hub = a
+        // A real iPhone first asks whether this test may use the local network. It only asks for an app
+        // that's in front, so go there and wait for someone to tap Allow.
+        if (try? get("api/state")) == nil, let me = Bundle.main.bundleIdentifier { XCUIApplication(bundleIdentifier: me).activate() }
+        let end = Date().addingTimeInterval(120)
+        while (try? get("api/state")) == nil, Date() < end { Thread.sleep(forTimeInterval: 2) }
         try XCTSkipUnless(try get("api/state")["sim"] as? Bool == true, "only against a simulator hub")
         if try game()["started"] as? Bool == true { try act(["action": "end"]) }
         try act(["action": "age", "name": "Emma", "age": ""])      // from a test that failed halfway

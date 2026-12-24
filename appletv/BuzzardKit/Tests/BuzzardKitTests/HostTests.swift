@@ -87,6 +87,8 @@ final class HostTests: XCTestCase {
         XCTAssertTrue(r.over); XCTAssertEqual(r.nextTitle, "Next question"); XCTAssertFalse(r.canAccept)
         let w = try ladder("ladder-wrong")
         XCTAssertEqual(w.nextTitle, "Finish"); XCTAssertTrue(w.canAccept)
+        XCTAssertEqual(w.answers.filter(\.right).count, 1); XCTAssertFalse(w.answers.contains { $0.right && $0.selected })
+        XCTAssertFalse(try ladder("ladder-locked").answers.contains(where: \.right))      // not given away early
         XCTAssertTrue(try ladder("ladder-done").canAccept); XCTAssertTrue(try ladder("ladder-done").answers.isEmpty)
     }
 

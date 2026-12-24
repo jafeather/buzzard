@@ -111,7 +111,7 @@ private struct BriefForm: View {
                 HStack {
                     TextField("Someone else", text: $newName).textInputAutocapitalization(.words).autocorrectionDisabled()
                         .onSubmit(add)
-                    Button("Add", action: add).buttonStyle(.borderless).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Add", action: add).buttonStyle(.text()).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } header: { Text("Who's playing") } footer: { Note("Only the ages go to ChatGPT, never the names.") }
             .listRowBackground(t.plum)
@@ -215,7 +215,7 @@ private struct ChooseCategories: View {
                         }
                         if !spares.isEmpty {
                             Button("Swap") { spares.append(cats[i]); cats[i] = spares.removeFirst() }
-                                .buttonStyle(.borderless).accessibilityLabel("Swap category \(i + 1)")
+                                .buttonStyle(.text()).accessibilityLabel("Swap category \(i + 1)")
                         }
                     }
                 }
@@ -288,7 +288,7 @@ private struct DoneGame: View {
                     ForEach(s.entries, id: \.key) { q in
                         VStack(alignment: .leading, spacing: 8) {
                             EntryView(q: q)
-                            Button("Replace this one") { replace(q.key) }.font(.nunito(14, bold: true)).buttonStyle(.borderless)
+                            Button("Replace this one") { replace(q.key) }.font(.nunito(14, bold: true)).buttonStyle(.text())
                         }
                     }
                 }

@@ -49,7 +49,7 @@ struct ChatGPTView: View {
                 TextField("127.0.0.1:1455/auth/callback?…", text: $address)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                     .accessibilityLabel("Sign-in address")
-                Button("Connect") { finish(address) }.disabled(address.isEmpty || working)
+                Button("Connect") { finish(address) }.buttonStyle(.textRow).disabled(address.isEmpty || working)
             } header: { Text("Signed in, but nothing happened?") } footer: {
                 Note("If the last page couldn't load, copy its whole address (it starts with 127.0.0.1) and paste it here. Don't share it with anyone.")
             }
@@ -78,10 +78,11 @@ struct ChatGPTView: View {
             HubSlider(title: "Games a day, at most", value: state.game.settings.gamesPerDay, range: 0...50, step: 1, label: { "\($0)" }) {
                 await session.send(.settings("games_per_day", .int($0)))
             }
-            if let u = account.flatMap({ URL(string: $0.usageURL) }) { Link("Manage usage", destination: u) }
+            if let u = account.flatMap({ URL(string: $0.usageURL) }) { Link("Manage usage", destination: u).buttonStyle(.textRow) }
             Button("Sign out", role: .destructive) {
                 ask = Ask(title: "Sign out of ChatGPT?", message: "Your games stay.", button: "Sign out", destructive: true, action: signOut)
             }
+            .buttonStyle(.textRow)
         } footer: { Note("Anyone on your home network can make games, up to this many a day.") }
         .listRowBackground(t.plum)
     }

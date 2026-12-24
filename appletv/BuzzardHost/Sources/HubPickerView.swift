@@ -47,7 +47,7 @@ struct HubPickerView: View {
                 TextField("buzzard.local, an IP, or https://…", text: $typed)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                     .submitLabel(.go).onSubmit(enter)
-                Button("Connect", action: enter).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Connect", action: enter).buttonStyle(.textRow).disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
             } header: { Text("Or type its address") } footer: {
                 if let failed { Note(failed, bad: true) }
             }

@@ -210,19 +210,25 @@ struct LadderView: View {
                 Text(a.id).font(.lilita(19))
                 Text(a.text).font(.nunito(16, bold: true)).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
+                if a.right { Image(systemName: "checkmark.circle.fill").font(.title3).accessibilityLabel("Right answer") }
             }
             .foregroundStyle(a.id == "D" ? Color.ink : .white)
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
             .background(Color(hex: a.color), in: shape)
-            .overlay(shape.strokeBorder(a.selected ? Color.white : .ink, lineWidth: a.selected ? 4 : 2))
+            .overlay(shape.strokeBorder(a.selected || a.right ? Color.white : .ink, lineWidth: a.selected || a.right ? 4 : 2))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
-        .opacity(a.gone ? 0.25 : 1)
+        .buttonStyle(AsIs())
+        .opacity(a.gone ? 0.25 : a.right || a.enabled ? 1 : 0.5)
         .disabled(!a.enabled)
         .accessibilityAddTraits(a.selected ? .isSelected : [])
     }
+}
+
+/// No look of its own, not even when it's off.
+private struct AsIs: ButtonStyle {
+    func makeBody(configuration c: Configuration) -> some View { c.label.opacity(c.isPressed ? 0.7 : 1) }
 }
 
 /// Who really answered a clue, and were they right? Scores change by the difference.
@@ -307,8 +313,8 @@ struct CheckView: View {
                     Section("In this game") { ReferencesView(refs: r) }.listRowBackground(t.plum)
                 }
                 Section(clue.refs?.sources.isEmpty == false ? "Or search" : "No sources in this game. Search") {
-                    if let u = clue.wikipedia { Link("Wikipedia", destination: u) }
-                    if let u = clue.web { Link("The web", destination: u) }
+                    if let u = clue.wikipedia { Link("Wikipedia", destination: u).buttonStyle(.textRow) }
+                    if let u = clue.web { Link("The web", destination: u).buttonStyle(.textRow) }
                 }
                 .listRowBackground(t.plum)
             }

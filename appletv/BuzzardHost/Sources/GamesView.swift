@@ -36,16 +36,16 @@ struct GamesView: View {
                     if let archived {
                         ForEach(archived) { row($0, playing: playing) }
                         if archived.isEmpty { Note("No archived games.") }
-                        Button("Hide archived games") { self.archived = nil }
+                        Button("Hide archived games") { self.archived = nil }.buttonStyle(.textRow)
                     } else {
-                        Button("Show archived games") { Task { await loadArchived() } }
+                        Button("Show archived games") { Task { await loadArchived() } }.buttonStyle(.textRow)
                     }
                 }
                 .listRowBackground(t.plum)
             }
             .themedForm(t)
             .themedBars(t)
-            .navigationTitle("Games")
+            .navigationTitle("Games").navigationBarTitleDisplayMode(.inline)       // the large one stayed away until scrolled
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Import", systemImage: "square.and.arrow.down") { importing = true }
@@ -216,7 +216,7 @@ struct EntryView: View {
             if let say = q.say { Note("Read aloud as: \(say)") }
             if let r = q.refs, !r.isEmpty { ReferencesView(refs: r) }
         }
-        .buttonStyle(.borderless)               // so each link in the row is its own button
+        .buttonStyle(.text())                   // so each link in the row is its own button
     }
 }
 
@@ -250,15 +250,15 @@ private struct ImportView: View {
                 if let giveaways {
                     Section {
                         ForEach(giveaways.list, id: \.self) { Text($0).font(.nunito(14)) }
-                        Button("Save anyway") { save(load: giveaways.load, anyway: true) }
+                        Button("Save anyway") { save(load: giveaways.load, anyway: true) }.buttonStyle(.textRow)
                     } header: { Text("These clues give their answer away") } footer: {
                         Note("Ask your AI to rewrite them, or save the game as it is.")
                     }
                     .listRowBackground(t.plum)
                 }
                 Section {
-                    Button("Save") { save(load: false) }
-                    if playable { Button("Save and play") { save(load: true) } }
+                    Button("Save") { save(load: false) }.buttonStyle(.textRow)
+                    if playable { Button("Save and play") { save(load: true) }.buttonStyle(.textRow) }
                     if let problem { Note(problem, bad: true) }
                     if let saved { Text(saved).foregroundStyle(t.zap) }
                 }

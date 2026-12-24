@@ -189,7 +189,7 @@ private struct AgeSettings: View {
                         Spacer()
                         Text(age.text).foregroundStyle(t.soft)
                         Button("Remove", systemImage: "trash") { save(who, nil) }
-                            .labelStyle(.iconOnly).buttonStyle(.borderless).tint(t.coral)
+                            .labelStyle(.iconOnly).buttonStyle(.text(t.coral))
                             .accessibilityLabel("Forget \(who)'s age")
                     }
                 }
@@ -206,6 +206,7 @@ private struct AgeSettings: View {
                     hideKeyboard()
                     save(who, age)
                 }
+                .buttonStyle(.textRow)
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             } footer: {
                 Note("So a new game can be pitched to everyone without asking each time. Saved on this hub; your connected AI assistants can read them when they plan a game. A year is added each year.")
@@ -262,7 +263,7 @@ private struct SoundSettings: View {
                         .pickerStyle(.navigationLink)
                     }
                     if a.voiceError != nil, let choice = a.choice {
-                        Button("Try again") { session.act(.settings("voice", .string(choice))) }
+                        Button("Try again") { session.act(.settings("voice", .string(choice))) }.buttonStyle(.textRow)
                     }
                     HubValue(value: s.voiceSpeed, send: { await session.send(.settings("voice_speed", .string($0))) }) { pick in
                         Picker("Voice speed", selection: pick) {
@@ -270,7 +271,7 @@ private struct SoundSettings: View {
                             Text("Slower").tag("slower")
                         }
                     }
-                    Link("Hear samples", destination: URL(string: "https://rhasspy.github.io/piper-samples/")!)
+                    Link("Hear samples", destination: URL(string: "https://rhasspy.github.io/piper-samples/")!).buttonStyle(.textRow)
                 } header: { Text("Reading clues aloud") } footer: { Note(a.voiceNote, bad: a.voiceError != nil) }
                 .listRowBackground(t.plum)
             }
@@ -316,7 +317,7 @@ private struct LookSettings: View {
                         Spacer()
                         Text("\(Self.monthName(b.month)) \(b.day)").foregroundStyle(t.soft)
                         Button("Remove", systemImage: "trash") { session.act(.birthday(b.name, "")) }
-                            .labelStyle(.iconOnly).buttonStyle(.borderless).tint(t.coral)
+                            .labelStyle(.iconOnly).buttonStyle(.text(t.coral))
                             .accessibilityLabel("Remove \(b.name)'s birthday")
                     }
                 }
@@ -326,7 +327,7 @@ private struct LookSettings: View {
                     Picker("Day", selection: $day) { ForEach(1...31, id: \.self) { Text("\($0)").tag($0) } }
                 }
                 .pickerStyle(.menu).labelsHidden()
-                Button("Add birthday", action: add).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Add birthday", action: add).buttonStyle(.textRow).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             } header: { Text("Birthdays") } footer: {
                 Note("On the day, the birthday theme shows by itself with \"Happy Birthday\" and the name on the TV, unless you picked a theme above. Only the month and day are saved, on this hub.")
             }
@@ -383,7 +384,7 @@ private struct AISettings: View {
                     }
                 }
                 if agents?.isEmpty == true { Note("No AI assistants connected yet.") }
-                Link("Open the Connect page", destination: connect)
+                Link("Open the Connect page", destination: connect).buttonStyle(.textRow)
             } header: { Text("On this network") } footer: {
                 Note("To pair Claude, Copilot, Cursor and others, open \(connect.absoluteString) on the computer the assistant runs on, and enter the code from the TV.")
             }
@@ -406,7 +407,7 @@ private struct AISettings: View {
                 }
             }
             if cloud?.links?.isEmpty == true { Note("No cloud assistants linked yet.") }
-            Button("Link an assistant (get a code)", action: getCode)
+            Button("Link an assistant (get a code)", action: getCode).buttonStyle(.textRow)
             if let code { codeRow(code) }
             if let url = c.mcpURL {
                 Button {
@@ -418,6 +419,7 @@ private struct AISettings: View {
                         Note(url)
                     }
                 }
+                .buttonStyle(.textRow)
             }
             if let e = cloud?.error { Note(e, bad: true) }
         } header: {
@@ -461,7 +463,7 @@ private struct AISettings: View {
                 Note([more, Self.ago(used)].compactMap { $0 }.joined(separator: " · "))
             }
             Spacer()
-            Button("Remove", action: remove).buttonStyle(.borderless).tint(t.coral)
+            Button("Remove", action: remove).buttonStyle(.text(t.coral))
         }
     }
 
@@ -544,7 +546,7 @@ private struct WifiSettings: View {
                                     Task { problem = await session.run(quiet: true) { try await $0.forgetWifi(n.ssid) }; await load() }
                                 }
                             }
-                            .buttonStyle(.borderless).tint(t.coral).disabled(!w.canForget(n))
+                            .buttonStyle(.text(t.coral)).disabled(!w.canForget(n))
                         }
                     }
                     if w.saved.isEmpty { Note("No saved networks.") }
@@ -559,10 +561,11 @@ private struct WifiSettings: View {
                         else { SecureField("Password (empty if open)", text: $password) }
                     }
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button(showing ? "Hide" : "Show") { showing.toggle() }.buttonStyle(.borderless)
+                    Button(showing ? "Hide" : "Show") { showing.toggle() }.buttonStyle(.text())
                 }
-                Button("Save and join") { join() }
-                Button("Save for later") { add(join: false) }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }      // not only under "Show"
+                Button("Save and join") { join() }.buttonStyle(.textRow)
+                Button("Save for later") { add(join: false) }.buttonStyle(.textRow)
                 if let problem { Note(problem, bad: true) }
             } header: { Text("Add a network") } footer: { Note("It's tried after the ones above.") }
             .disabled(saving)
@@ -571,6 +574,7 @@ private struct WifiSettings: View {
                 Button { Task { await scan() } } label: {
                     HStack { Text(scanning ? "Looking…" : "Find networks nearby"); Spacer(); if scanning { ProgressView() } }
                 }
+                .buttonStyle(.textRow)
                 .disabled(scanning)
                 if let nearby {
                     if let e = nearby.error { Note(e, bad: true) }
@@ -581,7 +585,7 @@ private struct WifiSettings: View {
                             Spacer()
                             if let s = n.signal { Text("\(s)%").foregroundStyle(t.soft).monospacedDigit() }
                             if wifi?.saved.contains(where: { $0.ssid == n.ssid }) == true { Note("saved") }
-                            else { Button("Use") { ssid = n.ssid; password = "" }.buttonStyle(.borderless) }
+                            else { Button("Use") { ssid = n.ssid; password = "" }.buttonStyle(.text()) }
                         }
                     }
                     if nearby.list.isEmpty {
@@ -651,7 +655,7 @@ private struct FeedbackView: View {
                     Text("Something we loved").tag("praise")
                 }
                 TextField("What happened, or what you'd like…", text: $message, axis: .vertical).lineLimit(5...12)
-                Button("Send", action: send).disabled(sending || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Send", action: send).buttonStyle(.textRow).disabled(sending || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if let result { Text(result) }
             } footer: { Note("It goes to the Buzzard developer. Your AI assistant can send these too: \"tell the Buzzard developer…\".") }
             .listRowBackground(t.plum)
@@ -687,7 +691,7 @@ private struct HubSettings: View {
             }
             .listRowBackground(t.plum)
             Section {
-                Button("Choose another hub", action: leave)
+                Button("Choose another hub", action: leave).buttonStyle(.textRow)
             } footer: { Note("A game on this hub keeps going.") }
             .listRowBackground(t.plum)
         }
