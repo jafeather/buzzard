@@ -60,6 +60,13 @@ Rules that make it play well:
   The hub refuses clues that contain their whole answer.
 - **One clear, true sentence.** Bad: "This 1993 Jurassic Park sequel's actual first film...". If it
   needs re-reading, rewrite it.
+- **Made for listening.** Kids who can't read yet play too: no sums with several steps, nothing that needs
+  a keyboard or map, no spelling tricks.
+- **Never ask for a year.** Bad: "The Berlin Wall fell in this year". Better: "In 1989 this barrier came
+  down, reuniting a divided German city".
+- **Hard, not obscure.** No counting trivia ("the number of staircases at Hogwarts") and no opinions ("the
+  greatest player"). An easy $200 is good, even for older kids.
+- **Short answers:** a name or a few words, not a sentence the host has to judge.
 - **One response.** Other answers to accept go in the `note` ("Accept JNCOs, wide-leg jeans").
 - **No repeats** across the board: no shared answers, and no two clues about the same thing even
   when reworded or in different categories (two floppy-disk clues is a repeat).

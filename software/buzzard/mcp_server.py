@@ -182,6 +182,14 @@ GAME_FORMAT = {
         "spelling (homophones, 'sounds like', anagrams, silent letters, 'starts with the letter'): read "
         "aloud, 'a word that sounds like knight' just says the answer. save_game refuses clues that "
         "name a sound-alike of their answer.",
+        "Kids who can't read yet play too, so every clue has to work by ear alone, heard once. That also "
+        "rules out sums with several steps and anything that needs a keyboard, a map or a picture.",
+        "Don't ask for a date or year. A year in the clue is a fine hint; the answer should be the event, "
+        "person or place.",
+        "The answer is a name or a few words, not a sentence or an explanation the host has to judge.",
+        "High values are harder, not more obscure: a good $1000 can be worked out or remembered. No trivia "
+        "counts ('how many staircases') and no opinions ('the greatest player').",
+        "An easy $200 is good, even for older kids: everyone should get to answer something.",
         "Clues may be read aloud by the TV. Add 'say' only where a name, symbol, formula or number would "
         "be misread; plain clues need nothing.",
         "Add 1-3 sources per clue (an encyclopedia page, an official or reputable site) so the host can "
@@ -207,6 +215,48 @@ GAME_FORMAT = {
          "response": "What is night?",
          "why_bad": "Read aloud, 'knight' and 'night' sound the same, so the clue says the answer and makes no sense heard.",
          "better": {"clue": "The dark hours between sunset and sunrise", "response": "What is night?"}},
+        {"clue": "The Berlin Wall fell in this year", "response": "What is 1989?",
+         "why_bad": "The answer is a year: you know it or you don't, and near misses feel unfair.",
+         "better": {"clue": "In 1989 this barrier came down, reuniting a divided German city",
+                    "response": "What is the Berlin Wall?"}},
+        {"clue": "The capital city of a country in South America", "response": "What is Brasília?",
+         "why_bad": "A dozen answers fit.",
+         "better": {"clue": "Lima is the capital of this South American country", "response": "What is Peru?"}},
+        {"clue": "47 times 23, minus 186, divided by 5", "response": "What is 179?",
+         "why_bad": "Nobody can hold that in their head after hearing it once.",
+         "better": {"clue": "The bottom number of a fraction", "response": "What is the denominator?"}},
+        {"clue": "Born into slavery in Maryland around 1822, this woman escaped in 1849, then went back about 13 "
+                 "times and led some 70 people, including members of her own family, north to freedom along a "
+                 "secret network of routes and safe houses",
+         "response": "Who is Harriet Tubman?",
+         "why_bad": "Good facts, but far too long to take in by ear.",
+         "better": {"clue": "After escaping slavery, she went back again and again to lead others north on the "
+                            "Underground Railroad", "response": "Who is Harriet Tubman?"}},
+        {"clue": "He is the greatest basketball player of all time", "response": "Who is Michael Jordan?",
+         "why_bad": "That's an opinion, and it starts an argument.",
+         "better": {"clue": "This Chicago Bulls star won six NBA championships and starred with Bugs Bunny in "
+                            "'Space Jam'", "response": "Who is Michael Jordan?"}},
+        {"clue": "The number of staircases at Hogwarts", "response": "What is 142?",
+         "why_bad": "It's true to the book, but hard only because it's obscure.",
+         "better": {"clue": "Hogwarts students catch their train from this oddly numbered spot at King's Cross",
+                    "response": "What is Platform Nine and Three-Quarters?"}},
+        {"clue": "The reason you see lightning before you hear its thunder",
+         "response": "What is light travels faster than sound?",
+         "why_bad": "The answer is a whole sentence, so the host has to judge every wording.",
+         "better": {"clue": "You see this flash before you hear its thunder, because light travels faster than sound",
+                    "response": "What is lightning?"}},
+    ],
+    "good_examples": [
+        {"clue": "This planet is called the Red Planet", "response": "What is Mars?", "for": "ages 8-12, $200",
+         "why_good": "One idea and one answer, and most players get to answer it."},
+        {"clue": "Florida is in this country", "response": "What is the United States?", "for": "ages 10-11, $200",
+         "why_good": "A $200 can be this easy, even for older kids."},
+        {"clue": "A nervous clownfish crosses the ocean to bring his son home in this Pixar film",
+         "response": "What is Finding Nemo?", "for": "kids and parents, $400",
+         "why_good": "It paints a picture, and kids and parents have the same chance."},
+        {"clue": "This 1803 land deal with France roughly doubled the size of the United States",
+         "response": "What is the Louisiana Purchase?", "for": "ages 10-11, $800",
+         "why_good": "The year, the country and the size all point to one answer, so you can work it out."},
     ],
     "example": {
         "title": "Family Starter",
@@ -257,6 +307,8 @@ LADDER_FORMAT = {
         "defended, and avoid facts that change (records, 'the most', office holders) unless you add a year.",
         "Wrong answers must be believable: the same kind of thing as the right one, similar in length and "
         "detail. If the right answer is usually the longest, players notice (save_game warns).",
+        "Don't ask for a year or date: ask for the event, person or place instead. No opinions, no obscure "
+        "counts, and no sums with several steps.",
         "One plain, true question a host can read aloud once. Don't use the answer's words in it.",
         "Mix the topics from level to level, and don't ask two questions about the same thing.",
         "Add 1-3 sources per question for the host to check. Only use URLs you are confident exist; "
@@ -272,6 +324,16 @@ LADDER_FORMAT = {
          "why_bad": "The right answer is too long for the TV and stands out from the others.",
          "better": {"question": "What is a cat's purr made with?", "correct": "Its voice box",
                     "wrong": ["Its stomach", "Its whiskers", "Its nose"]}},
+        {"question": "Which gas do plants take in to make their food?", "correct": "Carbon dioxide",
+         "wrong": ["Pizza", "Homework", "A bicycle"],
+         "why_bad": "Too easy: the other choices are silly, so only one answer is possible.",
+         "better": {"question": "Which gas do plants take in to make their food?", "correct": "Carbon dioxide",
+                    "wrong": ["Hydrogen", "Helium", "Carbon monoxide"]}},
+    ],
+    "good_examples": [
+        {"question": "What is the capital of Australia?", "correct": "Canberra",
+         "wrong": ["Sydney", "Melbourne", "Perth"], "for": "ages 12 and up, level 7",
+         "why_good": "The wrong answers are ones people really believe."},
     ],
     "example": {
         "game_type": "ladder", "title": "Quick Climb", "audience": "ages 6 and up", "levels": 10,

@@ -121,7 +121,22 @@ Bad clues, and how to fix them:
 | This temporary tattoo-like body art used sticky designs popular at malls and fairs | What are stick-on tattoos (or temporary tattoos)? | "Temporary tattoo" is in the clue | Kids pressed these on with a wet paper towel, and they washed off in a few days |
 | This 1993 Jurassic Park sequel's actual first film introduced audiences to living dinosaurs | What is Jurassic Park? | Answer in the clue, and it contradicts itself | Dinosaurs cloned from DNA in amber-trapped mosquitoes run loose in this 1993 Steven Spielberg film |
 | A word that sounds like "knight" but means after dark | What is night? | Read aloud, "knight" and "night" sound the same: the clue just says the answer | The dark hours between sunset and sunrise |
-- Short: the host reads it aloud. Under about 25 words.
+| The Berlin Wall fell in this year | What is 1989? | The answer is a year | In 1989 this barrier came down, reuniting a divided German city |
+| The capital city of a country in South America | What is Brasília? | A dozen answers fit | Lima is the capital of this South American country |
+| He is the greatest basketball player of all time | Who is Michael Jordan? | An opinion | This Chicago Bulls star won six NBA championships and starred with Bugs Bunny in "Space Jam" |
+
+More examples, good and bad, are in `get_game_format` (`good_examples`, `bad_examples`). They come from a
+family's own verdicts on sample questions.
+
+- No dates as answers. "The Berlin Wall fell in this year" is know-it-or-don't, and near misses feel unfair.
+  A year in the clue is a fine hint. The hub warns when an answer is just a year.
+- Answers are a name or a few words, not a sentence the host has to judge.
+- Hard, not obscure: a good $1000 can be worked out or remembered. No counting trivia ("the number of
+  staircases at Hogwarts"), no opinions ("the greatest player of all time").
+- Kids who can't read yet play too. A clue has to work by ear alone, so no sums with several steps and
+  nothing that needs a keyboard or a map.
+- An easy $200 is good, even for older kids ("Florida is in this country").
+- Short: the host reads it aloud. Under about 25 words; the hub warns above 30.
 - Heard, not seen: no wordplay that needs the spelling (homophones, "sounds like", anagrams, silent
   letters, "starts with the letter…"). The hub refuses a clue that names a word sounding like its
   answer, and warns about other spelling-only clues.
@@ -182,6 +197,7 @@ with answers to accept. No two clues with the same answer.
   that change (records, office holders) unless you give a year.
 - **Wrong answers must be believable**: the same kind of thing as the right one, and about as long. If the right
   answer is usually the longest, players notice.
+- **No silly wrong answers** past the first levels: with "Pizza" and "Homework" as choices, only one is possible.
 - **No "all of the above"** and no answers that name a letter: the hub mixes up the order every time.
 - **A fun fact as the `note`.** The TV shows it after the answer.
 - Short: 140 characters for a question, 40 for an answer.

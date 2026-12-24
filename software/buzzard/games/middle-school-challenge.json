@@ -52,13 +52,13 @@
         },
         {
           "value": 800,
-          "clue": "Signed in 1215, this English charter limited the power of the king",
-          "response": "What is the Magna Carta?"
+          "clue": "In 1989 this barrier came down, reuniting a divided German city",
+          "response": "What is the Berlin Wall?"
         },
         {
           "value": 1000,
-          "clue": "The Berlin Wall fell in this year",
-          "response": "What is 1989?"
+          "clue": "Signed in 1215, this English charter limited the power of the king",
+          "response": "What is the Magna Carta?"
         }
       ]
     },
