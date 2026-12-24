@@ -50,6 +50,7 @@ the code from the TV.
 
 ## Example prompts
 
+- "I want to play a new Buzzard game." (The assistant asks the rest, one question at a time.)
 - "Connect to the Buzzard game server. Make a middle-school game with categories U.S. history, geography, sports, science, space and music, and put it on the TV."
 - "Dad is red, Mom is blue, Emma is green, Jack is yellow."
 - "Make a quiz ladder about animals and space for the kids (8 and 10), and put it on the TV."
@@ -62,7 +63,7 @@ the code from the TV.
 |---|---|
 | `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores |
 | `send_feedback` ☁ | Send a bug report, idea, question or praise to whoever runs the hub (`kind`, `message`, optional `game_id`). Kept on the hub and pushed to the owner's ntfy topic when set up (`feedback_ntfy_url` in `secrets.json`). Show the user the wording first. At most 20 a day |
-| `plan_game` ☁ | Plan a new game with the user first: give it what you know (request, audience with ages, categories, difficulty, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder); it says whether that's enough (it always asks the players' ages if they're missing), which questions to ask next (up to 3), how many related categories to suggest, and which categories the library already has. Nothing is saved |
+| `plan_game` ☁ | Start here for a new game: guides the user through it, one question at a time ([Guided setup](#guided-setup)). Give it what you know (request, audience with ages, categories, difficulty, size, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder) and `asked`, the steps already asked; it returns the next question and how to ask it, or `ready` with the brief. Also returns the categories the library already has. Nothing is saved |
 | `get_game_format` ☁ | Game JSON schema, limits, writing tips, example, for `game_type` `jeopardy` (default) or `ladder`. Call before `save_game` |
 | `list_games` ☁ | Saved games (id, title, `game_type`, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
@@ -119,24 +120,31 @@ approve each call, and still ask before anything that changes the hub.
 The MCP prompt **`write_game`** (topics, players, difficulty, and `kind`: "ladder" for a quiz ladder) walks an assistant through writing a good
 board and saving it; clients that support prompts show it as a ready-made command. The guide behind it, and
 a prompt to paste into any assistant without the connection: [game-writing.md](game-writing.md).
-Asked for a game without much detail ("make us a game for tonight"), an assistant calls **`plan_game`**
-first. That tool works out what's missing and returns up to three questions to ask in one message:
+The prompt **`new_game`** ("Start a new Buzzard game") has nothing to fill in: it starts the guided setup below.
 
-- who's playing and how old, and who has which buzzer color (or a check of the names already set).
-  If the audience is given without ages ("the family", "my class"), it asks how old the players
-  are before anything else, since ages set how hard each value is
-- which categories (with the assistant's own related suggestions to pick from)
-- an angle for broad ones like "Science"
-- repeats of categories already in the library
-- difficulty
-- anything personal to work in
+### Guided setup
 
-It also offers, once and as optional, a picture for anyone who has none yet: the user describes it and
-the assistant draws it (`set_player_avatar`). The assistant asks, then calls `plan_game` again with the
-answers, and names the buzzers with `set_players` (allowed from the cloud too: names are part of
-setting up a game, like pictures). After two rounds, or when the user
-says "you choose", the tool fills the gaps with stated defaults. The conversation stays in the
-assistant; the hub stores nothing until `save_game`.
+"I want to play a new Buzzard game" is all a user has to say. The assistant calls **`plan_game`** right
+away, and the tool leads the conversation **one question per message**. Each call returns the next
+question (`ask_user`), how to ask it, and the `asked` list to send back, so nothing is asked twice:
+
+| Step | Question | Skipped when |
+|---|---|---|
+| **game** | Full board, quick board or Quiz Ladder? | the user gave any of it, or players or topics |
+| **players** | Who's playing, how old, which color? Starts from the names on the buzzers, or lists the saved players | the audience is known |
+| **ages** | How old, roughly? | ages are known |
+| **seats** | Who's on which color? | names are set, or `players` was asked |
+| **pictures** | A picture for anyone without one? The assistant draws it (`set_player_avatar`) | everyone has one |
+| **topics** | What are you all into? With four ideas from the assistant | topics are known |
+| **angle** | Which part of a broad topic ("Science")? With narrower ideas to pick from | no topic is too broad (or a quiz ladder) |
+| **lineup** | The assistant's proposed set of categories: happy, or swap any? Mentions repeats from the library | the user named them all (or a quiz ladder) |
+| **finish** | How hard, and anything personal to work in? Or just "go" | both are known |
+
+Every question can be skipped, and "just make it" (`you_choose`) stops them all; the tool then states
+the defaults it assumed. A request that already has the players' ages and enough categories goes
+straight to writing. Names go on the buzzers with `set_players` (allowed from the cloud too: names are
+part of setting up a game, like pictures). The conversation stays in the assistant; the hub stores no
+plan and no ages. Only names, pictures and, at the end, the game (`save_game`) are saved.
 A Claude skill with the same guidance: [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).
 `save_game` returns `warnings` when clues repeat (in the game or in other saved games); it still saves.
 
