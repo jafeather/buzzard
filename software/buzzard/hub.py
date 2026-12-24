@@ -15,7 +15,7 @@ import secrets
 import time
 from collections import deque
 
-from . import cards, diag, history, storage, tts, voices, wifi
+from . import cards, diag, history, maker, storage, tts, voices, wifi
 from .metrics import metrics
 from .base import DEFAULT_SETTINGS, GameBase
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
@@ -50,7 +50,8 @@ ACTIONS = {
     "read_replay": "Read the clue on screen aloud again (needs read_aloud on and its audio ready).",
     "read_stop": "Stop reading the clue aloud (also cancels opening buzzing when the reading ends).",
     "birthday": "Save a family birthday, so the birthday theme shows that day with the name on the title screen: needs name and date (month-day, MM-DD); an empty date forgets that name's birthday.",
-    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or halloween), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice (the voice that reads, e.g. en_GB-cori-high; downloaded the first time, then all audio is re-made), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length), question_timer_s (quiz ladder: seconds to answer each question, 0 = no limit, up to 120).",
+    "age": "Remember roughly how old a player is, so planning a new game doesn't have to ask: needs name and age (1-120, or adult); an empty age forgets it.",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or halloween), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice (the voice that reads, e.g. en_GB-cori-high; downloaded the first time, then all audio is re-made), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length), question_timer_s (quiz ladder: seconds to answer each question, 0 = no limit, up to 120), game_model (which AI model writes games, by id; empty = automatic), games_per_day (how many games a day the hub may make with the owner's AI account, 0-50).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
@@ -108,6 +109,7 @@ class Hub:
         self.nfc = None                            # nfc.CardReader when a card reader is set up
         self.card_log: deque = deque(maxlen=20)    # every card tap and what came of it (/diag)
         self.cloud = None                          # cloud.CloudLink (cloud AI assistants via the relay)
+        self.maker = maker.Maker(lambda: self.settings, self.broadcast)   # writes new games (docs/make-a-game.md)
         self.wifi = wifi.make(SIM, on_change=self._wifi_changed)
         # Read clues aloud (docs/read-aloud.md). BUZZARD_TTS=beep: a test tone instead of a voice
         # (simulator), off: no read-aloud at all.
@@ -197,7 +199,7 @@ class Hub:
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "idle_s": int(time.monotonic() - self.last_activity),
                 "leaderboard": history.leaderboard(self.game.game_type),
-                "audio": self.audio_state()}
+                "audio": self.audio_state(), "maker": self.maker.view()}
 
     def audio_state(self) -> dict:
         """Read-aloud: the voice service, and how much of each game's audio is ready."""
@@ -456,7 +458,9 @@ class Hub:
                  open_after_reading: bool | None = None, on: bool | None = None,
                  threshold: int | None = None, step_ms: int | None = None,
                  cap_ms: int | None = None, choice: str | None = None, lifeline: str | None = None,
-                 question_timer_s: int | None = None, date: str | None = None) -> None:
+                 question_timer_s: int | None = None, date: str | None = None,
+                 age: int | str | None = None, game_model: str | None = None,
+                 games_per_day: int | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -576,13 +580,23 @@ class Hub:
         elif action == "birthday":
             from . import themes
             storage.save_birthday(*themes.check_birthday(name, date))
+        elif action == "age":
+            history.set_age(*history.check_age(name, age))
         elif action == "settings":
             vals = (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme, stats_on,
-                    read_aloud, voice, voice_speed, open_after_reading, question_timer_s)
+                    read_aloud, voice, voice_speed, open_after_reading, question_timer_s, game_model, games_per_day)
             if all(v is None for v in vals):
                 raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, "
-                                 "hub_name, theme, stats_on, read_aloud, voice, voice_speed, open_after_reading or "
-                                 "question_timer_s")
+                                 "hub_name, theme, stats_on, read_aloud, voice, voice_speed, open_after_reading, "
+                                 "question_timer_s, game_model or games_per_day")
+            if games_per_day is not None:
+                if not 0 <= int(games_per_day) <= 50:
+                    raise ValueError("games_per_day must be 0 to 50")
+                self.settings["games_per_day"] = int(games_per_day)
+            if game_model is not None:
+                if len(game_model) > 80:
+                    raise ValueError("game_model: 80 characters at most")
+                self.settings["game_model"] = game_model.strip()
             if voice is not None:
                 self.settings["voice"] = voices.check(voice)
                 if self.tts:

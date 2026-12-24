@@ -5,6 +5,7 @@ Only named players are saved: default names like "Red" are skipped.
 """
 from __future__ import annotations
 
+import datetime as dt
 import sqlite3
 import time
 
@@ -29,6 +30,9 @@ def _db() -> sqlite3.Connection:
     if "avatar" not in cols:                       # added 2026-12: player pictures (avatars.py)
         con.execute("ALTER TABLE players ADD COLUMN avatar TEXT")
         con.execute("ALTER TABLE players ADD COLUMN avatar_v INTEGER")
+    if "age" not in cols:                          # added 2026-12: roughly how old, and when we were told
+        con.execute("ALTER TABLE players ADD COLUMN age TEXT")       # "9" or "adult"
+        con.execute("ALTER TABLE players ADD COLUMN age_on TEXT")    # YYYY-MM-DD
     cols = {r["name"] for r in con.execute("PRAGMA table_info(results)")}
     if "catch_up" not in cols:                     # added 2026-12: played with the catch-up handicap on
         con.execute("ALTER TABLE results ADD COLUMN catch_up INTEGER NOT NULL DEFAULT 0")
@@ -59,6 +63,48 @@ def save_player(name: str, color: str | None = None, handicap_ms: int | None = N
             con.execute("UPDATE players SET color = ? WHERE name = ?", (color, name))
         if handicap_ms is not None:
             con.execute("UPDATE players SET handicap_ms = ? WHERE name = ?", (int(handicap_ms), name))
+
+
+def check_age(name: str | None, age) -> tuple[str, int | str | None]:
+    """A name and an age (1-120, "adult", or None/empty: forget it), tidied, or ValueError."""
+    name = " ".join((name or "").split())
+    if not is_real_name(name) or len(name) > 24:
+        raise ValueError("an age needs the player's real name, 24 characters at most")
+    text = "" if age is None else str(age).strip().lower()
+    if not text:
+        return name, None
+    if text == "adult":
+        return name, text
+    if not (text.isascii() and text.isdigit() and 1 <= int(text) <= 120):
+        raise ValueError(f"age must be a whole number from 1 to 120, or 'adult', got {age!r}")
+    return name, int(text)
+
+
+def set_age(name: str, age: int | str | None, today: dt.date | None = None) -> None:
+    """Remember roughly how old a player is (None forgets it)."""
+    if age is not None:
+        save_player(name)
+    on = (today or dt.date.today()).isoformat() if age is not None else None
+    with _db() as con:
+        con.execute("UPDATE players SET age = ?, age_on = ? WHERE name = ?",
+                    (None if age is None else str(age), on, name))
+
+
+def ages(today: dt.date | None = None) -> dict[str, int | str]:
+    """{name: age now, or "adult"} for the players whose age is saved. An age goes up by one each
+    full year after we were told, so it can lag a real birthday by some months but never run ahead."""
+    today = today or dt.date.today()
+    with _db() as con:
+        rows = con.execute("SELECT name, age, age_on FROM players WHERE age IS NOT NULL ORDER BY name").fetchall()
+    out: dict[str, int | str] = {}
+    for r in rows:
+        if r["age"] == "adult":
+            out[r["name"]] = "adult"
+            continue
+        on = dt.date.fromisoformat(r["age_on"])
+        years = today.year - on.year - ((today.month, today.day) < (on.month, on.day))
+        out[r["name"]] = int(r["age"]) + max(years, 0)
+    return out
 
 
 def list_players() -> list[dict]:

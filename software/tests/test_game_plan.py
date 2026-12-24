@@ -1,9 +1,10 @@
 """plan_game: works out what to ask the user before an assistant writes a game."""
 import asyncio
+import datetime as dt
 import json
 import re
 
-from buzzard import game_plan, mcp_server
+from buzzard import game_plan, history, mcp_server
 from buzzard.game_plan import plan
 
 
@@ -191,3 +192,40 @@ def test_new_game_prompt_and_steps_match_the_tool():
         return json.dumps(tool.input_schema if hasattr(tool, "input_schema") else tool.inputSchema)
     schema = asyncio.run(run())
     assert all(f'"{s}"' in schema for s in game_plan.STEPS)
+
+
+AGES = {"Dad": "adult", "Emma": 9}
+
+
+def test_remembered_ages_are_not_asked_again():
+    q = step(plan("game", seats=SEATS_NAMED, game_type="jeopardy", ages=AGES))
+    assert "Dad (adult) on red, Emma (9) on green: same again?" in q["ask"] and "how old" not in q["ask"]
+    q = step(plan("game", seats=SEATS_NAMED, game_type="jeopardy", ages={"dad": "adult"}))
+    assert "how old is Emma?" in q["ask"] and "set_player_ages" in q["how"]
+    # names alone are enough when the hub knows their ages
+    r = plan("game", audience="Emma and Dad", categories=SIX, ages=AGES)
+    assert r["ready"] is True and "Emma is 9" in r["brief"]["audience"] and r["brief"]["ages_known"] is True
+    assert plan("game", audience="Emmanuel", categories=SIX, ages=AGES)["ready"] is False
+    # what the user says now wins
+    assert plan("game", audience="Emma, 10", categories=SIX, ages=AGES)["brief"]["audience"] == "Emma, 10"
+    r = plan("surprise us", seats=SEATS_NAMED, ages=AGES, you_choose=True)
+    assert "Emma (9)" in r["assumed"]["audience"]
+
+
+def test_saving_ages(client):
+    day = dt.date(2026, 12, 24)
+    try:
+        out = asyncio.run(mcp_server.set_player_ages({"Zoe": 9, "Gran": "Adult"}))
+        assert out["ages"] == {"Gran": "adult", "Zoe": 9}
+        assert client.get("/api/ages").json() == out
+        assert "ages" not in client.get("/api/state").json()
+        history.set_age("Zoe", 9, today=day)
+        assert history.ages(dt.date(2027, 12, 23))["Zoe"] == 9 and history.ages(dt.date(2028, 12, 24))["Zoe"] == 11
+        for name, age in (("Zoe", 0), ("Zoe", "nine"), ("Zoe", 121), ("Red", 9), (" ", 9)):
+            assert client.post("/api/action", json={"action": "age", "name": name, "age": age}).status_code == 400
+        assert "age" not in json.dumps(mcp_server.get_history()["players"])       # only plan_game shows them
+        assert "Zoe" in str(mcp_server.plan_game("game", audience="Zoe", categories=SIX)["brief"]["audience"])
+    finally:
+        for n in ("zoe", "Gran"):                          # same person, any case
+            assert client.post("/api/action", json={"action": "age", "name": n, "age": ""}).status_code == 200
+    assert history.ages() == {}

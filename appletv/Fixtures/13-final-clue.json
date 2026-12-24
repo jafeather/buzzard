@@ -250,6 +250,12 @@
  ],
  "idle_s": 0,
  "leaderboard": [],
+ "maker": {
+  "connected": false,
+  "left_today": 10,
+  "phase": "idle",
+  "step": ""
+ },
  "network": {
   "host": "buzzard.local",
   "hotspot": null,

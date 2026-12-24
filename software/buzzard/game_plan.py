@@ -81,9 +81,17 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
          difficulty: str | None = None, size: str | None = None, final: bool | None = None,
          notes: str | None = None, you_choose: bool = False, asked: list[str] | None = None,
          seats: list[dict] | None = None, can_set_players: bool = True,
-         game_type: str | None = None, regulars: list[str] | None = None) -> dict:
-    """See mcp_server.plan_game for the meaning of each argument. seats and regulars (saved players'
-    names) come from the hub."""
+         game_type: str | None = None, regulars: list[str] | None = None,
+         ages: dict[str, int | str] | None = None) -> dict:
+    """See mcp_server.plan_game for the meaning of each argument. seats, regulars (saved players'
+    names) and ages (the saved ones: {"Emma": 9, "Dad": "adult"}) come from the hub."""
+    saved_ages = ages or {}
+    ages = {n.lower(): a for n, a in saved_ages.items()}
+
+    def aged(name: str) -> str:
+        a = ages.get(name.lower())
+        return f"{name} ({a})" if a else name
+
     done = {a.strip().lower() for a in asked or []} & set(STEPS)
     ladder = game_type == "ladder"
     categories = [c.strip() for c in (categories or []) if c and c.strip()]
@@ -95,6 +103,12 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     if difficulty and difficulty not in storage.DIFFICULTIES:
         difficulty = None
     audience = (audience or "").strip() or None
+    if audience and not _AGE.search(audience):
+        # "Emma and Leo": fill in the ages the hub remembers for the people named.
+        saved = [f"{n} is {'an adult' if a == 'adult' else a}" for n, a in saved_ages.items()
+                 if re.search(rf"\b{re.escape(n)}\b", audience, re.I)]
+        if saved:
+            audience += f" ({', '.join(saved)})"
     notes = (notes or "").strip() or None
     known = {"game_type": "ladder" if ladder else "jeopardy", "request": request.strip(), "audience": audience,
              "categories": categories, "difficulty": difficulty,
@@ -107,10 +121,13 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     ages_known = has_ages(audience)
 
     # seats: [{"color": "red", "name": "Dad", "named": True, "avatar": False}, ...] from the hub
-    seats = seats or []
+    seats = [{**s, "age": ages.get(s["name"].lower()) if s.get("named") else None} for s in seats or []]
     named = [s for s in seats if s.get("named")]
     no_pic = [s["name"] for s in named if not s.get("avatar")]
-    seated = ", ".join(f"{s['name']} on {s['color']}" for s in named)
+    seated = ", ".join(f"{aged(s['name'])} on {s['color']}" for s in named)
+    no_age = [s["name"] for s in named if not s["age"]]
+    save_ages = ("Save each age they tell you, by name, with set_player_ages, so nobody has to say it "
+                 "again (\"adult\" is fine for grown-ups).")
     set_names = ("Save the names with set_players before you call plan_game again."
                  if can_set_players else
                  "Tell them to type the names on the host page (Players): this connection can't change them.")
@@ -133,17 +150,21 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
              options=["Full board", "Quick board", "Quiz Ladder"])
     if not audience:
         if named:
-            ask = f"Who's playing? The buzzers have {seated}: same again? And roughly how old is everyone?"
+            ask = f"Who's playing? The buzzers have {seated}: same again?"
+            if no_age:
+                everyone = len(no_age) > 1 and len(no_age) == len(named)
+                ask += (" And roughly how old is everyone?" if everyone else
+                        f" And roughly how old {'is' if len(no_age) == 1 else 'are'} {' and '.join(no_age)}?")
         else:
             ask = f"Who's playing, roughly how old are they, and who wants which color ({colors})?"
             if regulars:
-                ask += f" I remember {', '.join(regulars)}."
-        step("players", ask, "Pass who's playing with their ages as audience. If the names or colors "
-             f"change: {set_names}", seats=not named)
+                ask += f" I remember {', '.join(aged(n) for n in regulars)}."
+        step("players", ask, "Pass who's playing with their ages as audience, including the ages you already have. "
+             f"{save_ages} If the names or colors change: {set_names}", seats=not named)
     # Asked by itself when the ages are missing from what they said about the players.
     if not ages_known:
         step("ages", "Roughly how old are the players (for example 'kids 5 and 6' or 'ages 8-12 plus "
-             "parents')? I'll pitch the questions to match.", "Add the ages to audience.")
+             "parents')? I'll pitch the questions to match.", f"Add the ages to audience. {save_ages}")
     if not detailed:
         if seats and not named and "players" not in done and audience:
             step("seats", f"Who's on which color ({colors})? The names go on the buzzers and the TV.", set_names)
@@ -187,7 +208,9 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     assumed: dict = {}
     if ready:
         if not audience:
-            assumed["audience"] = "family, mixed ages (easy clues for kids, hard ones for adults)"
+            assumed["audience"] = (f"the players on the buzzers: {', '.join(aged(s['name']) for s in named)}"
+                                   if named and not no_age else
+                                   "family, mixed ages (easy clues for kids, hard ones for adults)")
         elif not ages_known:
             assumed["ages"] = "mixed ages (easy clues for the youngest, hard ones for adults)"
         if not difficulty:

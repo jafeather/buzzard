@@ -48,6 +48,7 @@ Typical requests and how to handle them:
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
 - "Archive the old games": archive_game (reversible; list_games include_archived shows them).
 - "Dad is red, Emma is green...": call set_players.
+- "Emma is 9 and Dad is a grown-up" / "Emma turned 10": set_player_ages (remembered for the next games).
 - "What's the score?": call get_status.
 - Running the game yourself: host_action select -> open -> (players buzz) -> correct/wrong -> board.
   Daily Double (phase dd_wager): daily_double_wager. After the last clue: final_jeopardy wager/show_clue/judge.
@@ -64,6 +65,8 @@ Typical requests and how to handle them:
 - "How full is the SD card?" / "clear the audio of the games we've played": get_diagnostics (storage), game_audio.
 - "Is the card reader working?" / "call this card Space": nfc_cards.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
+- "Let Buzzard write the game itself" / "use my ChatGPT plan": make_game. Normally you write games
+  yourself (plan_game, save_game); make_game spends the owner's ChatGPT plan, so only when they ask for it.
 - "Which AIs are connected?" / "disconnect my old laptop": list_ai_connections, remove_ai_connection.
 Never reveal a clue's response, or a quiz ladder question's right answer, to players unless the user asks; the host sees it on their phone.
 """
@@ -75,7 +78,7 @@ _EXPECTED = (ValueError, FileNotFoundError, IndexError, KeyError, TypeError)
 CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("caller", default={"kind": "local", "name": ""})
 
 # What cloud assistants (through the relay, docs/cloud.md) may use. The hub decides, not the relay.
-CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "send_feedback", "get_game_format", "list_games", "get_game", "save_game", "star_game",
+CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "set_player_ages", "send_feedback", "get_game_format", "list_games", "get_game", "save_game", "star_game",
                "archive_game", "list_actions", "get_history", "set_player_avatar"}
 # Running a game from the cloud: only when the host allows it on the settings page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "adjust_score", "fix_result", "daily_double_wager",
@@ -446,7 +449,7 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     multiple choice; categories are then its topics, and size quick means 10 levels instead of 15).
     Leave it out if the user hasn't said.
 
-    Returns ready, and seats: who's on which buzzer color now and who has a picture. If not ready:
+    Returns ready, and seats: who's on which buzzer color now, their saved age and who has a picture. If not ready:
     ask_user (the one question to ask now: ask, how to ask it, options to pick from), still_to_come
     (steps likely to follow) and next (what to do with the answer). If ready: the brief, any
     assumptions, avoid_categories (already in the library) and next steps. Nothing is saved.
@@ -459,7 +462,8 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
                           difficulty=difficulty, size=size, final=final, notes=notes,
                           you_choose=you_choose, asked=asked, seats=seats,
                           can_set_players=can_name, game_type=game_type,
-                          regulars=[p["name"] for p in history.list_players()][:8])
+                          regulars=[p["name"] for p in history.list_players()][:8],
+                          ages=history.ages())
 
 
 @tool
@@ -597,6 +601,21 @@ async def set_players(names: dict[str, str]) -> list[dict]:
     for color, name in names.items():
         await hub.do("name", player=color, name=name)
     return hub.game.snapshot()["players"]
+
+
+@tool
+async def set_player_ages(ages: dict[str, int | str]) -> dict:
+    """Remember roughly how old players are, so plan_game doesn't have to ask next time.
+
+    ages: by player name (not color), e.g. {"Emma": 9, "Dad": "adult"}. A whole number, or "adult"
+    for a grown-up who gave no number; an empty string forgets that person's age. Save only ages the
+    user told you, never guesses. The hub adds a year for each year that passes.
+    Returns every saved age.
+    """
+    checked = [history.check_age(n, a) for n, a in ages.items()]     # all or nothing
+    for name, age in checked:
+        await hub.do("age", name=name, age=age)
+    return {"ages": history.ages()}
 
 
 @tool
@@ -933,7 +952,8 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
                           voice: str | None = None,
                           voice_speed: Literal["normal", "slower"] | None = None,
                           open_after_reading: bool | None = None,
-                          question_timer_s: int | None = None) -> dict:
+                          question_timer_s: int | None = None, game_model: str | None = None,
+                          games_per_day: int | None = None) -> dict:
     """Change hub settings (saved). Pass only what changes.
 
     buzz_timeout_s: seconds players have to buzz in after buzzing opens (0 = no limit).
@@ -959,14 +979,68 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     countdown shows on the TV. The host can still open early.
     question_timer_s: Quiz ladder: seconds to answer each question (0 = no limit, the default; up to
     120). Running out of time is like walking away. Counts from the next question.
+    game_model: which model make_game uses, by id (ai_account action=models lists them; "" = automatic).
+    games_per_day: how many games a day make_game may write (0-50, default 10); only when the host asks.
     """
     await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume,
                  cloud_on=cloud_on, cloud_can_host=cloud_can_host, hub_name=hub_name, theme=theme,
                  stats_on=stats_on, read_aloud=read_aloud, voice=voice, voice_speed=voice_speed,
-                 open_after_reading=open_after_reading, question_timer_s=question_timer_s)
+                 open_after_reading=open_after_reading, question_timer_s=question_timer_s,
+                 game_model=game_model, games_per_day=games_per_day)
     from . import themes, voices
     return {**hub.settings, "voices": voices.public_list(), "themes": [t["id"] for t in themes.public_list()],
             "theme_showing": themes.active(hub.settings)["id"]}
+
+
+@tool
+async def make_game(action: Literal["status", "lineup", "write", "replace", "cancel"] = "status",
+                    game_type: Literal["jeopardy", "ladder"] = "jeopardy",
+                    size: Literal["standard", "quick"] = "standard", ages: list[int | str] | None = None,
+                    topics: list[str] | None = None,
+                    difficulty: Literal["easy", "medium", "hard", "mixed"] = "mixed", final: bool = True,
+                    notes: str = "", categories: list[str] | None = None,
+                    game_id: str | None = None, question: str | None = None) -> dict:
+    """Have the hub write a game itself with the owner's connected ChatGPT account (the /make page).
+
+    Uses the owner's ChatGPT plan, so only when they ask for it; otherwise write the game yourself with
+    plan_game and save_game. It works in the background: call status to follow it. phase: lineup and
+    writing (working), choose (show the user the categories and spares, then call write), done (game_id,
+    problems left; get_game shows them, load_game puts it on the TV), error, idle.
+
+    lineup: start a new game: ages (one per player, a number or "adult"; never names), topics,
+    difficulty, size (quick: 3 categories, or 10 ladder levels), final, notes. A ladder has no categories
+    to approve, so it's written right away. write: write the game with the categories the user agreed to
+    (all in order). replace: another question in place of one: game_id and question ("c1q3" = category 1,
+    clue 3; "final"; "q12" in a ladder). cancel: stop, or clear the last result.
+    """
+    m = hub.maker
+    if action == "lineup":
+        return await m.lineup({"game_type": game_type, "size": size, "ages": ages, "topics": topics,
+                               "difficulty": difficulty, "final": final, "notes": notes})
+    if action == "write":
+        return await m.write(categories=categories)
+    if action == "replace":
+        if not game_id or not question:
+            raise ValueError("replace needs game_id and question")
+        return await m.replace(game_id, question)
+    return await m.cancel() if action == "cancel" else m.view()
+
+
+@tool
+async def ai_account(action: Literal["status", "models", "disconnect"] = "status") -> dict:
+    """The ChatGPT account the hub writes games with (make_game). status: connected or not, and which
+    account (partly hidden). models: the models its plan offers; choose one with update_settings
+    game_model. disconnect: sign it out; ask the user first. Signing in only works on the hub's
+    settings page (AI), in the user's own browser: never ask for a sign-in address or code in a chat.
+    """
+    from .chatgpt import account
+    if action == "models":
+        return {"models": await account.models(), "chosen": hub.settings.get("game_model") or "automatic"}
+    if action == "disconnect":
+        out = await account.disconnect()
+        await hub.broadcast()
+        return out
+    return account.view()
 
 
 @tool
@@ -1028,7 +1102,7 @@ ACTION_COVERAGE = {
     "rejudge": "fix_result", "final_rejudge": "fix_result",
     "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",
     "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
-    "handicap": "set_handicap", "catch_up": "set_catch_up", "birthday": "set_birthday", "settings": "update_settings",
+    "handicap": "set_handicap", "catch_up": "set_catch_up", "birthday": "set_birthday", "age": "set_player_ages", "settings": "update_settings",
     "read_replay": "host_action", "read_stop": "host_action",
     "answer": "host_action", "lock": "host_action", "next": "host_action", "walk_away": "host_action",
     "skip": "host_action", "lifeline": "use_lifeline", "accept_answer": "fix_result",

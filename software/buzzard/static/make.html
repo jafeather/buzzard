@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#23033a">
+<title>Buzzard – Make a new game</title>
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/icon-192.png">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/host.css">
+<style>
+  .wrap { max-width: 640px; margin: 0 auto; }
+  .seg.wide { display: flex; } .seg.wide button { flex: 1; font-size: 14px; padding: 10px 4px; }
+  .who { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-weight: 700; }
+  .who label { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+  .who input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--gold); flex: none; }
+  .who select { width: auto; }
+  #topics, #notes { font: inherit; font-size: 16px; height: 76px; }
+  #nudge { color: var(--gold); font-size: 14px; font-weight: 700; margin-top: 6px; }
+  .cat { margin: 12px 0; } .cat .row { margin: 0; } .cat .sub { margin: 3px 2px 0; }
+  .big { width: 100%; margin-top: 16px; }
+  #work { text-align: center; padding: 28px 12px; }
+  #work b { font-family: var(--display); font-weight: 400; font-size: 20px; color: var(--gold); }
+  .spin { width: 42px; height: 42px; margin: 0 auto 14px; border-radius: 50%; border: 5px solid var(--line); border-top-color: var(--zap); animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 6s; } }
+  .pq button { font-size: 12px; padding: 5px 9px; margin-top: 5px; box-shadow: none; }
+  #oops { color: var(--coral); font-weight: 700; margin-top: 12px; }
+</style>
+</head>
+<!-- data-page is "host" on purpose: themes style all of the host's pages the same way -->
+<body data-page="host">
+<div class="top">
+  <div class="brand"><span class="title">Make a new game</span><a class="tb" href="/host">Back to game</a></div>
+</div>
+<div class="wrap">
+  <div id="oops" role="alert"></div>
+
+  <div id="p-connect" class="card hide" style="margin-top:16px">
+    <p style="margin:0 0 10px;font-weight:700">Buzzard can write a game for you with your ChatGPT plan. Sign in once on the settings page.</p>
+    <a href="/settings#ai"><button class="gold" style="width:100%">Open settings</button></a>
+  </div>
+
+  <div id="p-form" class="hide">
+    <h2>Kind of game</h2>
+    <div class="seg wide" id="kind"><button data-v="full">Full board</button><button data-v="quick">Quick board</button><button data-v="ladder">Quiz Ladder</button></div>
+    <h2>Who's playing</h2>
+    <div class="card"><div id="who"></div>
+      <div class="row"><input type="text" id="new-name" maxlength="20" placeholder="Someone else" autocomplete="off"><button id="new-add">Add</button></div>
+      <p class="sub" style="margin:0">Only the ages go to ChatGPT, never the names.</p></div>
+    <h2>Topics</h2>
+    <textarea id="topics" maxlength="600" placeholder="Harry Potter, volcanoes, 90s music… or leave it empty for a surprise"></textarea>
+    <div id="nudge" class="hide"></div>
+    <h2>How hard</h2>
+    <div class="seg wide" id="hard"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button><button data-v="mixed">Mixed</button></div>
+    <div class="row" id="final-row" style="margin-top:16px;font-weight:700">Final round
+      <span class="seg" id="final" style="margin-left:auto"><button data-v="1">On</button><button data-v="">Off</button></span></div>
+    <h2>Anything to include or avoid</h2>
+    <textarea id="notes" maxlength="500" placeholder="Our trip to Maine. Nothing scary."></textarea>
+    <p class="sub" style="margin:4px 0 0">This text and the topics are sent to ChatGPT, so leave out private things.</p>
+    <button class="gold big" id="go"></button>
+    <p class="sub" id="left" style="text-align:center"></p>
+  </div>
+
+  <div id="p-choose" class="hide">
+    <h2>The categories</h2>
+    <p class="sub" style="margin:0">Swap or retype any you don't like, then make the game.</p>
+    <div id="cats"></div>
+    <button class="go big" id="write">Make the game</button>
+    <button class="big" id="restart" style="margin-top:10px">Start over</button>
+  </div>
+
+  <div id="p-work" class="hide"><div id="work"><div class="spin"></div><b id="step" aria-live="polite"></b>
+    <p class="sub" id="wait" style="font-size:14px"></p>
+    <button id="stop">Cancel</button></div></div>
+
+  <div id="p-done" class="hide">
+    <h2 id="d-title"></h2>
+    <p class="sub" style="margin:0">It's saved in your games. The answers are shown below, so keep this from the players.</p>
+    <div class="btns"><button id="another">Make another</button><button class="gold" id="play">Play now</button></div>
+    <div id="d-warn"></div><div id="d-game"></div>
+  </div>
+</div>
+
+<script type="module">
+import { connect, act, esc } from "/static/shared.js";
+const $ = (id) => document.getElementById(id);
+const pick = { kind: "full", hard: "mixed", final: "1" };
+let S, M, who = [], cats = [], spares = [], shown = "";
+
+const post = async (path, body = {}) => {
+  $("oops").textContent = "";
+  const r = await fetch("/api/make/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { $("oops").textContent = typeof j.detail === "string" ? j.detail : "Something went wrong."; scrollTo({ top: 0 }); }
+  return r.ok;
+};
+
+// --- the form ---
+for (const k in pick) $(k).onclick = (e) => { const v = e.target.dataset.v; if (v !== undefined) { pick[k] = v; drawPicks(); } };
+function drawPicks() {
+  for (const k in pick) $(k).querySelectorAll("button").forEach((b) => {
+    b.className = b.dataset.v === pick[k] ? "on" : ""; b.setAttribute("aria-pressed", b.dataset.v === pick[k]); });
+  $("final-row").classList.toggle("hide", pick.kind === "ladder");
+  $("go").textContent = pick.kind === "ladder" ? "Make the game" : "Suggest categories";
+}
+const AGES = `<option value="">Age?</option>` + Array.from({ length: 15 }, (_, i) => `<option>${i + 3}</option>`).join("") + `<option value="adult">Adult</option>`;
+function drawWho() {
+  $("who").innerHTML = who.map((p, i) => `<div class="who"><label><input type="checkbox" data-i="${i}" ${p.on ? "checked" : ""}>${esc(p.name)}</label>
+    <select data-i="${i}" aria-label="${esc(p.name)}'s age">${AGES}</select></div>`).join("");
+  $("who").querySelectorAll("select").forEach((s) => { const p = who[s.dataset.i];
+    s.value = p.age === "" ? "" : p.age === "adult" || p.age > 17 ? "adult" : p.age;
+    s.onchange = () => { p.age = s.value; p.on = true; drawWho();
+      if (s.value) act("age", { name: p.name, age: s.value }); }; });
+  $("who").querySelectorAll("input").forEach((c) => c.onchange = () => (who[c.dataset.i].on = c.checked));
+}
+$("new-add").onclick = () => {
+  const name = $("new-name").value.trim();
+  if (!name) return $("new-name").focus();
+  if (!who.some((p) => p.name === name)) who.push({ name, age: "", on: true });
+  $("new-name").value = ""; drawWho();
+};
+fetch("/api/make").then((r) => r.json()).then((f) => {
+  who = f.players.map((name) => ({ name, age: f.ages[name] ?? "", on: f.seats.includes(name) })); drawWho();
+});
+const topicList = () => $("topics").value.split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean);
+$("topics").onchange = async () => {
+  let n = null;
+  for (const t of topicList()) {
+    n = (await (await fetch("/api/make/topic?topic=" + encodeURIComponent(t))).json()).narrow;
+    if (n) break;
+  }
+  $("nudge").textContent = n ? n.ask : ""; $("nudge").classList.toggle("hide", !n);
+};
+$("go").onclick = () => {
+  const on = who.filter((p) => p.on);
+  if (on.some((p) => p.age === "")) { $("oops").textContent = `How old is ${on.find((p) => p.age === "").name}? Pick an age, or untick them.`; return scrollTo({ top: 0 }); }
+  post("lineup", { game_type: pick.kind === "ladder" ? "ladder" : "jeopardy", size: pick.kind === "quick" ? "quick" : "standard",
+    ages: on.map((p) => p.age), topics: topicList(), difficulty: pick.hard, final: !!pick.final, notes: $("notes").value });
+};
+
+// --- the lineup ---
+function drawCats() {
+  $("cats").innerHTML = cats.map((c, i) => `<div class="cat"><div class="row"><input type="text" maxlength="40" value="${esc(c.name)}" data-i="${i}" aria-label="Category ${i + 1}">
+    ${spares.length ? `<button data-swap="${i}">Swap</button>` : ""}</div><div class="sub">${esc(c.about)}</div></div>`).join("");
+  $("cats").querySelectorAll("input").forEach((t) => t.oninput = () => (cats[t.dataset.i] = { name: t.value, about: "" }));
+  $("cats").querySelectorAll("[data-swap]").forEach((b) => b.onclick = () => {
+    const i = b.dataset.swap; spares.push(cats[i]); cats[i] = spares.shift(); drawCats(); });
+}
+$("write").onclick = () => post("write", { categories: cats.map((c) => c.name) });
+$("restart").onclick = $("stop").onclick = $("another").onclick = () => post("cancel");
+
+// --- the result ---
+async function drawGame() {
+  const id = M.game_id, url = "/api/games/" + encodeURIComponent(id);
+  const r = await fetch(url);
+  if (!r.ok) return post("cancel");
+  const g = await r.json(), { warnings } = await (await fetch(url + "/check")).json();
+  $("d-title").textContent = g.title;
+  $("d-warn").innerHTML = warnings.length ? `<div class="card" style="margin-top:14px"><b>Worth a look</b>${warnings.map((w) =>
+    `<div class="sub" style="margin-top:6px;font-size:13px">${esc(w)}</div>`).join("")}</div>` : "";
+  const refs = (q) => (q.note ? `<div class="sub">${esc(q.note)}</div>` : "") + (q.sources || []).filter((s) => /^https:\/\//.test(s.url)).map((s) =>
+    `<div class="sub">↗ <a style="color:var(--soft)" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(new URL(s.url).hostname)}</a></div>`).join("");
+  const one = (key, tag, q, a, more = "") => `<div class="pq"><span class="v">${esc(tag)}</span>${esc(q)}<div class="a">${esc(a)}</div>${more}
+    <button data-q="${key}">Replace this one</button></div>`;
+  $("d-game").innerHTML = g.game_type === "ladder"
+    ? g.questions.map((q, i) => one(`q${i + 1}`, "Level " + q.level, q.question, q.correct, `<div class="sub">Not: ${esc(q.wrong.join(", "))}</div>` + refs(q))).join("")
+    : g.categories.map((c, ci) => `<h2>${esc(c.name)}</h2>` + c.clues.map((q, i) => one(`c${ci + 1}q${i + 1}`, "$" + q.value, q.clue, q.response, refs(q))).join("")).join("")
+      + (g.final ? `<h2>Final: ${esc(g.final.category)}</h2>` + one("final", "", g.final.clue, g.final.response, refs(g.final)) : "");
+  $("d-game").querySelectorAll("[data-q]").forEach((b) => b.onclick = () => post("replace", { game_id: id, question: b.dataset.q }));
+}
+$("play").onclick = async () => {
+  if (S.game.started && S.game.phase !== "done" && !confirm("A game is being played. Put the new one on the TV? Scores reset.")) return;
+  if (await act("load", { game_id: M.game_id })) { await post("cancel"); location.href = "/host"; }
+};
+
+connect((s) => {
+  S = s; M = s.maker;
+  $("left").textContent = M.left_today ? `${M.left_today} more today` : "That's today's limit. It can be raised on the settings page.";
+  const { left_today, ...rest } = M, key = JSON.stringify(rest);
+  if (key === shown) return;                         // something else changed: leave the page alone
+  const first = !shown; shown = key;
+  const page = !M.connected ? "connect" : { lineup: "work", writing: "work", replacing: "work", choose: "choose", done: "done" }[M.phase] || "form";
+  for (const p of ["connect", "form", "choose", "work", "done"]) $("p-" + p).classList.toggle("hide", p !== page);
+  if (M.phase === "error") $("oops").textContent = M.error;
+  else if (!first) $("oops").textContent = "";
+  $("step").textContent = M.step || "";
+  $("wait").textContent = M.phase === "writing" ? "This can take a few minutes. You can close this page: the game will be in your list when it's done."
+    : "Usually less than a minute.";
+  if (page === "choose") { cats = M.categories.map((c) => ({ ...c })); spares = [...M.spares]; drawCats(); }
+  if (page === "done") drawGame();
+  if (page !== "work") scrollTo({ top: 0 });
+});
+drawPicks();
+</script>
+</body>
+</html>
