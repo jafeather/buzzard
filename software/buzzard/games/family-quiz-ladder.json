@@ -279,14 +279,14 @@
   },
   {
    "level": 9,
-   "question": "In which year did people first walk on the Moon?",
-   "correct": "1969",
+   "question": "Who stepped onto the Moon just after Neil Armstrong?",
+   "correct": "Buzz Aldrin",
    "wrong": [
-    "1959",
-    "1965",
-    "1972"
+    "Michael Collins",
+    "John Glenn",
+    "Yuri Gagarin"
    ],
-   "note": "Neil Armstrong and Buzz Aldrin spent about two and a half hours outside.",
+   "note": "The two of them spent about two and a half hours outside, while Michael Collins circled above.",
    "sources": [
     {
      "url": "https://en.wikipedia.org/wiki/Apollo_11",
@@ -415,14 +415,14 @@
   },
   {
    "level": 13,
-   "question": "In which year did the Berlin Wall fall?",
-   "correct": "1989",
+   "question": "Who led the Soviet Union when the Berlin Wall fell?",
+   "correct": "Mikhail Gorbachev",
    "wrong": [
-    "1985",
-    "1987",
-    "1991"
+    "Leonid Brezhnev",
+    "Nikita Khrushchev",
+    "Boris Yeltsin"
    ],
-   "note": "It had split the city for 28 years.",
+   "note": "The wall came down in 1989, after splitting the city for 28 years.",
    "sources": [
     {
      "url": "https://en.wikipedia.org/wiki/Berlin_Wall",

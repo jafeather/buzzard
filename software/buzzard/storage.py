@@ -288,6 +288,9 @@ def _sound(word: str) -> str:
     return first + re.sub(r"[aeiouy]", "", w[1:]) + (vowel.group() if vowel else "")
 
 
+MAX_HEARD_WORDS = 30       # the advice is under 25; warn only when a clue is clearly too long
+
+
 def read_aloud_problems(data: dict) -> tuple[list[str], list[str]]:
     """Clues that don't work when they're heard. Returns (errors, warnings).
 
@@ -379,7 +382,25 @@ def giveaways(data: dict) -> tuple[list[str], list[str]]:
     heard_bad, heard_hints = read_aloud_problems(data)
     if game_type(data) == "ladder":
         warnings += _longest_answer(data)
+    warnings += _hard_to_play(data)
     return errors + heard_bad, warnings + heard_hints
+
+
+def _hard_to_play(data: dict) -> list[str]:
+    """Clues that are true and fair in writing but play badly: the answer is just a year, or the
+    clue is too long to take in by ear."""
+    out = []
+    for cat, q in entries(data):
+        where = f"{cat} {q.get('value', '')}".strip()
+        clue = str(q.get("clue", ""))
+        answer = " ".join(_answers(q.get("response", ""))).strip(" .?!")
+        if re.fullmatch(r"(in )?(1\d{3}|20\d{2})", answer, re.I):
+            out.append(f"{where}: the answer is just a year (\"{answer}\"). Players know it or they don't, and "
+                       "near misses feel unfair. Put the year in the clue and ask for the event, person or place")
+        if len(clue.split()) > MAX_HEARD_WORDS:
+            out.append(f"{where}: the clue is {len(clue.split())} words long (\"{clue[:80]}\"), too much to take in "
+                       "by ear. Cut it to under 25 words")
+    return out
 
 
 def _longest_answer(data: dict) -> list[str]:
