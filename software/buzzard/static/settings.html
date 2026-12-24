@@ -17,7 +17,7 @@
   <div class="brand"><span class="title">Settings</span>
     <a class="tb" id="to-game" href="/host">Back to game</a></div>
   <div id="now"></div>
-  <nav class="jump"><a href="#game">Game</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#help">Help</a></nav>
+  <nav class="jump"><a href="#game">Game</a><a href="#ages">Ages</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#help">Help</a></nav>
 </div>
 
 <div class="wrap">
@@ -49,6 +49,17 @@
         <input type="range" id="cu-cap_ms" min="50" max="500" step="50"><span id="cu-cap_ms-v" class="s"></span></div>
     </div>
     <p class="sub" id="cu-now" style="margin:0"></p>
+  </div>
+  </section>
+
+  <section id="ages">
+  <h2>Players' ages</h2>
+  <div class="card">
+    <div id="age-list"></div>
+    <div class="row"><input type="text" id="age-name" maxlength="24" placeholder="Name" autocomplete="off">
+      <select id="age-age" style="width:auto" aria-label="Age"></select>
+      <button class="gold" id="age-add">Save</button></div>
+    <p class="sub" style="margin:0">So an AI assistant can pitch a new game to everyone without asking each time. Saved on this hub; your connected AI assistants can read them when they plan a game. A year is added each year.</p>
   </div>
   </section>
 
@@ -182,6 +193,19 @@ $("bd-add").onclick = async () => {
   if (await act("birthday", { name, date: `${two("bd-month")}-${two("bd-day")}` })) $("bd-name").value = "";
 };
 $("bd-list").onclick = (e) => { const n = e.target.dataset.forget; if (n) act("birthday", { name: n, date: "" }); };
+$("age-age").innerHTML = Array.from({ length: 15 }, (_, i) => `<option>${i + 3}</option>`).join("") + `<option value="adult">Adult</option>`;
+$("age-add").onclick = async () => {
+  const name = $("age-name").value.trim();
+  if (!name) return $("age-name").focus();
+  if (await act("age", { name, age: $("age-age").value })) { $("age-name").value = ""; loadAges(); }
+};
+$("age-list").onclick = async (e) => { const n = e.target.dataset.forget; if (n && await act("age", { name: n, age: "" })) loadAges(); };
+async function loadAges() {
+  const { ages } = await fetch("/api/ages").then((r) => r.json());
+  $("age-list").innerHTML = Object.entries(ages).map(([n, a]) => `<div class="row"><span style="flex:1">${esc(n)}</span>
+    <span>${a === "adult" ? "Adult" : a}</span><button data-forget="${esc(n)}">Remove</button></div>`).join("");
+}
+loadAges();
 const CU = { threshold: (v) => money(v), step_ms: (v) => `${v} ms`, cap_ms: (v) => `${v} ms` };
 $("cu-on").onclick = () => act("catch_up", { on: true });
 $("cu-off").onclick = () => act("catch_up", { on: false });

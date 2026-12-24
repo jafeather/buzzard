@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 import asyncio
 
-from . import agents, cards, diag, storage
+from . import agents, cards, diag, history, storage
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
 
@@ -482,9 +482,16 @@ class Action(BaseModel):
     step_ms: int | None = None
     cap_ms: int | None = None
     date: str | None = None
+    age: int | str | None = None
     choice: str | None = None
     lifeline: str | None = None
     question_timer_s: int | None = None
+
+
+@app.get("/api/ages")
+def get_ages():
+    """Players' saved ages, for the settings page. Not part of the state every screen gets."""
+    return {"ages": history.ages()}
 
 
 @app.post("/api/action")

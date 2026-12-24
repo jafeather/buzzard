@@ -50,6 +50,7 @@ ACTIONS = {
     "read_replay": "Read the clue on screen aloud again (needs read_aloud on and its audio ready).",
     "read_stop": "Stop reading the clue aloud (also cancels opening buzzing when the reading ends).",
     "birthday": "Save a family birthday, so the birthday theme shows that day with the name on the title screen: needs name and date (month-day, MM-DD); an empty date forgets that name's birthday.",
+    "age": "Remember roughly how old a player is, so planning a new game doesn't have to ask: needs name and age (1-120, or adult); an empty age forgets it.",
     "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or halloween), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice (the voice that reads, e.g. en_GB-cori-high; downloaded the first time, then all audio is re-made), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length), question_timer_s (quiz ladder: seconds to answer each question, 0 = no limit, up to 120).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
@@ -456,7 +457,8 @@ class Hub:
                  open_after_reading: bool | None = None, on: bool | None = None,
                  threshold: int | None = None, step_ms: int | None = None,
                  cap_ms: int | None = None, choice: str | None = None, lifeline: str | None = None,
-                 question_timer_s: int | None = None, date: str | None = None) -> None:
+                 question_timer_s: int | None = None, date: str | None = None,
+                 age: int | str | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -576,6 +578,8 @@ class Hub:
         elif action == "birthday":
             from . import themes
             storage.save_birthday(*themes.check_birthday(name, date))
+        elif action == "age":
+            history.set_age(*history.check_age(name, age))
         elif action == "settings":
             vals = (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme, stats_on,
                     read_aloud, voice, voice_speed, open_after_reading, question_timer_s)

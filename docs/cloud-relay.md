@@ -125,7 +125,7 @@ on the relay:
 
 - **Always:** planning, writing and filing games, and setting up players: `plan_game`,
   `get_game_format`, `list_games`, `get_game`, `save_game`, `star_game`, `archive_game`,
-  `set_players`, `set_player_avatar`, `get_status`, `get_history`, `list_actions`.
+  `set_players`, `set_player_ages`, `set_player_avatar`, `get_status`, `get_history`, `list_actions`.
 - **Off by default, with a host-page switch:** running a game (`host_action`, `adjust_score`,
   `fix_result`, `daily_double_wager`, `final_jeopardy`, `load_game`, `end_game`, `use_lifeline`, `set_handicap`,
   `set_catch_up`).

@@ -76,6 +76,7 @@ the code from the TV.
 | `end_game` ☁· | End the game in progress early: back to the title screen with the same game, fresh. Scores and progress are lost, nothing goes on the leaderboard. Ask the user first |
 | `set_player_avatar` ☁ | A player's picture (TV score row, buzz-in, leaderboard), saved with their name: `svg` (a drawing the AI writes; best for "a cartoon dog with sunglasses"), `image_base64` (PNG/JPEG/WebP/GIF) or `image_url` (public https); `remove: true`. Player = color or saved name; needs a real name |
 | `set_players` ☁ | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
+| `set_player_ages` ☁ | Remember roughly how old players are, by name: `{"Emma": 9, "Dad": "adult"}`; an empty value forgets one. `plan_game` then pitches the game without asking again. The hub adds a year each year. Also on the settings page |
 | `adjust_score` ☁· | Add or subtract points for a player |
 | `host_action` ☁· | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board`, `read_replay` / `read_stop` (read the clue aloud again, or stop; see [read-aloud.md](read-aloud.md)). Quiz ladder: `join` (player; the hot seat), `answer` (`choice` A–D, changeable), `lock` (final), `next` (after a result), `walk_away` (keep the last amount won), `skip` (replace a bad question, no lifeline used) |
 | `use_lifeline` ☁· | Quiz ladder: one of the player's three lifelines, each once per game: `fifty_fifty`, `ask_family` (45 seconds to talk), `swap` (another question at the same level) |
@@ -131,7 +132,7 @@ question (`ask_user`), how to ask it, and the `asked` list to send back, so noth
 | Step | Question | Skipped when |
 |---|---|---|
 | **game** | Full board, quick board or Quiz Ladder? | the user gave any of it, or players or topics |
-| **players** | Who's playing, how old, which color? Starts from the names on the buzzers, or lists the saved players | the audience is known |
+| **players** | Who's playing, how old, which color? Starts from the names on the buzzers, or lists the saved players, with the ages it remembers; asks only for the missing ones | the audience is known |
 | **ages** | How old, roughly? | ages are known |
 | **seats** | Who's on which color? | names are set, or `players` was asked |
 | **pictures** | A picture for anyone without one? The assistant draws it (`set_player_avatar`) | everyone has one |
@@ -143,8 +144,10 @@ question (`ask_user`), how to ask it, and the `asked` list to send back, so noth
 Every question can be skipped, and "just make it" (`you_choose`) stops them all; the tool then states
 the defaults it assumed. A request that already has the players' ages and enough categories goes
 straight to writing. Names go on the buzzers with `set_players` (allowed from the cloud too: names are
-part of setting up a game, like pictures). The conversation stays in the assistant; the hub stores no
-plan and no ages. Only names, pictures and, at the end, the game (`save_game`) are saved.
+part of setting up a game, like pictures). Ages the
+user tells are remembered by name with `set_player_ages`, so next time "same again" is enough; they are
+kept on the hub, and connected assistants, cloud ones included, see them through `plan_game`. The
+conversation itself stays in the assistant.
 A Claude skill with the same guidance: [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).
 `save_game` returns `warnings` when clues repeat (in the game or in other saved games); it still saves.
 
