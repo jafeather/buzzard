@@ -25,7 +25,7 @@ See `v1-spec.md` for the full v1 feature list.
   AI, Wi-Fi, feedback) moved to its own settings page, `/settings` (2026-12-21)
 - [x] Press your button to join (2026-12-17): title screen check-in, only checked-in players play
 - [ ] Make a game with your own AI account (`make-a-game.md`): ChatGPT sign-in, Claude and OpenAI
-  keys and the `/make` screen are built; still to do: a real game with a Claude key, the same screen in the iOS app
+  keys, the `/make` screen and the same in the iOS app are built; still to do: a real game with a Claude key
 
 - [ ] System updates (`deploy.md` §5b). Built 2026-12-24: health check, **Update now** on the settings page (off unless the owner allows it), MCP `os_update`.
   Still to do: two copies of the system so a failed update is undone by itself (set up that way from
@@ -210,13 +210,19 @@ See `v1-spec.md` for the full v1 feature list.
 
 - [x] **Played games go to the archive** (2026-12-24): marked as played when they end, archived 48 hours
   later unless starred ([mcp.md](mcp.md#played-games)). Archived games have a Play button too.
-  - [ ] Show the played mark in the iPhone and iPad host app.
+  - [x] The iPhone and iPad host app shows it too.
 
 - [x] **Catch-up handicap (automatic, for mixed ages)** (2026-12-22): a player far ahead of second
   place gets a short buzzer delay that follows the lead. Rules in [v1-spec.md](v1-spec.md) §9; on
   the host page and MCP (`set_catch_up`), saved per game.
   - Decided for now: the TV shows it by the leader's score (🐢 +200 ms).
   - [x] Show it in the Apple TV app too (done 2026-12-21).
+
+- [ ] **iPhone and iPad host app** ([appletv/BuzzardHost](../appletv/BuzzardHost/README.md)): running the
+  game, the game library, settings and diagnostics. Built and tested in the simulators.
+  - [ ] Try it on a real iPhone and iPad with the real hub.
+  - [ ] Phones as players (decided 2026-12-24: later). The hub would need to let phones join, and
+    mixing Wi-Fi buzzing with the wired buttons needs a fairness fix.
 
 ## Longer term
 - **TV apps instead of HDMI** (discussed 2026-12-17): the Pi stays on the network without a cable to

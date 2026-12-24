@@ -31,7 +31,10 @@ everything on the host pages. Use the hub's https address if it has one.
 
 ## Signing in with ChatGPT
 
-Settings, **AI**, **Continue with ChatGPT**:
+In the iPhone and iPad app: Games, **Make a new game**, **Continue with ChatGPT**, and sign in. The app
+catches the address below by itself.
+
+On the web page: Settings, **AI**, **Continue with ChatGPT**:
 
 1. ChatGPT opens in a new tab. Sign in and allow Buzzard to use the plan.
 2. The browser then goes to a page that **can't load**. That is expected: OpenAI only sends apps like
@@ -67,7 +70,11 @@ is listed above the game. Source links that don't open are removed.
 - Anyone on the home network can open the page, like the rest of the host pages, so the daily limit is
   what protects the plan or the bill.
 - AI assistants on the home network can do the same with `make_game` and `ai_account`
+<<<<<<< HEAD
+  ([mcp.md](mcp.md)); assistants in the cloud can't. Signing in is only possible on the settings page and in the iOS app.
+=======
   ([mcp.md](mcp.md)); assistants in the cloud can't. Connecting is only possible on the settings page.
+>>>>>>> origin/main
 
 ## In the code
 

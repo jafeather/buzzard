@@ -1,12 +1,12 @@
-"""Makes the Apple TV app's bundled art from the hub's own artwork (software/buzzard/static).
+"""Makes the Apple apps' bundled art from the hub's own artwork (software/buzzard/static).
 
     pip install cairocffi pillow fonttools brotli
     python3 appletv/Art/make_art.py
 
 Writes appletv/Art/Assets.xcassets (layered app icon, Top Shelf images, launch image, offline
 stage, logo and mascot) and appletv/Art/Fonts (TTF copies of the hub's web fonts, which tvOS
-can't load as WOFF2). The background is drawn here, not scaled up from stage.jpg, so it stays
-sharp at 4K and on the 3.2:1 Top Shelf. Re-run it after changing the hub's logo or mascot.
+can't load as WOFF2), and Host.xcassets for the iPhone and iPad app. The background is drawn here,
+not scaled up from stage.jpg, so it stays sharp at 4K and on the 3.2:1 Top Shelf. Re-run it after changing the hub's logo or mascot.
 """
 from __future__ import annotations
 
@@ -179,6 +179,37 @@ def icon_layers(w: int, h: int) -> dict[str, Image.Image]:
     }
 
 
+def colors(out: Path) -> None:
+    """Named colors, so SwiftUI can use Color("Gold") and the like."""
+    for name, hexv in {"Night": NIGHT, "Plum": PLUM, "Plum2": PLUM2, "Wing": WING, "Coral": CORAL,
+                       "Gold": GOLD, "Cream": CREAM, "Zap": ZAP}.items():
+        r, g, b, _ = rgb(hexv)
+        write_json(out / f"{name}.colorset", {"colors": [{"idiom": "universal", "color": {
+            "color-space": "srgb", "components": {"red": f"{r:.3f}", "green": f"{g:.3f}", "blue": f"{b:.3f}", "alpha": "1.000"}}}],
+            "info": INFO})
+
+
+def host_art() -> None:
+    """Host.xcassets, for the iPhone and iPad app: the icon (one 1024 px square; iOS cuts the
+    corners and makes the small sizes), the logo, and a small logo for the launch screen."""
+    out = HERE / "Host.xcassets"
+    shutil.rmtree(out, ignore_errors=True)
+    write_json(out, {"info": INFO})
+    logo = Image.open(STATIC / "img" / "logo.webp").convert("RGBA")
+    mascot = Image.open(STATIC / "img" / "mascot.webp").convert("RGBA")
+    n = 1024
+    icon = stage(n, n).convert("RGBA")
+    icon.alpha_composite(led_ring(n, n, n * .86))
+    icon.alpha_composite(fit(mascot, n, n, n * .72, n * .72, cy=.51))
+    write_json(out / "AppIcon.appiconset", {"images": [
+        {"filename": "AppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}], "info": INFO})
+    icon.convert("RGB").save(out / "AppIcon.appiconset" / "AppIcon.png")
+    small = lambda w: logo.resize((w, round(logo.height * w / logo.width)), Image.LANCZOS)
+    imageset(out / "Logo.imageset", {"2x": logo}, idiom="universal")
+    imageset(out / "LaunchLogo.imageset", {"2x": small(480), "3x": small(720)}, idiom="universal")
+    colors(out)
+
+
 def main() -> None:
     shutil.rmtree(OUT, ignore_errors=True)
     write_json(OUT, {"info": INFO})
@@ -219,13 +250,8 @@ def main() -> None:
     imageset(OUT / "Logo.imageset", {"2x": logo})
     imageset(OUT / "Mascot.imageset", {"2x": mascot})
 
-    # Colors, so SwiftUI can use Color("Gold") and the like.
-    for name, hexv in {"Night": NIGHT, "Plum": PLUM, "Plum2": PLUM2, "Wing": WING, "Coral": CORAL,
-                       "Gold": GOLD, "Cream": CREAM, "Zap": ZAP}.items():
-        r, g, b, _ = rgb(hexv)
-        write_json(OUT / f"{name}.colorset", {"colors": [{"idiom": "universal", "color": {
-            "color-space": "srgb", "components": {"red": f"{r:.3f}", "green": f"{g:.3f}", "blue": f"{b:.3f}", "alpha": "1.000"}}}],
-            "info": INFO})
+    colors(OUT)
+    host_art()
 
     # Fonts: WOFF2 -> TTF (tvOS can't load WOFF2). Licences travel with them.
     from fontTools.ttLib import TTFont

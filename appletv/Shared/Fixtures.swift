@@ -7,7 +7,7 @@ import Foundation
 /// ship in the app.
 enum Fixtures {
     static let dir = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Fixtures")
 
     static let hub = SavedHub(name: "Buzzard on buzzard", url: URL(string: "http://buzzard.local")!)
@@ -19,12 +19,13 @@ enum Fixtures {
     }
 
     /// "03-board", or just "board".
-    static func load(_ name: String) -> HubState? {
+    static func data(_ name: String) -> Data? {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
-        guard let file = files.first(where: { $0 == "\(name).json" || $0.dropFirst(3) == "\(name).json" }),
-              let data = try? Data(contentsOf: dir.appendingPathComponent(file)) else { return nil }
-        return try? HubState.decode(data)
+        guard let file = files.first(where: { $0 == "\(name).json" || $0.dropFirst(3) == "\(name).json" }) else { return nil }
+        return try? Data(contentsOf: dir.appendingPathComponent(file))
     }
+
+    static func load(_ name: String) -> HubState? { data(name).flatMap { try? HubState.decode($0) } }
 
     static func screen(_ name: String) -> Screen? { load(name).map(Screen.from) }
 }

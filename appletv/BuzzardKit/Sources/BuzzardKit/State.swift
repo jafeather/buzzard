@@ -1,7 +1,8 @@
 import Foundation
 
-// The hub's state, as sent on ws://<hub>/ws (docs/tv-protocol.md). Every field the TV doesn't need
-// is left out, and every field is optional or defaulted, so a newer hub never breaks an older app.
+// The hub's state, as sent on ws://<hub>/ws (docs/tv-protocol.md). Fields no app needs are left
+// out, and every field is optional or defaulted, so a newer hub never breaks an older app. What
+// only the host app needs outside the game (the game list, birthdays, …) is in `HostState`.
 
 public struct HubState: Decodable, Equatable, Sendable {
     public var game: GameState
@@ -34,6 +35,7 @@ public struct HubState: Decodable, Equatable, Sendable {
 }
 
 public struct GameState: Decodable, Equatable, Sendable {
+    public var id: String
     public var title: String
     public var started: Bool
     public var phase: Phase
@@ -58,16 +60,21 @@ public struct GameState: Decodable, Equatable, Sendable {
     public var opensAt: Double?
     /// The quiz ladder's part of the state, or nil in the board game.
     public var ladder: LadderState?
+    /// The automatic catch-up handicap's settings; nil in a quiz ladder (no buzzing).
+    public var catchUp: CatchUp?
 
     enum CodingKeys: String, CodingKey {
         case title, started, phase, categories, current, clue, players, picker, winner, wager, deadline
         case final, leaders, event, message, settings, ring, read, ladder
+        case id = "game_id"
         case opensAt = "opens_at"
         case answerShown = "answer_shown"
+        case catchUp = "catch_up"
     }
 
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(String.self, forKey: .id)) ?? ""
         title = (try? c.decode(String.self, forKey: .title)) ?? ""
         started = (try? c.decode(Bool.self, forKey: .started)) ?? false
         phase = (try? c.decode(Phase.self, forKey: .phase)) ?? .board
@@ -89,6 +96,7 @@ public struct GameState: Decodable, Equatable, Sendable {
         read = try? c.decode(Reading.self, forKey: .read)
         opensAt = try? c.decode(Double.self, forKey: .opensAt)
         ladder = try? c.decode(LadderState.self, forKey: .ladder)
+        catchUp = try? c.decode(CatchUp.self, forKey: .catchUp)
     }
 
     public func player(_ id: String?) -> Player? { players.first { $0.id == id } }
@@ -114,6 +122,74 @@ public struct Category: Decodable, Equatable, Sendable {
 public struct Cell: Decodable, Equatable, Sendable {
     public var value: Int
     public var used: Bool
+    /// Who answered it, for the host (nil until it's been played).
+    public var outcome: Outcome?
+
+    public struct Outcome: Decodable, Equatable, Sendable {
+        public var results: [String: Bool]      // player id: right?
+        public var value: Int                   // what it was worth: the wager on a Daily Double
+        public var dd: Bool
+    }
+
+    enum CodingKeys: String, CodingKey { case value, used, outcome }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        value = try c.decode(Int.self, forKey: .value)
+        used = (try? c.decode(Bool.self, forKey: .used)) ?? false
+        outcome = try? c.decode(Outcome.self, forKey: .outcome)
+    }
+}
+
+/// The automatic catch-up handicap: a short buzzer delay for a player far ahead.
+public struct CatchUp: Decodable, Equatable, Sendable {
+    public var on: Bool
+    public var threshold: Int
+    public var stepMs: Int
+    public var capMs: Int
+
+    enum CodingKeys: String, CodingKey { case on, threshold, stepMs = "step_ms", capMs = "cap_ms" }
+}
+
+/// Fact-check material for the host, on a clue or a question. Never shown on the TV.
+public struct References: Decodable, Equatable, Sendable {
+    public struct Source: Equatable, Sendable {
+        public var title: String
+        public var url: URL
+    }
+
+    public var sources: [Source]
+    public var note: String?
+    public var image: URL?
+
+    public var isEmpty: Bool { sources.isEmpty && note == nil && image == nil }
+
+    private struct Raw: Decodable { var url: String; var title: String? }
+    enum CodingKeys: String, CodingKey { case sources, note, image }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        // A saved game may list plain addresses; the hub's state always has {url, title}.
+        let raw = (try? c.decode([Raw].self, forKey: .sources))
+            ?? (try? c.decode([String].self, forKey: .sources))?.map { Raw(url: $0) } ?? []
+        sources = raw.compactMap { r in
+            Self.web(r.url).map { Source(title: r.title.flatMap { $0.isEmpty ? nil : $0 } ?? Self.site($0), url: $0) }
+        }
+        note = try? c.decode(String.self, forKey: .note)
+        image = (try? c.decode(String.self, forKey: .image)).flatMap(Self.web)
+    }
+
+    /// Games come from anywhere, so only web links are ever opened.
+    static func web(_ s: String) -> URL? {
+        guard let u = URL(string: s), u.scheme?.lowercased() == "http" || u.scheme?.lowercased() == "https",
+              u.host != nil else { return nil }
+        return u
+    }
+
+    public static func site(_ u: URL) -> String {
+        let h = u.host ?? u.absoluteString
+        return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
+    }
 }
 
 public struct Clue: Decodable, Equatable, Sendable {
@@ -122,6 +198,7 @@ public struct Clue: Decodable, Equatable, Sendable {
     public var value: Int?
     public var dailyDouble: Bool
     public var image: String?
+    public var refs: References?
 
     enum CodingKeys: String, CodingKey { case clue, response, value, image, dailyDouble = "daily_double" }
 
@@ -132,6 +209,7 @@ public struct Clue: Decodable, Equatable, Sendable {
         value = try? c.decode(Int.self, forKey: .value)
         dailyDouble = (try? c.decode(Bool.self, forKey: .dailyDouble)) ?? false
         image = try? c.decode(String.self, forKey: .image)
+        refs = try? References(from: d)
     }
 }
 
@@ -147,9 +225,14 @@ public struct Player: Decodable, Equatable, Sendable, Identifiable {
     /// The automatic catch-up handicap: this player's buzzer delay right now (0: none, or an
     /// older hub).
     public var catchUpMs: Int
+    /// The handicap the host set for this player.
+    public var handicapMs: Int
+    /// The most this player can wager on a Daily Double.
+    public var maxWager: Int
 
     enum CodingKeys: String, CodingKey {
         case id, name, color, score, joined, playing, excluded, avatar, catchUpMs = "catch_up_ms"
+        case handicapMs = "handicap_ms", maxWager = "max_wager"
     }
 
     public init(from d: Decoder) throws {
@@ -163,6 +246,8 @@ public struct Player: Decodable, Equatable, Sendable, Identifiable {
         excluded = (try? c.decode(Bool.self, forKey: .excluded)) ?? false
         avatar = try? c.decode(String.self, forKey: .avatar)
         catchUpMs = (try? c.decode(Int.self, forKey: .catchUpMs)) ?? 0
+        handicapMs = (try? c.decode(Int.self, forKey: .handicapMs)) ?? 0
+        maxWager = (try? c.decode(Int.self, forKey: .maxWager)) ?? 0
     }
 }
 
@@ -173,6 +258,7 @@ public struct Final: Decodable, Equatable, Sendable {
     public var finalists: [String]
     public var wagers: [String: Int]
     public var results: [String: Bool]
+    public var refs: References?
 
     enum CodingKeys: String, CodingKey { case category, clue, response, finalists, wagers, results }
 
@@ -184,6 +270,7 @@ public struct Final: Decodable, Equatable, Sendable {
         finalists = (try? c.decode([String].self, forKey: .finalists)) ?? []
         wagers = (try? c.decode([String: Int].self, forKey: .wagers)) ?? [:]
         results = (try? c.decode([String: Bool].self, forKey: .results)) ?? [:]
+        refs = try? References(from: d)
     }
 }
 
@@ -210,10 +297,21 @@ public struct Settings: Decodable, Equatable, Sendable {
     public var buzzTimeoutS: Double = 5
     public var readAloud = false
     public var openAfterReading = false
+    // For the host app's settings screen.
+    public var questionTimerS: Int = 0
+    public var voiceSpeed = "normal"
+    public var theme = "auto"
+    public var hubName = ""
+    public var cloudOn = true
+    public var cloudCanHost = false
+    public var statsOn = true
+    public var gamesPerDay = 10
 
     enum CodingKeys: String, CodingKey {
         case soundOn = "sound_on", volume, buzzTimeoutS = "buzz_timeout_s"
         case readAloud = "read_aloud", openAfterReading = "open_after_reading"
+        case questionTimerS = "question_timer_s", voiceSpeed = "voice_speed", theme, hubName = "hub_name"
+        case cloudOn = "cloud_on", cloudCanHost = "cloud_can_host", statsOn = "stats_on", gamesPerDay = "games_per_day"
     }
 
     public init() {}
@@ -225,6 +323,14 @@ public struct Settings: Decodable, Equatable, Sendable {
         buzzTimeoutS = (try? c.decode(Double.self, forKey: .buzzTimeoutS)) ?? 5
         readAloud = (try? c.decode(Bool.self, forKey: .readAloud)) ?? false
         openAfterReading = (try? c.decode(Bool.self, forKey: .openAfterReading)) ?? false
+        questionTimerS = (try? c.decode(Int.self, forKey: .questionTimerS)) ?? 0
+        voiceSpeed = (try? c.decode(String.self, forKey: .voiceSpeed)) ?? "normal"
+        theme = (try? c.decode(String.self, forKey: .theme)) ?? "auto"
+        hubName = (try? c.decode(String.self, forKey: .hubName)) ?? ""
+        cloudOn = (try? c.decode(Bool.self, forKey: .cloudOn)) ?? true
+        cloudCanHost = (try? c.decode(Bool.self, forKey: .cloudCanHost)) ?? false
+        statsOn = (try? c.decode(Bool.self, forKey: .statsOn)) ?? true
+        gamesPerDay = (try? c.decode(Int.self, forKey: .gamesPerDay)) ?? 10
     }
 }
 
@@ -283,8 +389,10 @@ public struct LeaderRow: Decodable, Equatable, Sendable {
     public var games: Int
     public var wins: Int
     public var best: Int
+    /// How many of the games had the catch-up handicap on.
+    public var catchUpGames: Int
 
-    enum CodingKeys: String, CodingKey { case name, avatar, games, wins, best }
+    enum CodingKeys: String, CodingKey { case name, avatar, games, wins, best, catchUpGames = "catch_up_games" }
 
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -293,5 +401,6 @@ public struct LeaderRow: Decodable, Equatable, Sendable {
         games = (try? c.decode(Int.self, forKey: .games)) ?? 0
         wins = (try? c.decode(Int.self, forKey: .wins)) ?? 0
         best = (try? c.decode(Int.self, forKey: .best)) ?? 0
+        catchUpGames = (try? c.decode(Int.self, forKey: .catchUpGames)) ?? 0
     }
 }

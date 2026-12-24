@@ -34,9 +34,11 @@ public final class HubDiscovery: @unchecked Sendable {
 
     public func stop() { browser?.cancel(); browser = nil }
 
-    /// The hub's http:// address on the LAN, for hubs without an HTTPS name.
+    /// Where to connect: the hub's HTTPS name if it answers there, else its http:// address on the
+    /// LAN. (A name can fail where the LAN works: no internet, or a router that won't look up
+    /// names with a home address.) Nil when neither answers.
     public static func resolve(_ f: Found, timeout: TimeInterval = 5) async -> URL? {
-        if let u = f.preferredURL { return u }
+        if let u = f.preferredURL, await HubAPI(base: u).answers() { return u }
         return await withCheckedContinuation { cont in
             let conn = NWConnection(to: f.endpoint, using: .tcp)
             let once = Once()

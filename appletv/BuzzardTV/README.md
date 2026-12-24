@@ -1,7 +1,8 @@
 # BuzzardTV (the Apple TV app)
 
 SwiftUI, tvOS 17. The drawing only: the state, screen rules, connection and discovery live in
-[`../BuzzardKit`](../BuzzardKit). The plan is [docs/plans/apple-tv.md](../../docs/plans/apple-tv.md).
+[`../BuzzardKit`](../BuzzardKit), and the drawing code it shares with the iPhone and iPad
+[host app](../BuzzardHost/README.md) in `../Shared`. The plan is [docs/plans/apple-tv.md](../../docs/plans/apple-tv.md).
 
 ## Build
 
@@ -32,7 +33,7 @@ Run `xcodegen` again after adding files or changing `project.yml`.
 ## Using it
 
 - First launch: the hubs Bonjour finds (`_buzzard._tcp`; the HTTPS name is used when the hub
-  has one), or **Enter address**: `buzzard.local`, an IP (both http), or a full name (https).
+  has one and answers there), or **Enter address**: `buzzard.local`, an IP (both http), or a full name (https).
 - The choice is remembered. **Menu** on the game goes back to the picker (it asks first while
   connected). **Play/Pause** shows the hub address, connection state and round-trip times.
 

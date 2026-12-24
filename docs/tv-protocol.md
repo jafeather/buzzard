@@ -13,8 +13,15 @@ player answering, a wrong answer, the reveal, a Daily Double (wager, clue, corre
 ## Finding a hub
 
 - **Bonjour:** `_buzzard._tcp` on port 80. TXT records: `id=<hub id>`, and `https=https://<name>`
-  when the hub has a certificate. Prefer the `https` address when there is one.
+  when the hub has a certificate. Prefer the `https` address when there is one and it
+  answers; else use the announced address (some home routers won't look up the name).
 - **By hand:** `buzzard.local`, the hub's IP, or its HTTPS name (`/diag` shows all three).
+
+## Host apps
+
+The iPhone and iPad host app (`appletv/BuzzardHost`) connects the same way with `?page=host`, reads the
+other top-level fields too, and acts through the REST API the web pages use (`POST /api/action`, and
+the rest in `software/buzzard/server.py`). The hub checks every action.
 
 ## Connection
 

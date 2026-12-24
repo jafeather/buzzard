@@ -49,6 +49,7 @@ hardware/hat/          concept PCB: Pi HAT for the buttons + ring (KiCad, Gerber
   case_lens.stl        print flange-down in white/natural filament
   *.png                renders
 software/              the app: game engine, web pages (TV, host, /diag), MCP server, buttons, LED ring
+appletv/               the Apple apps: the TV app, and the host app for iPhone and iPad (BuzzardHost)
 software/tts/          the voice service that reads clues aloud (Piper; GPL-3.0, its own program and LICENSE)
 skills/                Claude skill: buzzard-game-writer (writes and saves games)
 cloud/relay/           Cloudflare Worker that lets cloud AI assistants reach hubs (OAuth, hub connections)

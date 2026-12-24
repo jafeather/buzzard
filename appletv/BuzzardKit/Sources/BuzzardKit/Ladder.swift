@@ -3,8 +3,8 @@ import Foundation
 // The quiz ladder (`game_type: "ladder"`): one player, four answers, a ladder of prizes. The
 // rules for what may be on screen mirror static/ladder-tv.js, and are tested here.
 
-/// `game.ladder` as the hub sends it. It includes the right answer from the start, so views
-/// never get this: they get a `LadderQuestion`, which has it only once there's a result.
+/// `game.ladder` as the hub sends it. It includes the right answer from the start, so the TV's
+/// views never get this: they get a `LadderQuestion`, which has it only once there's a result.
 public struct LadderState: Decodable, Equatable, Sendable {
     public var level: Int
     public var levels: Int
@@ -28,6 +28,11 @@ public struct LadderState: Decodable, Equatable, Sendable {
     public var walkArmed: Bool
     public var family: Bool
     public var deadlineS: Double?
+    // For the host.
+    public var prize: Int           // what this question is worth
+    public var safeAmount: Int      // what a wrong answer takes home
+    public var spare: Bool          // there's another question at this level to skip to
+    public var refs: References?
 
     public struct Choice: Decodable, Equatable, Sendable {
         public var id: String
@@ -39,6 +44,7 @@ public struct LadderState: Decodable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case level, levels, won, prizes, safe, banked, seat, asked, question, choices, shown, selected, correct
         case outcome, note, lifelines, menu, family
+        case prize, spare, safeAmount = "safe_amount"
         case takeHome = "take_home", canSwap = "can_swap", walkArmed = "walk_armed", deadlineS = "deadline_s"
     }
 
@@ -66,6 +72,10 @@ public struct LadderState: Decodable, Equatable, Sendable {
         walkArmed = (try? c.decode(Bool.self, forKey: .walkArmed)) ?? false
         family = (try? c.decode(Bool.self, forKey: .family)) ?? false
         deadlineS = try? c.decode(Double.self, forKey: .deadlineS)
+        prize = (try? c.decode(Int.self, forKey: .prize)) ?? 0
+        safeAmount = (try? c.decode(Int.self, forKey: .safeAmount)) ?? 0
+        spare = (try? c.decode(Bool.self, forKey: .spare)) ?? false
+        refs = try? References(from: d)
     }
 }
 
