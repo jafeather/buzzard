@@ -11,6 +11,8 @@ three ways:
 - the tool **`get_game_format`**, which returns the exact format;
 - the Claude skill in [`skills/buzzard-game-writer`](../skills/buzzard-game-writer/SKILL.md).
 
+With no assistant at hand, the hub can write a game itself: see [make-a-game.md](make-a-game.md).
+
 The hub also plays a **Quiz Ladder**: one player, 15 or 10 multiple-choice questions that get harder. See
 [Writing a quiz ladder](#writing-a-quiz-ladder).
 
