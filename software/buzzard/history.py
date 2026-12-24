@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import sqlite3
+import threading
 import time
 
 from .engine import COLOR_NAMES
@@ -22,20 +23,24 @@ CREATE TABLE IF NOT EXISTS results (
 """
 
 
+_setup = threading.Lock()       # web requests run in threads: only one may add missing columns at a time
+
+
 def _db() -> sqlite3.Connection:
     con = sqlite3.connect(data_dir() / "buzzard.db")
     con.row_factory = sqlite3.Row
-    con.executescript(SCHEMA)
-    cols = {r["name"] for r in con.execute("PRAGMA table_info(players)")}
-    if "avatar" not in cols:                       # added 2026-12: player pictures (avatars.py)
-        con.execute("ALTER TABLE players ADD COLUMN avatar TEXT")
-        con.execute("ALTER TABLE players ADD COLUMN avatar_v INTEGER")
-    if "age" not in cols:                          # added 2026-12: roughly how old, and when we were told
-        con.execute("ALTER TABLE players ADD COLUMN age TEXT")       # "9" or "adult"
-        con.execute("ALTER TABLE players ADD COLUMN age_on TEXT")    # YYYY-MM-DD
-    cols = {r["name"] for r in con.execute("PRAGMA table_info(results)")}
-    if "catch_up" not in cols:                     # added 2026-12: played with the catch-up handicap on
-        con.execute("ALTER TABLE results ADD COLUMN catch_up INTEGER NOT NULL DEFAULT 0")
+    with _setup:
+        con.executescript(SCHEMA)
+        cols = {r["name"] for r in con.execute("PRAGMA table_info(players)")}
+        if "avatar" not in cols:                       # added 2026-12: player pictures (avatars.py)
+            con.execute("ALTER TABLE players ADD COLUMN avatar TEXT")
+            con.execute("ALTER TABLE players ADD COLUMN avatar_v INTEGER")
+        if "age" not in cols:                          # added 2026-12: roughly how old, and when we were told
+            con.execute("ALTER TABLE players ADD COLUMN age TEXT")       # "9" or "adult"
+            con.execute("ALTER TABLE players ADD COLUMN age_on TEXT")    # YYYY-MM-DD
+        cols = {r["name"] for r in con.execute("PRAGMA table_info(results)")}
+        if "catch_up" not in cols:                     # added 2026-12: played with the catch-up handicap on
+            con.execute("ALTER TABLE results ADD COLUMN catch_up INTEGER NOT NULL DEFAULT 0")
     return con
 
 
