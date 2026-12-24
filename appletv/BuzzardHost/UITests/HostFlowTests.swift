@@ -323,6 +323,7 @@ final class HostFlowTests: XCTestCase {
 
     /// Starts the app and turns it into the game's screen. Sideways, or an iPhone is too narrow.
     private func openCouch() throws {
+        for p in ["R", "G", "B", "Y"] { try act(["action": "leave", "player": p]) }      // whoever's in from an earlier test
         app.launch()
         connected()
         let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play on this'")).firstMatch

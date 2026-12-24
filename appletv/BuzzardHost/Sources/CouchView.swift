@@ -82,7 +82,9 @@ private struct GameCanvas: View {
     var body: some View {
         GeometryReader { geo in
             let wide: CGFloat = geo.size.width > geo.size.height ? 1760 : 1300
-            let scale = max(0.05, min(geo.size.width / wide, geo.size.height / 960))
+            // The title screen needs less height, so an iPhone can show it larger.
+            let high: CGFloat = switch frame.screen { case .title, .ladderTitle: 720; default: 960 }
+            let scale = max(0.05, min(geo.size.width / wide, geo.size.height / high))
             TVView(frame: frame, backdrop: false)
                 .padding(.horizontal, 24)               // for what grows: whoever buzzed in, a chosen answer
                 .frame(width: geo.size.width / scale, height: geo.size.height / scale)
