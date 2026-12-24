@@ -65,13 +65,16 @@ struct AIAccountView: View {
             Link("Get an OpenAI key", destination: URL(string: "https://platform.openai.com/api-keys")!).buttonStyle(.textRow)
         } header: { Text("Or use a Claude or OpenAI API key") } footer: {
             Note("Each game is billed to that account, usually well under a dollar. A Claude subscription can't be used directly. The key is kept on the hub, not on this device.")
+            if session.hub.url.scheme != "https" {
+                Note("This hub is connected without encryption, so the key crosses your Wi-Fi unprotected.", bad: true)
+            }
         }
         .listRowBackground(t.plum)
     }
 
     @ViewBuilder private var signedIn: some View {
         Section {
-            LabeledContent(account?.provider == "chatgpt" ? "Using ChatGPT plan" : "Using \(account?.name ?? "")", value: account?.account ?? "")
+            LabeledContent(account?.provider == "chatgpt" ? "Using ChatGPT plan" : "Using \(account?.name ?? state.maker?.ai ?? "")", value: account?.account ?? "")
             if let m = models {
                 HubValue(value: m.chosen, send: { id in
                     guard await session.send(.settings("game_model", .string(id))) else { return false }
@@ -154,7 +157,8 @@ struct AIAccountView: View {
         Task {
             do {
                 if try await session.api.disconnectAI().confirmed != true {
-                    problem = "Signed out here, but ChatGPT didn't confirm it. You can also remove Buzzard in ChatGPT's settings."
+                    // Not `problem`: the page reloads now and would clear it.
+                    session.alert = "Signed out here, but ChatGPT didn't confirm it. You can also remove Buzzard in ChatGPT's settings."
                 }
             } catch { problem = error.localizedDescription }
         }

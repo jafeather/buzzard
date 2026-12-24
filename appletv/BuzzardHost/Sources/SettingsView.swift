@@ -371,7 +371,7 @@ private struct AISettings: View {
             if let m = state.maker {
                 Section {
                     NavigationLink { AIAccountView(state: state, inSettings: true) } label: {
-                        LabeledContent("Make games with your own AI", value: m.connected ? m.ai : "Off")
+                        LabeledContent("Make games with your own AI", value: !m.connected ? "Off" : m.ai.isEmpty ? "On" : m.ai)
                     }
                 }
                 .listRowBackground(t.plum)
