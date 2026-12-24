@@ -2,7 +2,7 @@
 
 SwiftUI, tvOS 17. The drawing only: the state, screen rules, connection and discovery live in
 [`../BuzzardKit`](../BuzzardKit), and the drawing code it shares with the iPhone and iPad
-[host app](../BuzzardHost/README.md) in `../Shared`. The plan is [docs/plans/apple-tv.md](../../docs/plans/apple-tv.md).
+[host app](../BuzzardHost/README.md) in `../Shared` (the game's screens are in `../Shared/Game`). The plan is [docs/plans/apple-tv.md](../../docs/plans/apple-tv.md).
 
 ## Build
 

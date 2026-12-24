@@ -19,7 +19,12 @@ final class SoundBank: @unchecked Sendable {
     private let queue = DispatchQueue(label: "buzzard.sound")
 
     private init() {
+        #if os(iOS)
+        // The game's voice and sounds play even with the ring switch on silent.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
+        #else
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
+        #endif
         try? AVAudioSession.sharedInstance().setActive(true)
         // A few voices, so sounds can overlap (a buzz over the end of "open").
         for _ in 0..<4 {

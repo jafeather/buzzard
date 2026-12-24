@@ -26,6 +26,8 @@ final class HostFlowTests: XCTestCase {
         app.launchArguments = ["-connect", hub]
     }
 
+    override func tearDown() { XCUIDevice.shared.orientation = .portrait }
+
     func testHostABoardGame() throws {
         app.launch()
         connected()
@@ -119,6 +121,94 @@ final class HostFlowTests: XCTestCase {
         shot("ladder-result")
     }
 
+    /// A whole game with no TV and nobody hosting: everything's tapped here, except the buzzing.
+    func testPlayOnThisDevice() throws {
+        let game: [String: Any] = ["title": "Couch Night", "daily_doubles": 0, "categories": [
+            ["name": "Space", "clues": [["value": 200, "clue": "The planet we live on", "response": "What is Earth?"],
+                                        ["value": 400, "clue": "The closest star to us", "response": "What is the Sun?", "daily_double": true]]],
+            ["name": "Animals", "clues": [["value": 200, "clue": "The largest land animal", "response": "What is the elephant?"]]]],
+            "final": ["category": "Oceans", "clue": "The largest one on Earth", "response": "What is the Pacific?"]]
+        _ = try request("api/games", post: ["game": game, "load": true])
+        try openCouch()
+        tap("seat-R"); tap("seat-G")
+        let red = try XCTUnwrap((try self.game()["players"] as? [[String: Any]])?.first?["name"] as? String)
+        XCTAssertTrue(app.buttons["\(red), in"].waitForExistence(timeout: 5))
+        shot("couch-title")
+        tap("Start the game")
+
+        // Red gets one right …
+        tap("board-0-0")
+        try waitForPhase(["reading"])
+        shot("couch-reading")
+        tap("Open buzzing")
+        try waitForPhase(["open"])
+        try press("R")
+        let answer = app.staticTexts["What is Earth?"]
+        XCTAssertTrue(app.buttons["Check the answer"].waitForExistence(timeout: 5))
+        XCTAssertFalse(answer.exists)
+        shot("couch-answering")
+        tap("Check the answer")
+        XCTAssertTrue(answer.waitForExistence(timeout: 5))
+        shot("couch-check")
+        tap("Got it")
+        try waitForPhase(["reveal"])
+        tap("Back to the board")
+        shot("couch-board")
+
+        // … risks 100 on the Daily Double and gets it …
+        tap("board-0-1")
+        try waitForPhase(["dd_wager"])
+        tap("Half"); tap("Less")
+        shot("couch-daily-double")
+        tap("Lock it in")
+        tap("Check the answer"); tap("Got it"); tap("Back to the board")
+
+        // … and green misses one. Everybody saw the answer, so that ends the clue.
+        tap("board-1-0"); tap("Open buzzing")
+        try waitForPhase(["open"])
+        try press("G")
+        tap("Check the answer"); tap("Missed it")
+        try waitForPhase(["reveal"])
+        tap("Back to the board")
+
+        try waitForPhase(["final_wager"])
+        let players = try XCTUnwrap(try self.game()["players"] as? [[String: Any]])
+        XCTAssertEqual(players.map { $0["score"] as? Int }, [300, -200, 0, 0])
+        shot("couch-final")
+        tap(red); tap("All in"); tap("Lock it in")
+        tap("Show the final clue")
+        tap("Show the answer")
+        shot("couch-final-answer")
+        tap("\(red) is right")
+        try waitForPhase(["done"])
+        XCTAssertTrue(app.buttons["Play it again"].waitForExistence(timeout: 5))
+        shot("couch-done")
+        tap("Choose another game")
+        XCTAssertTrue(app.buttons["Make a new game"].waitForExistence(timeout: 5))
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
+    func testPlayAQuizLadderOnThisDevice() throws {
+        try act(["action": "load", "game_id": "family-quiz-ladder"])
+        try openCouch()
+        tap("seat-G")
+        tap("Start the game")
+        try waitForPhase(["choosing"], timeout: 60)
+        tap("lifeline-A")
+        app.alerts.buttons["Use it"].firstMatch.tap()
+        let left = try waitForFifty()
+        tap("answer-\(left)")
+        XCTAssertTrue(app.buttons["Lock in \(left)"].waitForExistence(timeout: 5))
+        shot("couch-ladder")
+        tap("Lock in \(left)")
+        try waitForPhase(["result"], timeout: 30)
+        shot("couch-ladder-result")
+        tap("Back to the host screen")
+        XCTAssertTrue(app.buttons["End game"].firstMatch.waitForExistence(timeout: 5))
+        try act(["action": "end"])
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
     /// Signs in and makes a game with the stand-in for ChatGPT in test_hub.py.
     func testMakeANewGame() throws {
         _ = try request("api/ai", method: "DELETE")
@@ -200,6 +290,39 @@ final class HostFlowTests: XCTestCase {
     }
 
     // MARK: helpers
+
+    /// Starts the app and turns it into the game's screen. Sideways, or an iPhone is too narrow.
+    private func openCouch() throws {
+        app.launch()
+        connected()
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play on this'")).firstMatch
+        scrollTo(play)
+        play.tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 10))
+    }
+
+    /// Taps a button by its label or id, once it's there.
+    private func tap(_ name: String, line: UInt = #line) {
+        let b = app.buttons[name].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(name) in:\n\(app.debugDescription)", line: line)
+        let end = Date().addingTimeInterval(5)
+        while !(b.isHittable && b.isEnabled), Date() < end { Thread.sleep(forTimeInterval: 0.1) }
+        b.tap()
+    }
+
+    /// Two answers are gone: the letter of one that's left.
+    private func waitForFifty() throws -> String {
+        let end = Date().addingTimeInterval(10)
+        while Date() < end {
+            let choices = (try game()["ladder"] as? [String: Any])?["choices"] as? [[String: Any]] ?? []
+            let left = choices.filter { $0["gone"] as? Bool == false }.compactMap { $0["id"] as? String }
+            if left.count == 2 { return left[0] }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTFail("50:50 didn't take two answers away")
+        return ""
+    }
 
     private func openTab(_ name: String) {
         let bar = app.tabBars.buttons[name].firstMatch

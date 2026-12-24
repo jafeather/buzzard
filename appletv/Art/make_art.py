@@ -191,7 +191,8 @@ def colors(out: Path) -> None:
 
 def host_art() -> None:
     """Host.xcassets, for the iPhone and iPad app: the icon (one 1024 px square; iOS cuts the
-    corners and makes the small sizes), the logo, and a small logo for the launch screen."""
+    corners and makes the small sizes), the logo, a small logo for the launch screen, and the
+    mascot and stage for the game screen (Play on this iPad)."""
     out = HERE / "Host.xcassets"
     shutil.rmtree(out, ignore_errors=True)
     write_json(out, {"info": INFO})
@@ -206,6 +207,8 @@ def host_art() -> None:
     icon.convert("RGB").save(out / "AppIcon.appiconset" / "AppIcon.png")
     small = lambda w: logo.resize((w, round(logo.height * w / logo.width)), Image.LANCZOS)
     imageset(out / "Logo.imageset", {"2x": logo}, idiom="universal")
+    imageset(out / "Mascot.imageset", {"2x": mascot}, idiom="universal")
+    imageset(out / "Stage.imageset", {"2x": stage(1920, 1080)}, idiom="universal")
     imageset(out / "LaunchLogo.imageset", {"2x": small(480), "3x": small(720)}, idiom="universal")
     colors(out)
 

@@ -15,7 +15,10 @@ struct LadderView: View {
                 topRow
                 questionText.frame(maxWidth: .infinity, maxHeight: .infinity)
                 AnswerGrid {
-                    ForEach(q.answers) { AnswerButton(answer: $0) }
+                    ForEach(q.answers) { a in
+                        AnswerButton(answer: a)
+                            .tappable([.plain, .faded].contains(a.look) ? .answer(a.id) : nil, id: "answer-\(a.id)", label: "\(a.id), \(a.text)")
+                    }
                 }
                 PromptLine(prompt: q.prompt, deadline: q.deadline)
                     .frame(height: 92)
@@ -44,6 +47,7 @@ struct LadderView: View {
                     .padding(.horizontal, 28).frame(height: 62)
                     .background(l.usable ? t.wing : t.usedCell, in: Capsule())
                     .overlay(Capsule().strokeBorder(Color.ink, lineWidth: 4))
+                    .tappable(l.usable ? .lifeline(l.id) : nil, id: "lifeline-\(l.id)", label: l.name)
             }
             Spacer()
             if let p = q.seat {
@@ -152,6 +156,7 @@ private struct AnswerButton: View {
 /// The line under the answers, with the seconds left when there's a countdown.
 private struct PromptLine: View {
     @Environment(\.colors) private var t
+    @Environment(\.touch) private var touch
     let prompt: LadderQuestion.Prompt
     let deadline: Date?
 
@@ -162,6 +167,8 @@ private struct PromptLine: View {
                 EmptyView()
             case let .text(s):
                 Text(s)
+            case let .confirm(letter, family) where touch != nil:
+                Text(family ? "Ask the family! Is it \(letter)?" : "Is \(letter) your final answer?")
             case let .confirm(letter, family):
                 Text(family ? "Ask the family! Press" : "Final answer? Press")
                 if let b = LadderQuestion.buttons[letter] {
@@ -246,6 +253,7 @@ private struct LifelineMenu: View {
             .foregroundStyle(answerText(letter)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .opacity(usable ? 1 : 0.28)
+        .tappable(!usable ? nil : letter == "D" ? .walkAway : .lifeline(letter), id: "menu-\(letter)", label: name)
     }
 }
 

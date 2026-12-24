@@ -6,6 +6,7 @@ import SwiftUI
 struct PlayView: View {
     let state: HostState
     let chooseGame: () -> Void
+    let showGame: () -> Void
 
     @Environment(HostSession.self) private var session
     @Environment(\.colors) private var t
@@ -47,6 +48,12 @@ struct PlayView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     ThemeImage(kind: .logo).frame(height: 30).accessibilityLabel("Buzzard")
+                }
+                if h.playing {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Show the game here", systemImage: "rectangle.inset.filled", action: showGame)
+                            .labelStyle(.iconOnly)
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if h.playing {
@@ -95,14 +102,18 @@ struct PlayView: View {
             if !h.playing {
                 Button("Choose a game", action: chooseGame).buttonStyle(.chunky(.gold))
             }
+            if !g.started {
+                Button("Play on this \(UIDevice.current.model)", action: showGame).buttonStyle(.chunky())
+                Note("No TV? The game shows here instead: players tap what they pick, and buzz in on the Buzzard's buttons.")
+            }
             if h.showsClueButtons { clueButtons(g, h) }
-            if g.phase == .ddWager { DailyDoubleView(game: g) }
+            if g.phase == .ddWager { DailyDoublePanel(game: g) }
             if g.phase == .finalWager { FinalWagersView(game: g) }
             if g.phase == .finalClue || (g.phase == .done && !(g.final?.results.isEmpty ?? true)) {
                 FinalResultsView(game: g) { ask = $0 }
             }
             if let l = LadderControls(g), g.started {
-                LadderView(game: g, controls: l, ask: { ask = $0 }, check: { checking = Check(clue: $0) })
+                LadderPanel(game: g, controls: l, ask: { ask = $0 }, check: { checking = Check(clue: $0) })
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,7 +274,7 @@ struct LeaderboardPanel: View {
 #if DEBUG
 @MainActor private func playPreview(_ name: String) -> some View {
     let state = try! HostState.decode(Fixtures.data(name)!)
-    return PlayView(state: state) {}
+    return PlayView(state: state, chooseGame: {}, showGame: {})
         .environment(HostSession(hub: Fixtures.hub, state: state)).font(.nunito(16)).preferredColorScheme(.dark)
 }
 #Preview("Title") { playPreview("title-joined") }

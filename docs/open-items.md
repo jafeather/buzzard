@@ -221,6 +221,9 @@ See `v1-spec.md` for the full v1 feature list.
 - [ ] **iPhone and iPad host app** ([appletv/BuzzardHost](../appletv/BuzzardHost/README.md)): running the
   game, the game library, settings and diagnostics. Built and tested in the simulators.
   - [ ] Try it on a real iPhone and iPad with the real hub.
+  - [x] Playing on one shared iPad without a TV or a host (2026-12-24): the game's screens with taps, sounds
+    and reading aloud; buzzing stays on the hub's buttons.
+    - [ ] Hear and try it on a real iPad.
   - [ ] Phones as players (decided 2026-12-24: later). The hub would need to let phones join, and
     mixing Wi-Fi buzzing with the wired buttons needs a fairness fix.
 

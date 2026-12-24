@@ -63,21 +63,28 @@ struct RootView: View {
     }
 }
 
-/// Play, Games and Settings.
+/// Play, Games and Settings; or the game itself, for playing without a TV.
 struct HostView: View {
     enum Tab: String { case play, games, settings }
 
     let session: HostSession
     let leave: () -> Void
     @State private var tab = Tab.play
+    /// This device shows the game to the players, instead of the host's screens.
+    @State private var couch = false
     @Environment(\.colors) private var t
 
     var body: some View {
         @Bindable var session = session
         Group {
-            if let state = session.state {
+            if let state = session.state, couch {
+                CouchView(state: state, chooseGame: { tab = .games; couch = false }, leave: { couch = false })
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if !session.connected { ReconnectBar(session: session, leave: leave) }
+                    }
+            } else if let state = session.state {
                 TabView(selection: $tab) {
-                    PlayView(state: state) { tab = .games }
+                    PlayView(state: state, chooseGame: { tab = .games }, showGame: { tab = .play; couch = true })
                         .tabItem { Label("Play", systemImage: "play.circle.fill") }.tag(Tab.play)
                     GamesView(state: state) { tab = .play }
                         .tabItem { Label("Games", systemImage: "square.grid.2x2.fill") }.tag(Tab.games)
@@ -98,8 +105,8 @@ struct HostView: View {
             Text(session.alert ?? "")
         }
         .task { session.start() }
-        // Keep the host's screen on during a game.
-        .onChange(of: session.gameRunning, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
+        // Keep the screen on during a game, and while the players look at it.
+        .onChange(of: session.gameRunning || couch, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 }
