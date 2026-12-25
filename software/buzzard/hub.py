@@ -15,7 +15,7 @@ import secrets
 import time
 from collections import deque
 
-from . import cards, diag, history, maker, storage, tts, voices, wifi
+from . import cards, diag, history, maker, portal, storage, tts, voices, wifi
 from .metrics import metrics
 from .base import DEFAULT_SETTINGS, GameBase
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
@@ -224,6 +224,7 @@ class Hub:
 
     async def _wifi_changed(self) -> None:
         diag.forget_network_cache()
+        portal.forget_phones()
         await self.broadcast()
 
     async def watch_network(self, every: float = 15.0) -> None:

@@ -49,8 +49,8 @@ IDLE_S = 1800           # a game nobody touched for this long doesn't count (sam
 
 # Buzzard can't run without these, so an update that would remove one is refused (see site.yml).
 KEEP = {"chromium", "cage", "python3", "python3-venv", "python3-libgpiod", "python3-spidev", "network-manager",
-        "polkitd", "git", "ansible-core", "jq", "curl", "tailscale", "avahi-daemon", "raspi-firmware", "nginx",
-        "certbot", "python3-certbot-dns-cloudflare", "alsa-utils", "ffmpeg", "libcairo2"}
+        "dnsmasq-base", "polkitd", "git", "ansible-core", "jq", "curl", "tailscale", "avahi-daemon", "raspi-firmware",
+        "nginx", "certbot", "python3-certbot-dns-cloudflare", "alsa-utils", "ffmpeg", "libcairo2"}
 
 LABELS = {"app": "Buzzard app", "tv": "TV screen", "games": "Saved games", "packages": "System packages",
           "kernel": "New kernel in use", "buttons": "Buttons", "ring": "Light ring", "sound": "TV sound device",

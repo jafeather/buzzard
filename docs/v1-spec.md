@@ -33,7 +33,7 @@ Games are either typed into a web editor or created by anyone's AI assistant
 
 - NetworkManager profiles: the one Raspberry Pi Imager creates, plus any added on the settings page (decided: no network names in this public repo). Ethernet always preferred when plugged in.
 - House Wi-Fi passwords live only in NetworkManager on the Pi, never in the repo. The setup hotspot's password is fixed and public.
-- Last resort: if no known network is found for 2 minutes, the Pi starts its own hotspot `BuzzardSetup` (ad hoc setup mode, password `buzzard1` on every hub, so no TV is needed) so you can still play and add a Wi-Fi network from a phone.
+- Last resort: if no known network is found for 2 minutes, the Pi starts its own hotspot `BuzzardSetup` (ad hoc setup mode, password `buzzard1` on every hub, so no TV is needed; the settings page opens by itself on a phone that joins) so you can still play and add a Wi-Fi network from a phone.
 
 ## 3. AI agent interface
 
