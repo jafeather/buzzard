@@ -5,6 +5,7 @@ import SwiftUI
 /// and for connecting an AI. QR codes are made on the device from `Addresses`.
 struct TitleView: View {
     @Environment(\.colors) private var t
+    @Environment(\.touch) private var touch
     let game: String
     let joined: [Player]
     let everyone: [Player]
@@ -15,15 +16,18 @@ struct TitleView: View {
     private var hint: String {
         if ladderLevels != nil {
             return joined.first.map { "\($0.name) plays, everyone else can help when asked" }
-                ?? "Who's playing? Press your button to take the hot seat"
+                ?? "Who's playing? Press your button\(orTap) to take the hot seat"
         }
-        return joined.isEmpty ? "Players: press your button to join (nobody pressed = everyone plays)"
-                              : "\(joined.count) playing · the others sit out · press again to drop out"
+        return joined.isEmpty ? "Players: press your button\(orTap) to join (nobody pressed = everyone plays)"
+                              : "\(joined.count) playing · the others sit out · press\(touch == nil ? "" : " or tap") again to drop out"
     }
+
+    private var orTap: String { touch == nil ? "" : " or tap your picture" }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
+                if touch != nil { Spacer(minLength: 0) }   // centered, with no cards below
                 ThemeImage(kind: .logo).frame(width: 760)
                     .shadow(color: .black.opacity(0.45), radius: 0, y: 11)
                 if let banner = t.palette.banner {
@@ -38,13 +42,16 @@ struct TitleView: View {
                 }
                 HStack(spacing: 46) {
                     ForEach(everyone) { JoinSlot(player: $0, inText: ladderLevels == nil ? "I'M IN!" : "IN THE HOT SEAT",
-                                                 outText: ladderLevels == nil ? "press to join" : joined.isEmpty ? "press to play" : "press to take over") }
+                                                 outText: "\(touch == nil ? "press" : "press or tap") to " + (ladderLevels == nil ? "join" : joined.isEmpty ? "play" : "take over"))
+                        .tappable(.seat($0.id), id: "seat-\($0.id)", label: "\($0.name), \($0.joined ? "in" : "not in yet")") }
                 }
                 .padding(.top, 28).padding(.bottom, 15)
                 Text(hint)
                     .font(.body(26)).foregroundStyle(t.soft).padding(.bottom, 17)
-                (Text("Press the ") + Text("host button").foregroundColor(t.zap) + Text(" to start"))
-                    .font(.display(45)).foregroundStyle(t.cream).inkShadow(3)
+                if touch == nil {                          // on an iPad, there's a Start button below
+                    (Text("Press the ") + Text("host button").foregroundColor(t.zap) + Text(" to start"))
+                        .font(.display(45)).foregroundStyle(t.cream).inkShadow(3)
+                }
                 if let h = addresses.hotspot {
                     Text("No Wi-Fi found. On your phone join **\(h.ssid)**"
                          + (h.password.map { " (password **\($0)**)" } ?? "")
@@ -56,25 +63,31 @@ struct TitleView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            HStack(alignment: .bottom) {
-                if addresses.hotspot == nil {
-                    QRCard(url: addresses.hostURL, title: "HOST THE GAME") {
-                        Text("Scan with your phone, or open")
-                        Text("\(addresses.shown)/host").bold()
-                        if let ip = addresses.ip { Text("or **\(ip)/host**") }
-                    }
-                }
-                Spacer()
-                QRCard(url: addresses.connectURL, title: "CONNECT AN AI") {
-                    Text("Claude, ChatGPT, Grok…: scan, or open")
-                    Text("\(addresses.shown)/connect").bold()
-                }
-            }
+            if touch == nil { cards }
         }
         .overlay(alignment: .bottomLeading) {
-            ThemeImage(kind: .mascot).frame(height: 300)
-                .shadow(color: .black.opacity(0.4), radius: 0, y: 11)
-                .padding(.bottom, 250)
+            if touch == nil {
+                ThemeImage(kind: .mascot).frame(height: 300)
+                    .shadow(color: .black.opacity(0.4), radius: 0, y: 11)
+                    .padding(.bottom, 250)
+            }
+        }
+    }
+
+    private var cards: some View {
+        HStack(alignment: .bottom) {
+            if addresses.hotspot == nil {
+                QRCard(url: addresses.hostURL, title: "HOST THE GAME") {
+                    Text("Scan with your phone, or open")
+                    Text("\(addresses.shown)/host").bold()
+                    if let ip = addresses.ip { Text("or **\(ip)/host**") }
+                }
+            }
+            Spacer()
+            QRCard(url: addresses.connectURL, title: "CONNECT AN AI") {
+                Text("Claude, ChatGPT, Grok…: scan, or open")
+                Text("\(addresses.shown)/connect").bold()
+            }
         }
     }
 }
@@ -92,6 +105,7 @@ private struct JoinSlot: View {
                 .shadow(color: player.joined ? Color(hex: player.color) : .clear, radius: 30)
             Text(player.name).font(.display(28)).foregroundStyle(t.cream).lineLimit(1)
             Text(player.joined ? inText : outText).font(.display(22)).tracking(1.3)
+                .multilineTextAlignment(.center)
                 .foregroundStyle(player.joined ? t.zap : t.soft)
         }
         .frame(width: 210)

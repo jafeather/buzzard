@@ -9,14 +9,17 @@ struct TVView: View {
     @Environment(\.colors) private var t
     @Environment(\.colorSchemeContrast) private var contrast
     let frame: TVFrame
+    /// Draw what's behind and over the game too. An iPad does that itself: there the game is
+    /// scaled down and the rest fills the screen.
+    var backdrop = true
     @Environment(\.hubBase) private var base
+    @Environment(\.touch) private var touch
     @State private var reading: ReadingCountdown?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let addresses = Addresses(network: frame.network, base: base ?? URL(string: "http://buzzard.local")!)
         ZStack {
-            if overlay { OverlayBackground().transition(.opacity) }
+            if backdrop && frame.onOverlay { OverlayBackground().transition(.opacity) }
             if case let .title(game, joined, everyone) = frame.screen {
                 TitleView(game: game, joined: joined, everyone: everyone, addresses: addresses)
                     .transition(.opacity)
@@ -27,7 +30,7 @@ struct TVView: View {
             } else {
                 VStack(spacing: 0) {
                     Header(title: frame.title, message: frame.message, ring: frame.ring, countdown: countdown)
-                        .padding(.top, t.palette.lights ? 14 : 0)          // room for the lights
+                        .padding(.top, backdrop && t.palette.lights ? 14 : 0)          // room for the lights
                         .zIndex(1)                         // over the lifeline menu's backdrop
                     middle
                         .padding(.top, 14)
@@ -35,45 +38,26 @@ struct TVView: View {
                     if !frame.scores.isEmpty {
                         ScoresStrip(scores: frame.scores).padding(.top, 18)
                     }
-                    Text("Host: **\(addresses.shown)/host**   ·   Connect an AI: **\(addresses.shown)/connect**")
-                        .font(.body(19)).foregroundStyle(contrast == .increased ? t.cream : t.muted).padding(.top, 10)
+                    if touch == nil {
+                        Text("Host: **\(addresses.shown)/host**   ·   Connect an AI: **\(addresses.shown)/connect**")
+                            .font(.body(19)).foregroundStyle(contrast == .increased ? t.cream : t.muted).padding(.top, 10)
+                    }
                 }
                 .transition(.opacity)
             }
         }
-        .overlay { if t.palette.snow { SnowView() } }
-        .overlay { if t.palette.fireworks && !reduceMotion { FireworksView(often: frame.key == "title") } }
-        .overlay {
-            if !t.palette.fireColors.isEmpty && !reduceMotion {
-                FireworksView(often: frame.key == "title", only: t.palette.fireColors)
-            }
-        }
-        .overlay {
-            if !t.palette.sky.isEmpty && !reduceMotion {
-                SeasonView(moves: t.palette.sky, title: frame.key == "title", dailyDouble: isDailyDouble)
-            }
-        }
+        .overlay { if backdrop { SkyEffects(frame: frame) } }
         .overlay(alignment: .top) {
-            if t.palette.lights { StringLights().ignoresSafeArea().offset(y: -60) }
+            if backdrop && t.palette.lights { StringLights().ignoresSafeArea().offset(y: -60) }
         }
         .onChange(of: frame.opensAt, initial: true) { _, at in reading = at.map { ReadingCountdown(opensAt: $0) } }
         .animation(.easeInOut(duration: 0.3), value: frame.key)
-        .animation(.easeInOut(duration: 0.3), value: overlay)
+        .animation(.easeInOut(duration: 0.3), value: frame.onOverlay)
     }
 
     /// The reading countdown, from when this TV first saw it.
     private var countdown: ReadingCountdown? {
         frame.opensAt.map { reading?.opensAt == $0 ? reading! : ReadingCountdown(opensAt: $0) }
-    }
-
-    private var isDailyDouble: Bool { if case .dailyDouble = frame.screen { true } else { false } }
-
-    /// Everything but the board sits on the dark overlay.
-    private var overlay: Bool {
-        switch frame.screen {
-        case .board, .title, .ladderTitle: false
-        default: true
-        }
     }
 
     @ViewBuilder private var middle: some View {
@@ -88,7 +72,7 @@ struct TVView: View {
             case let .dailyDouble(category, player):
                 DailyDoubleView(category: category, player: player)
             case let .finalCategory(category):
-                OverlayText(top: "Final round", text: category, below: "Tell the host your wager")
+                OverlayText(top: "Final round", text: category, below: touch == nil ? "Tell the host your wager" : "How much will you risk?")
             case let .finalClue(category, text):
                 OverlayText(top: "Final round · \(category)", text: text)
             case let .done(standings, winners, finalResponse):
@@ -105,6 +89,37 @@ struct TVView: View {
         .id(frame.key)
         .transition(.opacity)
     }
+}
+
+extension TVFrame {
+    /// Everything but the board sits on the dark overlay.
+    var onOverlay: Bool {
+        switch screen {
+        case .board, .title, .ladderTitle: false
+        default: true
+        }
+    }
+}
+
+/// The theme's snow, fireworks or drifting pictures over a 1920×1080 screen.
+struct SkyEffects: View {
+    let frame: TVFrame
+    @Environment(\.colors) private var t
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let title = frame.key == "title"
+        ZStack {
+            if t.palette.snow { SnowView() }
+            if t.palette.fireworks && !reduceMotion { FireworksView(often: title) }
+            if !t.palette.fireColors.isEmpty && !reduceMotion { FireworksView(often: title, only: t.palette.fireColors) }
+            if !t.palette.sky.isEmpty && !reduceMotion {
+                SeasonView(moves: t.palette.sky, title: title, dailyDouble: isDailyDouble)
+            }
+        }
+    }
+
+    private var isDailyDouble: Bool { if case .dailyDouble = frame.screen { true } else { false } }
 }
 
 /// Small logo and game title on the left, the host's message in gold across the middle.

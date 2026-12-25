@@ -14,6 +14,8 @@ final class HostSession {
     /// What the hub said no to, shown as an alert.
     var alert: String?
     let art = ThemeArt()
+    /// The game's sounds and voice, while this device shows the game (CouchView).
+    let sound = CouchSound()
 
     @ObservationIgnored private var connection: HubConnection?
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -45,11 +47,13 @@ final class HostSession {
                 case .state(let s):
                     self.state = s
                     self.art.update(theme: s.hub.theme, boot: s.hub.boot, base: self.hub.url)
+                    self.sound.update(s.hub, base: self.hub.url)
                     self.connected = true
                     self.problem = nil
                     self.policy.connected()
                     self.finder.stop()
                 case .disconnected(let why):
+                    self.sound.reset()
                     self.connected = false
                     self.problem = why
                     self.policy.failed()
@@ -67,6 +71,7 @@ final class HostSession {
         connection?.stop()
         connection = nil
         connected = false
+        sound.reset()
         finder.stop()
     }
 

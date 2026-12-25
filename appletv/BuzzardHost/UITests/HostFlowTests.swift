@@ -22,9 +22,13 @@ final class HostFlowTests: XCTestCase {
         try XCTSkipUnless(try get("api/state")["sim"] as? Bool == true, "only against a simulator hub")
         if try game()["started"] as? Bool == true { try act(["action": "end"]) }
         try act(["action": "age", "name": "Emma", "age": ""])      // from a test that failed halfway
+        // No snow or fireworks: drawing them without a real GPU slows GitHub's Macs so much that taps and requests time out.
+        try act(["action": "settings", "theme": "classic"])
         _ = try request("api/games/family-starter/archive", post: ["archived": false])
         app.launchArguments = ["-connect", hub]
     }
+
+    override func tearDown() { XCUIDevice.shared.orientation = .portrait }
 
     func testHostABoardGame() throws {
         app.launch()
@@ -119,6 +123,183 @@ final class HostFlowTests: XCTestCase {
         shot("ladder-result")
     }
 
+    /// A whole game with no TV and nobody hosting: everything's tapped here, except the buzzing.
+    func testPlayOnThisDevice() throws {
+        let game: [String: Any] = ["title": "Couch Night", "daily_doubles": 0, "categories": [
+            ["name": "Space", "clues": [["value": 200, "clue": "The planet we live on", "response": "What is Earth?"],
+                                        ["value": 400, "clue": "The closest star to us", "response": "What is the Sun?", "daily_double": true]]],
+            ["name": "Animals", "clues": [["value": 200, "clue": "The largest land animal", "response": "What is the elephant?"]]]],
+            "final": ["category": "Oceans", "clue": "The largest one on Earth", "response": "What is the Pacific?"]]
+        _ = try request("api/games", post: ["game": game, "load": true])
+        try openCouch()
+        tap("seat-R"); tap("seat-G")
+        let red = try XCTUnwrap((try self.game()["players"] as? [[String: Any]])?.first?["name"] as? String)
+        XCTAssertTrue(app.buttons["\(red), in"].waitForExistence(timeout: 5))
+        shot("couch-title")
+        tap("Start the game")
+
+        // Red gets one right …
+        tap("board-0-0")
+        try waitForPhase(["reading"])
+        shot("couch-reading")
+        tap("Open buzzing")
+        try waitForPhase(["open"])
+        try press("R")
+        let answer = app.staticTexts["What is Earth?"]
+        XCTAssertTrue(app.buttons["Check the answer"].waitForExistence(timeout: 5))
+        XCTAssertFalse(answer.exists)
+        shot("couch-answering")
+        tap("Check the answer")
+        XCTAssertTrue(answer.waitForExistence(timeout: 5))
+        shot("couch-check")
+        tap("Got it")
+        try waitForPhase(["reveal"])
+        tap("Back to the board")
+        shot("couch-board")
+
+        // … risks 100 on the Daily Double and gets it …
+        tap("board-0-1")
+        try waitForPhase(["dd_wager"])
+        tap("Half"); tap("Less")
+        shot("couch-daily-double")
+        tap("Lock it in")
+        tap("Check the answer"); tap("Got it"); tap("Back to the board")
+
+        // … and green misses one. Everybody saw the answer, so that ends the clue.
+        tap("board-1-0"); tap("Open buzzing")
+        try waitForPhase(["open"])
+        try press("G")
+        tap("Check the answer"); tap("Missed it")
+        try waitForPhase(["reveal"])
+        tap("Back to the board")
+
+        try waitForPhase(["final_wager"])
+        let players = try XCTUnwrap(try self.game()["players"] as? [[String: Any]])
+        XCTAssertEqual(players.map { $0["score"] as? Int }, [300, -200, 0, 0])
+        shot("couch-final")
+        tap(red); tap("All in"); tap("Lock it in")
+        tap("Show the final clue")
+        tap("Show the answer")
+        shot("couch-final-answer")
+        tap("\(red) is right")
+        // GitHub's simulated iPad once lost this tap: nothing reached the hub. A second one is logged, and must work.
+        Thread.sleep(forTimeInterval: 3)
+        if try phase() == "final_clue" {
+            XCTContext.runActivity(named: "The first tap on \"\(red) is right\" did nothing") { _ in tap("\(red) is right") }
+        }
+        try waitForPhase(["done"])
+        XCTAssertTrue(app.buttons["Play it again"].waitForExistence(timeout: 5))
+        shot("couch-done")
+        tap("Choose another game")
+        XCTAssertTrue(app.buttons["Make a new game"].waitForExistence(timeout: 5))
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
+    /// The fullest screens: six categories, four players, a long clue. An iPad also upright.
+    func testAFullBoardOnThisDevice() throws {
+        let long = "Built over about two hundred years, this very long wall in the north of a country in Asia was meant to keep raiders on horses out"
+        let names = ["World Landmarks", "Animals of the Sea", "Books for Children", "Around the Kitchen", "Outer Space", "Winter Holidays"]
+        let categories = names.enumerated().map { i, name in
+            ["name": name, "clues": (1...5).map { ["value": $0 * 200, "clue": i == 0 && $0 == 1 ? long : "Clue number \($0) about topic \(i)",
+                                                   "response": "What is thing \(i * 5 + $0)?"] as [String: Any] }] as [String: Any]
+        }
+        _ = try request("api/games", post: ["game": ["title": "Full House Night", "daily_doubles": 0, "categories": categories] as [String: Any], "load": true])
+        try openCouch()
+        tap("Start the game")
+        XCTAssertTrue(app.buttons["board-5-4"].waitForExistence(timeout: 10))
+        shot("couch-full-board")
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        if pad { XCUIDevice.shared.orientation = .portrait; shot("couch-upright-board") }
+        tap("board-0-0")
+        tap("Open buzzing")
+        try waitForPhase(["open"])
+        try press("Y")
+        XCTAssertTrue(app.buttons["Check the answer"].waitForExistence(timeout: 5))
+        if pad { shot("couch-upright-clue"); XCUIDevice.shared.orientation = .landscapeLeft }
+        tap("Check the answer")
+        shot("couch-full-clue")
+        tap("Got it")
+        try waitForPhase(["reveal"])
+        tap("Back to the host screen")
+        try act(["action": "end"])
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
+    func testPlayAQuizLadderOnThisDevice() throws {
+        try act(["action": "load", "game_id": "family-quiz-ladder"])
+        try openCouch()
+        tap("seat-G")
+        tap("Start the game")
+        try waitForPhase(["choosing"], timeout: 60)
+        tap("lifeline-A")
+        app.alerts.buttons["Use it"].firstMatch.tap()
+        let left = try waitForFifty()
+        tap("answer-\(left)")
+        XCTAssertTrue(app.buttons["Lock in \(left)"].waitForExistence(timeout: 5))
+        shot("couch-ladder")
+        tap("Lock in \(left)")
+        try waitForPhase(["result"], timeout: 30)
+        shot("couch-ladder-result")
+        tap("Back to the host screen")
+        XCTAssertTrue(app.buttons["End game"].firstMatch.waitForExistence(timeout: 5))
+        try act(["action": "end"])
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
+    /// Two climbs without leaving the game's screen, starting from a board game: one walks away, one gets to the top.
+    func testClimbAWholeQuizLadderOnThisDevice() throws {
+        let questions: [[String: Any]] = (1...10).flatMap { n in ["one", "two", "three"].map { which in
+            ["level": n, "question": "Test question \(which) of level \(n)?", "correct": "Yes \(n)", "wrong": ["No \(n)", "Never \(n)", "Nope \(n)"]] } }
+        _ = try request("api/games", post: ["game": ["game_type": "ladder", "title": "Couch Climb", "levels": 10, "questions": questions] as [String: Any]])
+        try act(["action": "load", "game_id": "family-starter"])
+        try openCouch()
+        tap("Choose a game")
+        let play = app.buttons["Play Couch Climb"].firstMatch
+        _ = play.waitForExistence(timeout: 10)      // it's near the top: don't scroll past it while the list loads
+        scrollTo(play)
+        play.tap()
+        app.alerts.buttons["Play"].firstMatch.tap()
+
+        tap("seat-R")                               // straight back on the players' screen
+        shot("couch-climb-title")
+        tap("Start the game")
+        try waitForPhase(["choosing"], timeout: 30)
+        for (id, name) in [("A", "fifty_fifty"), ("C", "swap"), ("B", "ask_family")] {
+            tap("lifeline-\(id)")
+            app.alerts.buttons["Use it"].firstMatch.tap()
+            let end = Date().addingTimeInterval(10)
+            while (try ladder()["lifelines"] as? [String: Bool])?[name] != false, Date() < end { Thread.sleep(forTimeInterval: 0.2) }
+            XCTAssertEqual((try ladder()["lifelines"] as? [String: Bool])?[name], false, name)
+            try waitForPhase(["choosing"], timeout: 30)     // a new question's answers appear one by one
+        }
+        shot("couch-climb-family")
+        try answerRight()
+        tap("Next question")
+        try waitForPhase(["choosing"], timeout: 30)
+        tap("Walk away: $100")
+        app.alerts.buttons["Walk away"].firstMatch.tap()
+        try waitForPhase(["result"])
+        shot("couch-climb-walked")
+        tap("Finish")
+        try waitForPhase(["done"])
+        XCTAssertEqual(try ladder()["take_home"] as? Int, 100)
+
+        tap("Play it again")
+        tap("seat-G")
+        tap("Start the game")
+        for level in 1...10 {
+            try waitForPhase(["choosing"], timeout: 30)
+            XCTAssertEqual(try ladder()["level"] as? Int, level)
+            try answerRight()
+            if level == 10 { shot("couch-climb-top") }
+            tap(level < 10 ? "Next question" : "Finish")
+        }
+        try waitForPhase(["done"])
+        XCTAssertEqual(try ladder()["take_home"] as? Int, 1_000_000)
+        shot("couch-climb-done")
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
     /// Signs in and makes a game with the stand-in for ChatGPT in test_hub.py.
     func testMakeANewGame() throws {
         _ = try request("api/ai", method: "DELETE")
@@ -200,6 +381,51 @@ final class HostFlowTests: XCTestCase {
 
     // MARK: helpers
 
+    /// Starts the app and turns it into the game's screen. Sideways, or an iPhone is too narrow.
+    private func openCouch() throws {
+        for p in ["R", "G", "B", "Y"] { try act(["action": "leave", "player": p]) }      // whoever's in from an earlier test
+        app.launch()
+        connected()
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play on this'")).firstMatch
+        scrollTo(play)
+        play.tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 10))
+    }
+
+    /// Taps a button by its label or id, once it's there.
+    private func tap(_ name: String, line: UInt = #line) {
+        let b = app.buttons[name].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 30), "no \(name) in:\n\(app.debugDescription)", line: line)
+        let end = Date().addingTimeInterval(5)
+        while !(b.isHittable && b.isEnabled), Date() < end { Thread.sleep(forTimeInterval: 0.1) }
+        b.tap()
+    }
+
+    private func ladder() throws -> [String: Any] { try game()["ladder"] as? [String: Any] ?? [:] }
+
+    /// Taps the right answer (the hub knows it) and locks it in.
+    private func answerRight() throws {
+        let right = try XCTUnwrap(try ladder()["correct"] as? String)
+        tap("answer-\(right)")
+        tap("Lock in \(right)")
+        try waitForPhase(["result"], timeout: 30)
+        XCTAssertEqual(try ladder()["outcome"] as? String, "right")
+    }
+
+    /// Two answers are gone: the letter of one that's left.
+    private func waitForFifty() throws -> String {
+        let end = Date().addingTimeInterval(10)
+        while Date() < end {
+            let choices = (try game()["ladder"] as? [String: Any])?["choices"] as? [[String: Any]] ?? []
+            let left = choices.filter { $0["gone"] as? Bool == false }.compactMap { $0["id"] as? String }
+            if left.count == 2 { return left[0] }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTFail("50:50 didn't take two answers away")
+        return ""
+    }
+
     private func openTab(_ name: String) {
         let bar = app.tabBars.buttons[name].firstMatch
         (bar.waitForExistence(timeout: 2) ? bar : app.buttons[name].firstMatch).tap()
@@ -215,6 +441,7 @@ final class HostFlowTests: XCTestCase {
     }
 
     private func shot(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.6)          // screens cross-fade
         let s = XCUIScreen.main.screenshot(), device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let a = XCTAttachment(screenshot: s)
         a.name = "\(device)-\(name)"
@@ -245,7 +472,7 @@ final class HostFlowTests: XCTestCase {
 
     @discardableResult
     private func request(_ path: String, method: String = "GET", post: [String: Any]? = nil) throws -> Data {
-        var r = URLRequest(url: try XCTUnwrap(URL(string: "\(hub)/\(path)")), timeoutInterval: 10)
+        var r = URLRequest(url: try XCTUnwrap(URL(string: "\(hub)/\(path)")), timeoutInterval: 30)
         r.httpMethod = method
         if let post {
             r.httpMethod = "POST"
@@ -258,7 +485,7 @@ final class HostFlowTests: XCTestCase {
             result = error.map { .failure($0) } ?? .success(data ?? Data())
             done.fulfill()
         }.resume()
-        wait(for: [done], timeout: 15)
+        wait(for: [done], timeout: 35)
         return try result.get()
     }
 }

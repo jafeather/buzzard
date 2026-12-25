@@ -16,7 +16,7 @@ struct NumberField: View {
     }
 }
 
-struct DailyDoubleView: View {
+struct DailyDoublePanel: View {
     let game: GameState
     @State private var player: String?
     @State private var amount: Int?
@@ -134,7 +134,7 @@ struct FinalResultsView: View {
 }
 
 /// The quiz ladder: choose and lock the player's answer, lifelines, and mistakes.
-struct LadderView: View {
+struct LadderPanel: View {
     let game: GameState
     let controls: LadderControls
     let ask: (Ask) -> Void

@@ -22,6 +22,7 @@ player answering, a wrong answer, the reveal, a Daily Double (wager, clue, corre
 The iPhone and iPad host app (`appletv/BuzzardHost`) connects the same way with `?page=host`, reads the
 other top-level fields too, and acts through the REST API the web pages use (`POST /api/action`, and
 the rest in `software/buzzard/server.py`). The hub checks every action.
+It can also show the game itself instead of a TV, and then does what a TV client does as well.
 
 ## Connection
 

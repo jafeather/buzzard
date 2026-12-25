@@ -135,6 +135,7 @@ private struct ReadingBar: View {
 
 struct DailyDoubleView: View {
     @Environment(\.colors) private var t
+    @Environment(\.touch) private var touch
     let category: String
     let player: Player?
     @State private var shown = false
@@ -147,7 +148,7 @@ struct DailyDoubleView: View {
                 .shadow(color: .black.opacity(0.4), radius: 0, y: 11)
             Text("DAILY DOUBLE").font(.display(140)).foregroundStyle(t.gold).inkOutline(5, drop: 8)
                 .rotationEffect(.degrees(shown ? 0 : -12)).scaleEffect(shown ? 1 : 0.3)
-            Text(player.map { "\($0.name), make your wager" } ?? "Host: choose who plays")
+            Text(player.map { "\($0.name), make your wager" } ?? (touch == nil ? "Host: choose who plays" : "Who picked it?"))
                 .font(.display(54)).foregroundStyle(t.gold).inkShadow().padding(.top, 30)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -9,7 +9,7 @@ python3 appletv/Art/make_art.py
 
 - `Assets.xcassets`: the layered app icon (stage, LED ring, mascot), Top Shelf images, the
   launch image, an offline stage background, the logo and mascot, and the classic colors.
-- `Host.xcassets`: the host app's icon, logo, launch logo and the same colors.
+- `Host.xcassets`: the iPhone and iPad app's icon, logo, launch logo, mascot, stage and the same colors.
 - `Fonts/`: Lilita One and Nunito as TTF (tvOS can't use the hub's WOFF2), with their OFL
   licences.
 

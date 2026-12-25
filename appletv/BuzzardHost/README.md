@@ -1,8 +1,8 @@
 # Buzzard Host (the iPhone and iPad app)
 
 SwiftUI, iOS 17, one app for both. It does what the hub's web pages for the host do: run a game
-(`/host`), change settings (`/settings`) and check the hardware (`/diag`). It has no player side:
-players use the physical buttons.
+(`/host`), change settings (`/settings`) and check the hardware (`/diag`). It can also show the game
+itself, for [playing without a TV](#playing-without-a-tv).
 
 | Tab | What's there |
 | --- | --- |
@@ -11,6 +11,26 @@ players use the physical buttons.
 | Settings | Game, players' ages, sound and voice, theme and birthdays, AI assistants (and the account that makes games: a ChatGPT plan, or a Claude or OpenAI key), Wi-Fi, diagnostics (buttons, ring, ring colors, cards, storage), feedback, this hub |
 
 An iPad shows the buttons and the board side by side, and the settings list next to the open page.
+
+## Playing without a TV
+
+**Play on this iPad** (or iPhone, held sideways) on the Play tab turns the app into the game's screen, for
+a few players on the couch. It draws the Apple TV app's screens (`../Shared/Game`) with its sounds and the
+clues read aloud, and nobody has to host:
+
+- Players tap their picture to join, the clue they want, and a quiz ladder's answers and lifelines. A bar
+  at the bottom has what comes next.
+- Buzzing in stays on the hub's buttons, so it's fair.
+- Whoever buzzed in says their answer, then taps **Check the answer** and **Got it** or **Missed it**. After
+  a miss the clue ends, because everyone has seen the answer. To let others try, have someone host from
+  another phone: this screen follows along.
+- Daily Double and final wagers are tapped in. For the final, pass the iPad around.
+- The speaker button silences this device, for when a TV is on too.
+
+What a tap does and what the bar offers is in BuzzardKit (`Couch.swift`), with tests. Taps go through the
+same actions as the host's buttons.
+
+## How it talks to the hub
 
 It uses the hub's existing WebSocket and REST API, so there is nothing to add to the hub or to its
 MCP server for it. The hub checks every action; the app only decides which buttons make sense
@@ -40,7 +60,7 @@ cd appletv/BuzzardHost && xcodegen && open BuzzardHost.xcodeproj
 - Previews use the hub states in `appletv/Fixtures`.
 - Debug builds take `-connect http://localhost:8765` to skip the hub picker.
 - `./run-ui-tests.sh` starts a hub in simulator mode with a stand-in for ChatGPT (`test_hub.py`),
-  then hosts a board game and a quiz ladder, makes a new game and opens every settings page on an iPhone and an iPad simulator. CI runs it on every pull request
+  then hosts a board game and a quiz ladder, plays both without a host, makes a new game and opens every settings page on an iPhone and an iPad simulator. CI runs it on every pull request
   and keeps the screenshots (artifact `host-app-screenshots`).
 - `HUB_ADDRESS=http://localhost:8765 swift test --filter LiveHubTests` in `../BuzzardKit` checks
   every request against a simulator hub, without the app.

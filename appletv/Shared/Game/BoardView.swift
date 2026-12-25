@@ -33,6 +33,8 @@ struct BoardView: View {
                                 if let cell = categories[c].clues[safe: r] {
                                     ValueCell(cell: cell, height: unit,
                                               alt: Palette.altCell(column: c, row: r, columns: columns))
+                                        .tappable(cell.used ? nil : .pick(c, r), id: "board-\(c)-\(r)",
+                                                  label: "\(categories[c].name), \(cell.value)")
                                 } else {
                                     Color.clear
                                 }
