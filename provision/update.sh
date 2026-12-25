@@ -26,18 +26,19 @@ main() {
   local FAILED=/var/lib/buzzard-update/failed
   local DEPLOYED=/var/lib/buzzard-update/deployed   # last commit fully set up (not just checked out)
   local STATE_URL=http://localhost/api/state
-  local branch="${BUZZARD_BRANCH:-deploy}"
 
   if [ -e /etc/buzzard/hold ]; then echo "on hold (/etc/buzzard/hold); skipping"; return 0; fi
 
   echo "checking GitHub for a new version..."
-  git -C "$APP" fetch -q origin
-  git -C "$APP" rev-parse -q --verify "origin/$branch" >/dev/null || branch=main
+  # Only ever from deploy, where CI puts what passed. If that's not there, stay on this version.
+  if ! git -C "$APP" fetch -q origin +refs/heads/deploy:refs/remotes/origin/deploy; then
+    echo "couldn't get the deploy branch from GitHub; staying on this version" >&2; return 1
+  fi
   local cur new
   # What last finished setting up. A run killed mid-setup leaves HEAD on the new commit, so HEAD
   # alone would wrongly say "up to date".
   cur=$(cat "$DEPLOYED" 2>/dev/null || git -C "$APP" rev-parse HEAD)
-  new=$(git -C "$APP" rev-parse "origin/$branch")
+  new=$(git -C "$APP" rev-parse origin/deploy)
   if [ "$cur" = "$new" ]; then echo "already up to date (${cur:0:7})"; return 0; fi
   # Don't retry a commit that already failed; the next push gets a fresh try.
   if [ "$(cat "$FAILED" 2>/dev/null)" = "$new" ]; then
@@ -54,11 +55,11 @@ main() {
     fi
   fi
 
-  echo "updating ${cur:0:7} -> ${new:0:7} ($branch)"
+  echo "updating ${cur:0:7} -> ${new:0:7}"
   report "$new" pending "Deploying to the hub"
   local tv_before=no
   if tv_up; then tv_before=yes; fi
-  if deploy "$new" "$branch" && healthy && tv_still_up "$tv_before"; then
+  if deploy "$new" && healthy && tv_still_up "$tv_before"; then
     echo "deployed ${new:0:7}"
     mkdir -p "$(dirname "$DEPLOYED")"
     echo "$new" >"$DEPLOYED"
@@ -73,17 +74,17 @@ main() {
   echo "update failed; rolling back to ${cur:0:7}" >&2
   local tail_log
   tail_log=$(journalctl -u buzzard -n 15 --no-pager -o cat 2>/dev/null | tail -c 120 || true)
-  deploy "$cur" "$branch" || true
+  deploy "$cur" || true
   mkdir -p "$(dirname "$FAILED")"
   echo "$new" >"$FAILED"
   report "$new" failure "Rolled back: ${tail_log//$'\n'/ }"
   return 1
 }
 
-deploy() {   # deploy COMMIT BRANCH
-  git -C /opt/buzzard/app checkout -q --detach "$1"
+deploy() {   # deploy COMMIT
+  git -C /opt/buzzard/app checkout -q --detach "$1" || return 1   # set -e is off inside an if
   echo "running setup for ${1:0:7} (a minute or two; each step is listed)..."
-  ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml -e "buzzard_branch=$2" \
+  ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml \
     && echo "restarting the app..." && systemctl restart buzzard.service \
     && { systemctl try-restart buzzard-tts.service || true; }
 }
