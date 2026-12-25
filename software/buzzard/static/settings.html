@@ -178,6 +178,7 @@
     <div class="row"><input type="password" id="wifi-pw" placeholder="Password (empty if open)" autocomplete="new-password">
       <button id="wifi-show" style="font-size:13px;padding:9px 10px">Show</button></div>
     <div class="btns"><button id="wifi-save">Save</button><button class="gold" id="wifi-join">Save &amp; join</button></div>
+    <p class="sub hide" id="wifi-hot">Your phone is on the hub's own Wi-Fi, BuzzardSetup. It turns off when the hub joins your network, so connect your phone to that network too, then open buzzard.local/host. If the hub can't join, BuzzardSetup comes back.</p>
     <div id="wifi-err"></div>
     <button id="wifi-scan" style="width:100%;margin-top:12px">Find networks nearby</button>
     <div id="wifi-nearby"></div>
@@ -462,15 +463,21 @@ async function loadWifi(scan = false) {
   } catch { /* phone switching networks */ }
   finally { $("wifi-scan").disabled = false; $("wifi-scan").textContent = "Find networks nearby"; }
 }
+const joining = (ssid) => W && W.hotspot
+  ? `Joining ${ssid}… BuzzardSetup turns off now. Connect this phone to ${ssid} and open buzzard.local/host. If BuzzardSetup comes back, it didn't work: join it again to see why.`
+  : `Joining ${ssid}…`;
 function renderWifi() {
   const w = W;
   $("wifi-now").textContent = w.hotspot ? "(hotspot BuzzardSetup is on)"
     : w.ssid ? `(on ${w.ssid})` : w.ethernet ? "(on Ethernet)" : "(not connected)";
   $("wifi-note").textContent = w.backend === "simulator" ? "Simulator: these are pretend networks; your computer's Wi-Fi isn't touched. Password 'wrongpassword' fails on purpose." : "";
   const job = w.job;
-  $("wifi-setup").textContent = `Somewhere new? If the hub finds no network it knows, it starts its own Wi-Fi 2 minutes after power-on. Join ${w.setup_wifi.ssid} on your phone (password ${w.setup_wifi.password}), then open ${w.setup_wifi.url.replace("http://", "")}. No TV or cable needed.`;
+  // The window a phone opens by itself when it joins BuzzardSetup can't show confirm(), so this is always in view.
+  $("wifi-hot").classList.toggle("hide", !w.hotspot);
+  $("wifi-setup").classList.toggle("hide", w.hotspot);
+  $("wifi-setup").textContent = `Somewhere new? If the hub finds no network it knows, it starts its own Wi-Fi 2 minutes after power-on. Join ${w.setup_wifi.ssid} on your phone (password ${w.setup_wifi.password}) and this page opens by itself. If it doesn't, open ${w.setup_wifi.url.replace("http://", "")}. No TV or cable needed.`;
   $("wifi-job").className = job ? (job.state === "connected" ? "ok" : job.state === "failed" ? "bad" : "") : "";
-  $("wifi-job").textContent = !job ? "" : job.state === "connecting" ? `Joining ${job.ssid}…`
+  $("wifi-job").textContent = !job ? "" : job.state === "connecting" ? joining(job.ssid)
     : job.state === "connected" ? `Joined ${job.ssid}.` : `Couldn't join ${job.ssid}: ${job.error.replace(/[.?!]?$/, (m) => m || ".")} ${w.hotspot ? "Still on the hotspot." : "Back on the previous network."}`;
   $("wifi-saved").innerHTML = w.saved.map((n) => `<div class="net">
       <span class="n">${esc(n.ssid)}</span>${n.active ? `<span class="pill">in use</span>` : ""}
@@ -497,12 +504,18 @@ async function addWifi(connect) {
   $("wifi-err").textContent = "";
   const ssid = $("wifi-ssid").value.trim(), password = $("wifi-pw").value;
   if (!ssid) { $("wifi-err").textContent = "Type or pick a network name."; return; }
-  if (connect && W && W.hotspot && !confirm(`Your phone is on the hub's hotspot. When the hub joins ${ssid} the hotspot turns off: ` +
-      `connect your phone to ${ssid} and open buzzard.local/settings. If the hub can't join, the hotspot comes back.`)) return;
-  const r = await fetch("/api/wifi", { method: "POST", headers: { "Content-Type": "application/json" },
-                                       body: JSON.stringify({ ssid, password, connect }) });
-  const j = await r.json();
-  if (!r.ok) { $("wifi-err").textContent = j.detail; return; }
+  let r, j;
+  try {
+    r = await fetch("/api/wifi", { method: "POST", headers: { "Content-Type": "application/json" },
+                                   body: JSON.stringify({ ssid, password, connect }) });
+    j = await r.json();
+  } catch {                       // on BuzzardSetup, the Wi-Fi can go before the answer arrives
+    if (connect && W && W.hotspot) { $("wifi-job").className = ""; $("wifi-job").textContent = joining(ssid); }
+    else $("wifi-err").textContent = "Couldn't reach the hub.";
+    return;
+  }
+  if (connect) { $("wifi-job").className = ""; $("wifi-job").textContent = joining(ssid); }
+  if (!r.ok) { $("wifi-job").textContent = ""; $("wifi-err").textContent = j.detail; return; }
   $("wifi-pw").value = ""; $("wifi-ssid").value = "";
   loadWifi();
 }

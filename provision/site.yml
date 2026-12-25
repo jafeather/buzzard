@@ -29,6 +29,7 @@
       - curl
       - jq
       - network-manager
+      - dnsmasq-base         # addresses and names on the hub's own setup Wi-Fi
       - polkitd
       - avahi-daemon
       - ffmpeg               # read-aloud audio as MP3 (docs/read-aloud.md)
@@ -310,6 +311,18 @@
             msg: "Read-aloud skipped ({{ ansible_failed_result.msg | default('failed') }}). The game works without it; the next update tries again."
 
     # ----------------------------------------------------------------- network
+    - name: Folder for the setup Wi-Fi's DNS settings
+      ansible.builtin.file:
+        path: /etc/NetworkManager/dnsmasq-shared.d
+        state: directory
+        mode: "0755"
+
+    - name: Phones that join the setup Wi-Fi open the settings page (used the next time it starts)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/dnsmasq-setup.conf"
+        dest: /etc/NetworkManager/dnsmasq-shared.d/buzzard-setup.conf
+        mode: "0644"
+
     - name: Let the app manage Wi-Fi (host page's Wi-Fi section) and nothing else
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/files/buzzard-network.rules"

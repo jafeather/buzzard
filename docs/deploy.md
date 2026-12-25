@@ -106,8 +106,10 @@ Runs on first install and on every update; it only changes what's different, so 
 - **Wi-Fi from the settings page:** a polkit rule (`files/buzzard-network.rules`) lets the app's user add,
   join and forget Wi-Fi networks through NetworkManager, and nothing else.
 - **Hotspot fallback** (`files/hotspot.sh`): `buzzard-hotspot.service` waits 2 minutes after boot; if
-  there's no network, it starts the access point `BuzzardSetup`, password `buzzard1`. Join it on a phone and open
-  `10.42.0.1/settings`, where the **Wi-Fi** section adds a network (see below). No TV or cable is needed;
+  there's no network, it starts the access point `BuzzardSetup`, password `buzzard1`. Join it on a phone and the
+  settings page opens by itself, at the **Wi-Fi** section, to add a network (see below). If it doesn't, open
+  `10.42.0.1/settings`. It works like a hotel's sign-in page: on this Wi-Fi every name leads to the hub
+  (`files/dnsmasq-setup.conf`), which answers the phone's internet check with that page (`portal.py`). No TV or cable is needed;
   if a TV is connected, its title screen says the same.
   The password is the same on every hub and public, on purpose (Jason, 2026-12-24). While the hotspot is on,
   anyone in range can join it and use the hub, and someone recording the radio traffic could read the
@@ -342,7 +344,7 @@ The settings page has a **Wi-Fi** section (host page → **Settings** → **Wi-F
 - joining happens in the background. If it fails (wrong password, out of range) the hub goes back to
   the network it was on, or to its hotspot, and the page says why;
 - from the **BuzzardSetup** hotspot (password `buzzard1`): Save & join turns the hotspot off, so reconnect your phone to the
-  new network and open `buzzard.local/settings`. If the hub can't join, the hotspot comes back and the TV
+  new network and open `buzzard.local/host`. If the hub can't join, the hotspot comes back and the TV
   says what went wrong;
 - passwords are never shown again or sent back to the page. AI assistants can do the same with the
   `wifi_status`, `add_wifi` and `forget_wifi` MCP tools.

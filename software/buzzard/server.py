@@ -22,7 +22,7 @@ from pydantic import BaseModel
 import asyncio
 
 from . import agents, cards, diag, history, os_update, storage
-from . import ai_accounts, chatgpt, guard
+from . import ai_accounts, chatgpt, guard, portal
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
 
@@ -115,6 +115,7 @@ async def stop_hardware() -> None:
 
 app = FastAPI(title="Buzzard", lifespan=lifespan)
 app.add_middleware(guard.Guard)              # no other websites, nothing huge
+app.add_middleware(portal.Portal)            # setup Wi-Fi: joining phones open the settings; before the guard
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
