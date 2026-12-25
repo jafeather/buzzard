@@ -86,6 +86,7 @@ def main():
         return 0
     dev = json.load(open(DEVICE))
     fqdn = dev.get("fqdn") or f"{dev['id']}.{domain}"     # site.yml writes fqdn (https_name or the id)
+    domain = fqdn.partition(".")[2]                         # site.yml tidied it; the secret is as typed
     if sys.argv[1:2] == ["--delete"]:                       # after a rename: drop the old name's record
         old = sys.argv[2] if len(sys.argv) > 2 else ""
         if not old.endswith("." + domain) or old == fqdn:

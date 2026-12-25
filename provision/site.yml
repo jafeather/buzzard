@@ -53,6 +53,24 @@
         secrets: "{{ secrets_raw.content | b64decode | from_json }}"
       no_log: true
 
+    # Addresses as people paste them: "https://S1.buzzard.example.com/" for the domain, a relay without "https://".
+    - name: Tidy the addresses in the secrets
+      ansible.builtin.set_fact:
+        secrets: "{{ secrets | combine({'https_name': name, 'https_domain': domain | regex_replace('^' ~ (name or '-') ~ '[.]', ''),
+                                        'cloud_relay_url': ('https://' ~ relay) if relay else ''}) }}"
+      vars:
+        junk: '^\s*([A-Za-z]+://)?([^/?#\s]*)(.|\s)*$'
+        domain: "{{ secrets.https_domain | default('', true) | string | regex_replace(junk, '\\2') | regex_replace('[.]+$', '') | lower }}"
+        name: "{{ secrets.https_name | default('', true) | string | trim | lower }}"
+        relay: "{{ secrets.cloud_relay_url | default('', true) | string | regex_replace(junk, '\\2') | lower }}"
+      no_log: true
+
+    - name: The HTTPS domain must be an internet name
+      ansible.builtin.assert:
+        that: secrets.https_domain is match('^([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z][a-z0-9-]*[a-z0-9]$')
+        fail_msg: "https_domain in /etc/buzzard/secrets.json isn't a name like buzzard.example.com"
+      when: secrets.https_domain | length > 0
+
     # Optional PN532 card reader on GPIO14/15 (docs/nfc.md). Without "nfc_reader": true nothing
     # about the serial port changes.
     - name: Is there an NFC card reader?
@@ -475,21 +493,12 @@
       no_log: true
       notify: Restart app
 
-    - name: Feedback goes to the owner's ntfy topic (optional; secrets.json feedback_ntfy_url)
-      ansible.builtin.copy:
-        dest: /etc/buzzard/feedback.json
-        content: "{{ {'ntfy_url': secrets.feedback_ntfy_url, 'ntfy_token': secrets.feedback_ntfy_token | default('')} | to_json }}\n"
-        owner: buzzard
-        group: buzzard
-        mode: "0600"
-      when: secrets.feedback_ntfy_url | default('') | length > 0
-      no_log: true
-
-    - name: No feedback channel configured
+    # Until December 2026 feedback went to an ntfy address from secrets.json (feedback_ntfy_url). Now it only
+    # goes to the owner's inbox on Tailscale, which needs no settings (docs/deploy.md §6c).
+    - name: No other address for feedback
       ansible.builtin.file:
         path: /etc/buzzard/feedback.json
         state: absent
-      when: secrets.feedback_ntfy_url | default('') | length == 0
 
     - name: No Cloud AI relay configured
       ansible.builtin.file:

@@ -21,10 +21,10 @@ def script(tmp_path, monkeypatch):
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     for name, f in {"REQUEST": "request", "STATUS": "state/status.json", "PENDING": "state/pending.json",
-                    "LOCK": "lock", "HOLD": "hold", "FEEDBACK": "feedback.json"}.items():
+                    "LOCK": "lock", "HOLD": "hold", "ALERT": "state/alert.json"}.items():
         monkeypatch.setattr(m, name, tmp_path / f)
     monkeypatch.setattr(m.time, "sleep", lambda s: None)
-    m.alerts = []
+    m.alerts, m.real_alert = [], m.alert
     monkeypatch.setattr(m, "alert", lambda title, text, tag, tries=6: m.alerts.append((title, text)))
     monkeypatch.setattr(m, "boot_id", lambda: m.boot)
     m.boot = "one"
@@ -273,3 +273,12 @@ def test_nothing_is_tried_on_a_broken_hub(script, two):
     script.now["ok"]["app"] = False
     assert script.trial() == 1
     assert two.copied == 1 and status(script)["state"] == "refused"
+
+
+def test_an_undelivered_alert_waits_for_the_app(script, monkeypatch, tmp_path):
+    monkeypatch.setattr(script, "TAILNET", PROVISION.parent / "software/buzzard/tailnet.py")
+    monkeypatch.setenv("PATH", str(tmp_path))                       # no tailscale here
+    script.real_alert("Buzzard: system updated", "It works", "bug")
+    assert json.loads(script.ALERT.read_text())["title"] == "Buzzard: system updated"
+    monkeypatch.setattr(script, "TAILNET", tmp_path / "missing.py")  # a broken release must not stop an undo
+    assert script.real_alert("t", "x", "bug") is False

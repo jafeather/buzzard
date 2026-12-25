@@ -63,7 +63,7 @@ async def lifespan(app):
     log.addHandler(errors)
     stats = asyncio.create_task(metrics.run(hub, hub.cloud.send_metrics))   # docs/fleet-metrics.md
     from . import feedback
-    asyncio.get_running_loop().run_in_executor(None, feedback.flush)      # feedback not sent yet
+    feedback_retry = asyncio.create_task(feedback.keep_trying())
     try:
         async with mcp.session_manager.run():
             hub.cloud.start()                  # only if a relay is set up (docs/cloud.md)
@@ -72,6 +72,7 @@ async def lifespan(app):
         net_watch.cancel()
         played_watch.cancel()
         stats.cancel()
+        feedback_retry.cancel()
         if hub.tts:
             await hub.tts.stop()
         if hub.cloud.connected:
@@ -637,7 +638,9 @@ async def send_feedback(body: Feedback):
 @app.get("/api/feedback")
 def list_feedback():
     from . import feedback
-    return {"configured": bool(feedback.config()), "recent": feedback.recent(10)}
+    from . import tailnet
+    why = tailnet.find()[2]
+    return {"configured": not why, "inbox": why or "ready", "recent": feedback.recent(10)}
 
 
 @app.get("/api/games/{game_id}/check")
