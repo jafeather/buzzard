@@ -233,7 +233,7 @@ function render() {
   document.body.classList.toggle("sim", !!S.sim);
   document.body.classList.toggle("ladder", g.game_type === "ladder");
   $("hint").innerHTML = [S.sim ? "Simulator: keys <b>H R G B Y</b>" : "",
-    `Host: <b>${shownAddr()}/host</b>`, `Connect an AI: <b>${shownAddr()}/connect</b>` + (PIN ? ` · code <b>${PIN}</b>` : "")]
+    `Host: <b>${shownAddr()}/host</b>`, `Connect an AI: <b>${shownAddr()}/connect</b>`, PIN ? `Code: <b>${PIN}</b>` : ""]
     .filter(Boolean).join("   ·   ");
 
   applySound(g.settings);
@@ -342,7 +342,7 @@ function qrSrc(endpoint) {
   return `${endpoint}?host=${encodeURIComponent(shownAddr())}${https ? "&https=true" : ""}`;
 }
 const connectQr = () => qrSrc("/api/connect-qr.svg");
-const hostQr = () => qrSrc("/api/host-qr.svg");
+const hostQr = () => qrSrc("/api/host-qr.svg") + (S.game.settings.pair_to_host ? "&pair=1" : "");      // not the cached one
 
 let ovKey = null, readKey = null, readTotal = 1;
 function setOverlay(ov, key, cls, html) {
@@ -392,7 +392,8 @@ function renderOverlay(g) {
       ${S.network && S.network.hotspot ? "" : `<div class="ai-card left"><img src="${hostQr()}" alt="">
         <div><div class="t1">HOST THE GAME</div>
           <div class="t2">Scan with your phone, or open<br><b>${esc(shownAddr())}/host</b>${S.network && S.network.ip && !shownAddr().startsWith(S.network.ip)
-            ? `<br>or <b>${esc(S.network.ip)}${location.port ? ":" + location.port : ""}/host</b>` : ""}</div></div></div>`}
+            ? `<br>or <b>${esc(S.network.ip)}${location.port ? ":" + location.port : ""}/host</b>` : ""}</div>
+          ${PIN && g.settings.pair_to_host ? `<div class="code">${PIN}</div>` : ""}</div></div>`}
       <div class="ai-card right"><img src="${connectQr()}" alt="">
         <div><div class="t1">CONNECT AN AI</div>
           <div class="t2">Claude, ChatGPT, Grok…: scan, or open<br><b>${esc(shownAddr())}/connect</b></div>

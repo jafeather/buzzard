@@ -57,6 +57,26 @@ def config() -> dict:
     return {"relay_url": url.rstrip("/"), "enroll_token": token} if url else {}
 
 
+def _enrolled_file() -> Path:
+    return storage.data_dir() / "cloud_enrolled"
+
+
+def enrolled(pub: str) -> bool:
+    """Has this relay accepted this key already? Then the enrollment token isn't needed any more:
+    it's no longer sent, and the next setup run leaves it out of cloud.json (provision/site.yml)."""
+    try:
+        return json.loads(_enrolled_file().read_text()) == {"relay": config().get("relay_url"), "key": pub}
+    except (OSError, ValueError):
+        return False
+
+
+def _set_enrolled(pub: str | None) -> None:
+    if pub is None:
+        _enrolled_file().unlink(missing_ok=True)
+    elif not enrolled(pub):
+        _enrolled_file().write_text(json.dumps({"relay": config().get("relay_url"), "key": pub}))
+
+
 def hub_id() -> str:
     """The hub's public id: the HTTPS name's id when HTTPS is set up, else one made here."""
     try:
@@ -82,6 +102,11 @@ def _key():
             f.write(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                     serialization.NoEncryption()))
     return serialization.load_pem_private_key(p.read_bytes(), password=None)
+
+
+def _public_key() -> str:
+    from cryptography.hazmat.primitives import serialization
+    return b64url(_key().public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw))
 
 
 class _Links:
@@ -144,15 +169,13 @@ class CloudLink:
 
     # --- signing -------------------------------------------------------------------------------
     def _headers(self, method: str, path: str, body: bytes = b"") -> dict:
-        from cryptography.hazmat.primitives import serialization
-        k = _key()
-        pub = k.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+        k, pub = _key(), _public_key()
         t = str(int(time.time()))
         text = f"buzzard-relay-v1\n{method}\n{path}\n{t}\n{hashlib.sha256(body).hexdigest()}".encode()
-        h = {"X-Buzzard-Hub": hub_id(), "X-Buzzard-Key": b64url(pub), "X-Buzzard-Time": t,
+        h = {"X-Buzzard-Hub": hub_id(), "X-Buzzard-Key": pub, "X-Buzzard-Time": t,
              "X-Buzzard-Sig": b64url(k.sign(text))}
         tok = config().get("enroll_token")
-        if tok:
+        if tok and not enrolled(pub):
             h["X-Buzzard-Enroll"] = tok
         return h
 
@@ -255,6 +278,7 @@ class CloudLink:
                                               open_timeout=20, ping_interval=None, max_size=12 * 2**20) as ws:
                     self._ws, self.connected, self.since, self.error = ws, True, time.time(), None
                     delay = 2.0
+                    _set_enrolled(_public_key())
                     log.info("cloud: connected to %s as %s", cfg["relay_url"], hub_id())
                     await self._changed()
                     from .metrics import metrics
@@ -267,6 +291,8 @@ class CloudLink:
             except Exception as e:  # network down, relay refused, DNS…
                 msg = getattr(getattr(e, "response", None), "body", b"") or b""
                 detail = msg.decode(errors="replace")[:160] if msg else ""
+                if "enrollment token needed" in detail:     # the relay forgot this hub: send the token again
+                    _set_enrolled(None)
                 self.error = f"{type(e).__name__}: {e}" + (f" ({detail})" if detail else "")
                 log.warning("cloud: %s; retrying in %.0f s", self.error, delay)
             if self.connected:

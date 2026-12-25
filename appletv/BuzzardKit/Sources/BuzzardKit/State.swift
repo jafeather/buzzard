@@ -306,12 +306,15 @@ public struct Settings: Decodable, Equatable, Sendable {
     public var cloudCanHost = false
     public var statsOn = true
     public var gamesPerDay = 10
+    /// Only paired phones can host (`HubAPI.phones`); nil when the hub is older than that.
+    public var pairToHost: Bool?
 
     enum CodingKeys: String, CodingKey {
         case soundOn = "sound_on", volume, buzzTimeoutS = "buzz_timeout_s"
         case readAloud = "read_aloud", openAfterReading = "open_after_reading"
         case questionTimerS = "question_timer_s", voiceSpeed = "voice_speed", theme, hubName = "hub_name"
         case cloudOn = "cloud_on", cloudCanHost = "cloud_can_host", statsOn = "stats_on", gamesPerDay = "games_per_day"
+        case pairToHost = "pair_to_host"
     }
 
     public init() {}
@@ -331,6 +334,7 @@ public struct Settings: Decodable, Equatable, Sendable {
         cloudCanHost = (try? c.decode(Bool.self, forKey: .cloudCanHost)) ?? false
         statsOn = (try? c.decode(Bool.self, forKey: .statsOn)) ?? true
         gamesPerDay = (try? c.decode(Int.self, forKey: .gamesPerDay)) ?? 10
+        pairToHost = try? c.decode(Bool.self, forKey: .pairToHost)
     }
 }
 

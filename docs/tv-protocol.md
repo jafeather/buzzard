@@ -24,6 +24,10 @@ other top-level fields too, and acts through the REST API the web pages use (`PO
 the rest in `software/buzzard/server.py`). The hub checks every action.
 It can also show the game itself instead of a TV, and then does what a TV client does as well.
 
+The hub can be set to let only paired phones host ([hosting.md](hosting.md)). A client without a key then
+still gets the state, but only what a TV shows: `"host": false`, no birthdays or game list, and an answer
+only once it's on the screen. A TV client needs nothing else.
+
 ## Connection
 
 `ws(s)://<hub>/ws?page=tv` is a WebSocket. Each message the hub sends is the **whole state** as JSON

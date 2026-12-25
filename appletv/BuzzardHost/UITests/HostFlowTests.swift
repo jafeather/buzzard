@@ -8,6 +8,8 @@ import XCTest
 final class HostFlowTests: XCTestCase {
     private var hub = ""
     private let app = XCUIApplication()
+    /// This test's own key, while only paired phones can host. It outlives a test that failed halfway.
+    private static var key: String?
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -20,6 +22,7 @@ final class HostFlowTests: XCTestCase {
         let end = Date().addingTimeInterval(120)
         while (try? get("api/state")) == nil, Date() < end { Thread.sleep(forTimeInterval: 2) }
         try XCTSkipUnless(try get("api/state")["sim"] as? Bool == true, "only against a simulator hub")
+        _ = try request("api/phones/only", post: ["on": false])
         if try game()["started"] as? Bool == true { try act(["action": "end"]) }
         try act(["action": "age", "name": "Emma", "age": ""])      // from a test that failed halfway
         // No snow or fireworks: drawing them without a real GPU slows GitHub's Macs so much that taps and requests time out.
@@ -466,7 +469,7 @@ final class HostFlowTests: XCTestCase {
         connected()
         openTab("Settings")
         // For the pages that load something from the hub, wait for that and not for a fixed label.
-        for (page, expect) in [("game", "Time to buzz in"), ("ages", "No ages saved yet."), ("sound", "Volume"), ("look", "Theme"), ("ai", "No AI assistants connected yet."),
+        for (page, expect) in [("game", "Time to buzz in"), ("ages", "No ages saved yet."), ("sound", "Volume"), ("look", "Theme"), ("phones", "Only paired phones"), ("ai", "No AI assistants connected yet."),
                                ("wifi", "On Home WiFi"), ("diagnostics", "Buttons"), ("feedback", "Send"), ("hub", "Choose another hub")] {
             // Its icon has the same id, but can't be tapped.
             let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND elementType IN %@", "settings-\(page)",
@@ -482,6 +485,31 @@ final class HostFlowTests: XCTestCase {
             let back = app.navigationBars.buttons.matching(NSPredicate(format: "label == 'Settings' OR identifier == 'BackButton'")).firstMatch
             if !(row.exists && row.isHittable), back.exists { back.tap() }
         }
+    }
+
+    /// Only paired phones can host: the app asks for the TV's code (test_hub.py's is 123456), then works.
+    func testPairWithTheCodeOnTheTV() throws {
+        let made = try JSONSerialization.jsonObject(with: request("api/phones/only", post: ["on": true, "app": true, "name": "Test"]))
+        Self.key = try XCTUnwrap((made as? [String: Any])?["key"] as? String)
+        app.launch()
+        let code = app.textFields["Code from the TV"]
+        XCTAssertTrue(code.waitForExistence(timeout: 90), "no pairing screen in:\n\(app.debugDescription)")
+        shot("pair")
+        code.tap(); code.typeText("111111")
+        app.buttons["Pair"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'wrong code'")).firstMatch.waitForExistence(timeout: 15))
+        code.tap(); code.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "123456")
+        app.buttons["Pair"].tap()
+        connected()
+        openTab("Settings")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'settings-phones' AND elementType IN %@",
+            [XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue])).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["This one"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["123456"].exists || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '123456' OR value CONTAINS '123456'")).firstMatch.exists)
+        shot("settings-phones-paired")
+        _ = try request("api/phones/only", post: ["on": false])
     }
 
     // MARK: helpers
@@ -585,6 +613,7 @@ final class HostFlowTests: XCTestCase {
             r.httpBody = try JSONSerialization.data(withJSONObject: post)
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
+        if let key = Self.key { r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         let done = expectation(description: path)
         var result: Result<Data, Error> = .success(Data())
         URLSession.shared.dataTask(with: r) { data, _, error in

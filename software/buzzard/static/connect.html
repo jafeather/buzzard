@@ -338,8 +338,13 @@ async function startWatching() {
   }, 4000);
 }
 
+const whenReady = (f) => document.readyState === "complete" ? f() : addEventListener("load", f);     // shared.js is in
 async function loadCloud() {
-  try { CLOUD = (await (await fetch("/api/cloud?links=false")).json()).status || { configured: false }; } catch { CLOUD = { configured: false }; }
+  try {
+    const r = await fetch("/api/cloud?links=false");
+    // Only paired phones can host, and this isn't one: pair it first, then carry on with the same code.
+    if (r.status === 401) return whenReady(() => showPairing(frag.get("code"), (code) => { location.hash = "code=" + code; location.reload(); }));
+    CLOUD = (await r.json()).status || { configured: false }; } catch { CLOUD = { configured: false }; }
   RELAY = CLOUD.mcp_url || "";
   if (MOBILE) $("app-local").classList.add("hidden");          // phones: cloud apps only
   for (const b of $("apps").children) b.onclick = () => pick(b.dataset.app);

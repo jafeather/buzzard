@@ -17,7 +17,7 @@
   <div class="brand"><span class="title">Settings</span>
     <a class="tb" id="to-game" href="/host">Back to game</a></div>
   <div id="now"></div>
-  <nav class="jump"><a href="#game">Game</a><a href="#ages">Ages</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#system" id="os-nav" class="hide">System</a><a href="#help">Help</a></nav>
+  <nav class="jump"><a href="#game">Game</a><a href="#ages">Ages</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#phones">Phones</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#system" id="os-nav" class="hide">System</a><a href="#help">Help</a></nav>
 </div>
 
 <div class="wrap">
@@ -97,6 +97,21 @@
   </div>
   </section>
 
+  <section id="phones">
+  <h2>Who can host</h2>
+  <div class="card">
+    <div class="row">Only paired phones
+      <span class="seg" style="margin-left:auto"><button id="ph-on">On</button><button id="ph-off">Off</button></span></div>
+    <p class="sub" style="margin:0">Off: anyone on your home network can host, change settings and see the answers. On: only phones, tablets and computers paired once with the code on the TV. Turning it on pairs this one.</p>
+    <div id="ph-box" class="hide">
+      <div class="row" style="margin-top:12px">Code for another phone <b id="ph-code" class="s" style="width:auto;margin-left:auto;font-size:22px;letter-spacing:.15em;color:var(--gold)"></b></div>
+      <p class="sub" style="margin:0">Open <b id="ph-addr"></b> there and enter it, or scan the TV's Host code. In the Buzzard Host app, choose this hub.</p>
+      <div id="ph-list" style="margin-top:8px"></div>
+    </div>
+    <div id="ph-err" style="color:var(--coral);font-weight:700;font-size:14px;margin-top:6px"></div>
+  </div>
+  </section>
+
   <section id="ai">
   <h2>Make games with your own AI</h2>
   <div class="card">
@@ -122,7 +137,7 @@
       <div class="row">AI model <select id="gpt-model" style="flex:1;margin-left:auto"></select></div>
       <div class="row">Games a day, at most
         <input type="range" id="gpt-day" min="0" max="50" step="1"><span id="gpt-day-v" class="s"></span></div>
-      <p class="sub" style="margin:0 0 10px">Anyone on your home network can make games, up to this many a day.</p>
+      <p class="sub" style="margin:0 0 10px">Whoever can host can make games, up to this many a day.</p>
       <div class="btns"><a id="gpt-usage" target="_blank" rel="noopener"><button style="width:100%">Manage usage</button></a>
         <a href="/make"><button class="gold" style="width:100%">Make a new game</button></a></div>
     </div>
@@ -306,9 +321,14 @@ $("fb-send").onclick = async () => {
 
 let S, editing = false, stateIn;
 const firstState = new Promise((r) => (stateIn = r));
-let lastWifiJob = "";
+let lastWifiJob = "", phonesKey = "";
 connect((s) => {
+  // On the setup Wi-Fi, a phone that isn't paired can still give the hub its Wi-Fi, and nothing else.
+  document.body.classList.toggle("wifi-only", s.host === false);
+  if (s.host === false) { const j = JSON.stringify(s.wifi_job); if (j !== lastWifiJob) { lastWifiJob = j; loadWifi(); } return stateIn(); }
   S = s; render(); stateIn();
+  const pk = String(!!s.game.settings.pair_to_host);
+  if (pk !== phonesKey) { phonesKey = pk; loadPhones(); }
   if (s.maker.ai !== gptOn) { gptOn = s.maker.ai; loadGpt(); }
   if (document.activeElement !== $("gpt-day")) {
     $("gpt-day").value = $("gpt-day-v").textContent = s.game.settings.games_per_day ?? 10;
@@ -323,6 +343,38 @@ connect((s) => {
   const j = JSON.stringify(s.wifi_job);
   if (j !== lastWifiJob) { lastWifiJob = j; loadWifi(); }
 });
+
+// --- who can host (docs/hosting.md) ---------------------------------------------
+async function loadPhones() {
+  let j, pin = "";
+  try {
+    const r = await fetch("/api/phones");
+    if (!r.ok) return;
+    j = await r.json();
+    if (j.on) pin = (await (await fetch("/api/pin")).json()).pin || "";
+  } catch { return; }
+  $("ph-on").className = j.on ? "on r" : ""; $("ph-off").className = j.on ? "" : "on w";
+  $("ph-box").classList.toggle("hide", !j.on);
+  $("ph-code").textContent = pin || "on the TV";
+  $("ph-addr").textContent = location.host + "/host";
+  $("ph-list").innerHTML = j.phones.map((p) => `<div class="net"><span class="n">${esc(p.name)}</span>
+      ${p.id === j.you ? `<span class="pill">this one</span>` : `<span class="bars">${ago(p.last_used)}</span>`}
+      <button data-ph="${esc(p.id)}" data-name="${esc(p.name)}">Remove</button></div>`).join("");
+  $("ph-list").querySelectorAll("[data-ph]").forEach((b) => b.onclick = async () => {
+    if (!confirm(b.dataset.ph === j.you ? "Remove this device? You need the code from the TV to host from it again."
+      : `Remove "${b.dataset.name}"? It can't host any more until it's paired again.`)) return;
+    await fetch("/api/phones/" + encodeURIComponent(b.dataset.ph), { method: "DELETE" });
+    loadPhones();
+  });
+}
+async function onlyPaired(on) {
+  $("ph-err").textContent = "";
+  const r = await fetch("/api/phones/only", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+  if (!r.ok) $("ph-err").textContent = (await r.json()).detail;
+  else if (on) location.reload();                 // the live connection opens again, now as a paired phone
+}
+$("ph-on").onclick = () => onlyPaired(true);
+$("ph-off").onclick = () => confirm("Let anyone on your home network host and change settings?") && onlyPaired(false);
 
 // --- AI assistants -------------------------------------------------------------
 const ago = (t) => { if (!t) return "never used"; const m = Math.round((Date.now() / 1000 - t) / 60);

@@ -1,6 +1,7 @@
 """A hub in simulator mode for the UI tests, with a stand-in for ChatGPT: signing in sends the browser
 straight back to the app, and the "AI" makes up games in a second or two. Never talks to OpenAI."""
 import asyncio
+import os
 import random
 import sys
 import time
@@ -8,7 +9,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "software"))
 
-from buzzard import chatgpt, storage  # noqa: E402
+os.environ.setdefault("BUZZARD_PIN", "123456")      # the code on the TV, for the pairing test
+
+from buzzard import access, chatgpt, storage  # noqa: E402
 from buzzard.__main__ import main  # noqa: E402
 from buzzard.hub import hub  # noqa: E402
 from buzzard.server import app  # noqa: E402
@@ -86,5 +89,6 @@ async def save_over(body: dict) -> dict:
 app.post("/api/test/game")(save_over)
 app.router.routes.insert(0, app.router.routes.pop())        # before the one that takes everything
 chatgpt.account.__class__ = StandIn
+access.is_local = lambda conn: False                # on a simulator the app is on the same computer, like the hub's TV
 storage.mark_played("family-quiz-ladder", time.time())
 main()
