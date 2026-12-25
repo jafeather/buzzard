@@ -596,6 +596,9 @@ def validate(data: dict) -> None:
     if game_type(data) == "ladder":
         return _validate_ladder(data)
     cats = data.get("categories")
+    if not cats and data.get("questions"):
+        raise ValueError("this has 'questions' instead of 'categories': for a Quiz Ladder, add "
+                         "\"game_type\": \"ladder\" (see get_game_format with game_type=\"ladder\")")
     if not isinstance(cats, list) or not 1 <= len(cats) <= 6:
         raise ValueError("game needs 1 to 6 categories")
     for c in cats:

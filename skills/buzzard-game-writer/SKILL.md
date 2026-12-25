@@ -33,14 +33,14 @@ Skip whatever they already told you. If they say "just make it", or gave enough 
 start writing and say what you assumed.
 
 **A quiz ladder instead?** If the user asks for multiple choice, one player, or "going for the million", use
-`game_type="ladder"` in `plan_game` and `get_game_format`: 15 levels (10 for a short one), two questions
+`game_type="ladder"` in every `plan_game` call and in `get_game_format` (without it you get the Jeopardy-style format and tips): 15 levels (10 for a short one), two questions
 per level, each with one right and three believable wrong answers of similar length, a fun fact as the
 note, and real sources. Never "all of the above": the hub shuffles the answers.
 
 ## 2. Write the game
 
-Format, if the Buzzard tools are connected: call `get_game_format` first, which is authoritative.
-Otherwise use:
+Format, if the Buzzard tools are connected: call `get_game_format` first (with the `game_type` you're writing), which is
+authoritative. Otherwise, for a board, use:
 
 ```json
 {"title": "...", "audience": "ages 8-12", "difficulty": "easy|medium|hard|mixed",
