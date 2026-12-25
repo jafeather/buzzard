@@ -185,12 +185,11 @@ final class HostFlowTests: XCTestCase {
         tap("Show the final clue")
         tap("Show the answer")
         shot("couch-final-answer")
-        tap("\(red) is right")
-        // GitHub's simulated iPad once lost this tap: nothing reached the hub. A second one is logged, and must work.
-        Thread.sleep(forTimeInterval: 3)
-        if try phase() == "final_clue" {
-            XCTContext.runActivity(named: "The first tap on \"\(red) is right\" did nothing") { _ in tap("\(red) is right") }
-        }
+        // Not in the middle: on the 13-inch iPad simulator (iPadOS 26.5) this button ignores a tap at exactly
+        // its center, and takes one 6 points beside it. A real iPad takes both.
+        let right = app.buttons["\(red) is right"].firstMatch
+        XCTAssertTrue(right.waitForExistence(timeout: 30))
+        right.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).tap()
         try waitForPhase(["done"])
         XCTAssertTrue(app.buttons["Play it again"].waitForExistence(timeout: 5))
         shot("couch-done")
