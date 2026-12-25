@@ -207,7 +207,9 @@ struct HostView: View {
 
     var body: some View {
         Group {
-            if let state = session.state, couch {
+            if session.state?.needsPairing == true {
+                PairView(session: session, leave: leave)
+            } else if let state = session.state, couch {
                 CouchView(state: state, chooseGame: { tab = .games; choosing = true; couch = false }, leave: { couch = false })
                     .safeAreaInset(edge: .top, spacing: 0) {
                         if !session.connected { ReconnectBar(session: session, leave: leave) }

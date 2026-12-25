@@ -19,3 +19,16 @@
   --display: "Lilita One", "Arial Rounded MT Bold", sans-serif;
   --body: "Nunito", system-ui, sans-serif;
 }
+
+/* Pairing a phone (showPairing in shared.js) */
+#pairing { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; overflow: auto; padding: 20px;
+  background: var(--night); color: var(--cream); font-family: var(--body); text-align: center; }
+#pairing form { width: 100%; max-width: 340px; }
+#pairing img { max-width: 200px; }
+#pairing h1 { font-family: var(--display); font-weight: 400; font-size: 28px; color: var(--gold); margin: 14px 0 6px; }
+#pairing input, #pairing button { box-sizing: border-box; width: 100%; font-family: var(--display); border: 2px solid var(--ink); border-radius: 12px; padding: 12px; }
+#pairing input { font-size: 30px; letter-spacing: .3em; text-align: center; background: transparent; border-color: var(--soft); color: var(--cream); }
+#pairing button { font-size: 18px; margin-top: 10px; background: var(--gold); color: var(--ink); }
+#pairing button:disabled { opacity: .4; }
+#pairing .bad { color: var(--coral); font-weight: 700; min-height: 1.4em; }
+#pairing .more { color: var(--soft); font-size: 14px; }

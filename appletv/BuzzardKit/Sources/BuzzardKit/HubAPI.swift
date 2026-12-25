@@ -115,9 +115,13 @@ public enum HubError: LocalizedError, Equatable, Sendable {
 /// The hub's REST API: what the web host, settings and /diag pages call.
 public struct HubAPI: Sendable {
     public let base: URL
+    /// This device's key, once it's paired (`pair`).
+    let key: String?
     private let session: URLSession
 
-    public init(base: URL, session: URLSession = .shared) { self.base = base; self.session = session }
+    public init(base: URL, key: String? = nil, session: URLSession = .shared) {
+        self.base = base; self.key = key; self.session = session
+    }
 
     /// Whether a hub answers here, for choosing between its addresses.
     public func answers(within seconds: TimeInterval = 4) async -> Bool {
@@ -201,6 +205,31 @@ public struct HubAPI: Sendable {
         return try decode(await send("POST", ["api", "feedback"], body: .object(b), timeout: 30))
     }
 
+    // MARK: who can host (software/buzzard/access.py)
+
+    /// Pairs this device with the code on the TV: the key to use from now on.
+    public func pair(code: String, name: String) async throws -> String {
+        struct R: Decodable { var key: String }
+        let r: R = try decode(await send("POST", ["api", "phones", "pair"],
+                                         body: .object(["code": .string(code), "name": .string(name), "app": true])))
+        return r.key
+    }
+    public func phones() async throws -> PairedPhones { try await get(["api", "phones"]) }
+    public func removePhone(_ id: String) async throws { _ = try await send("DELETE", ["api", "phones", id]) }
+    /// Lets only paired phones host, or everyone. Turning it on pairs this device: returns its new key.
+    public func onlyPairedPhones(_ on: Bool, name: String) async throws -> String? {
+        struct R: Decodable { var key: String? }
+        let r: R = try decode(await send("POST", ["api", "phones", "only"],
+                                         body: .object(["on": .bool(on), "name": .string(name), "app": true])))
+        return r.key
+    }
+    /// The TV's code, to pair another phone. Only for a paired one.
+    public func pairingCode() async throws -> String {
+        struct R: Decodable { var pin: String }
+        let r: R = try await get(["api", "pin"])
+        return r.pin
+    }
+
     // MARK: diagnostics
 
     /// Asked for over and over, so one that hangs is given up on soon.
@@ -260,6 +289,7 @@ public struct HubAPI: Sendable {
         var r = URLRequest(url: url(path, query: query), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         r.httpMethod = method
         r.httpBody = data
+        if let key { r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         if let type { r.setValue(type, forHTTPHeaderField: "Content-Type") }
         let (out, resp): (Data, URLResponse)
         do { (out, resp) = try await session.data(for: r) }

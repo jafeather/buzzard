@@ -201,7 +201,11 @@ const dur = (s) => s == null ? "–" : s < 3600 ? Math.round(s / 60) + " min" : 
 
 async function tick() {
   let d;
-  try { d = await (await fetch("/api/diag")).json(); } catch { $("mode").textContent = "offline"; return; }
+  try {
+    const r = await fetch("/api/diag");
+    if (r.status === 401) return window.showPairing?.();
+    d = await r.json();
+  } catch { $("mode").textContent = "offline"; return; }
   sim = d.mode === "simulator";
   $("mode").textContent = d.mode + " · " + d.phase;
 

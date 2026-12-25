@@ -103,3 +103,5 @@ section { scroll-margin-top: calc(var(--top-h, 130px) + 14px); }
 .lad-right { color: var(--zap); font-weight: 900; margin-top: 10px; }
 .lad-h { font-family: var(--display); font-weight: 400; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--zap); margin: 14px 0 0; }
 .btns.three { grid-template-columns: 1fr 1fr 1fr; }
+/* Not paired, on the hub's own setup Wi-Fi: only the Wi-Fi section */
+.wifi-only section:not(#wifi), .wifi-only .jump, .wifi-only .tb, .wifi-only [data-forget] { display: none !important; }

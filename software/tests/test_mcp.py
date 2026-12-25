@@ -132,8 +132,8 @@ def test_pin_and_qr_only_for_the_tv(client):
     qr = other.get("/api/connect-qr.svg?host=buzzard.local")     # other screens: QR, no code
     assert qr.status_code == 200 and qr.text != svg.text
     from buzzard import server
-    assert server.connect_url("h.example.com", True, False) == "https://h.example.com/connect"
-    assert server.connect_url("buzzard.local", False, True).endswith(f"/connect#code={server.PIN}")
+    assert server.page_url("connect", "h.example.com", True, False) == "https://h.example.com/connect"
+    assert server.page_url("connect", "buzzard.local", False, True).endswith(f"/connect#code={server.PIN}")
     assert other.get("/connect").status_code == 200
 
 
