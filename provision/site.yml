@@ -11,7 +11,6 @@
     app_dir: /opt/buzzard/app
     venv: /opt/buzzard/venv
     data_dir: /var/lib/buzzard
-    buzzard_branch: deploy
     hostname: buzzard
     ansible_python_interpreter: /usr/bin/python3
     boot_dir: /boot/firmware
@@ -186,7 +185,6 @@
           BUZZARD_SIM=0
           BUZZARD_PORT=80
           BUZZARD_DATA={{ data_dir }}
-          BUZZARD_BRANCH={{ buzzard_branch }}
           BUZZARD_RING_BRIGHTNESS=0.5
           BUZZARD_TTS_SOCK=/run/buzzard-tts/tts.sock
           BUZZARD_VOICES=/var/lib/buzzard-voices

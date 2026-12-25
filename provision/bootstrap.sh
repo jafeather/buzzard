@@ -45,10 +45,10 @@ else
   mkdir -p /opt/buzzard
   git clone -q "$REPO" "$APP"
 fi
-# Approved releases live on the deploy branch (CI moves it after tests pass); main until it exists.
-if git -C "$APP" rev-parse -q --verify origin/deploy >/dev/null; then BRANCH=deploy; else BRANCH=main; fi
-git -C "$APP" checkout -q --detach "origin/$BRANCH"
-echo "Using $BRANCH at $(git -C "$APP" log -1 --format='%h %s')"
+# Approved releases live on the deploy branch (CI moves it after tests pass).
+git -C "$APP" rev-parse -q --verify origin/deploy >/dev/null || die "the repository has no deploy branch (CI makes it when the tests pass)"
+git -C "$APP" checkout -q --detach origin/deploy
+echo "Using deploy at $(git -C "$APP" log -1 --format='%h %s')"
 
 # Two copies of the system on the card, so a bad system update can be undone (docs/deploy.md §5b).
 # Only on a new card: this can't be added to a hub that's already in use.
@@ -121,7 +121,7 @@ chown root:root "$SECRETS"
 chmod 600 "$SECRETS"
 
 say "Setting up the Pi (Ansible; takes a few minutes the first time)"
-ansible-playbook -i localhost, -c local "$APP/provision/site.yml" -e "buzzard_branch=$BRANCH"
+ansible-playbook -i localhost, -c local "$APP/provision/site.yml"
 
 say "Tailscale (remote access)"
 if tailscale status --json 2>/dev/null | jq -e '.BackendState == "Running"' >/dev/null; then

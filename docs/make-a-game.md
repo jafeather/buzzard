@@ -70,11 +70,7 @@ is listed above the game. Source links that don't open are removed.
 - Anyone on the home network can open the page, like the rest of the host pages, so the daily limit is
   what protects the plan or the bill.
 - AI assistants on the home network can do the same with `make_game` and `ai_account`
-<<<<<<< HEAD
-  ([mcp.md](mcp.md)); assistants in the cloud can't. Signing in is only possible on the settings page and in the iOS app.
-=======
-  ([mcp.md](mcp.md)); assistants in the cloud can't. Connecting is only possible on the settings page.
->>>>>>> origin/main
+  ([mcp.md](mcp.md)); assistants in the cloud can't. Connecting is only possible on the settings page and in the iOS app.
 
 ## In the code
 

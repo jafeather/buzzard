@@ -63,7 +63,7 @@ Raspberry Pi OS Lite 64-bit (Debian 13 "Trixie")
    details: the first network comes from Imager, more are added on the settings page.
 
    First it installs `git`, `ansible-core` and disk tools, clones the repo to `/opt/buzzard/app` (the
-   `deploy` branch, or `main` until CI has created it) and **divides the card** for two copies of the
+   `deploy` branch) and **divides the card** for two copies of the
    system (§5c). That needs a restart: log in again after about 5 minutes and **run the same command
    again**. Then it asks its questions, writes `/etc/buzzard/secrets.json`, runs the playbook (below) and
    makes the spare copy. Moving a hub from another card: §5d.
@@ -206,6 +206,7 @@ Pi: buzzard-update.timer (every 5 min) ─── git fetch deploy ◀───�
 
 - **Never mid-game:** the updater skips while a game is started and not finished.
 - **Force it now** (over Tailscale SSH): `sudo buzzard-update`. It shows each step and ends with "Done" (and the version now running) or "Update failed". Ctrl-C stops watching, not the update.
+- **Only from `deploy`:** if that branch can't be fetched, the hub stays on the version it has.
 - **Pin a version:** `sudo touch /etc/buzzard/hold` stops automatic updates until removed.
 - **Why pull-based:** nothing on the home network is exposed, and no GitHub runner executes code
   on the Pi (unsafe for a public repo).
