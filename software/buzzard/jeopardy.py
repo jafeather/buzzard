@@ -408,6 +408,20 @@ class Game(GameBase):
         return [(p, self.scores[p], p in lead) for p in self.active]
 
     # --- views ---------------------------------------------------------------
+    def for_players(self, snap: dict) -> dict:
+        clue, final = snap["clue"], snap["final"]
+        if clue:
+            clue = {k: clue[k] for k in ("value", "clue", "daily_double")} | {
+                "response": clue["response"] if self.answer_shown else ""}
+            if self.phase == "dd_wager":            # they wager before they see it
+                clue["clue"] = ""
+        if final:
+            show = {"category": self.phase.startswith("final") or self.phase == "done",
+                    "clue": self.phase in ("final_clue", "done"), "response": self.phase == "done"}
+            final = {k: final[k] for k in ("finalists", "wagers", "results")} | {
+                k: final[k] if on else "" for k, on in show.items()}
+        return {**snap, "clue": clue, "final": final}
+
     def ring(self) -> dict:
         """What the lid ring should show."""
         if self.phase == "open":

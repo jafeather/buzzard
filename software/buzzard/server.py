@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 import asyncio
 
-from . import agents, cards, diag, history, os_update, storage
+from . import access, agents, cards, diag, history, os_update, storage
 from . import ai_accounts, chatgpt, guard, portal
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
@@ -114,6 +114,7 @@ async def stop_hardware() -> None:
 
 
 app = FastAPI(title="Buzzard", lifespan=lifespan)
+app.add_middleware(access.Access, settings=lambda: hub.settings)      # only paired phones, if the host wants that
 app.add_middleware(guard.Guard)              # no other websites, nothing huge
 app.add_middleware(portal.Portal)            # setup Wi-Fi: joining phones open the settings; before the guard
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -133,51 +134,56 @@ async def revalidate(request, call_next):
 
 
 # --- pages ----------------------------------------------------------------
+def _host_page(request: Request, name: str) -> Response:
+    """A page for hosting. Opening one renews a paired phone's cookie, so it never runs out in use."""
+    resp = FileResponse(STATIC / name)
+    if request.cookies.get(access.COOKIE) and access.phone(request):
+        _remember(request, resp, request.cookies[access.COOKIE])
+    return resp
+
+
+def _remember(request: Request, resp: Response, key: str) -> None:
+    https = "https" in (request.url.scheme, request.headers.get("x-forwarded-proto"))
+    resp.set_cookie(access.COOKIE, key, max_age=access.COOKIE_S, httponly=True, samesite="strict", secure=https)
+
+
 @app.get("/")
 def tv_page():
     return FileResponse(STATIC / "tv.html")
 
 
 @app.get("/host")
-def host_page():
-    return FileResponse(STATIC / "host.html")
+def host_page(request: Request):
+    return _host_page(request, "host.html")
 
 
 @app.get("/settings")
-def settings_page():
+def settings_page(request: Request):
     """Setup for the host: game options, handicaps, sound, theme, AI assistants, Wi-Fi, feedback."""
-    return FileResponse(STATIC / "settings.html")
+    return _host_page(request, "settings.html")
 
 
 @app.get("/make")
-def make_page():
+def make_page(request: Request):
     """Make a new game with the owner's AI account (docs/make-a-game.md)."""
-    return FileResponse(STATIC / "make.html")
+    return _host_page(request, "make.html")
 
 
 @app.get("/diag")
-def diag_page():
-    return FileResponse(STATIC / "diag.html")
+def diag_page(request: Request):
+    return _host_page(request, "diag.html")
 
 
 # --- REST API (used by the web pages) -------------------------------------
 @app.get("/api/state")
-def get_state():
-    return hub.state()
-
-
-def _is_local(request: Request | WebSocket) -> bool:
-    """The TV runs on the hub itself; only it may read the PIN (and the QR code holding it)."""
-    if request.headers.get("x-forwarded-for"):       # came in through nginx (HTTPS): not the TV
-        return False
-    host = (request.client.host if request.client else "") or ""
-    return host in ("127.0.0.1", "::1", "localhost", "testclient")
+def get_state(request: Request):
+    return hub.state(host=access.may_host(request, hub.settings))
 
 
 @app.get("/api/pin")
 def get_pin(request: Request):
-    # Shown on the TV so whoever is in the room can pair an AI assistant. Not served to other devices.
-    if not _is_local(request):
+    """The TV's code, for the TV itself and for a paired phone's "add another phone"."""
+    if not access.is_local(request) and not (hub.settings.get(access.SETTING) and access.phone(request)):
         raise HTTPException(403, "the PIN is only shown on the TV")
     return {"pin": PIN}
 
@@ -185,10 +191,10 @@ def get_pin(request: Request):
 _HOST_RE = re.compile(r"^[A-Za-z0-9.\-]{1,253}(:[0-9]{1,5})?$")
 
 
-def connect_url(host: str, https: bool, with_code: bool) -> str:
-    """Address the Connect QR opens. The pairing code rides in the #fragment (never sent to a
+def page_url(page: str, host: str, https: bool, with_code: bool) -> str:
+    """Address a QR code opens. The pairing code rides in the #fragment (never sent to a
     server) and only when the TV itself asks; other screens get the page without it."""
-    url = f"{'https' if https else 'http'}://{host}/connect"
+    url = f"{'https' if https else 'http'}://{host}/{page}"
     return f"{url}#code={PIN}" if with_code else url
 
 
@@ -198,7 +204,7 @@ def connect_qr(request: Request, host: str, https: bool = False):
     on any other screen (a laptop showing /tv) it only opens the Connect page."""
     if not _HOST_RE.match(host):
         raise HTTPException(400, "bad host")
-    return Response(_qr_svg(connect_url(host, https, _is_local(request))),
+    return Response(_qr_svg(page_url("connect", host, https, access.is_local(request))),
                     media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
@@ -212,11 +218,13 @@ def _qr_svg(text: str) -> bytes:
 
 
 @app.get("/api/host-qr.svg")
-def host_qr(host: str, https: bool = False):
-    """QR for the title screen's Host card: opens the host page on a phone. Nothing secret in it."""
+def host_qr(request: Request, host: str, https: bool = False):
+    """QR for the title screen's Host card: opens the host page on a phone. On the TV it also pairs
+    the phone, when only paired phones can host."""
     if not _HOST_RE.match(host):
         raise HTTPException(400, "bad host")
-    return Response(_qr_svg(f"{'https' if https else 'http'}://{host}/host"),
+    with_code = bool(hub.settings.get(access.SETTING)) and access.is_local(request)
+    return Response(_qr_svg(page_url("host", host, https, with_code)),
                     media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
@@ -290,14 +298,18 @@ class Pair(BaseModel):
     name: str = ""
 
 
-@app.post("/api/agents/pair")
-def pair_agent(p: Pair):
+def _check_code(code: str) -> None:
     if agents.limiter.blocked():
         raise HTTPException(429, "too many wrong codes; wait 10 minutes")
-    if not hmac.compare_digest(p.code.strip(), PIN):
+    if not hmac.compare_digest(code.strip().encode(), PIN.encode()):
         agents.limiter.fail()
         raise HTTPException(403, "wrong code: use the 6-digit code shown on the TV")
     agents.limiter.reset()
+
+
+@app.post("/api/agents/pair")
+def pair_agent(p: Pair):
+    _check_code(p.code)
     rec, key = agents.pair(p.name)
     log.info("AI assistant paired: %s (%s)", rec["name"], rec["id"])
     return {"agent": rec, "key": key}
@@ -316,6 +328,61 @@ def remove_agent(agent_id: str):
         raise HTTPException(404, str(e))
     log.info("AI assistant removed: %s", agent_id)
     return res
+
+
+# --- paired phones (access.py) ---------------------------------------------------
+class PairPhone(BaseModel):
+    code: str
+    name: str = ""
+    app: bool = False           # the app keeps its own key; a browser gets a cookie its pages can't read
+
+
+class PairToHost(BaseModel):
+    on: bool
+    name: str = ""
+    app: bool = False
+
+
+def _pair_phone(request: Request, response: Response, name: str, app: bool) -> dict:
+    rec, key = access.phones.pair(name or access.device_name(request.headers.get("user-agent", "")))
+    log.info("phone paired: %s (%s)", rec["name"], rec["id"])
+    if app:
+        return {"phone": rec, "key": key}
+    _remember(request, response, key)
+    return {"phone": rec}
+
+
+@app.post("/api/phones/pair")
+def pair_phone(p: PairPhone, request: Request, response: Response):
+    _check_code(p.code)
+    return _pair_phone(request, response, p.name, p.app)
+
+
+@app.get("/api/phones")
+def list_phones(request: Request):
+    """The paired phones; "you" is the one asking."""
+    me = access.phone(request)
+    return {"on": bool(hub.settings.get(access.SETTING)), "you": me and me["id"], "phones": access.phones.list_all()}
+
+
+@app.post("/api/phones/only")
+async def only_paired_phones(p: PairToHost, request: Request, response: Response):
+    """Let only paired phones host, or everyone again. Turning it on pairs the phone that does it, so
+    nobody locks themselves out; that is why this isn't just a setting for POST /api/action."""
+    out = _pair_phone(request, response, p.name, p.app) if p.on and not access.phone(request) else {}
+    await hub.do("settings", pair_to_host=p.on)
+    return {"on": p.on, **out}
+
+
+@app.delete("/api/phones/{phone_id}")
+async def remove_phone(phone_id: str):
+    try:
+        out = access.phones.remove(phone_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    log.info("phone removed: %s", phone_id)
+    await hub.broadcast()                       # its page goes back to the pairing screen at once
+    return out
 
 
 @app.post("/api/press/{button}")
@@ -835,13 +902,13 @@ async def ws_endpoint(ws: WebSocket):
     await ws.accept()
     hub.clients.add(ws)
     hub.client_pages[ws] = (ws.query_params.get("page") or "other")[:12]
-    if hub.client_pages[ws] == "tv" and _is_local(ws):
+    if hub.client_pages[ws] == "tv" and access.is_local(ws):
         hub.local_tvs[ws] = time.monotonic()
-    await ws.send_text(json.dumps(hub.state()))
+    await ws.send_text(json.dumps(hub.state(host=access.may_host(ws, hub.settings))))
     try:
         while True:
             msg = json.loads(await ws.receive_text())
-            if SIM and "press" in msg:
+            if SIM and "press" in msg and access.may_host(ws, hub.settings):
                 await hub.handle_press(str(msg["press"]), time.monotonic_ns())
     except WebSocketDisconnect:
         hub.clients.discard(ws)

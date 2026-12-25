@@ -47,6 +47,8 @@ export function connect(onState) {
       if (boot && s.boot && s.boot !== boot) return location.reload();
       boot = boot || s.boot;
       applyTheme(s.theme);
+      if (s.host === false && mustPair(s)) return showPairing();
+      hidePairing();
       onState(s);
     };
     ws.onclose = () => setTimeout(open, 1000);
@@ -56,6 +58,45 @@ export function connect(onState) {
     press: (b) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ press: b })),
   };
 }
+
+// --- pairing (software/buzzard/access.py) -----------------------------------------------------
+// When only paired phones can host, the hub sends other screens "host": false and what a TV shows.
+// The TV page is fine with that, and so is the Wi-Fi part of the settings on the hub's own setup
+// Wi-Fi. Every other page asks for the TV's code first.
+const tvCode = new URLSearchParams(location.hash.slice(1)).get("code");     // from the TV's QR code
+if (tvCode) history.replaceState(null, "", location.pathname);              // not bookmarked or shared
+const mustPair = (s) => document.body.dataset.page !== "tv"
+  && !(location.pathname === "/settings" && s.network && s.network.hotspot);
+
+export async function pair(code) {
+  const r = await fetch("/api/phones/pair", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+  return r.ok ? "" : (await r.json()).detail || "Couldn't pair";
+}
+export function hidePairing() { document.getElementById("pairing")?.remove(); }
+// done: what to do once this device is paired.
+export function showPairing(code = tvCode, done = () => location.reload()) {
+  if (document.getElementById("pairing")) return;
+  const box = document.createElement("div");
+  box.id = "pairing";
+  box.innerHTML = `<form><img src="${asset("logo")}" alt="Buzzard"><h1>Pair to host</h1>
+    <p>Enter the 6-digit code from the TV. You only do this once on this device.</p>
+    <input inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="Code from the TV" required>
+    <button>Pair</button><p class="bad" role="alert"></p>
+    <p class="more">No TV? A phone that's already paired shows the code under Settings, Who can host.</p></form>`;
+  document.body.appendChild(box);
+  const input = box.querySelector("input"), button = box.querySelector("button"), bad = box.querySelector(".bad");
+  box.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    button.disabled = true; bad.textContent = "";
+    try { bad.textContent = await pair(input.value); } catch { bad.textContent = "Couldn't reach the hub."; }
+    button.disabled = false;
+    if (!bad.textContent) done(input.value);
+  };
+  if (code) { input.value = code; box.querySelector("form").requestSubmit(); } else input.focus();
+}
+
+window.showPairing = showPairing;                  // for pages with classic scripts (diag, connect)
 
 export async function act(action, extra = {}) {
   const r = await fetch("/api/action", {

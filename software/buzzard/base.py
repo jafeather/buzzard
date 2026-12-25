@@ -72,6 +72,10 @@ class GameBase:
         return False
 
     # --- for the hub -------------------------------------------------------------
+    def for_players(self, snap: dict) -> dict:
+        """A snapshot without what players shouldn't see yet, for screens that aren't the host's."""
+        return snap
+
     @property
     def played(self) -> int:
         """How many clues or questions have been played."""

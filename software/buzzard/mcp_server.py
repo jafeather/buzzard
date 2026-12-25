@@ -24,7 +24,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 import logging
 from urllib.parse import parse_qs
 
-from . import agents, cards, cloud, diag, feedback, game_plan, history, storage, topics
+from . import access, agents, cards, cloud, diag, feedback, game_plan, history, storage, topics
 from . import os_update as osupdate
 from .engine import COLOR_NAMES, PLAYERS
 from .ladder import LADDERS, SAFE
@@ -72,6 +72,7 @@ Typical requests and how to handle them:
 - "Let Buzzard write the game itself" / "use my ChatGPT plan" / "use my Claude key": make_game. Normally you write games
   yourself (plan_game, save_game); make_game spends the owner's plan or money, so only when they ask for it.
 - "Which AIs are connected?" / "disconnect my old laptop": list_ai_connections, remove_ai_connection.
+- "Which phones can host?" / "lock out the kids' tablet" / "only our phones should host": paired_phones, update_settings pair_to_host.
 Never reveal a clue's response, or a quiz ladder question's right answer, to players unless the user asks; the host sees it on their phone.
 """
 
@@ -803,6 +804,22 @@ def remove_ai_connection(agent_id: str) -> dict:
 
 
 @tool
+async def paired_phones(action: Literal["list", "remove"] = "list", phone_id: str | None = None) -> dict:
+    """Phones, tablets and browsers paired to host this hub. They matter when the setting pair_to_host is
+    on (update_settings); then only these can host. A new one pairs itself: it opens the host page and
+    enters the code from the TV.
+
+    action: "list" gives id, name, when paired and when last used; "remove" (phone_id from the list)
+    locks that phone out at once. Ask the user first.
+    """
+    if action == "remove":
+        out = access.phones.remove(phone_id or "")
+        await hub.broadcast()
+        return out
+    return {"pair_to_host": bool(hub.settings.get(access.SETTING)), "phones": access.phones.list_all()}
+
+
+@tool
 async def wifi_status(scan: bool = False) -> dict:
     """The hub's Wi-Fi: current network and signal, Ethernet, whether its BuzzardSetup hotspot is on,
     saved networks (highest priority first) and the last join attempt. scan=true also lists
@@ -993,7 +1010,7 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
                           voice_speed: Literal["normal", "slower"] | None = None,
                           open_after_reading: bool | None = None,
                           question_timer_s: int | None = None, game_model: str | None = None,
-                          games_per_day: int | None = None) -> dict:
+                          games_per_day: int | None = None, pair_to_host: bool | None = None) -> dict:
     """Change hub settings (saved). Pass only what changes.
 
     buzz_timeout_s: seconds players have to buzz in after buzzing opens (0 = no limit).
@@ -1021,12 +1038,15 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     120). Running out of time is like walking away. Counts from the next question.
     game_model: which model make_game uses, by id (ai_account action=models lists them; "" = automatic).
     games_per_day: how many games a day make_game may write (0-50, default 10); only when the host asks.
+    pair_to_host: only phones paired with the code on the TV can host the game and change settings
+    (default off: anyone on the home network can). Turning it on here pairs no phone, so tell the user to
+    open the host page and enter the code from the TV. Only when the host asks.
     """
     await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume,
                  cloud_on=cloud_on, cloud_can_host=cloud_can_host, hub_name=hub_name, theme=theme,
                  stats_on=stats_on, read_aloud=read_aloud, voice=voice, voice_speed=voice_speed,
                  open_after_reading=open_after_reading, question_timer_s=question_timer_s,
-                 game_model=game_model, games_per_day=games_per_day)
+                 game_model=game_model, games_per_day=games_per_day, pair_to_host=pair_to_host)
     from . import themes, voices
     return {**hub.settings, "voices": voices.public_list(), "themes": [t["id"] for t in themes.public_list()],
             "theme_showing": themes.active(hub.settings)["id"]}

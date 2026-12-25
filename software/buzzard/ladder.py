@@ -435,6 +435,13 @@ class LadderGame(GameBase):
             return {"mode": "solid", "color": COLORS[BUTTON[self.selected]]}
         return {"mode": "dim", "color": "#ffffff"}
 
+    def for_players(self, snap: dict) -> dict:
+        hide = {"sources", "image"} | (set() if self.phase in ("result", "done") else {"note"})
+        lad = {k: v for k, v in snap["ladder"].items() if k not in hide}
+        if self.phase not in ("result", "done"):
+            lad["correct"] = None
+        return {**snap, "ladder": lad}
+
     def snapshot(self) -> dict:
         q = self.question
         return {
