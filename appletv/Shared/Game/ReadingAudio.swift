@@ -5,7 +5,7 @@ import os
 
 private let log = Logger(subsystem: "dev.buzzard.tv", category: "read")
 
-/// Plays the hub's clue readings (MP3 or WAV from /tts/…), as ReadPlayer decides. The game's
+/// Plays the hub's clue readings (MP3 or WAV from /tts/…, or a file kept on this device), as ReadPlayer decides. The game's
 /// readings are fetched ahead of time and kept in memory (about 25 KB each), so a reading starts
 /// the moment its clue opens. `speaking` drives the speaker icon.
 @MainActor @Observable
@@ -64,6 +64,7 @@ final class ReadingAudio: NSObject, AVAudioPlayerDelegate {
 
     private static func fetch(_ path: String, _ base: URL) async -> Data? {
         guard let url = URL(string: path, relativeTo: base)?.absoluteURL else { return nil }
+        if url.isFileURL { return try? Data(contentsOf: url) }             // playing without a hub
         guard let (data, resp) = try? await URLSession.shared.data(from: url),
               (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return data                        // the files never change: URLCache keeps them too

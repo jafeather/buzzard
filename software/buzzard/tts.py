@@ -368,6 +368,15 @@ class Maker:
         """The game's ready readings, {"c0-1": "/tts/<key>.mp3", …}, for the TV to fetch ahead."""
         return dict(self._scan(game_id)["urls"]) if self.voice else {}
 
+    def readings(self, game_id: str) -> dict[str, dict]:
+        """urls() with each reading's length, {"c0-1": {"url", "ms"}, …}, for an app that keeps the game."""
+        out = {}
+        for name, url in self.urls(game_id).items():
+            f = lookup(url.rsplit("/", 1)[-1].split(".")[0])
+            if f:
+                out[name] = {"url": f["url"], "ms": f["ms"]}
+        return out
+
     # clearing a game's audio
     def _keys(self, game_id: str) -> set[str]:
         """The file names of a game's readings in the voice in use, at every speed."""

@@ -398,6 +398,10 @@ public struct LeaderRow: Decodable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey { case name, avatar, games, wins, best, catchUpGames = "catch_up_games" }
 
+    public init(name: String, avatar: String? = nil, games: Int, wins: Int, best: Int, catchUpGames: Int = 0) {
+        self.name = name; self.avatar = avatar; self.games = games; self.wins = wins; self.best = best; self.catchUpGames = catchUpGames
+    }
+
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         name = (try? c.decode(String.self, forKey: .name)) ?? ""

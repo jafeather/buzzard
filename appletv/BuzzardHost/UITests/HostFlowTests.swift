@@ -28,7 +28,7 @@ final class HostFlowTests: XCTestCase {
         // No snow or fireworks: drawing them without a real GPU slows GitHub's Macs so much that taps and requests time out.
         try act(["action": "settings", "theme": "classic"])
         _ = try request("api/games/family-starter/archive", post: ["archived": false])
-        app.launchArguments = ["-connect", hub]
+        app.launchArguments = ["-connect", hub, "-local", "test"]
     }
 
     override func tearDown() { XCUIDevice.shared.orientation = .portrait }
@@ -99,8 +99,9 @@ final class HostFlowTests: XCTestCase {
         scrollTo(show)
         show.tap()
         let play = app.buttons["Play Family Starter"]
-        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        _ = play.waitForExistence(timeout: 3)
         scrollTo(play)
+        XCTAssertTrue(play.exists)
         shot("archived")
         play.tap()
         app.alerts.buttons["Play"].firstMatch.tap()
@@ -303,6 +304,110 @@ final class HostFlowTests: XCTestCase {
         try act(["action": "load", "game_id": "family-starter"])
     }
 
+    private var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }
+
+    /// The first screen, then a quiz ladder with no hub at all: a name, a lifeline, answers until one is
+    /// wrong, and the result is still there after a restart.
+    func testPlayWithoutAHub() throws {
+        app.launchArguments = ["-local", "test", "-fresh", "YES", "-mode", "ask"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Buzzer game"].waitForExistence(timeout: 90))
+        shot("mode")
+        tap("\(device) only")
+        let name = app.textFields["name-G"], play = app.buttons["Play Family Quiz Ladder"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        shot("alone-home")
+        scrollTo(name)
+        name.tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "Emma\n")
+        for _ in 0..<4 where !play.isHittable { app.swipeDown() }
+        play.tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap("seat-G")
+        XCTAssertTrue(app.buttons["Emma, in"].waitForExistence(timeout: 5))
+        shot("alone-title")
+        tap("Start the game")
+        let walk = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Walk away'")).firstMatch
+        XCTAssertTrue(walk.waitForExistence(timeout: 90))       // the question and four answers are read first
+        // This device's own voice made its files: without one, asking for it again is refused.
+        let refused = app.alerts["That didn't work"], voiced = Date().addingTimeInterval(20)
+        tap("Read it again")
+        while refused.waitForExistence(timeout: 2) {
+            refused.buttons["OK"].tap()
+            guard Date() < voiced else { XCTFail("the question has no voice"); break }
+            tap("Read it again")
+        }
+        tap("lifeline-B")
+        app.alerts.buttons["Use it"].firstMatch.tap()
+        let next = app.buttons["Next question"].firstMatch, finish = app.buttons["Finish"].firstMatch
+        for question in 1...15 {
+            XCTAssertTrue(walk.waitForExistence(timeout: 90))
+            tap("answer-A")
+            if question == 1 { shot("alone-ladder") }
+            tap("Lock in A")
+            let end = Date().addingTimeInterval(30)
+            while !next.exists, !finish.exists, Date() < end { Thread.sleep(forTimeInterval: 0.2) }
+            if question == 1 { shot("alone-result") }
+            if finish.exists { break }
+            next.tap()
+        }
+        tap("Finish")
+        XCTAssertTrue(app.buttons["Play it again"].waitForExistence(timeout: 10))
+        shot("alone-done")
+
+        app.terminate()
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-local", "test", "-mode", "alone"]
+        app.launch()
+        XCTAssertTrue(play.waitForExistence(timeout: 90))
+        let row = app.staticTexts["Emma"].firstMatch            // on the all-time table; the name field isn't a text
+        scrollTo(row)
+        XCTAssertTrue(row.exists)
+        shot("alone-table")
+        let buzzers = app.buttons["Buzzer game"].firstMatch
+        scrollTo(buzzers)
+        XCTAssertTrue(buzzers.isHittable)
+    }
+
+    /// Copies a game from the hub, changes it there, copies it again, and finds it in the iPad-only list.
+    func testKeepAGameOnThisDevice() throws {
+        func save(_ first: String) throws {
+            let questions: [[String: Any]] = (1...10).flatMap { n in ["one", "two"].map { which in
+                ["level": n, "question": "\(first) \(which) of level \(n)?", "correct": "Yes \(n)", "wrong": ["No \(n)", "Never \(n)", "Nope \(n)"]] } }
+            _ = try request("api/test/game", post: ["game": ["id": "trip-ladder", "game_type": "ladder", "title": "Trip Ladder", "levels": 10,
+                                                         "questions": questions] as [String: Any]])
+        }
+        try save("Test question")
+        _ = try request("api/games/trip-ladder/archive", post: ["archived": false])      // where an earlier run left it
+        app.launchArguments += ["-fresh", "YES"]
+        app.launch()
+        connected()
+        openTab("Games")
+        let keep = app.buttons["Keep Trip Ladder on this \(device)"], kept = app.staticTexts["On this \(device), also without the hub"].firstMatch
+        _ = keep.waitForExistence(timeout: 3)       // the list only has the rows that are on screen
+        scrollTo(keep)
+        XCTAssertTrue(keep.exists)
+        shot("keep")
+        keep.tap()
+        XCTAssertTrue(kept.waitForExistence(timeout: 30))
+        shot("kept")
+        try save("New question")                    // the list looks again when it's opened
+        openTab("Play"); openTab("Games")
+        let update = app.buttons["Update the copy of Trip Ladder on this \(device)"]
+        _ = update.waitForExistence(timeout: 5)
+        scrollTo(update)
+        XCTAssertTrue(update.waitForExistence(timeout: 10))
+        update.tap()
+        XCTAssertTrue(kept.waitForExistence(timeout: 30))
+
+        app.terminate()
+        app.launchArguments = ["-local", "test", "-mode", "alone"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Play Trip Ladder"].waitForExistence(timeout: 90))
+        shot("alone-kept")
+        _ = try request("api/games/trip-ladder/archive", post: ["archived": true])
+    }
+
     /// Signs in and makes a game with the stand-in for ChatGPT in test_hub.py.
     func testMakeANewGame() throws {
         _ = try request("api/ai", method: "DELETE")
@@ -414,7 +519,7 @@ final class HostFlowTests: XCTestCase {
         for p in ["R", "G", "B", "Y"] { try act(["action": "leave", "player": p]) }      // whoever's in from an earlier test
         app.launch()
         connected()
-        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play on this'")).firstMatch
+        let play = app.buttons["Show the game here"].firstMatch
         scrollTo(play)
         play.tap()
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -489,7 +594,8 @@ final class HostFlowTests: XCTestCase {
             if want.contains(try phase()) { return }
             Thread.sleep(forTimeInterval: 0.2)
         }
-        XCTFail("the hub is in \(try phase()), not \(want)")
+        shot("stuck")
+        XCTFail("the hub is in \(try phase()), not \(want). Alerts: \(app.alerts.allElementsBoundByIndex.map(\.label))")
     }
 
     private func press(_ button: String) throws { _ = try request("api/press/\(button)", post: [:]) }

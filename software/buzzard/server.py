@@ -723,6 +723,17 @@ def game_audio(game_id: str):
     return {**hub.tts.status(game_id), "available": True}
 
 
+@app.get("/api/games/{game_id}/readings")
+def game_readings(game_id: str):
+    """A game's finished read-aloud files, for the iPad app to keep with a copy of the game:
+    {"readings": {"q0": {"url", "ms"}, …}}. The names are tts.game_texts()'s."""
+    try:
+        storage.find(game_id)
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(404, str(e))
+    return {"readings": hub.tts.readings(game_id) if hub.tts else {}}
+
+
 @app.get("/api/voices")
 def list_voices():
     """The voices the host can pick: id, name, licence, size, already on the hub or not."""

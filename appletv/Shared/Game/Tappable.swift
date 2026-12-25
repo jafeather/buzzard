@@ -5,6 +5,8 @@ extension EnvironmentValues {
     /// Set where the game's screens can be touched (an iPad or iPhone). On a TV it's nil, and
     /// nothing on them is a button.
     @Entry var touch: (@MainActor (ScreenTap) -> Void)?
+    /// There's no hub, so no colored buttons to press: everything is tapped.
+    @Entry var noButtons = false
 }
 
 extension View {

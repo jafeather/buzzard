@@ -13,33 +13,87 @@ struct BuzzardHostApp: App {
     }
 }
 
-/// The hub picker until a hub is chosen, then the host's screens.
+/// With the Buzzard's buttons, or with this device alone.
+enum PlayMode: String {
+    case buzzers, alone
+
+    @MainActor var title: String { self == .buzzers ? "Buzzer game" : "\(UIDevice.current.model) only" }
+    @MainActor var about: String {
+        self == .buzzers ? "With the Buzzard and its colored buttons. Host from here, on a TV or on this \(UIDevice.current.model)."
+            : "Quiz Ladder, all on this \(UIDevice.current.model). No Buzzard and no Wi-Fi needed."
+    }
+}
+
+extension EnvironmentValues {
+    /// Goes to another way of playing; nil: back to the choice.
+    @Entry var changeMode: @MainActor (PlayMode?) -> Void = { _ in }
+    /// Games, names and results kept on this device.
+    @Entry var localStore: LocalStore?
+}
+
+/// How to play, then the hub picker until a hub is chosen, then the host's screens.
 struct RootView: View {
+    @State private var mode: PlayMode?
     @State private var session: HostSession?
+    @State private var store: LocalStore
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        let defaults = UserDefaults.standard
+        var folder = "Local"
+        #if DEBUG
+        // `-local test` keeps a test's games and results away from the real ones, and starts empty.
+        if let test = defaults.string(forKey: "local") { folder = "Local-\(test)" }
+        #endif
+        let root = URL.applicationSupportDirectory.appending(path: folder)
+        #if DEBUG
+        if folder != "Local", defaults.bool(forKey: "fresh") { try? FileManager.default.removeItem(at: root) }
+        #endif
+        let store = LocalStore(root: root, builtin: Bundle.main.url(forResource: "games", withExtension: nil),
+                               themes: Bundle.main.url(forResource: "themes", withExtension: nil))
+        #if DEBUG
+        if folder != "Local" { store.themeChoice = "classic" }      // snow makes GitHub's simulators too slow to test
+        #endif
+        _store = State(initialValue: store)
         #if DEBUG
         // `-connect http://localhost:8765` goes straight to a hub (a local simulator hub).
-        if let typed = UserDefaults.standard.string(forKey: "connect"), let hub = SavedHub.from(typed: typed) {
+        if let typed = defaults.string(forKey: "connect"), let hub = SavedHub.from(typed: typed) {
+            _mode = State(initialValue: .buzzers)
             _session = State(initialValue: HostSession(hub: hub))
             return
         }
         #endif
-        _session = State(initialValue: SavedHub.load().map(HostSession.init(hub:)))
+        let mode = defaults.string(forKey: "mode").flatMap(PlayMode.init(rawValue:))
+        _mode = State(initialValue: mode)
+        _session = State(initialValue: Self.session(mode, store))
+    }
+
+    private static func session(_ mode: PlayMode?, _ store: LocalStore) -> HostSession? {
+        switch mode {
+        case .buzzers: SavedHub.load().map { HostSession(hub: $0) }
+        case .alone: HostSession(store: store)
+        case nil: nil
+        }
     }
 
     var body: some View {
         Group {
             if let session {
-                HostView(session: session) { choose(nil) }
-                    .id(ObjectIdentifier(session))
-                    .environment(session)
-                    .environment(\.hubBase, session.hub.url)
-            } else {
+                Group {
+                    if session.local != nil { LocalView(session: session, store: store) }
+                    else { HostView(session: session) { choose(nil) } }
+                }
+                .id(ObjectIdentifier(session))
+                .environment(session)
+                .environment(\.hubBase, session.hub.url)
+            } else if mode == .buzzers {
                 HubPickerView { choose($0) }
+            } else {
+                ModeView()
             }
         }
+        .environment(\.changeMode, { change($0) })
+        .environment(\.localStore, store)
         .environment(\.colors, ThemeColors(session?.palette ?? .classic))
         .environment(\.art, session?.art)
         .font(.nunito(16))
@@ -59,7 +113,80 @@ struct RootView: View {
     private func choose(_ hub: SavedHub?) {
         session?.stop()
         SavedHub.save(hub)
-        session = hub.map(HostSession.init(hub:))
+        session = hub.map { HostSession(hub: $0) }
+    }
+
+    private func change(_ new: PlayMode?) {
+        session?.stop()
+        session?.close()
+        mode = new
+        if UserDefaults.standard.string(forKey: "local") == nil {       // a test leaves the real choice alone
+            UserDefaults.standard.set(new?.rawValue, forKey: "mode")
+        }
+        session = Self.session(new, store)
+    }
+}
+
+/// The first screen: two ways to play. The app remembers the choice.
+private struct ModeView: View {
+    @Environment(\.colors) private var t
+    @Environment(\.changeMode) private var changeMode
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 22) {
+                Image("Logo").resizable().scaledToFit().frame(maxWidth: 320)
+                Text("How do you want to play?").font(.lilita(26)).foregroundStyle(t.gold)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 20) { cards }.frame(minWidth: 620)
+                    VStack(spacing: 20) { cards }
+                }
+            }
+            .frame(maxWidth: 820)
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .defaultScrollAnchor(.center)
+        .foregroundStyle(t.cream)
+        .background(t.night.ignoresSafeArea())
+    }
+
+    @ViewBuilder private var cards: some View {
+        card(.buzzers, "dot.radiowaves.left.and.right", t.gold)
+        card(.alone, UIDevice.current.userInterfaceIdiom == .pad ? "ipad.landscape" : "iphone", t.zap)
+    }
+
+    private func card(_ mode: PlayMode, _ icon: String, _ color: Color) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22)
+        return Button { changeMode(mode) } label: {
+            VStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 46, weight: .bold))
+                Text(mode.title).font(.lilita(30))
+                Text(mode.about).font(.nunito(16, bold: true)).multilineTextAlignment(.center)
+            }
+            .foregroundStyle(Color.ink)
+            .padding(22)
+            .frame(maxWidth: .infinity, minHeight: 210)
+            .background(color, in: shape)
+            .overlay(shape.strokeBorder(Color.ink, lineWidth: 3))
+            .background(shape.fill(Color.ink).offset(y: 6))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(mode.title)
+        .accessibilityHint(mode.about)
+    }
+}
+
+extension View {
+    /// What the hub (or the game on this device) said no to.
+    func showsProblems(of session: HostSession) -> some View {
+        alert("That didn't work", isPresented: Binding(get: { session.alert != nil }, set: { if !$0 { session.alert = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(session.alert ?? "")
+        }
     }
 }
 
@@ -77,7 +204,6 @@ struct HostView: View {
     @Environment(\.colors) private var t
 
     var body: some View {
-        @Bindable var session = session
         Group {
             if session.state?.needsPairing == true {
                 PairView(session: session, leave: leave)
@@ -104,11 +230,7 @@ struct HostView: View {
         }
         .onChange(of: tab) { _, now in if now != .games { choosing = false } }
         .background(t.night.ignoresSafeArea())
-        .alert("That didn't work", isPresented: Binding(get: { session.alert != nil }, set: { if !$0 { session.alert = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(session.alert ?? "")
-        }
+        .showsProblems(of: session)
         .task { session.start() }
         // Keep the screen on during a game, and while the players look at it.
         .onChange(of: session.gameRunning || couch, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
@@ -121,6 +243,7 @@ private struct ConnectingView: View {
     let session: HostSession
     let leave: () -> Void
     @Environment(\.colors) private var t
+    @Environment(\.changeMode) private var changeMode
 
     var body: some View {
         VStack(spacing: 18) {
@@ -133,8 +256,11 @@ private struct ConnectingView: View {
                 Text("Is the hub on, and this device on the same Wi-Fi? If you turned off Local Network for Buzzard Host, turn it on in the Settings app.")
                     .font(.nunito(14)).foregroundStyle(t.muted).multilineTextAlignment(.center)
             }
-            Button("Choose another hub", action: leave).buttonStyle(.chunky())
-                .frame(maxWidth: 300).padding(.top, 8)
+            VStack(spacing: 12) {
+                Button("Choose another hub", action: leave).buttonStyle(.chunky())
+                Button("Play \(PlayMode.alone.title)") { changeMode(.alone) }.buttonStyle(.chunky())
+            }
+            .frame(maxWidth: 300).padding(.top, 8)
         }
         .foregroundStyle(t.cream)
         .padding(24)
