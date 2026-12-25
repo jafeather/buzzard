@@ -41,11 +41,12 @@ Typical requests and how to handle them:
   away with what the user said, however little that is; never ask them for a list of details first. It
   guides the conversation: ask the user its one question, call it again with the answer and the asked
   list it gives you, and repeat until it's ready. One question per message, and nothing they already
-  told you. When ready: get_game_format, write the game, save_game (load=true to put it on the TV).
+  told you. When ready: get_game_format (with the brief's game_type), write the game, save_game (load=true to put it on the TV).
   Pitch clues to the players' ages; add 1-3 real sources per clue (and a short note) so the host can
   fact-check; never invent links.
-- "Make a quiz ladder" / "a multiple-choice game, one player going for the million": the same steps
-  with game_type="ladder" in plan_game and get_game_format.
+- "Make a quiz ladder" / "a new ladder game" / "a multiple-choice game, one player going for the million": the same steps
+  with game_type="ladder" in every plan_game call and in get_game_format: leave it out there and you get
+  the format and tips of the Jeopardy-style board, which don't fit.
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
 - "Archive the old games": archive_game (reversible; list_games include_archived shows them). Played games
   are archived by themselves after 48 hours (starred ones stay). "Play that one again": load_game works on them too.
@@ -144,7 +145,11 @@ async def _list_tools_for_caller():
 mcp.list_tools = _list_tools_for_caller
 
 GAME_FORMAT = {
+    "format_for": "jeopardy: the board of clues",
+    "other_format": "This is NOT the format for a Quiz Ladder (multiple choice, one player). For one, call "
+                    "get_game_format again with game_type=\"ladder\": its format, tips and examples are different.",
     "schema": {
+        "game_type": "optional: 'jeopardy' (the default)",
         "title": "string, shown on the TV",
         "audience": "optional string, e.g. 'ages 8-12' or 'middle school'",
         "difficulty": "optional: easy, medium, hard or mixed (shown on the host page)",
@@ -279,6 +284,8 @@ GAME_FORMAT = {
 }
 
 LADDER_FORMAT = {
+    "format_for": "ladder: the Quiz Ladder",
+    "other_format": "For a Jeopardy-style board of clues, call get_game_format with game_type=\"jeopardy\".",
     "schema": {
         "game_type": "'ladder' (without it, the hub reads the game as a Jeopardy-style board)",
         "title": "string, shown on the TV",
@@ -450,6 +457,7 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     already asked; send back the list the last answer's next gave you, so nothing is asked twice.
     game_type: "jeopardy" (a board of clues, up to four players) or "ladder" (Quiz Ladder: one player,
     multiple choice; categories are then its topics, and size quick means 10 levels instead of 15).
+    If the user says ladder, multiple choice or "going for the million", pass "ladder", on every call.
     Leave it out if the user hasn't said.
 
     Returns ready, and seats: who's on which buzzer color now, their saved age and who has a picture. If not ready:
@@ -487,7 +495,8 @@ def send_feedback(kind: Literal["bug", "idea", "question", "praise"], message: s
 @tool
 def get_game_format(game_type: Literal["jeopardy", "ladder"] = "jeopardy") -> dict:
     """The JSON format for games, limits, writing tips and an example. Read before save_game.
-    game_type: "jeopardy" (a board of clues) or "ladder" (Quiz Ladder, multiple choice)."""
+    game_type: "jeopardy" (a board of clues) or "ladder" (Quiz Ladder, multiple choice). Each has its own
+    format and tips: always pass the one you're writing (without it you get the jeopardy board)."""
     return LADDER_FORMAT if game_type == "ladder" else GAME_FORMAT
 
 
@@ -522,7 +531,7 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
                     overwrite: bool = False, load: bool = False) -> dict:
     """Validate and save a game to the hub's library (works offline afterwards).
 
-    game: see get_game_format. game_id: optional lowercase-dashed id (default: from title).
+    game: see get_game_format, with game_type="ladder" for a Quiz Ladder. game_id: optional lowercase-dashed id (default: from title).
     overwrite: replace an existing user game with the same id. load: also put it on the TV now
     (from the cloud only when the host allows running games; otherwise it's saved, not loaded).
     Returns the saved id. Validation errors explain exactly what to fix.
@@ -538,7 +547,7 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
         raise ValueError("Not saved: these clues give their answer away (in writing, or out loud). Rewrite "
                          "each so it describes the answer without using the answer's words or a word "
                          "that sounds like it (see bad_examples in "
-                         "get_game_format), then call save_game again.\n- " + "\n- ".join(bad))
+                         f"get_game_format with game_type=\"{storage.game_type(game)}\"), then call save_game again.\n- " + "\n- ".join(bad))
     gid = storage.save(game, game_id, overwrite)
     from .metrics import metrics
     metrics.bump("ai_games_saved")
@@ -797,7 +806,9 @@ def remove_ai_connection(agent_id: str) -> dict:
 async def wifi_status(scan: bool = False) -> dict:
     """The hub's Wi-Fi: current network and signal, Ethernet, whether its BuzzardSetup hotspot is on,
     saved networks (highest priority first) and the last join attempt. scan=true also lists
-    networks in range (takes a few seconds; may be empty while the hotspot is on)."""
+    networks in range (takes a few seconds; may be empty while the hotspot is on). setup_wifi is the
+    hotspot's name, password and address: the same on every hub, fine to tell the user. The hub turns
+    it on by itself when it finds no network 2 minutes after power-on."""""
     try:
         return await hub.wifi.overview(scan=scan)
     except RuntimeError as e:
@@ -1035,7 +1046,7 @@ async def make_game(action: Literal["status", "lineup", "write", "replace", "can
     writing (working), choose (show the user the categories and spares, then call write), done (game_id,
     problems left; get_game shows them, load_game puts it on the TV), error, idle.
 
-    lineup: start a new game: ages (one per player, a number or "adult"; never names), topics,
+    lineup: start a new game: game_type ("ladder" when they want a Quiz Ladder), ages (one per player, a number or "adult"; never names), topics,
     difficulty, size (quick: 3 categories, or 10 ladder levels), final, notes. A ladder has no categories
     to approve, so it's written right away. write: write the game with the categories the user agreed to
     (all in order). replace: another question in place of one: game_id and question ("c1q3" = category 1,

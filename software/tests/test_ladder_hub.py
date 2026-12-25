@@ -207,7 +207,12 @@ def test_ai_can_write_one():
     assert quick["brief"]["levels"] == 10
     fmt = mcp_server.get_game_format("ladder")
     assert fmt["schema"]["game_type"].startswith("'ladder'")
-    assert mcp_server.get_game_format() is mcp_server.GAME_FORMAT
+    board = mcp_server.get_game_format()
+    assert board is mcp_server.GAME_FORMAT
+    assert board["format_for"].startswith("jeopardy") and 'game_type="ladder"' in board["other_format"]
+    untyped = {k: v for k, v in data(10).items() if k != "game_type"}
+    with pytest.raises(ValueError, match="Quiz Ladder"):
+        storage.validate(untyped)
     assert "ladder" in mcp_server.write_game_prompt(kind="ladder")
 
 

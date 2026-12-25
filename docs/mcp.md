@@ -65,7 +65,7 @@ the code from the TV.
 | `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores |
 | `send_feedback` ☁ | Send a bug report, idea, question or praise to whoever runs the hub (`kind`, `message`, optional `game_id`). Kept on the hub and pushed to the owner's ntfy topic when set up (`feedback_ntfy_url` in `secrets.json`). Show the user the wording first. At most 20 a day |
 | `plan_game` ☁ | Start here for a new game: guides the user through it, one question at a time ([Guided setup](#guided-setup)). Give it what you know (request, audience with ages, categories, difficulty, size, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder) and `asked`, the steps already asked; it returns the next question and how to ask it, or `ready` with the brief. Also returns the categories the library already has. Nothing is saved |
-| `get_game_format` ☁ | Game JSON schema, limits, writing tips, good and bad examples, how narrow a topic should be (`topics`), example, for `game_type` `jeopardy` (default) or `ladder`. Call before `save_game` |
+| `get_game_format` ☁ | Game JSON schema, limits, writing tips, good and bad examples, how narrow a topic should be (`topics`), example, for `game_type` `jeopardy` (default) or `ladder`. Each kind has its own; `format_for` says which one this is and `other_format` how to get the other. Call before `save_game` |
 | `list_games` ☁ | Saved games (id, title, `game_type`, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. `played_at`: when it was last played to the end; `archives_at`: when it goes to the archive by itself (unix times or null; see [Played games](#played-games)). Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
 | `list_actions` ☁ | Host actions and what each does |
@@ -99,7 +99,7 @@ the code from the TV.
 | `nfc_cards` | The optional NFC card reader ([nfc.md](nfc.md)): `status` (reader, last taps, saved cards), `name` (save or rename a card: `card`, `name`), `forget` (`card`; ask first), `tap` (simulator only). Cards are recognised but don't do anything in the game yet. Local only |
 | `get_diagnostics` | Hardware health: buttons held down right now, recent presses (accepted/won/lost/early/ignored, lag), the ring's 16 live colors, CPU temperature, under-voltage/throttling, addresses, version, the card reader, and `storage`: what fills the microSD card in bytes (total, used, free; game, voice and system data; each game's audio and when it was last played). Same data as the `/diag` page |
 | `os_update` | Raspberry Pi OS and package updates ([deploy.md](deploy.md#5b-system-updates)): `status` (last result, each check, last success) or `start` (ask the user first: busy for up to an hour, one restart, and a failed update can't be undone; refused during a game, and unless the owner turned it on for this hub). Local only |
-| `wifi_status` | The hub's network: current Wi-Fi and signal, Ethernet, hotspot on/off, saved networks, last join attempt; `scan=true` adds networks in range |
+| `wifi_status` | The hub's network: current Wi-Fi and signal, Ethernet, hotspot on/off, saved networks, last join attempt, and the setup hotspot's name and password (`setup_wifi`); `scan=true` adds networks in range |
 | `add_wifi` | Save a network (`ssid`, `password`, `connect_now`). Joining runs in the background; on failure the hub returns to its previous network or hotspot. Only when the user asks |
 | `forget_wifi` | Delete a saved network (not the one in use). Ask the user first |
 | `cloud_assistants` | Cloud AI through the relay: `status` (connection, connector address), `list` linked assistants, `link_code` (one-time code to type on the relay's sign-in page), `remove` (by `link_id`; ask first), `stats` (health stats: sent by this hub? forwarded by the relay? waiting, dropped, ingest problems; see [fleet-metrics.md](fleet-metrics.md)). Local only |
@@ -146,7 +146,7 @@ question (`ask_user`), how to ask it, and the `asked` list to send back, so noth
 
 | Step | Question | Skipped when |
 |---|---|---|
-| **game** | Full board, quick board or Quiz Ladder? | the user gave any of it, or players or topics |
+| **game** | Full board, quick board or Quiz Ladder? | the user gave any of it, or players or topics. A request that clearly asks for a ladder ("a new ladder game", "multiple choice") counts, even when the assistant leaves `game_type` out; if it names both kinds, this is asked |
 | **players** | Who's playing, how old, which color? Starts from the names on the buzzers, or lists the saved players, with the ages it remembers; asks only for the missing ones | the audience is known |
 | **ages** | How old, roughly? | ages are known |
 | **seats** | Who's on which color? | names are set, or `players` was asked |
@@ -155,6 +155,9 @@ question (`ask_user`), how to ask it, and the `asked` list to send back, so noth
 | **angle** | Which part of a broad topic ("Science")? What are they learning now, for a school grade ("fifth grade")? With narrower ideas to pick from | no topic is too broad (a quiz ladder can mix whole subjects, so there only a grade is narrowed) |
 | **lineup** | The assistant's proposed set of categories: happy, or swap any? Mentions repeats from the library | the user named them all (or a quiz ladder) |
 | **finish** | How hard, and anything personal to work in? Or just "go" | both are known |
+
+Until the kind of game is known, the brief's `game_type` is null. After that every reply tells the assistant
+which `game_type` to keep passing, and to use it in `get_game_format`.
 
 Every question can be skipped, and "just make it" (`you_choose`) stops them all; the tool then states
 the defaults it assumed. A request that already has the players' ages and enough categories goes

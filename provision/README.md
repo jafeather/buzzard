@@ -122,8 +122,8 @@ joins whichever known network is in range.
 - **Host page:** `http://buzzard.local/host` on the host's phone (add it to the home screen).
 - **AI assistants** (Claude etc.): see `docs/mcp.md`; the pairing code is on the TV and changes every boot.
 - **Away from home:** if the hub finds none of its networks it starts its own Wi-Fi
-  **BuzzardSetup** after 2 minutes. The TV shows its password; join it on your phone, open
-  `10.42.0.1/settings`, and add the local Wi-Fi in the **Wi-Fi** section.
+  **BuzzardSetup** after 2 minutes. Join it on your phone (password `buzzard1`, the same on every hub; no TV
+  needed), open `10.42.0.1/settings`, and add the local Wi-Fi in the **Wi-Fi** section.
 
 ---
 
