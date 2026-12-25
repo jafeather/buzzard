@@ -62,7 +62,17 @@ sudo ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
 A new hub asks for both during `bootstrap.sh`. The playbook writes `/etc/buzzard/cloud.json`
 (readable by the app only) and restarts the app. On first contact the hub makes its own key pair;
 the private key never leaves the Pi. The relay records the hub's public key, and from then on only
-that key works for that hub. The settings page then shows a **Cloud AI** section, and `/diag` shows
+that key works for that hub. The enrollment token has then done its job: the hub stops sending it, and the
+next setup run (a hub update that changes the setup, or the command above) leaves it out of `cloud.json`. It stays in
+`/etc/buzzard/secrets.json`, which only root can read. To take it off a hub you give away:
+
+```bash
+sudo sh -c 'umask 077 && jq "del(.cloud_enroll_token)" /etc/buzzard/secrets.json > /etc/buzzard/secrets.json.new && mv /etc/buzzard/secrets.json.new /etc/buzzard/secrets.json'
+```
+
+Note the token somewhere safe first: GitHub never shows a saved secret again, and the next hub needs it.
+
+The settings page then shows a **Cloud AI** section, and `/diag` shows
 *Cloud AI: connected*.
 
 ## 3. Connect an assistant
@@ -131,7 +141,7 @@ get a clear "the hub is offline" answer. The settings page shows how many games 
 |---|---|
 | No Cloud AI section on the settings page | `/etc/buzzard/cloud.json` missing: section 2 |
 | `/diag`: *offline: … 403 unknown hub* | Wrong or missing `cloud_enroll_token` on the hub (only needed for the first connection) |
-| *key changed: enrollment token needed* | The hub was reinstalled (new key). Keep the enrollment token in secrets and it re-registers by itself |
+| *key changed: enrollment token needed* | The hub was reinstalled (new key). With the enrollment token in `secrets.json`, run the setup command from section 2 and it registers again |
 | *clock skew* | The Pi's clock is off (it signs each request with the time). `timedatectl` |
 | The assistant says "The Buzzard hub is offline" | The hub is off or has no internet. The relay answers for it |
 | The code isn't accepted | Codes work once and last 10 minutes. Get a new one. Too many wrong tries locks that address for 10 minutes |

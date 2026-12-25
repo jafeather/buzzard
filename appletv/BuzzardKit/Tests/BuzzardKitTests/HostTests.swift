@@ -134,6 +134,21 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(HubConnection(base: api.base, page: "host").socketURL.absoluteString, "ws://buzzard.local:8765/ws?page=host")
     }
 
+    func testAPairedDeviceSendsItsKey() {
+        let base = URL(string: "http://buzzard.local")!
+        XCTAssertEqual(HubConnection(base: base, page: "host", key: "bh_x").request.value(forHTTPHeaderField: "Authorization"), "Bearer bh_x")
+        XCTAssertNil(HubConnection(base: base, page: "host").request.value(forHTTPHeaderField: "Authorization"))
+    }
+
+    /// A hub that lets only paired phones host sends the others "host": false and what a TV shows.
+    func testAHubSaysWhenToPair() throws {
+        let game = #""game": {"game_id": "a", "phase": "board", "settings": {"pair_to_host": true}, "clue": {"clue": "c", "response": ""}}"#
+        let away = try HostState.decode(json(#"{"host": false, "maker": null, "cloud": null, \#(game)}"#))
+        XCTAssertTrue(away.needsPairing); XCTAssertEqual(away.game.settings.pairToHost, true); XCTAssertNil(away.maker)
+        XCTAssertFalse(try HostState.decode(json("{\(game)}")).needsPairing)
+        XCTAssertNil(try HostState.decode(json(#"{"game": {}}"#)).game.settings.pairToHost)       // an older hub
+    }
+
     func testErrorsReadLikeTheHubsWords() {
         XCTAssertEqual(HubError.from(status: 400, json(#"{"detail": "volume must be 0 to 100"}"#)), .refused("volume must be 0 to 100"))
         XCTAssertEqual(HubError.from(status: 422, json(#"{"detail": {"giveaways": ["a", "b"]}}"#)), .giveaways(["a", "b"]))
@@ -331,6 +346,17 @@ final class LiveHubTests: XCTestCase {
         let ai = try await api.aiAccount()
         XCTAssertFalse(ai.connected); XCTAssertEqual(ai.provider, "chatgpt"); XCTAssertEqual(s.maker?.ai, "")
         do { try await api.useKey("nope"); XCTFail("not a key") } catch is HubError {}
+
+        let key = try await api.onlyPairedPhones(true, name: "Test phone")
+        let paired = HubAPI(base: base, key: key)
+        let phones = try await paired.phones()
+        XCTAssertTrue(phones.on); XCTAssertEqual(phones.phones.first { $0.id == phones.you }?.name, "Test phone")
+        let pin = try await paired.pairingCode(), second = try await api.pair(code: pin, name: "Second")
+        XCTAssertNotEqual(second, key)
+        do { _ = try await api.pair(code: "x", name: "No"); XCTFail("wrong code") } catch is HubError {}
+        let none = try await paired.onlyPairedPhones(false, name: "")
+        XCTAssertNil(none)
+        for p in try await paired.phones().phones { try await paired.removePhone(p.id) }
 
         let use = try await api.storage()
         XCTAssertGreaterThan(use.total, 0)

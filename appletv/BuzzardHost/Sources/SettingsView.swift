@@ -5,7 +5,7 @@ import SwiftUI
 /// beside it on an iPad; one after the other on an iPhone.
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case game, ages, sound, look, ai, wifi, diagnostics, feedback, hub
+        case game, ages, sound, look, phones, ai, wifi, diagnostics, feedback, hub
         var id: Self { self }               // the list selects by id, so it must be the page itself
 
         var title: String {
@@ -14,6 +14,7 @@ struct SettingsView: View {
             case .ages: "Players' ages"
             case .sound: "Sound and voice"
             case .look: "Theme and birthdays"
+            case .phones: "Who can host"
             case .ai: "AI assistants"
             case .wifi: "Wi-Fi"
             case .diagnostics: "Diagnostics"
@@ -28,6 +29,7 @@ struct SettingsView: View {
             case .ages: "person.2.fill"
             case .sound: "speaker.wave.2.fill"
             case .look: "paintpalette.fill"
+            case .phones: "lock.iphone"
             case .ai: "sparkles"
             case .wifi: "wifi"
             case .diagnostics: "stethoscope"
@@ -89,6 +91,7 @@ struct SettingsView: View {
             case .ages: AgeSettings()
             case .sound: SoundSettings(state: state)
             case .look: LookSettings(state: state)
+            case .phones: PhoneSettings(state: state)
             case .ai: AISettings(state: state)
             case .wifi: WifiSettings(state: state)
             case .diagnostics: DiagnosticsView()

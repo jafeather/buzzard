@@ -1,6 +1,7 @@
 import BuzzardKit
 import Foundation
 import Observation
+import UIKit
 
 /// The connection to one hub: the latest state, and doing things on the hub. While the hub can't
 /// be reached the last state stays on screen, and Bonjour looks for the same hub at a new address.
@@ -22,7 +23,10 @@ final class HostSession {
     @ObservationIgnored private let finder = MovedHubFinder()
     @ObservationIgnored private var sending: [HubAction] = []
 
-    var api: HubAPI { HubAPI(base: hub.url) }
+    /// This device's key, when it's paired to host this hub.
+    @ObservationIgnored private lazy var key = HostKeys.load(for: hub)
+
+    var api: HubAPI { HubAPI(base: hub.url, key: key) }
     var palette: Palette { .forTheme(state?.hub.theme?.id, banner: nil) }
     var gameRunning: Bool { connected && state.map { HostScreen($0.game).playing } == true }
 
@@ -38,7 +42,7 @@ final class HostSession {
 
     func start() {
         guard task == nil else { return }
-        let conn = HubConnection(base: hub.url, page: "host")
+        let conn = HubConnection(base: hub.url, page: "host", key: key)
         connection = conn
         task = Task { [weak self] in
             for await update in conn.hostStates() {
@@ -81,6 +85,33 @@ final class HostSession {
         hub.url = url
         SavedHub.save(hub)
         policy = ReconnectPolicy()
+        start()
+    }
+
+    // MARK: pairing (only when the hub lets only paired phones host)
+
+    /// Pairs this device with the code on the TV: nil, or what went wrong.
+    func pair(code: String) async -> String? {
+        await run(quiet: true) { [name = Self.deviceName] in
+            let new = try await $0.pair(code: code, name: name)
+            await self.use(new)
+        }
+    }
+
+    /// Lets only paired phones host (which pairs this one), or everyone.
+    func onlyPairedPhones(_ on: Bool) async -> String? {
+        await run(quiet: true) { [name = Self.deviceName] in
+            if let new = try await $0.onlyPairedPhones(on, name: name) { await self.use(new) }
+        }
+    }
+
+    private static var deviceName: String { UIDevice.current.name }
+
+    private func use(_ new: String) {
+        key = new
+        HostKeys.save(new, for: hub)
+        guard task != nil else { return }
+        stop()                              // the live connection opens again, now with the key
         start()
     }
 

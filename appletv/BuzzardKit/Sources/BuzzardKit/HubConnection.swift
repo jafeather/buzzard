@@ -10,13 +10,16 @@ public final class HubConnection: @unchecked Sendable {
     public let base: URL                          // http(s)://<hub>
     /// Which screen this is, for the hub's count of connected screens: "tv" or "host".
     public let page: String
+    /// The device's key, when it's paired to host (`HubAPI.pair`).
+    private let key: String?
     private var task: URLSessionWebSocketTask?
     private let session: URLSession
     private var stopped = false
 
-    public init(base: URL, page: String = "tv", session: URLSession = .shared) {
+    public init(base: URL, page: String = "tv", key: String? = nil, session: URLSession = .shared) {
         self.base = base
         self.page = page
+        self.key = key
         self.session = session
     }
 
@@ -27,6 +30,12 @@ public final class HubConnection: @unchecked Sendable {
         c.path = "/ws"
         c.queryItems = [URLQueryItem(name: "page", value: page)]
         return c.url!
+    }
+
+    var request: URLRequest {
+        var r = URLRequest(url: socketURL)
+        if let key { r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+        return r
     }
 
     /// An asset path from the state (e.g. "/static/img/logo.webp") as a full URL on this hub.
@@ -56,7 +65,7 @@ public final class HubConnection: @unchecked Sendable {
             let loop = Task { [weak self] in
                 var delay: UInt64 = 1, patience = self?.giveUpAfter ?? 0
                 while let self, !self.stopped, !Task.isCancelled {
-                    let t = self.session.webSocketTask(with: self.socketURL)
+                    let t = self.session.webSocketTask(with: self.request)
                     self.task = t
                     t.resume()
                     let every = self.pingEvery

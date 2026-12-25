@@ -13,10 +13,12 @@ public struct HostState: Decodable, Equatable, Sendable {
     public var cloud: CloudStatus?
     public var wifiJob: WifiJob?
     public var maker: MakerState?       // nil: the hub is older than game making
+    /// Only paired phones can host, and this isn't one: the rest is what a TV shows.
+    public var needsPairing: Bool
 
     public var game: GameState { hub.game }
 
-    enum CodingKeys: String, CodingKey { case games, birthdays, audio, cloud, maker, wifiJob = "wifi_job" }
+    enum CodingKeys: String, CodingKey { case games, birthdays, audio, cloud, maker, host, wifiJob = "wifi_job" }
 
     public init(from d: Decoder) throws {
         hub = try HubState(from: d)
@@ -27,6 +29,7 @@ public struct HostState: Decodable, Equatable, Sendable {
         cloud = try? c.decode(CloudStatus.self, forKey: .cloud)
         wifiJob = try? c.decode(WifiJob.self, forKey: .wifiJob)
         maker = try? c.decode(MakerState.self, forKey: .maker)
+        needsPairing = (try? c.decode(Bool.self, forKey: .host)) == false
     }
 
     public static func decode(_ data: Data) throws -> HostState {
@@ -232,6 +235,13 @@ public struct Agent: Decodable, Equatable, Sendable, Identifiable {
     public var lastUsed: Double?
 
     enum CodingKeys: String, CodingKey { case id, name, lastUsed = "last_used" }
+}
+
+/// The phones paired to host this hub; `you` is the id of the one that asked.
+public struct PairedPhones: Decodable, Equatable, Sendable {
+    public var on: Bool
+    public var you: String?
+    public var phones: [Agent]
 }
 
 public struct Voice: Decodable, Equatable, Sendable, Identifiable {

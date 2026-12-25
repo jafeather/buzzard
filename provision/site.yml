@@ -454,13 +454,23 @@
     # ------------------------------------------------------------------ Cloud AI (optional)
     # On when secrets.json has cloud_relay_url (and cloud_enroll_token for the first connection).
     # The app keeps one outbound connection to the relay (cloud/relay); see docs/cloud.md.
+    # The token can register any hub at the relay, so the app only gets it until the relay knows this
+    # hub (cloud.py then writes cloud_enrolled, and removes it if the relay ever asks again).
+    - name: Has the relay accepted this hub?
+      ansible.builtin.command: "cat {{ data_dir }}/cloud_enrolled"
+      register: enrolled
+      changed_when: false
+      failed_when: false
+
     - name: Cloud AI relay settings (readable by the app only)
       ansible.builtin.copy:
         dest: /etc/buzzard/cloud.json
-        content: "{{ {'relay_url': secrets.cloud_relay_url, 'enroll_token': secrets.cloud_enroll_token | default('')} | to_json }}\n"
+        content: "{{ {'relay_url': secrets.cloud_relay_url, 'enroll_token': '' if known else secrets.cloud_enroll_token | default('')} | to_json }}\n"
         owner: buzzard
         group: buzzard
         mode: "0600"
+      vars:
+        known: "{{ enrolled.rc == 0 and (enrolled.stdout | from_json).relay == secrets.cloud_relay_url.rstrip('/') }}"
       when: secrets.cloud_relay_url | default('') | length > 0
       no_log: true
       notify: Restart app
