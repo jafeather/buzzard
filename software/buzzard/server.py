@@ -13,6 +13,7 @@ import re
 import logging.handlers
 import time
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
@@ -21,7 +22,7 @@ from pydantic import BaseModel
 
 import asyncio
 
-from . import access, agents, cards, diag, history, os_update, storage
+from . import access, agents, cards, diag, history, os_update, power, storage
 from . import ai_accounts, chatgpt, guard, portal
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
@@ -519,6 +520,20 @@ def os_update_start(body: OsUpdate):
         raise HTTPException(400, "confirm must be true")
     try:
         return os_update.start(hub)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
+# --- restart and shut down (settings page) ------------------------------------
+class Power(BaseModel):
+    action: Literal["restart", "shutdown"]
+    during_game: bool = False
+
+
+@app.post("/api/power")
+def power_run(body: Power):
+    try:
+        return power.run(hub, body.action, body.during_game)
     except ValueError as e:
         raise HTTPException(409, str(e))
 

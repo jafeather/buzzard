@@ -189,6 +189,10 @@ WantedBy=graphical.target
 ### Shutting down
 
 - **Front button:** clean shutdown (the kernel handles it, no app needed). Press again to boot.
+- **Settings page:** **System** → **Restart** or **Shut down**, or the MCP tool `hub_power`. A polkit rule
+  (`files/buzzard-power.rules`) lets the app do that and nothing more. It's refused while an update is being installed,
+  and asks first when a game is being played, because that game is lost. After a shutdown, press the front button or
+  unplug the power and plug it back in.
 - Over SSH: `sudo poweroff`.
 - Pulling the plug mid-game is usually fine but risks the SD card; saved data is written as it
   happens, and `/var/lib/buzzard` is backed up nightly to `/var/lib/buzzard/backups`.

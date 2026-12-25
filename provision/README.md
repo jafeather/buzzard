@@ -141,7 +141,7 @@ joins whichever known network is in range.
 | Change a saved network's password | Host page → **Settings** → **Wi-Fi** → enter the same network name with the new password → **Save** |
 | See what the app is doing | `journalctl -u buzzard -f` |
 | Restart the app / TV screen | `sudo systemctl restart buzzard` / `sudo systemctl restart buzzard-kiosk` |
-| Shut down | Front button, or `sudo poweroff` |
+| Restart or shut down | Settings page → **System**; to shut down also the front button, or `sudo poweroff` |
 | Re-run setup | Run the step 4 command again; it keeps your saved passwords unless you say otherwise |
 
 ## If something goes wrong

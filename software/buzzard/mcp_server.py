@@ -26,6 +26,7 @@ from urllib.parse import parse_qs
 
 from . import access, agents, cards, cloud, diag, feedback, game_plan, history, storage, topics
 from . import os_update as osupdate
+from . import power
 from .engine import COLOR_NAMES, PLAYERS
 from .ladder import LADDERS, SAFE
 from .hub import ACTIONS, SIM, hub, player_id
@@ -68,6 +69,7 @@ Typical requests and how to handle them:
 - "How full is the SD card?" / "clear the audio of the games we've played": get_diagnostics (storage), game_audio.
 - "Is the card reader working?" / "call this card Space": nfc_cards.
 - "Update the hub's system" / "did the update work?": os_update.
+- "Restart Buzzard" / "turn the hub off": hub_power.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
 - "Let Buzzard write the game itself" / "use my ChatGPT plan" / "use my Claude key": make_game. Normally you write games
   yourself (plan_game, save_game); make_game spends the owner's plan or money, so only when they ask for it.
@@ -754,6 +756,18 @@ def os_update(action: Literal["status", "start"] = "status") -> dict:
     the owner hasn't turned it on (available: false). Not available to cloud assistants.
     """
     return osupdate.start(hub) if action == "start" else osupdate.status()
+
+
+@tool
+def hub_power(action: Literal["restart", "shutdown"], during_game: bool = False) -> dict:
+    """Restart the hub (back in about a minute) or shut it down, right away. Only when the user asks.
+
+    After a shutdown nobody can turn it on from here: someone has to press the hub's power button,
+    or unplug its power and plug it back in, so tell the user that first. A game being played is
+    lost, so that's refused unless during_game=true: ask the user before you set it. Refused while an update is
+    being installed. Your connection drops when it works. Not available to cloud assistants.
+    """
+    return power.run(hub, action, during_game)
 
 
 @tool
