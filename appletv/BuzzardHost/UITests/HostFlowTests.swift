@@ -378,19 +378,26 @@ final class HostFlowTests: XCTestCase {
         tap("seat-R"); tap("seat-G"); tap("seat-B"); tap("seat-Y")
         tap("Start the game")
         shot("pads-board")
-        tap("board-0-0")                            // the top row never has the Daily Double
         let red = app.buttons["Red's buzz pad"].firstMatch, lit = app.buttons["Green's buzz pad, lit"].firstMatch
         XCTAssertTrue(red.waitForExistence(timeout: 10))
+        // The top row never has the Daily Double, and this is its longest clue: a slow simulator must touch
+        // a pad while it's being read. Nobody buzzes in, so the time runs out.
+        tap("board-3-0")
         red.tap()                                   // too early, and that's all it does
         shot("pads-reading")
         XCTAssertTrue(lit.waitForExistence(timeout: 60))
         shot("pads-lit")
-        lit.tap()
+        tap("Show the answer")
+        tap("Back to the board")
+
+        tap("board-1-0")
+        XCTAssertTrue(lit.waitForExistence(timeout: 60))
+        lit.tap()                                   // at once: they're lit for 5 seconds
         tap("Check the answer")
         shot("pads-check")
         tap("Missed it")
         tap("Back to the board")
-        XCTAssertTrue(app.buttons["board-1-0"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["board-0-0"].waitForExistence(timeout: 10))
         XCUIDevice.shared.orientation = .portrait
         shot("pads-upright")
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -600,7 +607,7 @@ final class HostFlowTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.2)
         }
         shot("stuck")
-        XCTFail("the hub is in \(try phase()), not \(want). Alerts: \(app.alerts.allElementsBoundByIndex.map(\.label))")
+        XCTFail("the hub is in \(try phase()), not \(want). Alerts: \(app.alerts.allElementsBoundByIndex.map(\.label)). On screen:\n\(app.debugDescription)")
     }
 
     private func press(_ button: String) throws { _ = try request("api/press/\(button)", post: [:]) }
