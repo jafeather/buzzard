@@ -35,7 +35,7 @@ final class LocalTests: XCTestCase {
         try wait(h, for: .result)
     }
 
-    private func copy(_ id: String = "from-the-hub", voice: [String] = ["q0", "q0-0"]) throws -> GameCopy {
+    private func gameCopy(_ id: String = "from-the-hub", voice: [String] = ["q0", "q0-0"]) throws -> GameCopy {
         let game = try Data(contentsOf: Self.software.appendingPathComponent("games/family-quiz-ladder.json"))
         return GameCopy(id: id, game: game, readings: Dictionary(uniqueKeysWithValues: voice.map { ($0, .init(type: "mp3", ms: 3000, data: Data([1, 2]))) }),
                         players: [.init(id: "R", name: "Dad", picture: .init(file: "abc123.webp", data: Data([3]))), .init(id: "G", name: "Green"),
@@ -95,7 +95,7 @@ final class LocalTests: XCTestCase {
     func testReadingAloud() async throws {
         let s = store(), h = hub(s), voice = FakeVoice()
         h.voice = voice
-        try s.keep(copy(voice: []))
+        try s.keep(gameCopy(voice: []))
         try h.act(.load("from-the-hub"))
         XCTAssertEqual(voice.asked.count, 150)              // 30 questions with 4 answers each
         XCTAssertNil(h.state?.game.read)
@@ -119,7 +119,7 @@ final class LocalTests: XCTestCase {
         let s = store(), h = hub(s), voice = FakeVoice()
         h.voice = voice
         let all = (0..<30).flatMap { q in ["q\(q)"] + (0..<4).map { "q\(q)-\($0)" } }
-        try s.keep(copy(voice: all))
+        try s.keep(gameCopy(voice: all))
         try h.act(.load("from-the-hub")); try h.act(.start)
         XCTAssertTrue(voice.asked.isEmpty)
         let url = try XCTUnwrap(URL(string: h.state?.game.read?.url ?? ""))
@@ -131,7 +131,7 @@ final class LocalTests: XCTestCase {
         let s = store()
         XCTAssertEqual(s.games.map(\.id), ["family-quiz-ladder"])   // the board games need a later version
         s.setName("B", "Sam")
-        let c = try copy()
+        let c = try gameCopy()
         try s.keep(c)
         XCTAssertEqual(s.games.map(\.kept), [true, false])
         XCTAssertEqual(s.games[0].recordings, 2)

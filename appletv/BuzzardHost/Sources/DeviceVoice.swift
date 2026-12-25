@@ -43,9 +43,9 @@ final class DeviceVoice: LocalVoice {
         working = job
         let u = AVSpeechUtterance(string: text)
         u.voice = voice
-        synthesizer.write(u) { buffer in
+        synthesizer.write(u) { @Sendable [weak self] buffer in
             // Called on a thread of its own; an empty buffer is the end.
-            if writer.add(buffer) { Task { @MainActor [weak self] in self?.finish(job, text, part) } }
+            if writer.add(buffer) { Task { @MainActor in self?.finish(job, text, part) } }
         }
         Task { [weak self] in                       // it can fail without a word: go on without this one
             try? await Task.sleep(for: .seconds(30))
