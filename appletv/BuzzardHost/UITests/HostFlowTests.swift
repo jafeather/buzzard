@@ -325,6 +325,14 @@ final class HostFlowTests: XCTestCase {
         tap("Start the game")
         let walk = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Walk away'")).firstMatch
         XCTAssertTrue(walk.waitForExistence(timeout: 90))       // the question and four answers are read first
+        // This device's own voice made its files: without one, asking for it again is refused.
+        let refused = app.alerts["That didn't work"], voiced = Date().addingTimeInterval(20)
+        tap("Read it again")
+        while refused.waitForExistence(timeout: 2) {
+            refused.buttons["OK"].tap()
+            guard Date() < voiced else { XCTFail("the question has no voice"); break }
+            tap("Read it again")
+        }
         tap("lifeline-B")
         app.alerts.buttons["Use it"].firstMatch.tap()
         let next = app.buttons["Next question"].firstMatch, finish = app.buttons["Finish"].firstMatch
@@ -366,6 +374,7 @@ final class HostFlowTests: XCTestCase {
                                                          "questions": questions] as [String: Any]])
         }
         try save("Test question")
+        _ = try request("api/games/trip-ladder/archive", post: ["archived": false])      // where an earlier run left it
         app.launchArguments += ["-fresh", "YES"]
         app.launch()
         connected()

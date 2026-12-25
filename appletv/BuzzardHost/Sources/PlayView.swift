@@ -237,10 +237,19 @@ struct ReadAloudView: View {
 struct LeaderboardPanel: View {
     let rows: [LeaderRow]
     let ladder: Bool
+
+    var body: some View {
+        Panel(title: "All-time") { LeaderboardTable(rows: rows, ladder: ladder) }
+    }
+}
+
+struct LeaderboardTable: View {
+    let rows: [LeaderRow]
+    let ladder: Bool
     @Environment(\.colors) private var t
 
     var body: some View {
-        Panel(title: "All-time") {
+        VStack(alignment: .leading, spacing: 10) {
             if rows.isEmpty {
                 Note("Finish a game with named players to start the leaderboard.")
             } else {

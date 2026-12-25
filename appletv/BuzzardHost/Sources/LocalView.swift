@@ -64,10 +64,8 @@ private struct LocalHome: View {
                 .onChange(of: store.themeChoice) { session.start() }
             }
             .listRowBackground(t.plum)
-            Section {
-                LeaderboardPanel(rows: store.leaderboard, ladder: true)
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            }
+            Section("All-time") { LeaderboardTable(rows: store.leaderboard, ladder: true) }
+                .listRowBackground(t.plum)
             Section {
                 Button(PlayMode.buzzers.title) { changeMode(.buzzers) }.buttonStyle(.textRow)
                 Button("Back to the start") { changeMode(nil) }.buttonStyle(.textRow)
