@@ -11,6 +11,7 @@ struct HubPickerView: View {
     @State private var failed: String?
     @State private var typed = ""
     @Environment(\.colors) private var t
+    @Environment(\.changeMode) private var changeMode
 
     var body: some View {
         Form {
@@ -51,6 +52,11 @@ struct HubPickerView: View {
             } header: { Text("Or type its address") } footer: {
                 if let failed { Note(failed, bad: true) }
             }
+            .listRowBackground(t.plum)
+            Section {
+                Button(PlayMode.alone.title) { changeMode(.alone) }.buttonStyle(.textRow)
+                Button("Back to the start") { changeMode(nil) }.buttonStyle(.textRow)
+            } header: { Text("No hub here?") } footer: { Note(PlayMode.alone.about) }
             .listRowBackground(t.plum)
         }
         .themedForm(t)

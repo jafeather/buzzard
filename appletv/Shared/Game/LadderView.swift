@@ -157,8 +157,18 @@ private struct AnswerButton: View {
 private struct PromptLine: View {
     @Environment(\.colors) private var t
     @Environment(\.touch) private var touch
+    @Environment(\.noButtons) private var noButtons
     let prompt: LadderQuestion.Prompt
     let deadline: Date?
+
+    private func words(_ s: String) -> String {
+        if noButtons {
+            return s.replacingOccurrences(of: "Press any button", with: "Tap below")
+                .replacingOccurrences(of: "then press a color", with: "then tap an answer")
+                .replacingOccurrences(of: "Press the color of your answer · host button for lifelines", with: "Tap your answer, or a lifeline")
+        }
+        return touch == nil ? s : s.replacingOccurrences(of: "ress any button", with: "ress any button, or tap below,")
+    }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -166,7 +176,7 @@ private struct PromptLine: View {
             case .none:
                 EmptyView()
             case let .text(s):
-                Text(touch == nil ? s : s.replacingOccurrences(of: "ress any button", with: "ress any button, or tap below,"))
+                Text(words(s))
             case let .confirm(letter, family) where touch != nil:
                 Text(family ? "Ask the family! Is it \(letter)?" : "Is \(letter) your final answer?")
             case let .confirm(letter, family):
@@ -260,6 +270,7 @@ private struct LifelineMenu: View {
 /// The end of a climb: the winnings, how it went, and the all-time table by best climb.
 struct LadderDoneView: View {
     @Environment(\.colors) private var t
+    @Environment(\.noButtons) private var noButtons
     let result: LadderResult
     let leaderboard: [LeaderRow]
 
@@ -273,7 +284,7 @@ struct LadderDoneView: View {
                 .lineLimit(1).minimumScaleFactor(0.5)
             Text(result.summary).font(.display(32)).foregroundStyle(t.soft)
             if !leaderboard.isEmpty { table.padding(.top, 24) }
-            Text("Next up? Press your color to take the hot seat")
+            Text(noButtons ? "Next up? Tap Play it again" : "Next up? Press your color to take the hot seat")
                 .font(.display(34)).foregroundStyle(t.cream).padding(.top, 28)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

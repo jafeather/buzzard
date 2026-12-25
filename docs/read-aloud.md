@@ -83,6 +83,8 @@ clue opens -> hub puts game.read {key, url, ms, seq} in the state -> TV plays it
 - **The Apple TV app** does the same (`ReadPlayer` in BuzzardKit decides, `ReadingAudio` plays
   the MP3 with AVAudioPlayer): the speaker icon, the reading countdown and "BUZZ NOW!" match the
   web TV.
+- **Keeping a game on an iPad** (`appletv/BuzzardHost`) copies its audio: `GET /api/games/<id>/readings` lists
+  what's ready as `{"readings": {"q0": {"url", "ms"}, "q0-1": …}}` (a question, and its second answer).
 
 ### The voice service (`software/tts`, GPL-3.0)
 

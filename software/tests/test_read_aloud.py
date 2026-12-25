@@ -558,3 +558,12 @@ def test_storage_report(voice, client):
     page = client.get("/diag").text
     assert "/api/diag/storage" in page and 'href="/host"' in page
     assert 'href="/diag"' in client.get("/host").text
+
+
+def test_an_app_can_keep_a_games_readings(client, voice):
+    """The iPad app copies a game with its audio, to play it without the hub."""
+    j = client.get(f"/api/games/{voice.gid}/readings").json()["readings"]
+    assert set(j) == set(tts.game_texts(storage.load(voice.gid)))
+    for r in j.values():
+        assert r["ms"] > 0 and client.get(r["url"]).status_code == 200
+    assert client.get("/api/games/nope-not-here/readings").status_code == 404

@@ -129,6 +129,7 @@ private struct Header: View {
     let message: String
     let ring: Ring?
     let countdown: ReadingCountdown?
+    @Environment(\.noButtons) private var noButtons
 
     var body: some View {
         ZStack {
@@ -136,7 +137,7 @@ private struct Header: View {
                 ThemeImage(kind: .logo).frame(height: 70)
                 Text(title).font(.display(30)).foregroundStyle(t.soft).lineLimit(1)
                 Spacer()
-                RingView(ring: ring, countdown: countdown)
+                if !noButtons { RingView(ring: ring, countdown: countdown) }       // the Buzzard's own light
             }
             Text(message).font(.display(42)).foregroundStyle(t.gold).inkShadow()
                 .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: 1000)

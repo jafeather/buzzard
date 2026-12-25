@@ -29,6 +29,13 @@ targets:
       - path: ../Art/Fonts
         includes: ["*.ttf"]
         buildPhase: resources
+      # For playing without a hub: the games and themes that come with Buzzard, as they are.
+      - path: ../../software/buzzard/games
+        type: folder
+        buildPhase: resources
+      - path: ../../software/buzzard/static/themes
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: BuzzardKit
     settings:

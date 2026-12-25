@@ -6,6 +6,7 @@ import SwiftUI
 struct TitleView: View {
     @Environment(\.colors) private var t
     @Environment(\.touch) private var touch
+    @Environment(\.noButtons) private var noButtons
     let game: String
     let joined: [Player]
     let everyone: [Player]
@@ -16,7 +17,8 @@ struct TitleView: View {
     private var hint: String {
         if ladderLevels != nil {
             return joined.first.map { "\($0.name) plays, everyone else can help when asked" }
-                ?? "Who's playing? Press your button\(orTap) to take the hot seat"
+                ?? (noButtons ? "Who's playing? Tap your picture to take the hot seat"
+                              : "Who's playing? Press your button\(orTap) to take the hot seat")
         }
         return joined.isEmpty ? "Players: press your button\(orTap) to join (nobody pressed = everyone plays)"
                               : "\(joined.count) playing · the others sit out · press\(touch == nil ? "" : " or tap") again to drop out"
@@ -42,7 +44,7 @@ struct TitleView: View {
                 }
                 HStack(spacing: 46) {
                     ForEach(everyone) { JoinSlot(player: $0, inText: ladderLevels == nil ? "I'M IN!" : "IN THE HOT SEAT",
-                                                 outText: "\(touch == nil ? "press" : "press or tap") to " + (ladderLevels == nil ? "join" : joined.isEmpty ? "play" : "take over"))
+                                                 outText: "\(touch == nil ? "press" : noButtons ? "tap" : "press or tap") to " + (ladderLevels == nil ? "join" : joined.isEmpty ? "play" : "take over"))
                         .tappable(.seat($0.id), id: "seat-\($0.id)", label: "\($0.name), \($0.joined ? "in" : "not in yet")") }
                 }
                 .padding(.top, 28).padding(.bottom, 15)
