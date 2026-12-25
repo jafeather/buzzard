@@ -1,0 +1,13 @@
+// Lets the Buzzard app (user "buzzard") restart and shut down the hub, for the settings page and
+// the hub_power MCP tool. "multiple-sessions": the TV screen's own login counts as one.
+// Installed by provision/site.yml to /etc/polkit-1/rules.d/51-buzzard-power.rules
+polkit.addRule(function (action, subject) {
+  if (subject.user !== "buzzard") return polkit.Result.NOT_HANDLED;
+  var allowed = [
+    "org.freedesktop.login1.reboot",
+    "org.freedesktop.login1.reboot-multiple-sessions",
+    "org.freedesktop.login1.power-off",
+    "org.freedesktop.login1.power-off-multiple-sessions",
+  ];
+  return allowed.indexOf(action.id) >= 0 ? polkit.Result.YES : polkit.Result.NOT_HANDLED;
+});

@@ -17,7 +17,7 @@
   <div class="brand"><span class="title">Settings</span>
     <a class="tb" id="to-game" href="/host">Back to game</a></div>
   <div id="now"></div>
-  <nav class="jump"><a href="#game">Game</a><a href="#ages">Ages</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#phones">Phones</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#system" id="os-nav" class="hide">System</a><a href="#help">Help</a></nav>
+  <nav class="jump"><a href="#game">Game</a><a href="#ages">Ages</a><a href="#sound">Sound</a><a href="#look">Look</a><a href="#phones">Phones</a><a href="#ai">AI</a><a href="#wifi">Wi-Fi</a><a href="#system" id="os-nav">System</a><a href="#help">Help</a></nav>
 </div>
 
 <div class="wrap">
@@ -201,9 +201,19 @@
   </div>
   </section>
 
-  <section id="system" class="hide">
-  <h2>System update</h2>
+  <section id="system">
+  <h2>System</h2>
   <div class="card">
+    <div id="pw-ask" class="hide">
+      <p style="margin:0;font-weight:700" id="pw-q"></p>
+      <div class="btns"><button id="pw-no">Cancel</button><button class="gold" id="pw-yes"></button></div>
+    </div>
+    <div class="btns" id="pw-btns" style="margin-top:0"><button id="pw-restart">Restart</button><button id="pw-shutdown">Shut down</button></div>
+    <p id="pw-msg" class="hide" style="margin:0;font-weight:700"></p>
+    <div id="pw-err" style="color:var(--coral);font-weight:700;font-size:14px;margin-top:6px"></div>
+  </div>
+  <div class="card hide" id="os-card">
+    <p class="sub" style="margin:0 0 4px">System update</p>
     <p style="margin:0;font-weight:700" id="os-msg"></p>
     <p class="sub" style="margin:4px 0 0" id="os-when"></p>
     <div id="os-checks"></div>
@@ -580,6 +590,36 @@ $("wifi-show").onclick = () => {
 };
 
 
+// --- Restart and shut down -------------------------------------------------------
+// Asks on the page, not with confirm(): the window a phone opens on the setup Wi-Fi can't show one.
+let pwAction;
+const pwShow = (id) => { for (const x of ["pw-btns", "pw-ask", "pw-msg"]) $(x).classList.toggle("hide", x !== id); };
+function askPower(action) {
+  pwAction = action;
+  const off = action === "shutdown", g = S && S.game;
+  $("pw-err").textContent = "";
+  $("pw-q").textContent = (off ? "Shut down the hub? To turn it on again you press its power button, or unplug the power and plug it back in."
+    : "Restart the hub? It takes about a minute.") + (g && g.started && g.phase !== "done" ? " The game being played will be lost." : "");
+  $("pw-yes").textContent = off ? "Shut down" : "Restart";
+  pwShow("pw-ask");
+}
+$("pw-restart").onclick = () => askPower("restart");
+$("pw-shutdown").onclick = () => askPower("shutdown");
+$("pw-no").onclick = () => pwShow("pw-btns");
+$("pw-yes").onclick = async () => {
+  const g = S && S.game;
+  $("pw-yes").disabled = true;
+  try {
+    const r = await fetch("/api/power", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: pwAction, during_game: !!(g && g.started && g.phase !== "done") }) });
+    const j = await r.json();
+    if (!r.ok) { $("pw-err").textContent = `Not done: ${j.detail}.`; pwShow("pw-btns"); return; }
+    $("pw-msg").textContent = j.message;        // after a restart this page loads again by itself (shared.js)
+    pwShow("pw-msg");
+  } catch { $("pw-err").textContent = "The hub didn't answer. It may already be going off."; pwShow("pw-btns"); }
+  finally { $("pw-yes").disabled = false; }
+};
+
 // --- System update (docs/deploy.md) ---------------------------------------------
 let osTimer;
 const osDay = (t) => new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -589,7 +629,7 @@ async function loadOs() {
   let u;
   try { u = await (await fetch("/api/os-update")).json(); }
   catch { $("os-when").textContent = "The hub isn't answering. It may be restarting."; osTimer = setTimeout(loadOs, 5000); return; }
-  for (const id of ["system", "os-nav"]) $(id).classList.toggle("hide", !u.available);
+  $("os-card").classList.toggle("hide", !u.available);
   const busy = u.state === "running";
   $("os-msg").textContent = busy ? `${u.message}…`.replace(/\.…$/, ".") : u.message || "Not updated from here yet.";
   $("os-msg").style.color = u.state === "failed" ? "var(--coral)" : "";

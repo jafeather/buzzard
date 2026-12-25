@@ -347,6 +347,12 @@
         dest: /etc/polkit-1/rules.d/50-buzzard-network.rules
         mode: "0644"
 
+    - name: Let the app restart and shut down the hub (settings page) and nothing else
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/buzzard-power.rules"
+        dest: /etc/polkit-1/rules.d/51-buzzard-power.rules
+        mode: "0644"
+
     - name: Tailscale up with a saved auth key (optional; bootstrap normally logs in by QR code)
       ansible.builtin.shell:
         cmd: |
