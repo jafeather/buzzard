@@ -4,6 +4,10 @@ SwiftUI, iOS 17, one app for both. It does what the hub's web pages for the host
 (`/host`), change settings (`/settings`) and check the hardware (`/diag`). It can also show the game
 itself, for [playing without a TV](#playing-without-a-tv).
 
+It opens on two buttons and remembers the choice: **Buzzer game** (all of that) and **iPad only** (or iPhone
+only), for [playing without a hub](#playing-without-a-hub). Either way leads back to the other: Settings → This
+hub, the hub picker, or the bottom of the iPad-only list.
+
 | Tab | What's there |
 | --- | --- |
 | Play | The buttons for this moment, the clue and its answer, wagers, the final round, quiz ladder controls, read-aloud, the board (tap a played clue to fix its result), players, the all-time table |
@@ -14,7 +18,7 @@ An iPad shows the buttons and the board side by side, and the settings list next
 
 ## Playing without a TV
 
-**Play on this iPad** (or iPhone, held sideways) on the Play tab turns the app into the game's screen, for
+**Show the game here** (an iPhone held sideways) on the Play tab turns the app into the game's screen, for
 a few players on the couch. It draws the Apple TV app's screens (`../Shared/Game`) with its sounds and the
 clues read aloud, and nobody has to host:
 
@@ -29,6 +33,24 @@ clues read aloud, and nobody has to host:
 
 What a tap does and what the bar offers is in BuzzardKit (`Couch.swift`), with tests. Taps go through the
 same actions as the host's buttons.
+
+## Playing without a hub
+
+**iPad only** plays the Quiz Ladder with no hub, buttons or Wi-Fi, for example on a plane. It uses the same screens;
+everything is tapped.
+
+- **Games:** the quiz ladder that comes with Buzzard, and copies. In a Buzzer game, the Games tab has **Keep on
+  this iPad** on every quiz ladder: it copies the questions, the hub's recorded voice, and the players' names and
+  pictures. If the game changes on the hub, that turns into **Update the copy**. Swipe a copy left to remove it.
+- **Reading aloud:** with the hub's recordings; without them, in the device's own voice (`DeviceVoice`).
+- **Results** stay on this device, in a table of their own. So does which questions were shown.
+- Not here: board games (coming, with buzz pads on the screen), making new games, birthdays.
+
+`LadderRules` in BuzzardKit is a Swift version of the hub's `ladder.py`. `software/tools/rule_recordings.py`
+records whole climbs with the hub's rules in `../Recordings`, and BuzzardKit's tests replay them step by step, so
+the two can't drift apart. **When you change `ladder.py`, run that tool and change `LadderRules` too** (pytest
+fails until you do the first, BuzzardKit's tests until the second). `LocalHub` does what `hub.py` does around the
+rules, and `LocalStore` keeps the files. Themes and games are the hub's own folders, put in the app as they are.
 
 ## How it talks to the hub
 
@@ -58,9 +80,10 @@ cd appletv/BuzzardHost && xcodegen && open BuzzardHost.xcodeproj
 ```
 
 - Previews use the hub states in `appletv/Fixtures`.
-- Debug builds take `-connect http://localhost:8765` to skip the hub picker.
+- Debug builds take `-connect http://localhost:8765` to skip the hub picker, and `-local test` to keep
+  games and results for playing without a hub apart from the real ones (`-fresh YES` empties them first).
 - `./run-ui-tests.sh` starts a hub in simulator mode with a stand-in for ChatGPT (`test_hub.py`),
-  then hosts a board game and a quiz ladder, plays both without a host, makes a new game and opens every settings page on an iPhone and an iPad simulator. CI runs it on every pull request
+  then hosts a board game and a quiz ladder, plays both without a host, plays one without the hub, makes a new game and opens every settings page on an iPhone and an iPad simulator. CI runs it on every pull request
   and keeps the screenshots (artifact `host-app-screenshots`).
 - `HUB_ADDRESS=http://localhost:8765 swift test --filter LiveHubTests` in `../BuzzardKit` checks
   every request against a simulator hub, without the app.

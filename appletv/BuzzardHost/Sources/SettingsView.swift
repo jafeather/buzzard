@@ -684,6 +684,7 @@ private struct HubSettings: View {
     let leave: () -> Void
     @Environment(HostSession.self) private var session
     @Environment(\.colors) private var t
+    @Environment(\.changeMode) private var changeMode
 
     var body: some View {
         Form {
@@ -696,7 +697,8 @@ private struct HubSettings: View {
             .listRowBackground(t.plum)
             Section {
                 Button("Choose another hub", action: leave).buttonStyle(.textRow)
-            } footer: { Note("A game on this hub keeps going.") }
+                Button(PlayMode.alone.title) { changeMode(.alone) }.buttonStyle(.textRow)
+            } footer: { Note("A game on this hub keeps going. \(PlayMode.alone.title) needs no hub: \(PlayMode.alone.about)") }
             .listRowBackground(t.plum)
         }
     }

@@ -12,7 +12,10 @@ struct GamesView: View {
     @State private var importing = false
     @State private var making = false
     @State private var ask: Ask?
+    @State private var keeping: [String: Double] = [:]      // copies being made: how far along
+    @State private var changed: Set<String> = []            // kept here, but different on the hub now
     @Environment(HostSession.self) private var session
+    @Environment(\.localStore) private var store
     @Environment(\.colors) private var t
 
     var body: some View {
@@ -62,6 +65,7 @@ struct GamesView: View {
         .sheet(isPresented: $importing) { ImportView(playable: !playing, played: played) }
         // Something changed on the hub (here or on another device): the archive may have, too.
         .onChange(of: state.games) { if archived != nil { Task { await loadArchived() } } }
+        .task(id: state.games) { await compare() }
         .onChange(of: playing) { if archived != nil { Task { await loadArchived() } } }
     }
 
@@ -116,8 +120,52 @@ struct GamesView: View {
                         .buttonStyle(.chunky(small: true, fill: false)).accessibilityLabel("Archive")
                 }
             }
+            if LocalStore.playable(g) { keeper(g) }
         }
         .padding(.vertical, 4)
+    }
+
+    /// Copies the game to this device, to play it with no hub.
+    @ViewBuilder private func keeper(_ g: GameInfo) -> some View {
+        let device = UIDevice.current.model
+        if let done = keeping[g.id] {
+            ProgressView(value: done) { Note("Copying to this \(device)…") }
+        } else if let copy = store?.kept(g.id) {
+            let more = (state.audio.games[g.id]?.ready ?? 0) > copy.recordings
+            if changed.contains(g.id) || more {
+                Button("Update the copy on this \(device)") { keep(g) }.buttonStyle(.chunky(small: true, fill: false))
+                    .accessibilityLabel("Update the copy of \(g.title) on this \(device)")
+            } else {
+                Label("On this \(device), also without the hub", systemImage: "checkmark.circle.fill")
+                    .font(.nunito(13, bold: true)).foregroundStyle(t.zap)
+            }
+        } else {
+            Button("Keep on this \(device)") { keep(g) }.buttonStyle(.chunky(small: true, fill: false))
+                .accessibilityLabel("Keep \(g.title) on this \(device)")
+        }
+    }
+
+    private func keep(_ g: GameInfo) {
+        guard let store, keeping[g.id] == nil else { return }
+        keeping[g.id] = 0
+        let players = state.game.players
+        Task {
+            await session.run { api in
+                let copy = try await api.copy(g.id, players: players) { done in Task { @MainActor in if keeping[g.id] != nil { keeping[g.id] = done } } }
+                try await store.keep(copy)
+            }
+            keeping[g.id] = nil
+            changed.remove(g.id)
+        }
+    }
+
+    /// Finds the copies that aren't what the hub has any more.
+    private func compare() async {
+        guard let store else { return }
+        for g in state.games where store.kept(g.id) != nil {
+            guard let now = try? await session.api.gameFile(g.id) else { continue }
+            if store.matches(now, g.id) { changed.remove(g.id) } else { changed.insert(g.id) }
+        }
     }
 
     private func play(_ g: GameInfo) {

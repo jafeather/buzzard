@@ -64,6 +64,7 @@ final class ThemeArt {
 
     private static func fetch(_ path: String?, _ base: URL, _ fresh: Bool) async -> UIImage? {
         guard let path, let url = URL(string: path, relativeTo: base)?.absoluteURL else { return nil }
+        if url.isFileURL { return UIImage(contentsOfFile: url.path) }      // playing without a hub
         var req = URLRequest(url: url, timeoutInterval: 15)
         if fresh { req.cachePolicy = .reloadRevalidatingCacheData }
         guard let (data, resp) = try? await URLSession.shared.data(for: req),

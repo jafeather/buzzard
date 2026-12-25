@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The game on this iPad (or iPhone) instead of a TV, for players on the couch: the TV's screens
 /// (../../Shared/Game), where clues, answers and players can be tapped, and a bar below with what
-/// comes next. Nobody has to host. Buzzing in stays on the hub's buttons, so it's fair.
+/// comes next. Nobody has to host. Buzzing in stays on the hub's buttons, so it's fair. A quiz ladder
+/// needs no buttons, so it also works with no hub at all (`session.local`).
 struct CouchView: View {
     let state: HostState
     let chooseGame: () -> Void
@@ -22,12 +23,12 @@ struct CouchView: View {
         let frame = checking ? TVFrame.from(state.hub).showingAnswer(g) : TVFrame.from(state.hub)
         GeometryReader { geo in
             if geo.size.width < 600, geo.size.height > geo.size.width {
-                TurnSideways(leave: leave)
+                TurnSideways(leave: goBack)
             } else {
                 VStack(spacing: 8) {
                     GameCanvas(frame: frame)
                     CouchBar(state: state, step: CouchStep(g, checking: checking), sound: $sound, ask: $ask,
-                             check: { checked = moment }, chooseGame: chooseGame, leave: leave)
+                             check: { checked = moment }, chooseGame: chooseGame, leave: goBack)
                 }
                 .padding(.horizontal, 12).padding(.bottom, 6)
                 // The string of lights hangs from the very top, about 48 points down.
@@ -45,11 +46,18 @@ struct CouchView: View {
         .overlay { FullScreenEffects(frame: frame) }
         .overlay(alignment: .top) { if t.palette.lights { StringLights().ignoresSafeArea() } }
         .environment(\.touch, { tapped($0) })
+        .environment(\.noButtons, session.local != nil)
         .confirms($ask)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onChange(of: sound, initial: true) { _, on in session.sound.turn(on: on, state: state.hub, base: session.hub.url) }
         .onDisappear { session.sound.turn(on: false, state: nil, base: session.hub.url) }
+    }
+
+    /// A game on a hub goes on; one on this device alone ends.
+    private func goBack() {
+        guard session.local != nil, HostScreen(state.game).playing else { return leave() }
+        ask = Ask(title: "Stop this game?", message: "This climb won't count.", button: "Stop the game", destructive: true, action: leave)
     }
 
     private func tapped(_ tap: ScreenTap) {
@@ -66,6 +74,10 @@ struct CouchView: View {
             session.act(action)
         }
     }
+}
+
+private extension HostSession {
+    var backTitle: String { local == nil ? "Back to the host screen" : "Back to your games" }
 }
 
 extension Ask {
@@ -113,12 +125,13 @@ private struct FullScreenEffects: View {
 /// An upright iPhone is too narrow for a board.
 private struct TurnSideways: View {
     let leave: () -> Void
+    @Environment(HostSession.self) private var session
 
     var body: some View {
         VStack(spacing: 18) {
             Image(systemName: "rotate.right").font(.system(size: 54))
             Text("Turn your phone sideways to play on it").font(.lilita(24)).multilineTextAlignment(.center)
-            Button("Back to the host screen", action: leave).buttonStyle(.chunky()).frame(maxWidth: 300)
+            Button(session.backTitle, action: leave).buttonStyle(.chunky()).frame(maxWidth: 300)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -140,7 +153,7 @@ private struct CouchBar: View {
     var body: some View {
         let g = state.game
         HStack(spacing: 12) {
-            icon("xmark", "Back to the host screen", action: leave)
+            icon("xmark", session.backTitle, action: leave)
             now(g).frame(maxWidth: .infinity)
             if HostScreen(g).canReplay, g.settings.readAloud {
                 icon("arrow.counterclockwise", "Read it again") { session.act(.readReplay) }
@@ -221,7 +234,7 @@ private struct CouchBar: View {
                 HStack(spacing: 14) { ForEach(waiting) { finalist($0) } }
             }
         case .choose:
-            row("Tap your answer, or press its color") { walkAway(g) }
+            row(session.local != nil ? "Tap your answer" : "Tap your answer, or press its color") { walkAway(g) }
         case .menu:
             line("Tap one, or press the host button to go back")
         case let .confirm(letter):

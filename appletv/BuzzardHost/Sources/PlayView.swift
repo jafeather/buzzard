@@ -103,8 +103,8 @@ struct PlayView: View {
                 Button("Choose a game", action: chooseGame).buttonStyle(.chunky(.gold))
             }
             if !g.started {
-                Button("Play on this \(UIDevice.current.model)", action: showGame).buttonStyle(.chunky())
-                Note("No TV? The game shows here instead: players tap what they pick, and buzz in on the Buzzard's buttons.")
+                Button("Show the game here", action: showGame).buttonStyle(.chunky())
+                Note("No TV? The game shows on this \(UIDevice.current.model) instead: players tap what they pick, and buzz in on the Buzzard's buttons.")
             }
             if h.showsClueButtons { clueButtons(g, h) }
             if g.phase == .ddWager { DailyDoublePanel(game: g) }

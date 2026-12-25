@@ -10,6 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "software"))
 
 from buzzard import chatgpt, storage  # noqa: E402
 from buzzard.__main__ import main  # noqa: E402
+from buzzard.hub import hub  # noqa: E402
+from buzzard.server import app  # noqa: E402
 
 WORDS = ("anchor basket candle dragon engine feather garden hammer island jacket kettle ladder magnet needle "
          "orchard pepper quilt rocket saddle teapot umbrella velvet window yogurt zipper").split()
@@ -74,6 +76,15 @@ class StandIn(type(chatgpt.account)):
         return question("wrong" in want)
 
 
+async def save_over(body: dict) -> dict:
+    """Saves a game over the one with its id, which the host page's import never does."""
+    storage.save(body["game"], body["game"]["id"], overwrite=True)
+    await hub.broadcast()
+    return {"ok": True}
+
+
+app.post("/api/test/game")(save_over)
+app.router.routes.insert(0, app.router.routes.pop())        # before the one that takes everything
 chatgpt.account.__class__ = StandIn
 storage.mark_played("family-quiz-ladder", time.time())
 main()
