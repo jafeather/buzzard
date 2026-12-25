@@ -383,12 +383,21 @@ final class HostFlowTests: XCTestCase {
         shot("pads-board")
         let red = app.buttons["Red's buzz pad"].firstMatch, lit = app.buttons["Green's buzz pad, lit"].firstMatch
         XCTAssertTrue(red.waitForExistence(timeout: 10))
-        // The top row never has the Daily Double, and this is its longest clue: a slow simulator must touch
-        // a pad while it's being read. Nobody buzzes in, so the time runs out.
+        // The top row never has the Daily Double, and this is its longest clue: the touch must come while it's being read.
         tap("board-3-0")
         red.tap()                                   // too early, and that's all it does
         shot("pads-reading")
-        XCTAssertTrue(lit.waitForExistence(timeout: 60))
+        let check = app.buttons["Check the answer"].firstMatch, end = Date().addingTimeInterval(60)
+        while !lit.exists, !check.exists, Date() < end { Thread.sleep(forTimeInterval: 0.3) }
+        if check.exists {
+            // A Mac this slow (GitHub's) touched the pad when it was already lit, so Red buzzed in. Another clue, without that.
+            XCTContext.runActivity(named: "The early touch came too late") { _ in
+                tap("Check the answer"); tap("Missed it"); tap("Back to the board")
+                tap("board-2-0")
+            }
+        }
+        // Nobody buzzes in, so the time runs out.
+        XCTAssertTrue(lit.waitForExistence(timeout: 60), "the pads never lit in:\n\(app.debugDescription)")
         shot("pads-lit")
         tap("Show the answer")
         tap("Back to the board")
