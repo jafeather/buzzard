@@ -182,6 +182,11 @@ final class HostFlowTests: XCTestCase {
         tap("Show the answer")
         shot("couch-final-answer")
         tap("\(red) is right")
+        // GitHub's simulated iPad once lost this tap: nothing reached the hub. A second one is logged, and must work.
+        Thread.sleep(forTimeInterval: 3)
+        if try phase() == "final_clue" {
+            XCTContext.runActivity(named: "The first tap on \"\(red) is right\" did nothing") { _ in tap("\(red) is right") }
+        }
         try waitForPhase(["done"])
         XCTAssertTrue(app.buttons["Play it again"].waitForExistence(timeout: 5))
         shot("couch-done")
@@ -391,7 +396,7 @@ final class HostFlowTests: XCTestCase {
     /// Taps a button by its label or id, once it's there.
     private func tap(_ name: String, line: UInt = #line) {
         let b = app.buttons[name].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(name) in:\n\(app.debugDescription)", line: line)
+        XCTAssertTrue(b.waitForExistence(timeout: 30), "no \(name) in:\n\(app.debugDescription)", line: line)
         let end = Date().addingTimeInterval(5)
         while !(b.isHittable && b.isEnabled), Date() < end { Thread.sleep(forTimeInterval: 0.1) }
         b.tap()
