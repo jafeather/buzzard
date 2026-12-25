@@ -51,6 +51,9 @@ struct RootView: View {
         #endif
         let store = LocalStore(root: root, builtin: Bundle.main.url(forResource: "games", withExtension: nil),
                                themes: Bundle.main.url(forResource: "themes", withExtension: nil))
+        #if DEBUG
+        if folder != "Local" { store.themeChoice = "classic" }      // snow makes GitHub's simulators too slow to test
+        #endif
         _store = State(initialValue: store)
         #if DEBUG
         // `-connect http://localhost:8765` goes straight to a hub (a local simulator hub).

@@ -380,8 +380,9 @@ final class HostFlowTests: XCTestCase {
         connected()
         openTab("Games")
         let keep = app.buttons["Keep Trip Ladder on this \(device)"], kept = app.staticTexts["On this \(device), also without the hub"].firstMatch
-        XCTAssertTrue(keep.waitForExistence(timeout: 10))
+        _ = keep.waitForExistence(timeout: 3)       // the list only has the rows that are on screen
         scrollTo(keep)
+        XCTAssertTrue(keep.exists)
         shot("keep")
         keep.tap()
         XCTAssertTrue(kept.waitForExistence(timeout: 30))
@@ -389,7 +390,9 @@ final class HostFlowTests: XCTestCase {
         try save("New question")                    // the list looks again when it's opened
         openTab("Play"); openTab("Games")
         let update = app.buttons["Update the copy of Trip Ladder on this \(device)"]
-        XCTAssertTrue(update.waitForExistence(timeout: 20))
+        _ = update.waitForExistence(timeout: 5)
+        scrollTo(update)
+        XCTAssertTrue(update.waitForExistence(timeout: 10))
         update.tap()
         XCTAssertTrue(kept.waitForExistence(timeout: 30))
 
