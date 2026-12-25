@@ -535,11 +535,10 @@ final class HostFlowTests: XCTestCase {
         let code = app.textFields["Code from the TV"]
         XCTAssertTrue(code.waitForExistence(timeout: 90), "no pairing screen in:\n\(app.debugDescription)")
         shot("pair")
-        code.tap(); code.typeText("111111")
-        app.buttons["Pair"].tap()
+        code.tap(); code.typeText("111111")                    // the sixth digit sends it
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'wrong code'")).firstMatch.waitForExistence(timeout: 15))
-        code.tap(); code.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "123456")
-        app.buttons["Pair"].tap()
+        shot("pair-wrong")
+        code.tap(); code.typeText("123456")
         connected()
         openTab("Settings")
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'settings-phones' AND elementType IN %@",

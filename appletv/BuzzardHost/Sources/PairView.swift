@@ -25,10 +25,14 @@ struct PairView: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(t.muted, lineWidth: 2))
                     .focused($typing)
                     .accessibilityLabel("Code from the TV")
-                    .onChange(of: code) { _, new in if new.count > 6 { code = String(new.prefix(6)) } }
+                    .onChange(of: code) { _, new in
+                        if new.count > 6 { code = String(new.prefix(6)) }
+                        // By itself, since an iPad's number pad pops up over the button.
+                        else if new.count == 6, !pairing { pair() }
+                    }
+                if let problem { Note(problem, bad: true).multilineTextAlignment(.center) }
                 Button(pairing ? "Pairing…" : "Pair", action: pair).buttonStyle(.chunky(.gold))
                     .disabled(pairing || code.count < 6)
-                if let problem { Note(problem, bad: true).multilineTextAlignment(.center) }
                 Note("No TV? A phone that's already paired shows the code under Settings, Who can host.")
                     .multilineTextAlignment(.center)
                 Button("Choose another hub", action: leave).buttonStyle(.chunky(small: true, fill: false)).padding(.top, 12)
@@ -46,6 +50,7 @@ struct PairView: View {
         pairing = true
         Task {
             problem = await session.pair(code: code)        // paired: the hub's next state replaces this screen
+            if problem != nil { code = "" }                 // ready for another try
             pairing = false
         }
     }
