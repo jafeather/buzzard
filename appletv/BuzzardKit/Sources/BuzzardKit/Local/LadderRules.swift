@@ -347,10 +347,7 @@ public final class LadderRules {
             "can_swap": canSwap, "spare": !pool(level).isEmpty, "menu": false, "walk_armed": false, "family": family,
             "deadline_s": or(deadline == nil ? nil : deadlineS),
         ]
-        if let q = current.map({ questions[$0].raw }) {
-            if let s = q["sources"] as? [Any], !s.isEmpty { ladder["sources"] = s.map { $0 is String ? ["url": $0] : $0 } }
-            for k in ["image", "note"] { if let v = q[k] as? String, !v.isEmpty { ladder[k] = v } }
-        }
+        if let current { ladder.merge(refs(questions[current].raw)) { $1 } }
         return [
             "game_type": "ladder", "game_id": id, "title": title, "phase": phase.rawValue, "started": started, "message": message,
             "players": LocalPlayer.ids.map {
@@ -362,6 +359,14 @@ public final class LadderRules {
             "event": ["seq": event.seq, "type": event.type, "player": or(event.player)], "ladder": ladder,
         ]
     }
+}
+
+/// A question's or clue's sources, picture and note (refs.py).
+func refs(_ q: [String: Any]) -> [String: Any] {
+    var out: [String: Any] = [:]
+    if let s = q["sources"] as? [Any], !s.isEmpty { out["sources"] = s.map { $0 is String ? ["url": $0] : $0 } }
+    for k in ["image", "note"] { if let v = q[k] as? String, !v.isEmpty { out[k] = v } }
+    return out
 }
 
 /// The four players, by the color of their button on a hub.

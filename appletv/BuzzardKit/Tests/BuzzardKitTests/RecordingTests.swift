@@ -42,6 +42,50 @@ final class RecordingTests: XCTestCase {
         }
     }
 
+    func testTheBoardGameFollowsTheHub() throws {
+        let file = FixtureTests.dir.deletingLastPathComponent().appendingPathComponent("Recordings/board.json")
+        let games = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [[String: Any]])
+        XCTAssertGreaterThan(games.count, 5)
+        for (n, r) in games.enumerated() {
+            let dice = RecordedDice()
+            dice.left = r["dice"] as? [[Int]] ?? []
+            let g = try XCTUnwrap(BoardRules(XCTUnwrap(r["game"] as? [String: Any]), id: "recorded-\(n)", dice: dice))
+            for (p, ms) in r["handicaps"] as? [String: Int] ?? [:] { g.setHandicap(p, ms: ms) }
+            var want = try XCTUnwrap(r["first"] as? [String: Any])
+            same(g.snapshot(), want, "game \(n), before it starts")
+            for (i, s) in try XCTUnwrap(r["steps"] as? [[String: Any]]).enumerated() {
+                let what = "game \(n), step \(i) (\(s["op"] ?? ""))"
+                var refused: String?
+                do { try play(g, s) } catch { refused = error.localizedDescription }
+                XCTAssertEqual(refused, s["error"] as? String, what)
+                want.merge(s["changed"] as? [String: Any] ?? [:]) { $1 }
+                guard same(g.snapshot(), want, what) else { return }
+            }
+        }
+    }
+
+    private func play(_ g: BoardRules, _ s: [String: Any]) throws {
+        let p = s["player"] as? String ?? "", right = s["correct"] as? Bool ?? false, amount = s["amount"] as? Int ?? 0
+        switch s["op"] as? String {
+        case "join": g.join(p)
+        case "leave": g.join(p, false)
+        case "start": g.start()
+        case "select": g.select(s["category"] as! Int, s["clue"] as! Int)
+        case "open": g.open()
+        case "press": g.press(p, s["ts"] as! Int)
+        case "resolve": g.resolve(s["ts"] as! Int)
+        case "judge": g.judge(right)
+        case "timeout": g.timeout()
+        case "reveal": g.reveal()
+        case "board": g.board()
+        case "dd_wager": try g.dailyDouble(p, amount)
+        case "final_wager": try g.finalWager(p, amount)
+        case "final_clue": g.finalClue()
+        case "final_judge": try g.finalJudge(p, right)
+        default: XCTFail("unknown step \(s)")
+        }
+    }
+
     private func seen(_ c: [String: Any], _ data: [String: Any]) -> [String: Double] {
         let g = LadderRules(data, id: "")!
         return Dictionary(uniqueKeysWithValues: (c["seen"] as? [String: Double] ?? [:]).map { (g.questions[Int($0)!].key, $1) })
@@ -68,6 +112,11 @@ final class RecordingTests: XCTestCase {
     private func same(_ g: LadderRules, _ want: [String: Any], _ what: String) -> Bool {
         var have = g.snapshot()
         for (k, v) in have.removeValue(forKey: "ladder") as! [String: Any] { have["ladder.\(k)"] = v }
+        return same(have, want, what)
+    }
+
+    @discardableResult
+    private func same(_ have: [String: Any], _ want: [String: Any], _ what: String) -> Bool {
         var ok = Set(have.keys) == Set(want.keys)
         XCTAssertEqual(Set(have.keys), Set(want.keys), what)
         for (k, v) in want.sorted(by: { $0.key < $1.key }) {

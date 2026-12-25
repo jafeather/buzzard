@@ -27,8 +27,8 @@ See `v1-spec.md` for the full v1 feature list.
 - [ ] Make a game with your own AI account (`make-a-game.md`): ChatGPT sign-in, Claude and OpenAI
   keys, the `/make` screen and the same in the iOS app are built; still to do: a real game with a Claude key
 
-- [ ] Playing on an iPad or iPhone without a hub (`appletv/BuzzardHost/README.md`): the Quiz Ladder is built
-  (2026-12-25); next: board games, with buzz pads on the screen
+- [x] Playing on an iPad or iPhone without a hub (`appletv/BuzzardHost/README.md`): Quiz Ladder, and on an
+  iPad board games with buzz pads (2026-12-25)
 
 - [ ] System updates (`deploy.md` §5b). Built 2026-12-24: health check, **Update now** on the settings page (off unless the owner allows it), MCP `os_update`.
   Two copies of the system from first setup, and moving a hub to a new card (§5c, §5d), built 2026-12-24; not yet tried on a real Pi.

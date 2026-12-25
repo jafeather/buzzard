@@ -134,6 +134,9 @@ final class HostSession {
         }
     }
 
+    /// A finger on a buzz pad, at the touch's own time.
+    func press(_ player: String, at: TimeInterval) { local?.press(player, at: Int(at * 1e9)) }
+
     /// The same, for controls that need to know whether it worked.
     func send(_ a: HubAction) async -> Bool {
         if let local {

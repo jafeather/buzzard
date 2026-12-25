@@ -366,6 +366,39 @@ final class HostFlowTests: XCTestCase {
         XCTAssertTrue(buzzers.isHittable)
     }
 
+    /// A board game with no hub: touching a pad is buzzing in. iPhones are too small for it.
+    func testBuzzPadsWithoutAHub() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "board games need an iPad's screen")
+        app.launchArguments = ["-local", "test", "-fresh", "YES", "-mode", "alone"]
+        app.launch()
+        let play = app.buttons["Play Family Starter"]
+        XCTAssertTrue(play.waitForExistence(timeout: 90))
+        play.tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap("seat-R"); tap("seat-G"); tap("seat-B"); tap("seat-Y")
+        tap("Start the game")
+        shot("pads-board")
+        tap("board-0-0")                            // the top row never has the Daily Double
+        let red = app.buttons["Red's buzz pad"].firstMatch, lit = app.buttons["Green's buzz pad, lit"].firstMatch
+        XCTAssertTrue(red.waitForExistence(timeout: 10))
+        red.tap()                                   // too early, and that's all it does
+        shot("pads-reading")
+        XCTAssertTrue(lit.waitForExistence(timeout: 60))
+        shot("pads-lit")
+        lit.tap()
+        tap("Check the answer")
+        shot("pads-check")
+        tap("Missed it")
+        tap("Back to the board")
+        XCTAssertTrue(app.buttons["board-1-0"].waitForExistence(timeout: 10))
+        XCUIDevice.shared.orientation = .portrait
+        shot("pads-upright")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap("Back to your games")
+        app.alerts.buttons["Stop the game"].firstMatch.tap()
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+    }
+
     /// Copies a game from the hub, changes it there, copies it again, and finds it in the iPad-only list.
     func testKeepAGameOnThisDevice() throws {
         func save(_ first: String) throws {
