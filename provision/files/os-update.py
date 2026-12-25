@@ -9,7 +9,7 @@
 
 Runs as root. Started from the settings page or the os_update MCP tool: the app only creates the
 REQUEST file, and buzzard-os-update.path starts `run`. Progress and the result are in STATUS, which
-the app shows. The result also goes to the owner's phone (the feedback ntfy topic, if there is one).
+the app shows. The result also goes to the owner's inbox (docs/deploy.md §6c).
 
 It updates the system that is running, so a bad update is reported, NOT undone. Undo needs two
 copies of the system (docs/deploy.md, "System updates"). The app's own updater is update.sh; the two
@@ -39,7 +39,8 @@ STATUS = STATE / "status.json"
 PENDING = STATE / "pending.json"                        # an update is under way; survives the restart
 LOCK = Path("/run/buzzard-update.lock")                 # shared with update.sh
 HOLD = Path("/etc/buzzard/hold")
-FEEDBACK = Path("/etc/buzzard/feedback.json")
+ALERT = STATE / "alert.json"                             # an alert the app still has to deliver
+TAILNET = Path("/opt/buzzard/app/software/buzzard/tailnet.py")
 APP = "http://localhost"
 NEEDED_FREE = 1_500_000_000
 STABLE_S = 180          # the app must have run this long without a restart
@@ -203,21 +204,24 @@ def wait_healthy(before: dict, give_up_s: float = GIVE_UP_S) -> list[dict]:
 
 # --- telling the owner --------------------------------------------------------------------------
 def alert(title: str, text: str, tag: str, tries: int = 6) -> bool:
-    """Push to the owner's ntfy topic. Wi-Fi may still be coming up, so try for a minute."""
-    cfg = read(FEEDBACK)
-    url = str(cfg.get("ntfy_url") or "")
-    if not url.startswith("https://"):
-        return False
-    headers = {"Title": title, "Tags": tag}
-    if cfg.get("ntfy_token"):
-        headers["Authorization"] = f"Bearer {cfg['ntfy_token']}"
-    for i in range(tries):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, text.encode(), headers), timeout=10):
+    """Send to the owner's inbox on Tailscale (tailnet.py). It may still be connecting, so try for a minute;
+    after that the app keeps trying (feedback.py)."""
+    ALERT.unlink(missing_ok=True)               # an older one no longer matters
+    try:
+        spec = importlib.util.spec_from_file_location("tailnet", TAILNET)
+        m = importlib.util.module_from_spec(spec)
+        sys.dont_write_bytecode = True
+        spec.loader.exec_module(m)
+        for i in range(tries):
+            if not (why := m.send(title, text, tag)):
                 return True
-        except OSError:
+            if why == m.NO_INBOX:
+                break
             if i + 1 < tries:
                 time.sleep(10)
+    except Exception:                           # noqa: BLE001 - never let an alert stop an update or an undo
+        traceback.print_exc()
+    write(ALERT, {"at": time.time(), "title": title, "text": text, "tag": tag})
     return False
 
 

@@ -246,7 +246,7 @@ hub whose card you can reinstall yourself.
 3. It backs up the games, downloads everything, installs it (`apt-get full-upgrade`; the boot chip's firmware,
    `rpi-eeprom`, is left alone) and restarts, waiting for a game that started meanwhile.
 4. `buzzard-os-check.service` then checks for up to 10 minutes, shows the result on the settings page and
-   sends it to the feedback ntfy topic (§6c), if there is one.
+   sends it to your inbox (§6c), if there is one.
 
 | Check | Passes when | |
 |---|---|---|
@@ -409,16 +409,39 @@ sudo sh -c 'umask 077 && jq ".https_name = \"s1\"" /etc/buzzard/secrets.json > /
 sudo ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
 ```
 
-## 6c. Feedback (optional)
+## 6c. Feedback and alerts: your inbox on Tailscale (optional)
 
 Bug reports and ideas sent from the settings page (**Feedback**) or by an AI assistant (MCP
-`send_feedback`, including from claude.ai and ChatGPT) are kept on the hub
-(`feedback.jsonl` in the data folder). Set `feedback_ntfy_url` in `/etc/buzzard/secrets.json` to an
-[ntfy](https://ntfy.sh) topic, for example `https://ntfy.sh/<a long random topic>` or your own
-server. With a token-protected topic, also set `feedback_ntfy_token`. Then every message is pushed
-to your phone. Anything that couldn't be sent is retried at the next message and at startup. Setup
-asks for the URL; on an existing hub, add it the same way as `https_domain` above, then run
-`sudo buzzard-update`.
+`send_feedback`, including from claude.ai and ChatGPT) are kept on the hub (`feedback.jsonl` in the data
+folder) and sent to **your inbox**, together with the results of system updates (§5b). They only travel over
+Tailscale, never over the public internet.
+
+- **Hubs need no setup.** They look for a machine called `buzzard-inbox` on their Tailscale network and send to it.
+  Every hub gets this with its normal updates.
+- **Tailscale is required.** A hub that isn't logged in keeps its messages. So does one that can't reach the inbox;
+  it tries again every 10 minutes.
+- An older `feedback_ntfy_url` in `secrets.json` is ignored.
+
+**Set up the inbox once,** on a computer that's usually on and has Docker. It runs
+[ntfy](https://ntfy.sh), a small notification server, as its own machine on your Tailscale network:
+
+```bash
+cd provision/inbox
+docker compose up -d
+docker compose logs tailscale        # open the login link it shows
+```
+
+In the [Tailscale admin console](https://login.tailscale.com/admin/machines) the machine must be called exactly
+`buzzard-inbox`; choose **Disable key expiry** for it.
+
+**On your phone,** with Tailscale on: install the ntfy app, add a subscription to topic `buzzard`, choose **Use another
+server** and enter `http://buzzard-inbox`. Or open `http://buzzard-inbox/buzzard` in a browser.
+
+- **iPhone:** messages show when you open the app; notifications can come hours late. Apple only allows instant notifications through a public server, so
+  they're off. To allow them, add `NTFY_UPSTREAM_BASE_URL: https://ntfy.sh` in `compose.yaml`: ntfy.sh then learns that a
+  message arrived, not what it says.
+- **Who can read it:** everyone on your Tailscale network, hubs included. If a hub lives in someone else's home, limit
+  what it can reach with a rule in Tailscale's access controls.
 
 ## 7. Troubleshooting
 

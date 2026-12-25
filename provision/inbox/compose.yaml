@@ -1,0 +1,32 @@
+# The owner's inbox: gets bug reports and system update alerts from every hub (docs/deploy.md §6c).
+# Runs on any always-on computer with Docker. It joins your Tailscale network as its own machine,
+# `buzzard-inbox`, and opens no port on the computer or the internet.
+#
+#   docker compose up -d
+#   docker compose logs tailscale      # open the login link it shows, once
+services:
+  tailscale:
+    image: tailscale/tailscale:v1.106.6
+    network_mode: service:ntfy          # this way round: Tailscale may restart while it waits for the login
+    environment:
+      TS_HOSTNAME: buzzard-inbox        # the hubs look for exactly this name
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_AUTH_ONCE: "true"
+    volumes: [tailscale:/var/lib/tailscale]
+    depends_on: [ntfy]
+    restart: unless-stopped
+
+  ntfy:
+    image: binwiederhier/ntfy:v2.39.0
+    command: serve
+    environment:
+      NTFY_BASE_URL: http://buzzard-inbox
+      NTFY_LISTEN_HTTP: 127.0.0.1:80    # reachable through Tailscale only
+      NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+      NTFY_CACHE_DURATION: 720h         # a phone that was away for a month still gets everything
+    volumes: [ntfy:/var/cache/ntfy]
+    restart: unless-stopped
+
+volumes:
+  tailscale:
+  ntfy:

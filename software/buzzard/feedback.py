@@ -1,50 +1,34 @@
 """Feedback from the family: bug reports, ideas, questions, praise.
 
-Kept on the hub (feedback.jsonl in the data folder) and, when the owner has set one up, pushed to
-an ntfy topic (https://ntfy.sh or a self-hosted server) so it reaches their phone. Sent from the
-settings page or by an AI assistant (MCP send_feedback). Anything not delivered yet is retried with the
-next message and at startup.
-
-Config: /etc/buzzard/feedback.json {"ntfy_url": "https://ntfy.sh/<topic>", "ntfy_token": "..."}
-(written by provision/site.yml from secrets.json's feedback_ntfy_url / feedback_ntfy_token), or
-the BUZZARD_FEEDBACK_NTFY environment variable. Nothing about players or games is added beyond
+Kept on the hub (feedback.jsonl in the data folder) and sent to the owner's inbox, a machine on their
+Tailscale network (tailnet.py). It never goes anywhere else. Sent from the settings page or by an AI
+assistant (MCP send_feedback). Anything not delivered yet is retried every few minutes, and so is a
+system update alert that os-update.py couldn't deliver. Nothing about players or games is added beyond
 what the sender wrote, plus the hub's version and (if given) which game it was about.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import threading
 import time
 from pathlib import Path
 
-import httpx
-
-from . import diag, storage
+from . import diag, storage, tailnet
 
 KINDS = {"bug": ("Bug report", "bug"), "idea": ("Idea", "bulb"),
          "question": ("Question", "question"), "praise": ("Praise", "tada")}
 MAX_LEN = 2000
 PER_DAY = 20
-CONFIG = Path(os.environ.get("BUZZARD_FEEDBACK_CONFIG", "/etc/buzzard/feedback.json"))
+ALERT = Path(os.environ.get("BUZZARD_OS_DIR", "/var/lib/buzzard-os")) / "alert.json"      # root writes it
+RETRY_S = 600
 ISSUES = "https://github.com/jafeather/buzzard/issues"
 _lock = threading.Lock()
 
 
 def _file() -> Path:
     return storage.data_dir() / "feedback.jsonl"
-
-
-def config() -> dict:
-    url = os.environ.get("BUZZARD_FEEDBACK_NTFY", "")
-    token = os.environ.get("BUZZARD_FEEDBACK_NTFY_TOKEN", "")
-    if not url:
-        try:
-            c = json.loads(CONFIG.read_text())
-            url, token = c.get("ntfy_url", ""), c.get("ntfy_token", "")
-        except (OSError, ValueError):
-            pass
-    return {"ntfy_url": url, "ntfy_token": token} if url.startswith("https://") else {}
 
 
 def _all() -> list[dict]:
@@ -65,35 +49,48 @@ def recent(limit: int = 20) -> list[dict]:
     return list(reversed(_all()))[:limit]
 
 
-def _push(item: dict, cfg: dict) -> bool:
+def _push(item: dict) -> str:
     title, tag = KINDS[item["kind"]]
     lines = [item["message"], "", f"from: {item['from']}", f"hub: {item.get('hub') or '-'} · {item.get('version') or '?'}"]
     if item.get("game"):
         lines.append(f"game: {item['game']}")
-    headers = {"Title": f"Buzzard: {title}", "Tags": tag}
-    if cfg.get("ntfy_token"):
-        headers["Authorization"] = f"Bearer {cfg['ntfy_token']}"
-    try:
-        r = httpx.post(cfg["ntfy_url"], content="\n".join(lines).encode("utf-8"), headers=headers, timeout=10)
-        return r.status_code < 300
-    except httpx.HTTPError:
-        return False
+    return tailnet.send(f"Buzzard: {title}", "\n".join(lines), tag)
 
 
-def flush() -> int:
-    """Send anything not delivered yet. Returns how many went out."""
-    cfg = config()
-    if not cfg:
-        return 0
+def flush() -> str:
+    """Send anything not delivered yet. "" when nothing is left, else why not."""
+    why = ""
     with _lock:
         items, sent = _all(), 0
         for it in items:
-            if not it.get("sent") and _push(it, cfg):
+            if not it.get("sent"):
+                if why := _push(it):
+                    break                       # the rest wouldn't arrive either
                 it["sent"] = True
                 sent += 1
         if sent:
             _write(items)
-    return sent
+        return why or _flush_alert()
+
+
+def _flush_alert() -> str:
+    """The last system update alert, if os-update.py couldn't deliver it (at night the inbox may be off)."""
+    seen = storage.data_dir() / "alert_sent"
+    try:
+        a = json.loads(ALERT.read_text())
+        if seen.exists() and seen.read_text() == str(a["at"]):
+            return ""
+        if not (why := tailnet.send(a["title"], a["text"], a["tag"])):
+            seen.write_text(str(a["at"]))
+        return why
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""                               # none waiting
+
+
+async def keep_trying() -> None:
+    while True:
+        await asyncio.to_thread(flush)
+        await asyncio.sleep(RETRY_S)
 
 
 def submit(kind: str, message: str, sender: str, game: str | None = None, hub_name: str = "") -> dict:
@@ -117,14 +114,11 @@ def submit(kind: str, message: str, sender: str, game: str | None = None, hub_na
                 "sent": False}
         items.append(item)
         _write(items[-500:])
-    cfg = config()
-    if cfg:
-        flush()
+    why = flush()
     delivered = any(i.get("sent") for i in _all() if i.get("at") == item["at"])
     out = {"saved": True, "delivered": delivered}
-    if not cfg:
-        out["note"] = ("Saved on the hub. No feedback channel is set up on this hub, so it didn't go "
-                       f"anywhere else; bugs and ideas can also go to {ISSUES}")
-    elif not delivered:
-        out["note"] = "Saved on the hub; it couldn't reach the feedback channel right now and will retry."
+    if not delivered:
+        out["note"] = f"Saved on the hub, not sent yet: {why}. It tries again every few minutes."
+        if why in (tailnet.NO_TAILSCALE, tailnet.NO_INBOX):
+            out["note"] += f" Bugs and ideas can also go to {ISSUES}"
     return out
