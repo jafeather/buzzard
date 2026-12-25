@@ -806,7 +806,9 @@ def remove_ai_connection(agent_id: str) -> dict:
 async def wifi_status(scan: bool = False) -> dict:
     """The hub's Wi-Fi: current network and signal, Ethernet, whether its BuzzardSetup hotspot is on,
     saved networks (highest priority first) and the last join attempt. scan=true also lists
-    networks in range (takes a few seconds; may be empty while the hotspot is on)."""
+    networks in range (takes a few seconds; may be empty while the hotspot is on). setup_wifi is the
+    hotspot's name, password and address: the same on every hub, fine to tell the user. The hub turns
+    it on by itself when it finds no network 2 minutes after power-on."""""
     try:
         return await hub.wifi.overview(scan=scan)
     except RuntimeError as e:

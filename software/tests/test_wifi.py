@@ -1,7 +1,9 @@
 """Wi-Fi from the host page / MCP: nmcli parsing, the NetworkManager backend against scripted
 nmcli replies, the join-or-fall-back flow, and the HTTP + MCP surfaces (simulator backend)."""
 import asyncio
+import re
 import time
+from pathlib import Path
 
 import pytest
 
@@ -115,6 +117,16 @@ def test_cannot_forget_network_in_use():
     mgr = WifiManager(Nmcli(run=FakeNM()))
     with pytest.raises(ValueError, match="using"):
         asyncio.run(mgr.forget("Home WiFi"))
+
+
+def test_setup_wifi_matches_the_hotspot_script(client):
+    # The settings page and wifi_status say what to join; hotspot.sh is what really sets it.
+    script = (Path(__file__).parents[2] / "provision/files/hotspot.sh").read_text()
+    assert re.findall(r"^SSID=(.*)$", script, re.M) == [wifi.HOTSPOT]
+    assert re.findall(r"^\s*PASS=(.*)$", script, re.M) == [wifi.HOTSPOT_PASSWORD]
+    assert 8 <= len(wifi.HOTSPOT_PASSWORD) <= 63      # what WPA2 allows
+    setup = client.get("/api/wifi").json()["setup_wifi"]
+    assert setup == {"ssid": "BuzzardSetup", "password": "buzzard1", "url": "http://10.42.0.1/settings"}
 
 
 def test_wifi_page_api_and_mcp(client):

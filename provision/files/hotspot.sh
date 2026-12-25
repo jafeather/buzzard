@@ -3,9 +3,14 @@
 # Wi-Fi "BuzzardSetup" so phones can still join and host a game (http://10.42.0.1/host).
 # The app reads /run/buzzard/hotspot.json and shows the network name and password on the TV.
 #
+# The password is the same on every hub, on purpose: a new hub has to be reachable from a phone
+# with no TV and no cable. WPA2 needs at least 8 characters, so "buzzard" alone is too short.
+# Keep it the same as HOTSPOT_PASSWORD in software/buzzard/wifi.py (a test checks).
+#
 # Run by buzzard-hotspot.service (oneshot, after boot). Ethernet or any Wi-Fi counts as online.
 set -euo pipefail
 SSID=BuzzardSetup
+PASS=buzzard1
 WAIT=${HOTSPOT_WAIT:-120}
 INFO=/run/buzzard/hotspot.json
 
@@ -19,9 +24,6 @@ if online; then
   echo "network is up; no hotspot needed"
   exit 0
 fi
-
-PASS=$(jq -r '.hotspot_password // empty' /etc/buzzard/secrets.json)
-[ ${#PASS} -ge 8 ] || PASS=buzzard-setup
 
 if ! grep -qx "$SSID" <<<"$(nmcli -t -f NAME connection show)"; then
   nmcli connection add type wifi ifname wlan0 con-name "$SSID" ssid "$SSID" autoconnect no \
