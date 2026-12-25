@@ -96,8 +96,9 @@ final class HostFlowTests: XCTestCase {
         scrollTo(show)
         show.tap()
         let play = app.buttons["Play Family Starter"]
-        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        _ = play.waitForExistence(timeout: 3)
         scrollTo(play)
+        XCTAssertTrue(play.exists)
         shot("archived")
         play.tap()
         app.alerts.buttons["Play"].firstMatch.tap()

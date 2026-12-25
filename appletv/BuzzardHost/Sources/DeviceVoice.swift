@@ -17,6 +17,13 @@ final class DeviceVoice: LocalVoice {
     private var working: UUID?
     private var listener: Listener?                 // the synthesizer doesn't keep it
 
+    /// Clears away what was being written when the app was closed.
+    init() {
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasSuffix(".part.caf") {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
+    }
+
     func find(_ text: String) -> (url: URL, ms: Int)? {
         if let r = ready[text] { return r }
         let url = file(text)
