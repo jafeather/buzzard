@@ -247,7 +247,7 @@ full schema and tips.
 ## What assistants can't reach
 
 Playing on an iPad or iPhone without a hub (`appletv/BuzzardHost/README.md`) has no MCP: the server is part of
-the hub, which isn't there. Games and results kept on a device are only in the app. A quiz ladder an assistant
+the hub, which isn't there. Games and results kept on a device are only in the app. A game an assistant
 saves on the hub gets there with **Keep on this iPad** in the app.
 
 ## Keeping the MCP complete (for contributors and agents)

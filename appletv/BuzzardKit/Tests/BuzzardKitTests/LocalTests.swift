@@ -19,7 +19,8 @@ final class LocalTests: XCTestCase {
     private func store() -> LocalStore {
         LocalStore(root: root, builtin: Self.software.appendingPathComponent("games"), themes: Self.software.appendingPathComponent("static/themes"))
     }
-    private func hub(_ s: LocalStore) -> LocalHub { LocalHub(store: s, clock: { [unowned self] in self.now }) }
+    private func hub(_ s: LocalStore) -> LocalHub { LocalHub(store: s, clock: { [unowned self] in now }, uptime: { [unowned self] in ns }) }
+    private var ns: Int { Int((now - 1_799_999_000) * 1000) * 1_000_000 }
 
     /// Lets the clock run until players have to do something.
     private func wait(_ h: LocalHub, for phase: Phase) throws {
@@ -38,7 +39,7 @@ final class LocalTests: XCTestCase {
     private func gameCopy(_ id: String = "from-the-hub", voice: [String] = ["q0", "q0-0"]) throws -> GameCopy {
         let game = try Data(contentsOf: Self.software.appendingPathComponent("games/family-quiz-ladder.json"))
         return GameCopy(id: id, game: game, readings: Dictionary(uniqueKeysWithValues: voice.map { ($0, .init(type: "mp3", ms: 3000, data: Data([1, 2]))) }),
-                        players: [.init(id: "R", name: "Dad", picture: .init(file: "abc123.webp", data: Data([3]))), .init(id: "G", name: "Green"),
+                        players: [.init(id: "R", name: "Dad", handicapMs: 200, picture: .init(file: "abc123.webp", data: Data([3]))), .init(id: "G", name: "Green"),
                                   .init(id: "B", name: "Emma")])
     }
 
@@ -60,7 +61,7 @@ final class LocalTests: XCTestCase {
         XCTAssertEqual(end.seat?.name, "Emma")
 
         let later = store()                                 // the app was closed in between
-        XCTAssertEqual(later.leaderboard, [LeaderRow(name: "Emma", games: 1, wins: 1, best: 1_000_000)])
+        XCTAssertEqual(later.leaderboard("ladder"), [LeaderRow(name: "Emma", games: 1, wins: 1, best: 1_000_000)])
         XCTAssertEqual(later.name("G"), "Emma")
         XCTAssertEqual(later.saved.seen["family-quiz-ladder"]?.count, 15)
 
@@ -77,19 +78,102 @@ final class LocalTests: XCTestCase {
         try h.act(.load("family-quiz-ladder")); try h.act(.join("R", true)); try h.act(.start)
         try answer(h, right: false)
         try h.act(.next)
-        XCTAssertEqual(s.leaderboard.first?.best, 0)
+        XCTAssertEqual(s.leaderboard("ladder").first?.best, 0)
         try h.act(.acceptAnswer)
         try h.act(.next)
         try wait(h, for: .choosing)
         try h.act(.walkAway); try h.act(.next)
-        XCTAssertEqual(s.leaderboard, [LeaderRow(name: "Dad", games: 1, wins: 0, best: 100)])
+        XCTAssertEqual(s.leaderboard("ladder"), [LeaderRow(name: "Dad", games: 1, wins: 0, best: 100)])
+    }
+
+    private func board(_ s: LocalStore, final: Bool = false) throws {
+        var game: [String: Any] = ["title": "Two clues", "daily_doubles": 0, "categories": [["name": "Space", "clues": [
+            ["value": 200, "clue": "The planet we live on", "response": "What is Earth?"], ["value": 400, "clue": "The closest star to us", "response": "What is the Sun?"]]]]]
+        if final { game["final"] = ["category": "Oceans", "clue": "The largest one", "response": "What is the Pacific?"] }
+        try s.keep(GameCopy(id: "two-clues", game: JSONSerialization.data(withJSONObject: game), readings: [:], players: []))
+    }
+
+    func testABoardGameWithBuzzPads() async throws {
+        let s = store(), h = hub(s), voice = FakeVoice()
+        h.voice = voice
+        s.setName("R", "Dad"); s.setName("G", "Emma")
+        try board(s, final: true)
+        try h.act(.load("two-clues"))
+        XCTAssertEqual(voice.asked, ["The planet we live on", "The closest star to us", "The final category is: Oceans", "The largest one"])
+        try h.act(.join("R", true)); try h.act(.join("G", true)); try h.act(.start)
+        try h.act(.select(0, 0))
+        XCTAssertEqual(h.state?.game.phase, .reading)
+        XCTAssertEqual(try XCTUnwrap(h.state?.game.opensAt), now + 2.3, accuracy: 0.001)       // the reading, and a moment
+        XCTAssertEqual(CouchStep(h.state!.game, checking: false), .reading(byItself: true))
+        now += 2.2; h.tick()
+        h.press("R", at: ns)                                // too early: locked out for a quarter second
+        XCTAssertEqual(h.state?.game.message, "Dad buzzed too early!")
+        XCTAssertEqual(h.state?.game.event?.type, "early")
+        now += 0.11; h.tick()
+        XCTAssertEqual(h.state?.game.phase, .open)
+        h.press("R", at: ns)
+        XCTAssertEqual(h.state?.game.phase, .open)
+        h.press("B", at: ns)                                // blue isn't playing
+        XCTAssertEqual(h.state?.game.phase, .open)
+        h.press("G", at: ns)
+        XCTAssertEqual(h.state?.game.winner, "G")
+        try h.act(.correct); try h.act(.board)
+
+        // Nobody buzzes: time runs out.
+        try h.act(.select(0, 1))
+        now += 2.4; h.tick()
+        XCTAssertEqual(h.state?.game.phase, .open)
+        now += 5; h.tick()
+        XCTAssertEqual(h.state?.game.phase, .reveal)
+        XCTAssertEqual(h.state?.game.answerShown, false)
+        try h.act(.reveal); try h.act(.board)
+
+        XCTAssertEqual(h.state?.game.phase, .finalWager)
+        XCTAssertNotNil(h.state?.game.read)
+        try h.act(.finalWager("G", 150)); try h.act(.finalClue); try h.act(.finalJudge("G", true))
+        XCTAssertEqual(h.state?.game.phase, .done)
+        let table = [LeaderRow(name: "Emma", games: 1, wins: 1, best: 350), LeaderRow(name: "Dad", games: 1, wins: 0, best: 0)]
+        XCTAssertEqual(store().leaderboard("jeopardy"), table)
+        XCTAssertEqual(h.state?.hub.leaderboard, table)
+        XCTAssertTrue(s.leaderboard("ladder").isEmpty)
+        try h.act(.load("two-clues"))
+        XCTAssertEqual(h.state?.game.players.map(\.joined), [true, true, false, false])
+    }
+
+    func testAMissEndsTheClueAndHeadStartsCount() async throws {
+        let s = store(), h = hub(s)
+        s.setName("R", "Dad")
+        s.setHandicap("Dad", 300)
+        try board(s)
+        try h.act(.load("two-clues")); try h.act(.start); try h.act(.select(0, 0))
+        XCTAssertEqual(try XCTUnwrap(h.state?.game.opensAt), now + 3.55, accuracy: 0.001)      // no voice: time to read five words
+        now += 3.6; h.tick()
+        h.press("R", at: ns)
+        XCTAssertEqual(h.state?.game.phase, .open)          // Dad's touch waits
+        now += 0.2
+        h.press("Y", at: ns)
+        XCTAssertEqual(h.state?.game.winner, "Y")
+        for a in Couch.missed { try h.act(a) }
+        XCTAssertEqual(h.state?.game.phase, .reveal)
+        XCTAssertEqual(h.state?.game.player("Y")?.score, -200)
+        try h.act(.board); try h.act(.select(0, 1))
+        now += 5; h.tick()
+        h.press("R", at: ns)
+        XCTAssertEqual(h.state?.game.phase, .open)
+        now += 0.31; h.tick()
+        XCTAssertEqual(h.state?.game.winner, "R")           // alone, it just takes a little longer
+    }
+
+    func testAnIPhoneHasOnlyQuizLadders() async throws {
+        let s = LocalStore(root: root, builtin: Self.software.appendingPathComponent("games"), themes: nil, boards: false)
+        XCTAssertEqual(s.games.map(\.id), ["family-quiz-ladder"])
     }
 
     func testPlayersWithoutANameArentRanked() async throws {
         let s = store(), h = hub(s)
         try h.act(.load("family-quiz-ladder")); try h.act(.join("Y", true)); try h.act(.start)
         try answer(h, right: false); try h.act(.next)
-        XCTAssertTrue(s.leaderboard.isEmpty)
+        XCTAssertTrue(s.leaderboard("ladder").isEmpty)
     }
 
     func testReadingAloud() async throws {
@@ -129,16 +213,17 @@ final class LocalTests: XCTestCase {
 
     func testKeepingAGame() async throws {
         let s = store()
-        XCTAssertEqual(s.games.map(\.id), ["family-quiz-ladder"])   // the board games need a later version
+        XCTAssertEqual(s.games.map(\.id), ["family-quiz-ladder", "family-starter", "middle-school-challenge"])
         s.setName("B", "Sam")
         let c = try gameCopy()
         try s.keep(c)
-        XCTAssertEqual(s.games.map(\.kept), [true, false])
+        XCTAssertEqual(s.games.map(\.kept), [true, false, false, false])
         XCTAssertEqual(s.games[0].recordings, 2)
         XCTAssertNotNil(s.kept("from-the-hub"))
         XCTAssertNil(s.kept("family-quiz-ladder"))
         XCTAssertTrue(s.matches(c.game, "from-the-hub"))
         XCTAssertFalse(s.matches(Data(#"{"title": "Changed"}"#.utf8), "from-the-hub"))
+        XCTAssertEqual(s.handicap("Dad"), 200)
         XCTAssertEqual(LocalPlayer.ids.map(s.name), ["Dad", "Green", "Sam", "Yellow"])      // a name typed here stays
         XCTAssertEqual(try Data(contentsOf: XCTUnwrap(s.avatar("Dad"))), Data([3]))
 
@@ -147,7 +232,7 @@ final class LocalTests: XCTestCase {
         XCTAssertThrowsError(try s.keep(GameCopy(id: "../../oops", game: c.game, readings: [:], players: [])))
         XCTAssertTrue(s.matches(c.game, "from-the-hub"))
         s.remove("from-the-hub")
-        XCTAssertEqual(s.games.map(\.id), ["family-quiz-ladder"])
+        XCTAssertFalse(s.games.contains(where: \.kept))
     }
 
     func testGapsAreReadAsBlank() async {
@@ -183,6 +268,6 @@ final class LocalTests: XCTestCase {
         let s = store()
         try s.keep(c)
         XCTAssertTrue(s.matches(c.game, "family-quiz-ladder"))
-        XCTAssertEqual(s.games.map(\.recordings), [150])
+        XCTAssertEqual(s.kept("family-quiz-ladder")?.recordings, 150)
     }
 }

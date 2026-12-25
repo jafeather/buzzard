@@ -20,6 +20,10 @@ struct TitleView: View {
                 ?? (noButtons ? "Who's playing? Tap your picture to take the hot seat"
                               : "Who's playing? Press your button\(orTap) to take the hot seat")
         }
+        if noButtons {
+            return joined.isEmpty ? "Players: tap your picture to join (nobody tapped = everyone plays)"
+                                  : "\(joined.count) playing · the others sit out · tap again to drop out"
+        }
         return joined.isEmpty ? "Players: press your button\(orTap) to join (nobody pressed = everyone plays)"
                               : "\(joined.count) playing · the others sit out · press\(touch == nil ? "" : " or tap") again to drop out"
     }

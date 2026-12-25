@@ -120,7 +120,7 @@ struct GamesView: View {
                         .buttonStyle(.chunky(small: true, fill: false)).accessibilityLabel("Archive")
                 }
             }
-            if LocalStore.playable(g) { keeper(g) }
+            if store?.playable(g) == true { keeper(g) }
         }
         .padding(.vertical, 4)
     }

@@ -36,19 +36,26 @@ same actions as the host's buttons.
 
 ## Playing without a hub
 
-**iPad only** plays the Quiz Ladder with no hub, buttons or Wi-Fi, for example on a plane. It uses the same screens;
-everything is tapped.
+**iPad only** plays with no hub, buttons or Wi-Fi, for example on a plane. It uses the same screens; everything
+is tapped. An iPhone has only the Quiz Ladder; an iPad has board games too.
 
-- **Games:** the quiz ladder that comes with Buzzard, and copies. In a Buzzer game, the Games tab has **Keep on
-  this iPad** on every quiz ladder: it copies the questions, the hub's recorded voice, and the players' names and
-  pictures. If the game changes on the hub, that turns into **Update the copy**. Swipe a copy left to remove it.
+- **Buzz pads:** in a board game each player has a pad in their color at the left or right edge. The pads light up
+  when the clue has been read; the first touch wins (by the time the finger came down), and touching too early
+  locks that pad for a quarter second. Then as on the couch: say the answer, **Check the answer**, **Got it** or
+  **Missed it**. A player's delay (a head start for the others) is set next to their name.
+- iPadOS has gestures for four and five fingers. If one of them ends the game's screen, turn them off in the
+  Settings app: Multitasking & Gestures → Four & Five Finger Gestures.
+- **Games:** the ones that come with Buzzard, and copies. In a Buzzer game, the Games tab has **Keep on
+  this iPad** on every game: it copies the questions, the hub's recorded voice, and the players' names and
+  pictures and delays. If the game changes on the hub, that turns into **Update the copy**. Swipe a copy left to remove it.
 - **Reading aloud:** with the hub's recordings; without them, in the device's own voice (`DeviceVoice`).
 - **Results** stay on this device, in a table of their own. So does which questions were shown.
-- Not here: board games (coming, with buzz pads on the screen), making new games, birthdays.
+- Not here: making new games, birthdays, the catch-up handicap, fixing a result afterwards.
 
-`LadderRules` in BuzzardKit is a Swift version of the hub's `ladder.py`. `software/tools/rule_recordings.py`
-records whole climbs with the hub's rules in `../Recordings`, and BuzzardKit's tests replay them step by step, so
-the two can't drift apart. **When you change `ladder.py`, run that tool and change `LadderRules` too** (pytest
+`LadderRules` and `BoardRules` in BuzzardKit are Swift versions of the hub's `ladder.py`, and `jeopardy.py` with
+`engine.py`. `software/tools/rule_recordings.py`
+records whole games with the hub's rules in `../Recordings`, and BuzzardKit's tests replay them step by step, so
+the two can't drift apart. **When you change those files, run that tool and change the Swift rules too** (pytest
 fails until you do the first, BuzzardKit's tests until the second). `LocalHub` does what `hub.py` does around the
 rules, and `LocalStore` keeps the files. Themes and games are the hub's own folders, put in the app as they are.
 

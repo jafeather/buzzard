@@ -4,7 +4,8 @@ import SwiftUI
 /// The game on this iPad (or iPhone) instead of a TV, for players on the couch: the TV's screens
 /// (../../Shared/Game), where clues, answers and players can be tapped, and a bar below with what
 /// comes next. Nobody has to host. Buzzing in stays on the hub's buttons, so it's fair. A quiz ladder
-/// needs no buttons, so it also works with no hub at all (`session.local`).
+/// needs no buttons, so it also works with no hub at all (`session.local`). There, a board game has
+/// buzz pads at the sides of the screen (BuzzPads).
 struct CouchView: View {
     let state: HostState
     let chooseGame: () -> Void
@@ -25,10 +26,12 @@ struct CouchView: View {
             if geo.size.width < 600, geo.size.height > geo.size.width {
                 TurnSideways(leave: goBack)
             } else {
-                VStack(spacing: 8) {
-                    GameCanvas(frame: frame)
-                    CouchBar(state: state, step: CouchStep(g, checking: checking), sound: $sound, ask: $ask,
-                             check: { checked = moment }, chooseGame: chooseGame, leave: goBack)
+                BuzzPads(game: g, on: session.local != nil && BuzzPads.useful(g)) {
+                    VStack(spacing: 8) {
+                        GameCanvas(frame: frame)
+                        CouchBar(state: state, step: CouchStep(g, checking: checking), sound: $sound, ask: $ask,
+                                 check: { checked = moment }, chooseGame: chooseGame, leave: goBack)
+                    }
                 }
                 .padding(.horizontal, 12).padding(.bottom, 6)
                 // The string of lights hangs from the very top, about 48 points down.
@@ -57,7 +60,7 @@ struct CouchView: View {
     /// A game on a hub goes on; one on this device alone ends.
     private func goBack() {
         guard session.local != nil, HostScreen(state.game).playing else { return leave() }
-        ask = Ask(title: "Stop this game?", message: "This climb won't count.", button: "Stop the game", destructive: true, action: leave)
+        ask = Ask(title: "Stop this game?", message: state.game.ladder == nil ? "The scores are lost." : "This climb won't count.", button: "Stop the game", destructive: true, action: leave)
     }
 
     private func tapped(_ tap: ScreenTap) {
@@ -193,12 +196,12 @@ private struct CouchBar: View {
             line(p.map { "\($0.name), tap a clue" } ?? "Tap a clue to start")
         case let .reading(byItself):
             if byItself {
-                line("Buttons ready! Buzzing opens by itself")
+                line(session.local != nil ? "Listen! The pads light up when it's time to buzz" : "Buttons ready! Buzzing opens by itself")
             } else {
                 row("Read the clue, then:") { Button("Open buzzing") { session.act(.open) }.buttonStyle(.chunky(.go, fill: false)) }
             }
         case .buzz:
-            row("Press your button on the Buzzard!") {
+            row(session.local != nil ? "Touch your pad!" : "Press your button on the Buzzard!") {
                 Button("Nobody knows it") { session.act(.reveal) }.buttonStyle(.chunky(fill: false))
             }
         case let .answering(p):

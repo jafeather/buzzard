@@ -11,7 +11,7 @@ public protocol LocalVoice: AnyObject {
 
 /// Plays a game on this device alone. It takes the same actions as a hub and answers with the same
 /// state, so the app's screens don't know the difference. What hub.py does around the rules is here:
-/// the timers, reading aloud, names and results.
+/// the timers, reading aloud, opening the buzz pads, names and results.
 @MainActor
 public final class LocalHub {
     public let store: LocalStore
@@ -20,8 +20,12 @@ public final class LocalHub {
     public var changed: ((HostState) -> Void)?
     public private(set) var state: HostState?
 
-    private var rules: LadderRules?
+    /// One of the two is on.
+    private var ladder: LadderRules?
+    private var board: BoardRules?
     private let clock: () -> Double
+    /// Nanoseconds since the device started, like a touch's timestamp.
+    private let uptime: () -> Int
     private let dice: Dice
     private var recordings: [String: (url: URL, ms: Int)] = [:]
     private var timer: Task<Void, Never>?
@@ -31,37 +35,53 @@ public final class LocalHub {
     private var readSeq = 0
     private var asked = 0
     private var saved: (at: Double, revision: Int)?
+    private var opensAt: Double?
+    private var openSeq = 0
 
-    public init(store: LocalStore, dice: Dice = RandomDice(), clock: @escaping () -> Double = { Date().timeIntervalSince1970 }) {
-        self.store = store; self.dice = dice; self.clock = clock
+    /// Seconds to buzz in (the hub's default).
+    static let buzzS = 5.0
+
+    public init(store: LocalStore, dice: Dice = RandomDice(), clock: @escaping () -> Double = { Date().timeIntervalSince1970 },
+                uptime: @escaping () -> Int = { Int(ProcessInfo.processInfo.systemUptime * 1e9) }) {
+        self.store = store; self.dice = dice; self.clock = clock; self.uptime = uptime
     }
 
     deinit { timer?.cancel() }
 
-    /// Puts a game on its title screen. The same player usually goes again, so they stay in the seat.
+    /// Puts a game on its title screen. The same players usually go again, so they stay in.
     public func load(_ id: String) throws {
-        guard let data = store.data(id),
-              let g = LadderRules(data, id: id, timerS: Double(store.saved.questionTimerS), seen: store.saved.seen[id] ?? [:], dice: dice, clock: clock)
-        else { throw HubError.refused("That game isn't on this device any more.") }
-        g.names = names
-        if let last = rules?.seat ?? rules?.joined { g.join(last) }
-        rules = g
+        let last = ladder.map { [$0.seat ?? $0.joined].compactMap { $0 } } ?? board.map { b in LocalPlayer.ids.filter(b.joined.contains) } ?? []
+        if let data = store.data(id), let g = LadderRules(data, id: id, timerS: Double(store.saved.questionTimerS), seen: store.saved.seen[id] ?? [:],
+                                                         dice: dice, clock: clock) {
+            g.names = names
+            if let p = last.first { g.join(p) }
+            setPace(g)
+            (ladder, board) = (g, nil)
+        } else if let data = store.data(id), let g = BoardRules(data, id: id, names: names, dice: dice) {
+            for p in last { g.join(p) }
+            (ladder, board) = (nil, g)
+        } else {
+            throw HubError.refused("That game isn't on this device any more.")
+        }
         recordings = store.voice(id)
+        (read, readMoment, asked, saved, opensAt, openSeq) = (nil, nil, 0, nil, nil, 0)
+        makeVoice()
+        update()
+    }
+
+    private func setPace(_ g: LadderRules) {
         g.pace = { [weak self, weak g] text, step in
             guard let self, let g, let name = g.recording(step), let r = self.reading(name, step == 0 ? g.spoken : text) else {
                 return LadderRules.defaultPace(text, step)
             }
             return Double(r.ms) / 1000 + 0.35
         }
-        (read, readMoment, asked, saved) = (nil, nil, 0, nil)
-        makeVoice()
-        update()
     }
 
     /// Leaves the game: nothing of it is kept, except which questions were shown.
     public func close() {
         timer?.cancel()
-        (timer, timerFor, rules, state, read, readMoment) = (nil, nil, nil, nil, nil, nil)
+        (timer, timerFor, ladder, board, state, read, readMoment, opensAt) = (nil, nil, nil, nil, nil, nil, nil, nil)
     }
 
     private var names: [String: String] { Dictionary(uniqueKeysWithValues: LocalPlayer.ids.map { ($0, store.name($0)) }) }
@@ -71,7 +91,11 @@ public final class LocalHub {
     public func act(_ a: HubAction) throws {
         if a.name == "load" { return try load(a.text("game_id") ?? "") }
         if a.name == "settings" { return change(a) }
-        guard let g = rules else { throw HubError.refused("Choose a game first.") }
+        if let board { try act(a, board) } else if let ladder { try act(a, ladder) }
+        else { throw HubError.refused("Choose a game first.") }
+    }
+
+    private func act(_ a: HubAction, _ g: LadderRules) throws {
         switch a.name {
         case "join", "leave":
             guard !g.started else { throw HubError.refused("Players join on the title screen, before the game starts.") }
@@ -85,14 +109,53 @@ public final class LocalHub {
         case "skip": try g.skip()
         case "accept_answer": try g.acceptAnswer()
         case "end": return try load(g.id)
-        case "read_replay":
-            guard g.reading != nil else { throw HubError.refused("There's no question on screen to read.") }
-            guard store.saved.readAloud else { throw HubError.refused("Reading aloud is off.") }
-            guard start(reading: g.recording(0)!, g.spoken) else { throw HubError.refused("There's no voice for this question yet.") }
+        case "read_replay": try replay(g.reading == nil ? nil : (g.recording(0)!, g.spoken))
         case "read_stop": read = nil
         default: throw HubError.refused("That needs a Buzzard hub.")
         }
         update()
+    }
+
+    private func act(_ a: HubAction, _ g: BoardRules) throws {
+        let p = a.text("player") ?? ""
+        switch a.name {
+        case "join", "leave":
+            guard !g.started else { throw HubError.refused("Players join on the title screen, before the game starts.") }
+            g.join(p, a.name == "join")
+        case "start":
+            for p in LocalPlayer.ids { g.setHandicap(p, ms: store.handicap(store.name(p))) }
+            g.start()
+        case "select": g.select(a.number("category") ?? -1, a.number("clue") ?? -1)
+        case "open": g.open()
+        case "correct", "wrong": g.judge(a.name == "correct")
+        case "reveal": g.reveal()
+        case "board": g.board()
+        case "dd_wager": try g.dailyDouble(p, a.number("amount") ?? 0)
+        case "final_wager": try g.finalWager(p, a.number("amount") ?? 0)
+        case "final_clue": g.finalClue()
+        case "final_judge": try g.finalJudge(p, a.flag("correct") ?? false)
+        case "end": return try load(g.id)
+        case "read_replay":
+            try replay(g.reading.map { ($0.name, $0.text) })
+            if opensAt != nil { schedulePads(g) }           // they light up after this reading instead
+        case "read_stop": read = nil
+        default: throw HubError.refused("That needs a Buzzard hub.")
+        }
+        update()
+    }
+
+    /// A finger on a player's pad. `at`: the touch's own time (`uptime`), so a slow moment in the app is no unfair start.
+    public func press(_ player: String, at: Int) {
+        guard let g = board else { return }
+        g.press(player, at)
+        g.resolve(uptime())
+        update()
+    }
+
+    private func replay(_ what: (name: String, text: String)?) throws {
+        guard let what else { throw HubError.refused("There's nothing on screen to read.") }
+        guard store.saved.readAloud else { throw HubError.refused("Reading aloud is off.") }
+        guard start(reading: what.name, what.text) else { throw HubError.refused("There's no voice for this yet.") }
     }
 
     private func change(_ a: HubAction) {
@@ -104,7 +167,7 @@ public final class LocalHub {
         if case .int(let v)? = a.fields["volume"] { store.saved.volume = min(100, max(0, v)) }
         if case .int(let v)? = a.fields["question_timer_s"] {
             store.saved.questionTimerS = min(120, max(0, v))
-            rules?.timerS = Double(store.saved.questionTimerS)
+            ladder?.timerS = Double(store.saved.questionTimerS)
         }
         if case .string(let v)? = a.fields["theme"] { store.saved.theme = v }
         update()
@@ -115,14 +178,33 @@ public final class LocalHub {
     /// Runs the game's next step if it's due. The timer calls it, and tests do with their own clock.
     func tick() {
         timerFor = nil
-        rules?.tick()
+        ladder?.tick()
+        if let board {
+            if let at = opensAt, at <= clock() { opensAt = nil; board.open() }
+            if let at = board.decidedAt { if at <= uptime() { board.resolve(uptime()) } }
+            else if board.phase == .open, let end = board.deadline, end <= clock() { board.timeout() }
+        }
         update()
     }
 
+    /// When something happens by itself.
+    private var due: Double? {
+        guard let board else { return ladder?.nextDue }
+        if let at = board.decidedAt { return clock() + max(0, Double(at - uptime()) / 1e9) }
+        return board.phase == .open ? board.deadline : opensAt
+    }
+
     private func update() {
-        guard let g = rules else { return }
-        updateReading(g)
-        if let due = g.nextDue {
+        guard ladder != nil || board != nil else { return }
+        updateReading()
+        if let board {
+            if board.phase != .reading { opensAt = nil }
+            if board.phase == .open, openSeq != board.openSeq {
+                openSeq = board.openSeq
+                board.deadline = clock() + Self.buzzS
+            }
+        }
+        if let due {
             if timerFor != due {
                 timer?.cancel()
                 timerFor = due
@@ -136,29 +218,38 @@ public final class LocalHub {
             timer?.cancel()
             (timer, timerFor) = (nil, nil)
         }
-        if g.asked != asked {                               // don't pick this question again soon
+        if let g = ladder, g.asked != asked {               // don't pick this question again soon
             asked = g.asked
             store.saved.seen[g.id] = g.seen
         }
-        if g.phase == .done, saved?.revision != g.revision, let seat = g.seat {
+        if let g = ladder, g.phase == .done, saved?.revision != g.revision, let seat = g.seat {
             saved = (saved?.at ?? clock(), g.revision)
-            store.record(.init(at: saved!.at, gameType: "ladder", game: g.id, name: store.name(seat), score: g.takeHome, won: g.won == g.levels))
+            store.record([.init(at: saved!.at, gameType: "ladder", game: g.id, name: store.name(seat), score: g.takeHome, won: g.won == g.levels)])
         }
-        send(g)
+        if let g = board, g.phase == .done, saved == nil {
+            saved = (clock(), 0)
+            let best = g.leaders
+            store.record(g.active.map { .init(at: saved!.at, gameType: "jeopardy", game: g.id, name: store.name($0), score: g.scores[$0]!, won: best.contains($0)) })
+        }
+        send()
     }
 
-    private func send(_ g: LadderRules) {
-        var game = g.snapshot()
+    private func send() {
+        var game = ladder?.snapshot() ?? board!.snapshot()
         let s = store.saved
+        if (game["message"] as? String)?.hasPrefix("Host is reading") == true { game["message"] = "Wait until the pads light up!" }
+        if board?.phase == .ddWager, game["picker"] is NSNull { game["message"] = "Daily Double!" }     // the rules mention a host
+        game["opens_at"] = opensAt ?? NSNull()
         game["players"] = (game["players"] as! [[String: Any]]).map { p in
             p.merging(["avatar": store.avatar(p["name"] as! String)?.absoluteString as Any? ?? NSNull()]) { $1 }
         }
-        game["settings"] = ["sound_on": s.soundOn, "volume": s.volume, "read_aloud": s.readAloud, "question_timer_s": s.questionTimerS, "theme": s.theme] as [String: Any]
+        game["settings"] = ["sound_on": s.soundOn, "volume": s.volume, "read_aloud": s.readAloud, "question_timer_s": s.questionTimerS,
+                            "buzz_timeout_s": Self.buzzS, "open_after_reading": true, "theme": s.theme] as [String: Any]
         game["read"] = read ?? NSNull()
         let state: [String: Any] = [
             "game": game, "theme": store.themes.state(s.theme), "boot": "local",
             "audio": ["available": voice != nil || !recordings.isEmpty],
-            "leaderboard": store.leaderboard.map { ["name": $0.name, "avatar": $0.avatar as Any? ?? NSNull(), "games": $0.games, "wins": $0.wins, "best": $0.best] as [String: Any] },
+            "leaderboard": store.leaderboard(ladder != nil ? "ladder" : "jeopardy").map { ["name": $0.name, "avatar": $0.avatar as Any? ?? NSNull(), "games": $0.games, "wins": $0.wins, "best": $0.best] as [String: Any] },
         ]
         guard let d = try? JSONSerialization.data(withJSONObject: state), let new = try? HostState.decode(d) else { return }
         self.state = new
@@ -167,12 +258,20 @@ public final class LocalHub {
 
     // MARK: reading aloud
 
-    private func updateReading(_ g: LadderRules) {
-        let now = g.reading
+    private func updateReading() {
+        let now = ladder?.reading ?? board?.reading
         guard now?.moment != readMoment else { return }
         readMoment = now?.moment
         read = nil
         if let now, store.saved.readAloud { start(reading: now.name, now.text) }
+        if let board { schedulePads(board) }
+    }
+
+    /// The pads light up 0.3 s after the clue has been read aloud, or after the time it takes to read it.
+    private func schedulePads(_ g: BoardRules) {
+        guard g.phase == .reading else { return opensAt = nil }
+        let words = Double(g.reading!.text.split(whereSeparator: \.isWhitespace).count)
+        opensAt = clock() + 0.3 + ((read?["ms"] as? Int).map { Double($0) / 1000 } ?? min(10, max(3, 0.35 * words + 1.5)))
     }
 
     @discardableResult
@@ -190,10 +289,15 @@ public final class LocalHub {
 
     /// Everything in the game that has no recording, easiest questions first.
     private func makeVoice() {
-        guard let g = rules, let voice, store.saved.readAloud else { return }
-        voice.make(g.questions.indices.sorted { (g.questions[$0].level, $0) < (g.questions[$1].level, $1) }.flatMap { i in
+        guard let voice, store.saved.readAloud else { return }
+        let texts = ladder.map(Self.texts) ?? board?.texts ?? []
+        voice.make(texts.filter { recordings[$0.0] == nil }.map { Self.sayable($0.1) })
+    }
+
+    private static func texts(_ g: LadderRules) -> [(String, String)] {
+        g.questions.indices.sorted { (g.questions[$0].level, $0) < (g.questions[$1].level, $1) }.flatMap { i in
             [("q\(i)", LadderRules.spoken(g.questions[i]))] + g.questions[i].answers.enumerated().map { ("q\(i)-\($0.offset)", $0.element) }
-        }.filter { recordings[$0.0] == nil }.map { Self.sayable($0.1) })
+        }
     }
 
     /// A gap to fill in is read as "blank"; the device's voice knows years, dollars and the like itself.
@@ -203,6 +307,14 @@ public final class LocalHub {
 private extension HubAction {
     func text(_ field: String) -> String? {
         if case .string(let s)? = fields[field] { return s }
+        return nil
+    }
+    func number(_ field: String) -> Int? {
+        if case .int(let n)? = fields[field] { return n }
+        return nil
+    }
+    func flag(_ field: String) -> Bool? {
+        if case .bool(let b)? = fields[field] { return b }
         return nil
     }
 }

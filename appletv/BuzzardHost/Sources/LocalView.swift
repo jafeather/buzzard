@@ -50,11 +50,12 @@ private struct LocalHome: View {
             .listRowBackground(t.plum)
             Section {
                 ForEach(LocalPlayer.ids, id: \.self) { PlayerRow(store: store, player: $0) }
-            } header: { Text("Players") } footer: { Note("Only players with a name get on the all-time table.") }
+            } header: { Text("Players") } footer: { Note("Only players with a name get on the all-time tables."
+                     + (store.games.contains { $0.type == "jeopardy" } ? " The delay is a head start for the others in board games: the player's touches count that much later." : "")) }
             .listRowBackground(t.plum)
             Section("Settings") {
                 Toggle("Read questions aloud", isOn: $store.readAloud)
-                Picker("Time to answer", selection: $store.questionTimerS) {
+                Picker("Quiz Ladder: time to answer", selection: $store.questionTimerS) {
                     ForEach([0, 15, 30, 45, 60, 90, 120], id: \.self) { Text($0 == 0 ? "No limit" : "\($0) seconds").tag($0) }
                 }
                 Picker("Theme", selection: $store.themeChoice) {
@@ -64,8 +65,8 @@ private struct LocalHome: View {
                 .onChange(of: store.themeChoice) { session.start() }
             }
             .listRowBackground(t.plum)
-            Section("All-time") { LeaderboardTable(rows: store.leaderboard, ladder: true) }
-                .listRowBackground(t.plum)
+            table("Quiz Ladder", "ladder")
+            if store.games.contains(where: { $0.type == "jeopardy" }) { table("Board games", "jeopardy") }
             Section {
                 Button(PlayMode.buzzers.title) { changeMode(.buzzers) }.buttonStyle(.textRow)
                 Button("Back to the start") { changeMode(nil) }.buttonStyle(.textRow)
@@ -76,11 +77,16 @@ private struct LocalHome: View {
         .confirms($ask)
     }
 
+    private func table(_ title: String, _ type: String) -> some View {
+        Section("All-time: \(title)") { LeaderboardTable(rows: store.leaderboard(type), ladder: type == "ladder") }
+            .listRowBackground(t.plum)
+    }
+
     private func row(_ g: LocalStore.Game) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(g.title).font(.lilita(18))
-                Note(["\(g.levels) questions to the top", g.audience].filter { !$0.isEmpty }.joined(separator: " · "))
+                Note([g.type == "ladder" ? "Quiz Ladder" : "Board game", g.about, g.audience].filter { !$0.isEmpty }.joined(separator: " · "))
                 if g.kept { Tag(text: g.recordings > 0 ? "from your Buzzard, with its voice" : "from your Buzzard") }
             }
             Spacer(minLength: 0)
@@ -118,8 +124,18 @@ private struct PlayerRow: View {
                 .onChange(of: focused) { _, now in if !now { save() } }
                 .accessibilityLabel("Name of the \((LocalPlayer.colorNames[player] ?? "").lowercased()) player")
                 .accessibilityIdentifier("name-\(player)")
+            if store.games.contains(where: { $0.type == "jeopardy" }) {
+                Picker("Buzzes", selection: Binding(get: { store.handicap(store.name(player)) }, set: { store.setHandicap(store.name(player), $0) })) {
+                    ForEach(delays, id: \.self) { Text($0 == 0 ? "no delay" : "+\($0) ms").tag($0) }
+                }
+                .labelsHidden()
+                .accessibilityLabel("How much later \(store.name(player))'s touches count")
+            }
         }
     }
+
+    /// Steps of 0.1 second, and whatever came from the Buzzard.
+    private var delays: [Int] { Set([0, 100, 200, 300, 400, 500, store.handicap(store.name(player))]).sorted() }
 
     private func save() {
         if text != store.name(player) { store.setName(player, text) }

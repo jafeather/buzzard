@@ -20,6 +20,7 @@ enum PlayMode: String {
     @MainActor var title: String { self == .buzzers ? "Buzzer game" : "\(UIDevice.current.model) only" }
     @MainActor var about: String {
         self == .buzzers ? "With the Buzzard and its colored buttons. Host from here, on a TV or on this \(UIDevice.current.model)."
+            : UIDevice.current.userInterfaceIdiom == .pad ? "Quiz Ladder, or a board game with buzz pads on the screen. No Buzzard and no Wi-Fi needed."
             : "Quiz Ladder, all on this \(UIDevice.current.model). No Buzzard and no Wi-Fi needed."
     }
 }
@@ -50,7 +51,8 @@ struct RootView: View {
         if folder != "Local", defaults.bool(forKey: "fresh") { try? FileManager.default.removeItem(at: root) }
         #endif
         let store = LocalStore(root: root, builtin: Bundle.main.url(forResource: "games", withExtension: nil),
-                               themes: Bundle.main.url(forResource: "themes", withExtension: nil))
+                               themes: Bundle.main.url(forResource: "themes", withExtension: nil),
+                               boards: UIDevice.current.userInterfaceIdiom == .pad)
         #if DEBUG
         if folder != "Local" { store.themeChoice = "classic" }      // snow makes GitHub's simulators too slow to test
         #endif
