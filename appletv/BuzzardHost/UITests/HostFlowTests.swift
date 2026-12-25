@@ -565,7 +565,8 @@ final class HostFlowTests: XCTestCase {
             if want.contains(try phase()) { return }
             Thread.sleep(forTimeInterval: 0.2)
         }
-        XCTFail("the hub is in \(try phase()), not \(want)")
+        shot("stuck")
+        XCTFail("the hub is in \(try phase()), not \(want). Alerts: \(app.alerts.allElementsBoundByIndex.map(\.label))")
     }
 
     private func press(_ button: String) throws { _ = try request("api/press/\(button)", post: [:]) }

@@ -24,7 +24,7 @@ final class HostSession {
     @ObservationIgnored private var connection: HubConnection?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private let finder = MovedHubFinder()
-    @ObservationIgnored private var sending: [HubAction] = []
+    @ObservationIgnored private var sending: [(action: HubAction, since: Date)] = []
 
     var api: HubAPI { HubAPI(base: hub.url) }
     var palette: Palette { .forTheme(local?.store.theme?.id ?? state?.hub.theme?.id, banner: nil) }
@@ -122,13 +122,15 @@ final class HostSession {
     // MARK: doing things
 
     /// Sends an action; a refusal shows as an alert. A second tap on the same button while the
-    /// first is on its way is ignored (it would only be refused), except for score changes.
+    /// first is on its way is ignored (it would only be refused), except for score changes. After two
+    /// seconds the first may be stuck, so a tap counts again.
     func act(_ a: HubAction) {
-        guard a.name == "adjust" || !sending.contains(a) else { return }
-        sending.append(a)
+        let now = Date()
+        guard a.name == "adjust" || !sending.contains(where: { $0.action == a && now.timeIntervalSince($0.since) < 2 }) else { return }
+        sending.append((a, now))
         Task {
             _ = await send(a)
-            if let i = sending.firstIndex(of: a) { sending.remove(at: i) }
+            sending.removeAll { $0.action == a && $0.since == now }
         }
     }
 
