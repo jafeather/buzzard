@@ -62,7 +62,7 @@ the code from the TV.
 
 | Tool | What it does |
 |---|---|
-| `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores |
+| `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores, and during a clue each player's `buzz`: first, how many ms behind, too early, locked out |
 | `send_feedback` ☁ | Send a bug report, idea, question or praise to whoever runs the hub (`kind`, `message`, optional `game_id`). Kept on the hub and sent to the owner's inbox over Tailscale only ([deploy.md](deploy.md#6c-feedback-and-alerts-your-inbox-on-tailscale-optional)); `delivered` and `note` say whether it arrived. Show the user the wording first. At most 20 a day |
 | `plan_game` ☁ | Start here for a new game: guides the user through it, one question at a time ([Guided setup](#guided-setup)). Give it what you know (request, audience with ages, categories, difficulty, size, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder) and `asked`, the steps already asked; it returns the next question and how to ask it, or `ready` with the brief. Also returns the categories the library already has. Nothing is saved |
 | `get_game_format` ☁ | Game JSON schema, limits, writing tips, good and bad examples, how narrow a topic should be (`topics`), example, for `game_type` `jeopardy` (default) or `ladder`. Each kind has its own; `format_for` says which one this is and `other_format` how to get the other. Call before `save_game` |

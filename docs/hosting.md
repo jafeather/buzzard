@@ -25,6 +25,17 @@ no answer before it's on the screen. The Apple TV app needs no pairing. The phys
 On the hub's own setup Wi-Fi (BuzzardSetup), adding a Wi-Fi network works without pairing, so a new hub can
 be set up with no TV.
 
+## Who buzzed when
+
+During each clue the TV shows by the players' names how the race went:
+
+- **1ST** for the winner, and **+84 ms** for someone who pressed that much later. Presses count up to 3 seconds after the winner's.
+- **TOO EARLY** (red) for pressing while the clue is still being read. That locks the button for 250 ms. **EARLY +84 ms**: they
+  buzzed in properly afterwards. **LOCKED OUT**: their only press after buzzing opened came while the button was still locked.
+
+The times include handicaps, since that's what decides who answers. When a wrong answer reopens buzzing, the
+times start over for the next race. The Apple TV app shows it too, and so does an iPad showing the hub's game (not a game played without a hub).
+
 ## Are the buzzers fair?
 
 Host page → **Diagnostics → Buzzer test → Show on the TV** (or `http://buzzard.local/diag`). Then press the
@@ -40,8 +51,7 @@ behind each of the others was, to a tenth of a millisecond when it's close. The 
 
 It works on the title screen, on the board and after a game, and the game waits behind it. It leaves the TV when you choose
 **Close**, go on with the game, or after five minutes without a press. The times are the ones a game uses: the moment the
-hub's hardware saw the button go down, so a slow TV affects everyone alike. It shows on the hub's own TV page, not yet
-in the Apple TV or iPad app.
+hub's hardware saw the button go down, so a slow TV affects everyone alike. The Apple TV app shows the test too.
 
 ## How it works
 

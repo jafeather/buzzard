@@ -52,6 +52,8 @@ def clean(state: dict) -> dict:
     s["cloud"] = None
     s["idle_s"] = 0
     g = s.get("game") or {}
+    if s.get("buzz_test"):
+        s["buzz_test"].update(now=1767225600.0, go_at=1767225590.0 if s["buzz_test"]["round"] else None)
     if g.get("deadline"):
         g["deadline"] = 1767225600.0
     return s
@@ -112,7 +114,33 @@ async def run(out: str) -> None:
         await hub.do("final_judge", player=p, correct=(p == "R"))
     dump("done")
     await quiz_ladder(dump)
+    await buzzes(dump)
     print(f"wrote {n} fixtures to {out}")
+
+
+async def buzzes(dump) -> None:
+    """The buzzer test, and a clue where one player was early and another late."""
+    from buzzard.fairness import BuzzTest
+
+    await hub.do("load", game_id="fixture-night")
+    test = hub.buzz_test = BuzzTest(time.monotonic_ns())       # no timers: the rounds are played by hand
+    dump("buzz-test-ready")
+    for late in (118, 124, 121, 130, 119):
+        test.go(time.monotonic_ns())
+        for p, ms in (("G", 212), ("R", 240.5), ("Y", 251), ("B", 212 + late)):
+            test.press(p, test.go_ns + int(ms * 1e6))
+        test.tick(test.go_ns + 4 * NS)
+    dump("buzz-test-result")
+    hub.buzz_test = None
+    await hub.do("start")
+    await hub.do("select", category=0, clue=0)
+    await hub.handle_press("Y", 200 * NS)
+    await hub.handle_press("B", 200 * NS)
+    await hub.do("open")
+    await hub.handle_press("G", 201 * NS)
+    await hub.handle_press("R", 201 * NS + 84_000_000)
+    await hub.handle_press("Y", 201 * NS + 310_000_000)
+    dump("buzz-times")
 
 
 async def quiz_ladder(dump) -> None:

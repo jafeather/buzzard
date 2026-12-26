@@ -104,6 +104,7 @@
   "players": [
    {
     "avatar": null,
+    "buzz": null,
     "catch_up_ms": 0,
     "color": "#e53935",
     "excluded": false,
@@ -117,6 +118,7 @@
    },
    {
     "avatar": null,
+    "buzz": null,
     "catch_up_ms": 0,
     "color": "#43a047",
     "excluded": false,
@@ -130,6 +132,7 @@
    },
    {
     "avatar": null,
+    "buzz": null,
     "catch_up_ms": 0,
     "color": "#1e88e5",
     "excluded": false,
@@ -143,6 +146,7 @@
    },
    {
     "avatar": null,
+    "buzz": null,
     "catch_up_ms": 0,
     "color": "#fdd835",
     "excluded": false,
@@ -219,7 +223,7 @@
   },
   {
    "archived": false,
-   "archives_at": 1798311074.0054204,
+   "archives_at": 1798490943.35319,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -232,7 +236,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798138274.0054204,
+   "played_at": 1798318143.35319,
    "starred": false,
    "title": "Fixture Night"
   },
