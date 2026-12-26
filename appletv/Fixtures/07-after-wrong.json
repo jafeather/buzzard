@@ -147,7 +147,7 @@
   "read": null,
   "ring": {
    "color": "#ffffff",
-   "mode": "pulse"
+   "mode": "solid"
   },
   "settings": {
    "buzz_timeout_s": 5,

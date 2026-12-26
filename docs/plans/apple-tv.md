@@ -100,7 +100,7 @@ fraction of a second late.
    - **Read aloud (2026-12-19):** plays the hub's clue readings (`game.read`, prefetched from
      `audio.urls`) like the web TV: each `seq` once, never mid-clue after connecting, stops when
      `read` goes away, the sounds' volume and on/off. Speaker icon, reading countdown from
-     `opens_at`, "BUZZ NOW!" when buzzing opens by itself. Checked against a simulator hub with
+     `opens_at` (removed 2026-12-26), "BUZZ NOW!" when buzzing opens by itself. Checked against a simulator hub with
      the beep voice (`BUZZARD_TTS=beep`).
    - **Caught up with the web TV (2026-12-21):**
      - New Year's (`newyear`): gold categories with dark lettering, gold-framed tiles, gold
@@ -108,8 +108,8 @@ fraction of a second late.
        fireworks come from `NewYearSky` (a function of the time, one Canvas at 30 fps) and are left
        out with Reduce Motion on. [Title](../img/appletv-newyear-title.jpg),
        [board](../img/appletv-newyear-board.jpg).
-     - The ring counts down a reading in violet, in step with the bar: both draw from one
-       `ReadingCountdown` ([picture](../img/appletv-newyear-countdown.jpg)).
+     - The ring counts down a reading in violet, in step with the bar. Removed 2026-12-26: the ring is
+       dark while a clue is read, then all white when buzzing opens.
      - The catch-up handicap ("🐢 +200 ms") on the leader's score card, from `catch_up_ms`.
      - The nine seasonal themes (2026-12-22): `Palette.seasons`, `SeasonSky` (the hub's little pictures,
        `theme.bits`, drifting, with a burst on the Daily Double) and `SeasonSounds`. The line under

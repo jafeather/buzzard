@@ -122,7 +122,7 @@ private struct GameSettings: View {
                     await session.send(.settings("open_after_reading", .bool($0)))
                 }
             } footer: {
-                Note("When a clue is read aloud, buzzing always opens by itself once the reading ends. With this on, clues that aren't read aloud open too, after a countdown worked out from their length. You can still open early; Stop reading leaves it to you.")
+                Note("When a clue is read aloud, buzzing always opens by itself once the reading ends. With this on, clues that aren't read aloud open too, after a time worked out from their length. You can still open early; Stop reading leaves it to you.")
             }
             .listRowBackground(t.plum)
             Section {

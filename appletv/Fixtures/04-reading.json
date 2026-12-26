@@ -139,8 +139,8 @@
   ],
   "read": null,
   "ring": {
-   "color": "#ffffff",
-   "mode": "dim"
+   "color": "#000000",
+   "mode": "off"
   },
   "settings": {
    "buzz_timeout_s": 5,

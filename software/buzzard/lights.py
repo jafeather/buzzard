@@ -145,22 +145,21 @@ def idle(theme_ring: dict | None, t: float) -> list[Pixel]:
     return rainbow(t, 0.35)
 
 
-# The reading countdown ("wait…"): violet, so it can't be mistaken for a player's colour or for
-# the white that means buzzing is open.
-READING = (158, 0, 191)
+# The buzzer test's countdown (ring.py): violet, so it can't be mistaken for a player's colour or
+# for the white that means GO.
+TEST_COUNTDOWN = (158, 0, 191)
 
 
 def frame(ring: dict, started: bool, event: dict | None, event_age: float, t: float,
           colors: dict[str, str], remaining: float | None = None, limit: float | None = None,
-          theme_ring: dict | None = None, reading_left: float | None = None) -> list[Pixel]:
+          theme_ring: dict | None = None) -> list[Pixel]:
     """One frame of the ring.
 
-    ring:       Game.ring(), e.g. {"mode": "pulse", "color": "#ffffff"}
+    ring:       Game.ring(), e.g. {"mode": "solid", "color": "#ffffff"}
     started:    False on the title screen (slow rainbow)
     event:      the game's latest event {"type", "player"}; event_age = seconds since it arrived
     t:          seconds, any running clock (animations)
     remaining/limit: buzz-in timer, seconds left / total, when buzzing is open with a limit
-    reading_left: 1 -> 0 while a clue is read and buzzing will open by itself; None = no countdown
     """
     mode, color = ring.get("mode", "off"), hex_rgb(ring.get("color", "#000000"))
     kind = (event or {}).get("type")
@@ -188,14 +187,10 @@ def frame(ring: dict, started: bool, event: dict | None, event_age: float, t: fl
 
     if not started:
         return idle(theme_ring, t)
-    if reading_left is not None:
-        return drain(READING, reading_left)
-    if mode == "solid":
-        return fill(color)
     if mode == "dim":
         return fill(scale(color, 0.12))
-    if mode == "pulse":
-        px = scale(color, pulse_level(t))
+    if mode in ("solid", "pulse"):
+        px = color if mode == "solid" else scale(color, pulse_level(t))
         if remaining is not None and limit:
             return sweep(px, remaining / limit)   # buzz-in countdown: LEDs go out as time runs down
         return fill(px)

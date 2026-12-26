@@ -1074,8 +1074,8 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     all audio is re-made in the background; game_audio shows the progress or why it failed.
     voice_speed: "normal" or "slower" (for young kids; the audio is re-made in the background).
     open_after_reading: also open buzzing by itself for clues that aren't read aloud (read_aloud
-    off, or that clue's audio not ready), after a time worked out from the clue's length. A
-    countdown shows on the TV. The host can still open early.
+    off, or that clue's audio not ready), after a time worked out from the clue's length.
+    Nothing counts down to it: the ring is dark, then all white when buzzing opens. The host can still open early.
     question_timer_s: Quiz ladder: seconds to answer each question (0 = no limit, the default; up to
     120). Running out of time is like walking away. Counts from the next question.
     game_model: which model make_game uses, by id (ai_account action=models lists them; "" = automatic).

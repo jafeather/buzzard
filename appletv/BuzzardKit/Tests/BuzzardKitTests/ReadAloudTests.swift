@@ -1,7 +1,7 @@
 import XCTest
 @testable import BuzzardKit
 
-/// Read aloud: decoding the hub's fields, TVFrame's countdown and BUZZ NOW, and ReadPlayer.
+/// Read aloud: decoding the hub's fields, TVFrame's BUZZ NOW, and ReadPlayer.
 final class ReadAloudTests: XCTestCase {
     func state(phase: String = "reading", read seq: Int? = nil, on: Bool = true, volume: Int = 80,
                readAloud: Bool = true, openAfter: Bool = false, opensAt: Double? = nil,
@@ -34,30 +34,11 @@ final class ReadAloudTests: XCTestCase {
 
     func testFrame() throws {
         let reading = TVFrame.from(try state(read: 1, opensAt: 1767225603.2))
-        XCTAssertEqual(reading.opensAt, Date(timeIntervalSince1970: 1767225603.2))
         XCTAssertFalse(reading.buzzNow)
         let open = TVFrame.from(try state(phase: "open", opensAt: 1767225603.2))
-        XCTAssertNil(open.opensAt)                                  // only while reading
         XCTAssertTrue(open.buzzNow)
         XCTAssertTrue(TVFrame.from(try state(phase: "open", readAloud: false, openAfter: true)).buzzNow)
         XCTAssertFalse(TVFrame.from(try state(phase: "open", readAloud: false)).buzzNow)  // the host opened it
-    }
-
-    func testRingCountdown() {
-        let start = Date(timeIntervalSince1970: 1000)
-        let c = ReadingCountdown(opensAt: start.addingTimeInterval(4), from: start)
-        let ring = { (t: Double) in
-            (0..<16).map { ReadingCountdown.ringOpacity(dot: $0, remaining: c.remaining(now: start.addingTimeInterval(t))) }
-        }
-        XCTAssertEqual(ring(0), [Double](repeating: 1, count: 16))                       // all lit
-        // Halfway: the first 8, clockwise from the top, are out.
-        XCTAssertEqual(ring(2), [Double](repeating: 0.08, count: 8) + [Double](repeating: 1, count: 8))
-        XCTAssertEqual(ring(0.125)[0], 0.5, accuracy: 1e-9)                              // the top one fades first
-        XCTAssertEqual(ring(0.125)[1], 1)
-        XCTAssertEqual(ring(4), [Double](repeating: 0.08, count: 16))                    // buzzing opens
-        XCTAssertEqual(ring(9), ring(4))
-        // A TV that connects at the very end: nothing left to count.
-        XCTAssertEqual(ReadingCountdown(opensAt: start, from: start).remaining(now: start), 0)
     }
 
     func testReadPlayer() throws {

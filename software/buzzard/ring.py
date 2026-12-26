@@ -182,21 +182,16 @@ class RingDriver:
         elif g.game_type == "ladder" and g.deadline:  # question timer, or the family talking
             limit = g.deadline_s or None
             remaining = max(0.0, g.deadline - time.time())
-        reading_left = None                           # the TV's reading bar, on the ring
-        opens_at = self.hub.opens_at
-        if g.phase == "reading" and opens_at:
-            reading_left = max(0.0, opens_at - time.time()) / self.hub.open_wait
         ring = dict(g.ring())
         ring["color"] = self._swap.get(ring.get("color", "").lower(), ring.get("color", "#000000"))
         return lights.frame(ring, g.started, ev, now - self._event_at, t, self._led,
-                            remaining, limit, theme_ring=self._theme_ring(),
-                            reading_left=reading_left)
+                            remaining, limit, theme_ring=self._theme_ring())
 
     def _buzz_test(self, test) -> list[lights.Pixel]:
         """The buzzer test: the countdown drains, white = GO, then the winner's colour."""
         left = (test.go_ns - time.monotonic_ns()) / 1e9
         if test.running:
-            return lights.drain(lights.READING, left / COUNT_S) if left > 0 else lights.fill((255, 255, 255))
+            return lights.drain(lights.TEST_COUNTDOWN, left / COUNT_S) if left > 0 else lights.fill((255, 255, 255))
         order = test.ranked(test.presses)
         return lights.fill(lights.hex_rgb(self._led[order[0][0]]) if order else lights.OFF)
 

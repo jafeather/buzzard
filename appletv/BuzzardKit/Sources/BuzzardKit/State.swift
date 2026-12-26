@@ -59,7 +59,7 @@ public struct GameState: Decodable, Equatable, Sendable {
     public var ring: Ring?
     /// Read aloud: the reading the TV should be playing now, or nil.
     public var read: Reading?
-    /// When buzzing opens by itself (phase `reading`), for the reading countdown.
+    /// When buzzing opens by itself (phase `reading`). Not for the players to see: they wait for the light.
     public var opensAt: Double?
     /// The quiz ladder's part of the state, or nil in the board game.
     public var ladder: LadderState?

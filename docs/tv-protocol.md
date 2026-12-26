@@ -65,7 +65,7 @@ any time, so decoders must ignore them.
 | `wager` | Daily Double wager |
 | `deadline` | Unix time when the buzz window closes (`open`), for a countdown bar |
 | `read` | Read aloud ([read-aloud.md](read-aloud.md)): `{key, url, ms, seq, started}` while the TV should be reading the clue (or final category / clue) aloud, else `null`. Fetch `url` from the hub and play it once per `seq` (Replay bumps it); stop when it goes `null` or changes. Don't start one already in progress when you connect |
-| `opens_at` | Unix time when buzzing opens by itself (`reading`: when the clue is read aloud, or with `settings.open_after_reading`), for a countdown; else `null` |
+| `opens_at` | Unix time when buzzing opens by itself (`reading`: when the clue is read aloud, or with `settings.open_after_reading`); else `null`. Don't show it to players: a countdown would let them time their press |
 | `final` | `{category, clue, response, finalists[], wagers{}, results{}}`; show the category in `final_wager`, the clue in `final_clue` |
 | `leaders[]` | Player ids in the lead (`done`) |
 | `event` | `{type, player?, seq}`: what just happened, for sounds and animations. `seq` increases, so play each once |
@@ -126,7 +126,7 @@ itself: count down to `go_at` on your own, using `go_at - now` as the time left 
 `leaderboard[]`: all-time `{name, avatar, games, wins, best, catch_up_games}`, best first, for the game-over
 screen. It is for the type of game on the TV; for a quiz ladder `games` are climbs and it goes by `best`.
 
-`game.ring`: `{mode, color}`, the LED ring (`off`, `dim`, `solid`, `pulse`, …).
+`game.ring`: `{mode, color}`, the LED ring (`off`, `dim`, `solid`, `pulse`, …). `off` while a clue is read, `solid` white while buzzing is open.
 
 The AI pairing code (`/api/pin`) is only served to the hub's own browser, so other TV clients
 leave it out of the Connect card (the Connect page gets cloud assistants a code of its own).
