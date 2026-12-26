@@ -1,0 +1,339 @@
+{
+ "audio": {
+  "available": false
+ },
+ "birthdays": [],
+ "boot": "fixture",
+ "cloud": null,
+ "game": {
+  "answer_shown": false,
+  "catch_up": {
+   "cap_ms": 400,
+   "on": false,
+   "step_ms": 100,
+   "threshold": 2500
+  },
+  "categories": [
+   {
+    "clues": [
+     {
+      "used": false,
+      "value": 200
+     },
+     {
+      "used": false,
+      "value": 400
+     }
+    ],
+    "name": "Space"
+   },
+   {
+    "clues": [
+     {
+      "used": false,
+      "value": 200
+     },
+     {
+      "used": false,
+      "value": 400
+     }
+    ],
+    "name": "Animals"
+   }
+  ],
+  "clue": {
+   "clue": "The planet we live on",
+   "daily_double": false,
+   "response": "What is Earth?",
+   "sources": [
+    {
+     "title": "Earth (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Earth"
+    }
+   ],
+   "value": 200
+  },
+  "corrections": [],
+  "current": [
+   0,
+   0
+  ],
+  "deadline": null,
+  "event": {
+   "player": "G",
+   "seq": 5,
+   "type": "buzz"
+  },
+  "final": {
+   "category": "Oceans",
+   "clue": "The largest ocean on Earth",
+   "finalists": [],
+   "response": "What is the Pacific?",
+   "results": {},
+   "timer": "ready",
+   "timer_s": 30,
+   "wagers": {}
+  },
+  "game_id": "fixture-night",
+  "game_type": "jeopardy",
+  "leaders": [],
+  "message": "Emma!",
+  "opens_at": null,
+  "phase": "answering",
+  "picker": null,
+  "players": [
+   {
+    "avatar": null,
+    "buzz": {
+     "behind_ms": 84.0,
+     "early": false,
+     "first": false,
+     "locked_out": false
+    },
+    "catch_up_ms": 0,
+    "color": "#e53935",
+    "excluded": false,
+    "handicap_ms": 0,
+    "id": "R",
+    "joined": false,
+    "max_wager": 400,
+    "name": "Dad",
+    "playing": true,
+    "score": 0
+   },
+   {
+    "avatar": null,
+    "buzz": {
+     "behind_ms": 0.0,
+     "early": false,
+     "first": true,
+     "locked_out": false
+    },
+    "catch_up_ms": 0,
+    "color": "#43a047",
+    "excluded": false,
+    "handicap_ms": 0,
+    "id": "G",
+    "joined": false,
+    "max_wager": 400,
+    "name": "Emma",
+    "playing": true,
+    "score": 0
+   },
+   {
+    "avatar": null,
+    "buzz": {
+     "behind_ms": null,
+     "early": true,
+     "first": false,
+     "locked_out": false
+    },
+    "catch_up_ms": 0,
+    "color": "#1e88e5",
+    "excluded": false,
+    "handicap_ms": 0,
+    "id": "B",
+    "joined": false,
+    "max_wager": 400,
+    "name": "Blue",
+    "playing": true,
+    "score": 0
+   },
+   {
+    "avatar": null,
+    "buzz": {
+     "behind_ms": 310.0,
+     "early": true,
+     "first": false,
+     "locked_out": false
+    },
+    "catch_up_ms": 0,
+    "color": "#fdd835",
+    "excluded": false,
+    "handicap_ms": 0,
+    "id": "Y",
+    "joined": false,
+    "max_wager": 400,
+    "name": "Yellow",
+    "playing": true,
+    "score": 0
+   }
+  ],
+  "read": null,
+  "ring": {
+   "color": "#43a047",
+   "mode": "solid"
+  },
+  "settings": {
+   "buzz_timeout_s": 5,
+   "final_timer_s": 30,
+   "open_after_reading": false,
+   "question_timer_s": 0,
+   "read_aloud": false,
+   "sound_on": true,
+   "theme": "classic",
+   "voice": null,
+   "voice_speed": "normal",
+   "volume": 80
+  },
+  "started": true,
+  "title": "Fixture Night",
+  "wager": null,
+  "winner": "G"
+ },
+ "games": [
+  {
+   "archived": false,
+   "archives_at": null,
+   "audience": "ages 8 and up",
+   "builtin": true,
+   "categories": [],
+   "clues": 30,
+   "difficulty": "mixed",
+   "game_type": "ladder",
+   "has_sources": true,
+   "id": "family-quiz-ladder",
+   "levels": 15,
+   "made_by": "",
+   "played_at": null,
+   "starred": false,
+   "title": "Family Quiz Ladder"
+  },
+  {
+   "archived": false,
+   "archives_at": null,
+   "audience": "ages 6 and up",
+   "builtin": true,
+   "categories": [
+    "Animals",
+    "Space",
+    "Food",
+    "Sports",
+    "Around the House",
+    "Words"
+   ],
+   "clues": 31,
+   "difficulty": "",
+   "game_type": "jeopardy",
+   "has_sources": false,
+   "id": "family-starter",
+   "made_by": "",
+   "played_at": null,
+   "starred": false,
+   "title": "Family Starter"
+  },
+  {
+   "archived": false,
+   "archives_at": 1798492355.6359339,
+   "audience": "",
+   "builtin": false,
+   "categories": [],
+   "clues": 10,
+   "difficulty": "",
+   "game_type": "ladder",
+   "has_sources": false,
+   "id": "fixture-climb",
+   "levels": 10,
+   "made_by": "",
+   "played_at": 1798319555.6359339,
+   "starred": false,
+   "title": "Fixture Climb"
+  },
+  {
+   "archived": false,
+   "archives_at": 1798492355.519572,
+   "audience": "",
+   "builtin": false,
+   "categories": [
+    "Space",
+    "Animals"
+   ],
+   "clues": 5,
+   "difficulty": "",
+   "game_type": "jeopardy",
+   "has_sources": true,
+   "id": "fixture-night",
+   "made_by": "",
+   "played_at": 1798319555.519572,
+   "starred": false,
+   "title": "Fixture Night"
+  },
+  {
+   "archived": false,
+   "archives_at": null,
+   "audience": "middle school (ages 11-14)",
+   "builtin": true,
+   "categories": [
+    "U.S. History",
+    "World History",
+    "Geography",
+    "Sports",
+    "Science",
+    "Words & Numbers"
+   ],
+   "clues": 31,
+   "difficulty": "",
+   "game_type": "jeopardy",
+   "has_sources": false,
+   "id": "middle-school-challenge",
+   "made_by": "",
+   "played_at": null,
+   "starred": false,
+   "title": "Middle School Challenge"
+  }
+ ],
+ "idle_s": 0,
+ "leaderboard": [
+  {
+   "avatar": null,
+   "best": 1000,
+   "catch_up_games": 0,
+   "games": 1,
+   "name": "Dad",
+   "wins": 1
+  },
+  {
+   "avatar": null,
+   "best": -200,
+   "catch_up_games": 0,
+   "games": 1,
+   "name": "Emma",
+   "wins": 0
+  }
+ ],
+ "maker": {
+  "ai": "",
+  "connected": false,
+  "left_today": 10,
+  "phase": "idle",
+  "step": ""
+ },
+ "network": {
+  "host": "buzzard.local",
+  "hotspot": null,
+  "https": "https://s1.buzzard.example.com",
+  "ip": "192.168.1.20"
+ },
+ "sim": true,
+ "theme": {
+  "assets": {
+   "logo": "/static/img/logo.webp",
+   "mascot": "/static/img/mascot.webp",
+   "stage": "/static/img/stage.jpg"
+  },
+  "banner": null,
+  "bits": [],
+  "choice": "classic",
+  "css": null,
+  "dates": [],
+  "description": "The original purple game-show stage. Used whenever no other theme's dates apply.",
+  "id": "classic",
+  "js": null,
+  "label": "Classic",
+  "priority": 0,
+  "ring": {
+   "idle": "rainbow"
+  }
+ },
+ "wifi_job": null
+}

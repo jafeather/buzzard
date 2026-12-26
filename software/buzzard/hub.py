@@ -19,6 +19,7 @@ from . import access, cards, diag, history, maker, portal, storage, tts, voices,
 from .metrics import metrics
 from .base import DEFAULT_SETTINGS, GameBase
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
+from .buzz_log import BuzzLog
 from .fairness import BuzzTest
 from .jeopardy import Game
 from .ladder import LadderGame, default_pace
@@ -109,6 +110,7 @@ class Hub:
         self._tick_key = None                      # (game, unix time) of the next tick already planned
         self._asked = (None, 0)                    # quiz ladder: (game, questions shown) last saved
         self._recorded: tuple = (None, -1, 0.0)    # (game, revision, ts) last saved to history
+        self.buzz_log = BuzzLog()                  # who buzzed when on this clue, for the TV
         self.buzz_test: BuzzTest | None = None     # the buzzer test, while it's on the TV
         self.press_log: deque = deque(maxlen=40)   # every press and what the game did with it (/diag)
         self.last_activity = time.monotonic()      # any press or host action (updates wait for idle games)
@@ -170,7 +172,9 @@ class Hub:
         """The game as the screens see it: the game's own snapshot plus player pictures."""
         from . import avatars
         snap = self.game.snapshot()
+        buzzes = self.buzz_log.view(self.game)
         for p in snap["players"]:
+            p["buzz"] = buzzes[p["id"]]
             p["avatar"] = avatars.url_for(p["name"])
         snap["read"] = self.read
         snap["opens_at"] = self.opens_at if self.game.phase == "reading" else None
@@ -509,6 +513,7 @@ class Hub:
         else:
             result = self.game.press(button, ts)
             entry["result"] = result
+            self.buzz_log.press(self.game, button, ts, result)
             if result == "accepted":
                 metrics.bump("buzzes")
                 wait_ns = self.game.buzzer.delay_ns(button)

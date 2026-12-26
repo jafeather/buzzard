@@ -104,6 +104,13 @@
   .score { position: relative; }
   .score .lag { position: absolute; top: -1.3vh; right: .8vw; font-family: var(--display); font-size: 1.9vh; line-height: 1;
                 padding: .5vh .8vw; border-radius: 99px; background: var(--ink); color: var(--gold); white-space: nowrap; }
+  /* Who buzzed when on this clue: hangs on the top edge of the player's box */
+  .score .bz { position: absolute; top: -3.6vh; left: 50%; transform: translateX(-50%); display: flex; gap: .4vw; white-space: nowrap;
+               font-family: var(--display); font-size: 2.5vh; line-height: 1; }
+  .score .bz span { padding: .7vh .9vw; border-radius: 99px; border: .3vh solid var(--cream); background: var(--ink); color: var(--cream); }
+  .score .bz .first { background: var(--gold); color: var(--ink); border-color: var(--ink); }
+  .score .bz .foul { background: #d3262f; color: #fff; border-color: #fff; }
+  .score.out:has(.bz) { opacity: 1; } .score.out:has(.bz) > :not(.bz) { opacity: .35; }
   .who { display: inline-flex; align-items: center; gap: 1.6vw; }
   .who img { width: 12vh; height: 12vh; border-radius: 50%; object-fit: cover; border: .6vh solid var(--ink); margin: -1vh 0; }
   .podium .av { width: 9vh; height: 9vh; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 1vh; border: .45vh solid var(--ink); }
@@ -227,6 +234,16 @@ const P = (g, id) => g.players.find((p) => p.id === id);
 const money = (n) => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString();
 const textOn = (hex) => (hex === "#fdd835" ? "#000" : "#fff");
 
+// "1ST", "+84 ms", and in red what an early press cost (software/buzzard/buzz_log.py)
+function buzzTags(b) {
+  if (!b) return "";
+  const n = b.behind_ms, tags = [];
+  if (b.early || b.locked_out) tags.push(`<span class="foul">${n != null ? "EARLY" : b.locked_out ? "LOCKED OUT" : "TOO EARLY"}</span>`);
+  if (b.first) tags.push(`<span class="first">1ST</span>`);
+  else if (n != null) tags.push(`<span>+${n < 10 ? n.toFixed(1) : Math.round(n)} ms</span>`);
+  return `<div class="bz">${tags.join("")}</div>`;
+}
+
 function render() {
   const g = S.game;
   $("title").innerHTML = `<img src="${asset("logo")}" alt="Buzzard"><span>${esc(g.title)}</span>`;
@@ -285,6 +302,7 @@ function render() {
       <div class="txt"><div class="n">${esc(p.name)}</div>
       <div class="s ${p.score < 0 ? "neg" : ""}">${money(p.score)}</div></div>
       ${p.catch_up_ms ? `<span class="lag">🐢 +${p.catch_up_ms} ms</span>` : ""}
+      ${buzzTags(p.buzz)}
     </div>`).join("");
 }
 

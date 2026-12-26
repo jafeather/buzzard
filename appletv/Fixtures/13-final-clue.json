@@ -102,6 +102,7 @@
   "players": [
    {
     "avatar": null,
+    "buzz": null,
     "catch_up_ms": 0,
     "color": "#e53935",
     "excluded": false,
@@ -115,6 +116,7 @@
    },
    {
     "avatar": null,
+    "buzz": null,
     "catch_up_ms": 0,
     "color": "#43a047",
     "excluded": false,
@@ -128,6 +130,7 @@
    },
    {
     "avatar": null,
+    "buzz": null,
     "catch_up_ms": 0,
     "color": "#1e88e5",
     "excluded": false,
@@ -141,6 +144,7 @@
    },
    {
     "avatar": null,
+    "buzz": null,
     "catch_up_ms": 0,
     "color": "#fdd835",
     "excluded": false,

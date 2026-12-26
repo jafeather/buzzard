@@ -377,8 +377,12 @@ def get_status() -> dict:
     player), locked (final answer given), result, done. Its "ladder" part has the question, the four
     choices, which is chosen, the right one (don't tell the player), the money, the lifelines left
     and menu (the lifeline menu is up).
+
+    During a clue each player's buzz is null or {first, behind_ms (behind the winning press, handicaps
+    included), early (pressed before buzzing opened), locked_out (pressed again before the 250 ms
+    penalty for that was over)}: "how close was it?" is answered from there.
     """
-    return hub.game.snapshot()
+    return hub.snapshot()
 
 
 @mcp.prompt(name="new_game", title="Start a new Buzzard game",

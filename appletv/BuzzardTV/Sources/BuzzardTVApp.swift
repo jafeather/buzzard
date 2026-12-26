@@ -75,7 +75,7 @@ struct GameView: View {
                     .overlay(alignment: .top) {
                         if !session.connected { ReconnectBanner(hub: session.hub, offerPicker: session.policy.offerPicker) }
                     }
-                    .onChange(of: frame.key) { announce(frame.screen) }
+                    .onChange(of: frame.key) { if frame.buzzTest == nil { announce(frame.screen) } }
             } else {
                 ConnectingView(hub: session.hub, problem: session.problem)
             }

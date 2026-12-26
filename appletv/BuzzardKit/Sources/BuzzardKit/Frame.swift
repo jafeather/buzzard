@@ -28,6 +28,10 @@ public struct TVFrame: Equatable, Sendable {
     /// Which screen this is, for transitions: a new key cross-fades, the same key updates in
     /// place (a score change, who buzzed, the answer). Mirrors the key in tv.html's renderOverlay.
     public var key: String
+    /// The buzzer test takes the whole TV; the game waits behind it.
+    public var buzzTest: BuzzTest?
+    /// For the test's countdown beeps: perceptual, as EventPlayer's; 0 when sound is off.
+    public var volume: Float
 
     public struct Score: Equatable, Sendable, Identifiable {
         public var player: Player
@@ -46,6 +50,7 @@ public struct TVFrame: Equatable, Sendable {
         } : []
         let current = g.current.map { $0.map(String.init).joined(separator: ",") } ?? ""
         let key: String = {
+            if s.buzzTest != nil { return "buzztest" }
             if !g.started { return "title" }
             if let l = g.ladder { return g.phase == .done ? "done" : "ladder\(l.asked)" }
             switch g.phase {
@@ -57,12 +62,14 @@ public struct TVFrame: Equatable, Sendable {
             case .board, .unknown, .question, .choosing, .locked, .result: return "board"
             }
         }()
+        let volume = Float(max(0, min(100, g.settings.volume))) / 100
         return TVFrame(screen: Screen.from(s), title: g.title, message: g.message ?? "", scores: scores,
                        ring: g.ring,
                        opensAt: g.phase == .reading ? g.opensAt.map { Date(timeIntervalSince1970: $0) } : nil,
                        buzzNow: g.phase == .open && (g.settings.openAfterReading || g.settings.readAloud),
                        buzzWindow: g.settings.buzzTimeoutS, theme: s.theme,
                        palette: .forTheme(s.theme?.id, banner: s.theme?.banner), boot: s.boot, network: s.network,
-                       leaderboard: Array(s.leaderboard.prefix(5)), key: key)
+                       leaderboard: Array(s.leaderboard.prefix(5)), key: key,
+                       buzzTest: s.buzzTest, volume: g.settings.soundOn ? volume * volume : 0)
     }
 }

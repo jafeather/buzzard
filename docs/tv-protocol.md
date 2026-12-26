@@ -59,7 +59,7 @@ any time, so decoders must ignore them.
 | `current` | `[category, clue]` of the clue on screen, or `null` |
 | `clue` | The clue on screen: `{clue, response, value, daily_double, sources?, note?, image?}` |
 | `answer_shown` | Show `clue.response` only when `phase == "reveal"` and this is `true` |
-| `players[]` | `{id: "R"\|"G"\|"B"\|"Y", name, color (hex), score, joined, playing, excluded, avatar (URL or null), max_wager, handicap_ms, catch_up_ms}`. `catch_up_ms` is the automatic catch-up delay in force (0 = none); show it by the score when it isn't 0 |
+| `players[]` | `{id: "R"\|"G"\|"B"\|"Y", name, color (hex), score, joined, playing, excluded, avatar (URL or null), max_wager, handicap_ms, catch_up_ms}`. `catch_up_ms` is the automatic catch-up delay in force (0 = none); show it by the score when it isn't 0. `buzz`: who buzzed when on this clue, `null` or `{first, behind_ms, early, locked_out}`; `behind_ms` is behind the winning press, handicaps included (`null` = no counted press). `early`: pressed before buzzing opened; `locked_out`: pressed again before the penalty for that was over. The numbers start over when a wrong answer reopens buzzing. It hangs on the player's box |
 | `picker` | Player id who picks next |
 | `winner` | Player id who buzzed in (during `answering`) |
 | `wager` | Daily Double wager |
@@ -121,7 +121,7 @@ hotspot; on the hotspot, `10.42.0.1`; otherwise `host` or `ip`.
 winner, players[], rounds, verdict}`. `phase` is `ready`, `countdown`, `open` (after GO) or `result`. No message comes at GO
 itself: count down to `go_at` on your own, using `go_at - now` as the time left when the round's first message arrives, so clocks needn't agree.
 `players[]`: `{id, name, color, avatar, place, behind_ms, after_go_ms, early_ms, handicap_ms, total}`. The web TV page
-draws it (`static/buzz-test.js`); the Apple TV and iPad apps don't yet.
+(`static/buzz-test.js`) and the apps (`BuzzTestView.swift`) draw it.
 
 `leaderboard[]`: all-time `{name, avatar, games, wins, best, catch_up_games}`, best first, for the game-over
 screen. It is for the type of game on the TV; for a quiz ladder `games` are climbs and it goes by `best`.
