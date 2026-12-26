@@ -182,6 +182,9 @@ class RingDriver:
         elif g.game_type == "ladder" and g.deadline:  # question timer, or the family talking
             limit = g.deadline_s or None
             remaining = max(0.0, g.deadline - time.time())
+        elif g.phase == "final_clue" and g.deadline:  # time to write the final answer down
+            limit = g.final_clock_s or None
+            remaining = max(0.0, g.deadline - time.time())
         reading_left = None                           # the TV's reading bar, on the ring
         opens_at = self.hub.opens_at
         if g.phase == "reading" and opens_at:

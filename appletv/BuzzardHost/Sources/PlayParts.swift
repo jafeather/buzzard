@@ -65,6 +65,11 @@ struct FinalWagersView: View {
                         .opacity(f?.wagers[p.id] != nil && !unsent(p.id) ? 1 : 0)
                 }
             }
+            if let s = game.settings.finalTimerS {
+                HubSlider(title: "Time to answer", value: s, range: 0...120, step: 5, label: { $0 == 0 ? "no timer" : "\($0) s" }) {
+                    await session.send(.settings("final_timer_s", .int($0)))
+                }
+            }
             Button("Show final clue") {
                 hideKeyboard()
                 Task {
@@ -87,6 +92,32 @@ struct FinalWagersView: View {
     private func sendWager(_ p: String) async -> Bool {
         guard unsent(p), let amount = typed[p] else { return true }
         return await session.send(.finalWager(p, amount))
+    }
+}
+
+/// The time to write the final answer down.
+struct FinalTimerView: View {
+    let final: Final
+    let deadline: Double?
+    @Environment(HostSession.self) private var session
+    @Environment(\.colors) private var t
+
+    var body: some View {
+        Panel(title: "Timer") {
+            if final.timer == .ready {
+                Note("Read the clue out, then start the timer. If the TV reads it, the timer starts by itself.")
+                Button("Start the timer (\(final.timerS) s)") { session.act(.finalTimer) }.buttonStyle(.chunky(.go))
+            } else {
+                HStack {
+                    TimelineView(.periodic(from: .now, by: 0.25)) { tl in
+                        let left = deadline.map { $0 - tl.date.timeIntervalSince1970 } ?? 0
+                        Text(left > 0 ? "\(Countdown.clock(left)) left" : "Time's up!").font(.lilita(22)).foregroundStyle(t.gold)
+                    }
+                    Spacer()
+                    Button("Start over") { session.act(.finalTimer) }.buttonStyle(.chunky(small: true, fill: false))
+                }
+            }
+        }
     }
 }
 

@@ -10,8 +10,8 @@
   "deadline": null,
   "event": {
    "player": "G",
-   "seq": 14,
-   "type": "over"
+   "seq": 13,
+   "type": "wrong"
   },
   "game_id": "fixture-climb",
   "game_type": "ladder",
@@ -88,12 +88,10 @@
    "walk_armed": false,
    "won": 1
   },
-  "leaders": [
-   "G"
-  ],
-  "message": "Emma goes home with $0",
+  "leaders": [],
+  "message": "It was A, Mars.",
   "opens_at": null,
-  "phase": "done",
+  "phase": "result",
   "players": [
    {
     "avatar": null,
@@ -138,11 +136,12 @@
   ],
   "read": null,
   "ring": {
-   "color": "#43a047",
-   "mode": "pulse"
+   "color": "#e53935",
+   "mode": "solid"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,
@@ -198,7 +197,7 @@
   },
   {
    "archived": false,
-   "archives_at": 1798311074.0980618,
+   "archives_at": null,
    "audience": "",
    "builtin": false,
    "categories": [],
@@ -209,13 +208,13 @@
    "id": "fixture-climb",
    "levels": 10,
    "made_by": "",
-   "played_at": 1798138274.0980618,
+   "played_at": null,
    "starred": false,
    "title": "Fixture Climb"
   },
   {
    "archived": false,
-   "archives_at": 1798311074.0054204,
+   "archives_at": 1798490773.053465,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -228,7 +227,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798138274.0054204,
+   "played_at": 1798317973.053465,
    "starred": false,
    "title": "Fixture Night"
   },
@@ -257,16 +256,7 @@
   }
  ],
  "idle_s": 0,
- "leaderboard": [
-  {
-   "avatar": null,
-   "best": 0,
-   "catch_up_games": 0,
-   "games": 1,
-   "name": "Emma",
-   "wins": 0
-  }
- ],
+ "leaderboard": [],
  "maker": {
   "ai": "",
   "connected": false,

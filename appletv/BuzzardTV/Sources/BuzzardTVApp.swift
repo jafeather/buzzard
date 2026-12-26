@@ -122,7 +122,7 @@ struct GameView: View {
         guard voiceOver else { return }
         let text: String? = switch screen {
         case let .clue(category, value, _, text, _, _, _, _): "\(category), \(value) dollars. \(text)"
-        case let .finalClue(category, text): "Final round, \(category). \(text)"
+        case let .finalClue(category, text, _, _, _): "Final round, \(category). \(text)"
         case .dailyDouble: "Daily Double"
         case let .ladder(q): q.text
         case let .ladderDone(r): "\(r.seat?.name ?? "You") \(r.seat == nil ? "go" : "goes") home with \(r.takeHome) dollars"

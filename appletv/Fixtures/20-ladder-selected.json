@@ -142,6 +142,7 @@
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,
@@ -214,7 +215,7 @@
   },
   {
    "archived": false,
-   "archives_at": 1798311074.0054204,
+   "archives_at": 1798490773.053465,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -227,7 +228,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798138274.0054204,
+   "played_at": 1798317973.053465,
    "starred": false,
    "title": "Fixture Night"
   },

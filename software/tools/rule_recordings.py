@@ -164,7 +164,12 @@ def board_step(rng: random.Random, g: Game, ts: int) -> dict:
     if g.phase == "final_wager":
         top = max(0, g.scores[who])
         return {"op": "final_clue"} if rng.random() < 0.2 else {"op": "final_wager", "player": who, "amount": rng.choice([0, top // 2, top, top + 1])}
-    return {"op": "final_judge", "player": who, "correct": rng.random() < 0.5}
+    r = rng.random()
+    if r < 0.3:
+        return {"op": "final_timer"}
+    if r < 0.5:                                     # its time is up, or (nothing happens) not yet
+        return {"op": "tick"}
+    return {"op": "host"} if r < 0.6 else {"op": "final_judge", "player": who, "correct": rng.random() < 0.5}
 
 
 def board_do(g: Game, s: dict) -> None:
@@ -182,7 +187,7 @@ def board_do(g: Game, s: dict) -> None:
     elif op in ("dd_wager", "final_wager"):
         (g.daily_double_wager if op == "dd_wager" else g.final_wager)(p, s["amount"])
     else:
-        {"open": g.open_buzzers, "board": g.back_to_board}.get(op, getattr(g, op, None))()
+        {"open": g.open_buzzers, "board": g.back_to_board, "host": g.host_button}.get(op, getattr(g, op, None))()
 
 
 def board_game(seed: int) -> dict:
@@ -194,7 +199,8 @@ def board_game(seed: int) -> dict:
     data = {"title": f"Recorded board {seed}", "categories": cats, "daily_doubles": seed % 3}
     if seed % 2:
         data["final"] = {"category": "Last", "clue": "The last clue", "response": "What is the end?"}
-    g = Game(data, f"recorded-{seed}", seed=seed)
+    timer, now = 0 if seed % 4 == 3 else 30, [START]
+    g = Game(data, f"recorded-{seed}", {"final_timer_s": timer}, seed=seed, clock=lambda: now[0])
     pool = [(c, q) for c, x in enumerate(cats) for q in range(1, len(x["clues"]))]
     flagged = any(q.get("daily_double") for x in cats for q in x["clues"])
     delays = {p: rng.choice((0, 0, 100, 300)) for p in "RGBY"}
@@ -202,15 +208,18 @@ def board_game(seed: int) -> dict:
         g.buzzer.set_handicap(p, ms)
     before, steps, ts = board_view(g), [], 5_000_000_000
     out = {"game": data, "dice": [] if flagged or not g.daily_doubles else [sorted(pool.index(x) for x in g.daily_doubles)],
-           "handicaps": delays, "first": before, "steps": steps}
+           "handicaps": delays, "final_timer": timer, "first": before, "steps": steps}
     while len(steps) < 400 and g.phase != "done":
         ts += rng.choice((1, 20, 90, 200, 260)) * 1_000_000
         s = board_step(rng, g, ts)
+        now[0] = g.next_due() if s["op"] == "tick" and g.next_due() and rng.random() < 0.7 else now[0] + 1.0
+        s["at"] = now[0]
         try:
             board_do(g, s)
         except ValueError as e:
             s["error"] = str(e)
         after = board_view(g)
+        s["due"] = g.next_due()
         s["changed"] = {k: v for k, v in after.items() if before[k] != v}
         before = after
         steps.append(s)

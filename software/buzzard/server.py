@@ -607,6 +607,7 @@ class Action(BaseModel):
     step: str | None = None
     lifeline: str | None = None
     question_timer_s: int | None = None
+    final_timer_s: int | None = None
     game_model: str | None = None
     games_per_day: int | None = None
 

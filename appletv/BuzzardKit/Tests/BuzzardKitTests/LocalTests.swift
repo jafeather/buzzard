@@ -130,7 +130,18 @@ final class LocalTests: XCTestCase {
 
         XCTAssertEqual(h.state?.game.phase, .finalWager)
         XCTAssertNotNil(h.state?.game.read)
-        try h.act(.finalWager("G", 150)); try h.act(.finalClue); try h.act(.finalJudge("G", true))
+        try h.act(.finalWager("G", 150)); try h.act(.finalClue)
+
+        // The timer starts by itself once the clue has been read.
+        XCTAssertEqual(h.state?.game.final?.timer, .ready)
+        XCTAssertNil(h.state?.game.opensAt)
+        now += 2.4; h.tick()
+        XCTAssertEqual(h.state?.game.final?.timer, .running)
+        XCTAssertEqual(try XCTUnwrap(h.state?.game.deadline), now + 30, accuracy: 0.001)
+        now += 30; h.tick()
+        XCTAssertEqual(h.state?.game.final?.timer, .up)
+        XCTAssertEqual(h.state?.game.message, "Time's up!")
+        try h.act(.finalJudge("G", true))
         XCTAssertEqual(h.state?.game.phase, .done)
         let table = [LeaderRow(name: "Emma", games: 1, wins: 1, best: 350), LeaderRow(name: "Dad", games: 1, wins: 0, best: 0)]
         XCTAssertEqual(store().leaderboard("jeopardy"), table)

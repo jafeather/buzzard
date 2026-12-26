@@ -108,6 +108,8 @@ async def run(out: str) -> None:
         await hub.do("final_wager", player=p, amount=100)
     await hub.do("final_clue")
     dump("final-clue")
+    await hub.do("final_timer")
+    dump("final-timer")
     for p in list(hub.game.finalists):
         await hub.do("final_judge", player=p, correct=(p == "R"))
     dump("done")

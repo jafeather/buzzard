@@ -68,7 +68,10 @@ final class FixtureTests: XCTestCase {
         XCTAssertTrue(dd)
         guard case let .finalCategory(fc) = Screen.from(try load("final-wager")) else { return XCTFail() }
         XCTAssertEqual(fc, "Oceans")
-        guard case let .finalClue(_, text) = Screen.from(try load("final-clue")) else { return XCTFail() }
+        guard case let .finalClue(_, text, timer, seconds, deadline) = Screen.from(try load("final-clue")) else { return XCTFail() }
+        XCTAssertEqual(timer, .ready); XCTAssertEqual(seconds, 30); XCTAssertNil(deadline)
+        guard case let .finalClue(_, _, running, _, end) = Screen.from(try load("final-timer")) else { return XCTFail() }
+        XCTAssertEqual(running, .running); XCTAssertNotNil(end)
         XCTAssertEqual(text, "The largest ocean on Earth")
         guard case let .done(standings, winners, resp) = Screen.from(try load("done")) else { return XCTFail() }
         XCTAssertEqual(standings.first?.id, winners.first?.id)

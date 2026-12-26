@@ -11,6 +11,9 @@ from .engine import COLOR_NAMES, PLAYERS, Buzzer
 DEFAULT_SETTINGS = {"buzz_timeout_s": 5, "sound_on": True, "volume": 80,
                     # Quiz ladder: seconds to answer a question, 0 = no limit.
                     "question_timer_s": 0,
+                    # Final round: seconds to write the answer down, 0 = no timer. 30 is how long the
+                    # show's thinking music lasts.
+                    "final_timer_s": 30,
                     # Read clues aloud on the TV (docs/read-aloud.md); off until the host turns it on.
                     "read_aloud": False, "voice": None, "voice_speed": "normal", "open_after_reading": False}
 

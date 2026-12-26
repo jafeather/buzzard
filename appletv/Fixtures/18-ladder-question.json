@@ -7,11 +7,11 @@
  "cloud": null,
  "game": {
   "categories": [],
-  "deadline": 1767225600.0,
+  "deadline": null,
   "event": {
    "player": null,
-   "seq": 6,
-   "type": "lifeline"
+   "seq": 3,
+   "type": "question"
   },
   "game_id": "fixture-climb",
   "game_type": "ladder",
@@ -23,7 +23,7 @@
     {
      "button": "R",
      "color": "#d32f2f",
-     "gone": true,
+     "gone": false,
      "id": "A",
      "text": "Butter"
     },
@@ -44,19 +44,19 @@
     {
      "button": "Y",
      "color": "#fdd835",
-     "gone": true,
+     "gone": false,
      "id": "D",
      "text": "Jam"
     }
    ],
    "correct": "B",
-   "deadline_s": 45.0,
-   "family": true,
+   "deadline_s": null,
+   "family": false,
    "level": 1,
    "levels": 10,
    "lifelines": {
-    "ask_family": false,
-    "fifty_fifty": false,
+    "ask_family": true,
+    "fifty_fifty": true,
     "swap": true
    },
    "menu": false,
@@ -83,16 +83,16 @@
    "safe_amount": 0,
    "seat": "G",
    "selected": null,
-   "shown": 4,
+   "shown": 2,
    "spare": false,
    "take_home": 0,
    "walk_armed": false,
    "won": 0
   },
   "leaders": [],
-  "message": "Ask the family! Talk it over",
+  "message": "Question 1: for $100",
   "opens_at": null,
-  "phase": "choosing",
+  "phase": "question",
   "players": [
    {
     "avatar": null,
@@ -138,10 +138,11 @@
   "read": null,
   "ring": {
    "color": "#ffffff",
-   "mode": "pulse"
+   "mode": "dim"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,
@@ -214,7 +215,7 @@
   },
   {
    "archived": false,
-   "archives_at": 1798311074.0054204,
+   "archives_at": 1798490773.053465,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -227,7 +228,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798138274.0054204,
+   "played_at": 1798317973.053465,
    "starred": false,
    "title": "Fixture Night"
   },

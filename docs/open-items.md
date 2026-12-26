@@ -49,7 +49,8 @@ See `v1-spec.md` for the full v1 feature list.
 - License: MIT
 - Daily Doubles + Final Jeopardy: yes (wagers entered on the host phone)
 - Wrong answers cost points (no kid mode)
-- Buzz-in timer: on (default 5 s), adjustable on the host phone; answer timer: none
+- Buzz-in timer: on (default 5 s), adjustable on the host phone; answer timer: none, except in the final
+  (30 s by default, the length of the show's thinking music; 2026-12-26)
 - Next clue picker: last correct player, shown on the TV; host still taps it
 - Early-buzz 0.25 s lockout: keep
 - Handicap: manual sliders on the host phone, saved per player

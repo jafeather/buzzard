@@ -70,6 +70,8 @@
    "finalists": [],
    "response": "What is the Pacific?",
    "results": {},
+   "timer": "ready",
+   "timer_s": 30,
    "wagers": {}
   },
   "game_id": "fixture-night",
@@ -140,6 +142,7 @@
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,

@@ -9,21 +9,21 @@
   "categories": [],
   "deadline": null,
   "event": {
-   "player": null,
-   "seq": 3,
-   "type": "question"
+   "player": "G",
+   "seq": 9,
+   "type": "correct"
   },
   "game_id": "fixture-climb",
   "game_type": "ladder",
   "ladder": {
    "asked": 1,
-   "banked": 0,
+   "banked": 100,
    "can_swap": false,
    "choices": [
     {
      "button": "R",
      "color": "#d32f2f",
-     "gone": false,
+     "gone": true,
      "id": "A",
      "text": "Butter"
     },
@@ -44,7 +44,7 @@
     {
      "button": "Y",
      "color": "#fdd835",
-     "gone": false,
+     "gone": true,
      "id": "D",
      "text": "Jam"
     }
@@ -55,13 +55,13 @@
    "level": 1,
    "levels": 10,
    "lifelines": {
-    "ask_family": true,
-    "fifty_fifty": true,
+    "ask_family": false,
+    "fifty_fifty": false,
     "swap": true
    },
    "menu": false,
    "note": "A hive stores honey for the winter.",
-   "outcome": null,
+   "outcome": "right",
    "prize": 100,
    "prizes": [
     100,
@@ -82,17 +82,17 @@
    ],
    "safe_amount": 0,
    "seat": "G",
-   "selected": null,
-   "shown": 2,
+   "selected": "B",
+   "shown": 4,
    "spare": false,
-   "take_home": 0,
+   "take_home": 100,
    "walk_armed": false,
-   "won": 0
+   "won": 1
   },
   "leaders": [],
-  "message": "Question 1: for $100",
+  "message": "Yes! $100",
   "opens_at": null,
-  "phase": "question",
+  "phase": "result",
   "players": [
    {
     "avatar": null,
@@ -112,7 +112,7 @@
     "joined": true,
     "name": "Emma",
     "playing": true,
-    "score": 0
+    "score": 100
    },
    {
     "avatar": null,
@@ -137,11 +137,12 @@
   ],
   "read": null,
   "ring": {
-   "color": "#ffffff",
-   "mode": "dim"
+   "color": "#1e88e5",
+   "mode": "solid"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,
@@ -214,7 +215,7 @@
   },
   {
    "archived": false,
-   "archives_at": 1798311074.0054204,
+   "archives_at": 1798490773.053465,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -227,7 +228,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798138274.0054204,
+   "played_at": 1798317973.053465,
    "starred": false,
    "title": "Fixture Night"
   },

@@ -9,50 +9,50 @@
   "categories": [],
   "deadline": null,
   "event": {
-   "player": "B",
-   "seq": 8,
-   "type": "lock"
+   "player": "G",
+   "seq": 14,
+   "type": "over"
   },
   "game_id": "fixture-climb",
   "game_type": "ladder",
   "ladder": {
-   "asked": 1,
-   "banked": 0,
+   "asked": 2,
+   "banked": 100,
    "can_swap": false,
    "choices": [
     {
      "button": "R",
      "color": "#d32f2f",
-     "gone": true,
+     "gone": false,
      "id": "A",
-     "text": "Butter"
+     "text": "Mars"
     },
     {
      "button": "B",
      "color": "#1976d2",
      "gone": false,
      "id": "B",
-     "text": "Honey"
+     "text": "Venus"
     },
     {
      "button": "G",
      "color": "#2e8b37",
      "gone": false,
      "id": "C",
-     "text": "Milk"
+     "text": "Jupiter"
     },
     {
      "button": "Y",
      "color": "#fdd835",
-     "gone": true,
+     "gone": false,
      "id": "D",
-     "text": "Jam"
+     "text": "Saturn"
     }
    ],
-   "correct": "B",
+   "correct": "A",
    "deadline_s": null,
    "family": false,
-   "level": 1,
+   "level": 2,
    "levels": 10,
    "lifelines": {
     "ask_family": false,
@@ -60,9 +60,8 @@
     "swap": true
    },
    "menu": false,
-   "note": "A hive stores honey for the winter.",
-   "outcome": null,
-   "prize": 100,
+   "outcome": "wrong",
+   "prize": 500,
    "prizes": [
     100,
     500,
@@ -75,7 +74,7 @@
     500000,
     1000000
    ],
-   "question": "What do bees make?",
+   "question": "Which planet is the Red Planet?",
    "safe": [
     3,
     6
@@ -87,12 +86,14 @@
    "spare": false,
    "take_home": 0,
    "walk_armed": false,
-   "won": 0
+   "won": 1
   },
-  "leaders": [],
-  "message": "B, locked in\u2026",
+  "leaders": [
+   "G"
+  ],
+  "message": "Emma goes home with $0",
   "opens_at": null,
-  "phase": "locked",
+  "phase": "done",
   "players": [
    {
     "avatar": null,
@@ -137,11 +138,12 @@
   ],
   "read": null,
   "ring": {
-   "color": "#1e88e5",
+   "color": "#43a047",
    "mode": "pulse"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,
@@ -197,7 +199,7 @@
   },
   {
    "archived": false,
-   "archives_at": null,
+   "archives_at": 1798490773.1671724,
    "audience": "",
    "builtin": false,
    "categories": [],
@@ -208,13 +210,13 @@
    "id": "fixture-climb",
    "levels": 10,
    "made_by": "",
-   "played_at": null,
+   "played_at": 1798317973.1671724,
    "starred": false,
    "title": "Fixture Climb"
   },
   {
    "archived": false,
-   "archives_at": 1798311074.0054204,
+   "archives_at": 1798490773.053465,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -227,7 +229,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798138274.0054204,
+   "played_at": 1798317973.053465,
    "starred": false,
    "title": "Fixture Night"
   },
@@ -256,7 +258,16 @@
   }
  ],
  "idle_s": 0,
- "leaderboard": [],
+ "leaderboard": [
+  {
+   "avatar": null,
+   "best": 0,
+   "catch_up_games": 0,
+   "games": 1,
+   "name": "Emma",
+   "wins": 0
+  }
+ ],
  "maker": {
   "ai": "",
   "connected": false,

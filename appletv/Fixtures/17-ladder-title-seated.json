@@ -9,47 +9,18 @@
   "categories": [],
   "deadline": null,
   "event": {
-   "player": null,
-   "seq": 3,
-   "type": "question"
+   "player": "G",
+   "seq": 1,
+   "type": "joined"
   },
   "game_id": "fixture-climb",
   "game_type": "ladder",
   "ladder": {
-   "asked": 1,
+   "asked": 0,
    "banked": 0,
-   "can_swap": false,
-   "choices": [
-    {
-     "button": "R",
-     "color": "#d32f2f",
-     "gone": false,
-     "id": "A",
-     "text": "Butter"
-    },
-    {
-     "button": "B",
-     "color": "#1976d2",
-     "gone": false,
-     "id": "B",
-     "text": "Honey"
-    },
-    {
-     "button": "G",
-     "color": "#2e8b37",
-     "gone": false,
-     "id": "C",
-     "text": "Milk"
-    },
-    {
-     "button": "Y",
-     "color": "#fdd835",
-     "gone": false,
-     "id": "D",
-     "text": "Jam"
-    }
-   ],
-   "correct": "B",
+   "can_swap": true,
+   "choices": [],
+   "correct": null,
    "deadline_s": null,
    "family": false,
    "level": 1,
@@ -60,7 +31,6 @@
     "swap": true
    },
    "menu": false,
-   "note": "A hive stores honey for the winter.",
    "outcome": null,
    "prize": 100,
    "prizes": [
@@ -75,24 +45,24 @@
     500000,
     1000000
    ],
-   "question": "What do bees make?",
+   "question": null,
    "safe": [
     3,
     6
    ],
    "safe_amount": 0,
-   "seat": "G",
+   "seat": null,
    "selected": null,
-   "shown": 4,
-   "spare": false,
+   "shown": 0,
+   "spare": true,
    "take_home": 0,
    "walk_armed": false,
    "won": 0
   },
   "leaders": [],
-  "message": "Press the color of your answer",
+  "message": "Emma is in the hot seat!",
   "opens_at": null,
-  "phase": "choosing",
+  "phase": "question",
   "players": [
    {
     "avatar": null,
@@ -111,7 +81,7 @@
     "id": "G",
     "joined": true,
     "name": "Emma",
-    "playing": true,
+    "playing": false,
     "score": 0
    },
    {
@@ -137,11 +107,12 @@
   ],
   "read": null,
   "ring": {
-   "color": "#ffffff",
-   "mode": "dim"
+   "color": "#000000",
+   "mode": "off"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,
@@ -151,7 +122,7 @@
    "voice_speed": "normal",
    "volume": 80
   },
-  "started": true,
+  "started": false,
   "title": "Fixture Climb"
  },
  "games": [
@@ -214,7 +185,7 @@
   },
   {
    "archived": false,
-   "archives_at": 1798311074.0054204,
+   "archives_at": 1798490773.053465,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -227,7 +198,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798138274.0054204,
+   "played_at": 1798317973.053465,
    "starred": false,
    "title": "Fixture Night"
   },

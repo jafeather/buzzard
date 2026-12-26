@@ -58,6 +58,11 @@ private struct LocalHome: View {
                 Picker("Quiz Ladder: time to answer", selection: $store.questionTimerS) {
                     ForEach([0, 15, 30, 45, 60, 90, 120], id: \.self) { Text($0 == 0 ? "No limit" : "\($0) seconds").tag($0) }
                 }
+                if store.games.contains(where: { $0.type == "jeopardy" }) {
+                    Picker("Final round: time to answer", selection: $store.finalTimerS) {
+                        ForEach([0, 15, 30, 45, 60, 90, 120], id: \.self) { Text($0 == 0 ? "No timer" : "\($0) seconds").tag($0) }
+                    }
+                }
                 Picker("Theme", selection: $store.themeChoice) {
                     Text("By date").tag("auto")
                     ForEach(store.themes.choices, id: \.id) { Text($0.label).tag($0.id) }
