@@ -101,7 +101,7 @@ cd appletv/BuzzardHost && xcodegen && open BuzzardHost.xcodeproj
    after 7 days and has to be installed again. With a paid membership it lasts a year, and
    TestFlight works.
 2. Connect the device with a cable, and turn on Settings → Privacy & Security → Developer Mode on it.
-3. BuzzardHost target → Signing & Capabilities: pick your team. If the bundle id `dev.buzzard.app`
+3. BuzzardHost target → Signing & Capabilities: pick your team. If the bundle id `dev.buzzard.host`
    is taken, use one of your own. Don't commit either.
 4. Choose the device as the run destination and press Run.
 
@@ -111,7 +111,7 @@ the hub. If it was refused: Settings → Privacy & Security → Local Network.
 ## TestFlight (paid membership)
 
 `../testflight.sh` builds this app and the Apple TV app for release and uploads both. They share the bundle id
-`dev.buzzard.app`, so App Store Connect has one app, Buzzard, with an iOS and a tvOS side.
+`dev.buzzard.host`, so App Store Connect has one app, Buzzard, with an iOS and a tvOS side.
 
 Once:
 
@@ -129,5 +129,5 @@ Apple's beta review first. A build expires after 90 days.
 
 `../Shared/PrivacyInfo.xcprivacy` is the privacy manifest Apple requires, for both apps.
 
-Before TestFlight the bundle ids were `dev.buzzard.host` and `dev.buzzard.tv`, held by a free account that can't hand
-them over. So the TestFlight app installs next to an older one, and starts without its games, results and pairing.
+TestFlight can update an iPhone or iPad app that was installed from Xcode with the same team, and then its games,
+results and pairing stay. The Apple TV app used to be `dev.buzzard.tv`, so there TestFlight adds a new app: delete the old one.

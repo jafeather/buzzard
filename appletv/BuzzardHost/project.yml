@@ -40,7 +40,7 @@ targets:
       - package: BuzzardKit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.app
+        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.host
         PRODUCT_NAME: Buzzard
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -76,7 +76,7 @@ targets:
       - target: BuzzardHost
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.app.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.host.uitests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"

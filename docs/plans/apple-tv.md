@@ -32,7 +32,7 @@ fraction of a second late.
    - CI job `appletv` (macOS): `swift test`, plus a tvOS build of the package.
 2. **Xcode project and the first screen (done).** `appletv/BuzzardTV` ([README](../../appletv/BuzzardTV/README.md)).
    - `project.yml` for XcodeGen (the `.xcodeproj` and `Info.plist` are generated, not committed):
-     tvOS 17 app (bundle id `dev.buzzard.app` since TestFlight, shared with the iPhone and iPad app), BuzzardKit as a local package, `appletv/Art` wired in (asset
+     tvOS 17 app (bundle id `dev.buzzard.host` since TestFlight, shared with the iPhone and iPad app), BuzzardKit as a local package, `appletv/Art` wired in (asset
      catalog, layered icon and Top Shelf, launch image, fonts in `UIAppFonts`). Info.plist has
      `NSLocalNetworkUsageDescription`, `NSBonjourServices` and `NSAllowsLocalNetworking`.
    - Hub picker on first launch: the Bonjour list (using the `https` TXT address when there is

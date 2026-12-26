@@ -34,7 +34,7 @@ targets:
     settings:
       base:
         # The iPhone and iPad app's id on purpose: App Store Connect then has one Buzzard for all three.
-        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.app
+        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.host
         PRODUCT_NAME: Buzzard
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "3"
@@ -68,7 +68,7 @@ targets:
       - target: BuzzardTV
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.app.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.host.uitests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "3"

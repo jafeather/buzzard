@@ -43,7 +43,7 @@ Run `xcodegen` again after adding files or changing `project.yml`.
 2. Pair the Apple TV: on the TV, Settings → Remotes and Devices → Remote App and Devices; in
    Xcode, Window → Devices and Simulators.
 3. In the project, BuzzardTV target → Signing & Capabilities: pick your team. A free account
-   may need a unique bundle id (change `dev.buzzard.app` locally; don't commit your team).
+   may need a unique bundle id (change `dev.buzzard.host` locally; don't commit your team).
 4. Choose the Apple TV as the run destination and press Run.
 
 **Reinstalling every 7 days** (free account), from the command line once the team is set up:
