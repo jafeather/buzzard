@@ -20,7 +20,9 @@ struct TVView: View {
         let addresses = Addresses(network: frame.network, base: base ?? URL(string: "http://buzzard.local")!)
         ZStack {
             if backdrop && frame.onOverlay { OverlayBackground().transition(.opacity) }
-            if case let .title(game, joined, everyone) = frame.screen {
+            if let test = frame.buzzTest {
+                BuzzTestView(test: test, volume: frame.volume).transition(.opacity)
+            } else if case let .title(game, joined, everyone) = frame.screen {
                 TitleView(game: game, joined: joined, everyone: everyone, addresses: addresses)
                     .transition(.opacity)
             } else if case let .ladderTitle(game, levels, seat, everyone) = frame.screen {
@@ -94,7 +96,8 @@ struct TVView: View {
 extension TVFrame {
     /// Everything but the board sits on the dark overlay.
     var onOverlay: Bool {
-        switch screen {
+        if buzzTest != nil { return true }
+        return switch screen {
         case .board, .title, .ladderTitle: false
         default: true
         }
@@ -189,6 +192,9 @@ struct ScoresStrip: View {
                     if s.player.catchUpMs != 0 { CatchUpBadge(ms: s.player.catchUpMs).offset(x: -15, y: -14) }
                 }
                 .opacity(s.out ? 0.35 : 1)
+                .overlay(alignment: .top) {
+                    if let tags = s.player.buzz?.tags { BuzzTags(tags: tags).offset(y: -30) }
+                }
                 .scaleEffect(s.hot ? 1.04 : 1)
                 .offset(y: s.hot ? -11 : 0)
                 .animation(.easeOut(duration: 0.2), value: s.hot)

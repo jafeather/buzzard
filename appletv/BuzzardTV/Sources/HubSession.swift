@@ -41,6 +41,7 @@ final class HubSession {
     /// A game is on (started, not over): keep the screensaver away.
     var gameRunning: Bool {
         guard connected, let frame else { return false }
+        if frame.buzzTest != nil { return true }
         switch frame.screen {
         case .title, .done, .ladderTitle, .ladderDone: return false
         default: return true

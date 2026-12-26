@@ -12,7 +12,7 @@ enum Fixtures {
 
     static let hub = SavedHub(name: "Buzzard on buzzard", url: URL(string: "http://buzzard.local")!)
 
-    /// "01-title" … "26-ladder-done", in order.
+    /// "01-title" … "29-buzz-times", in order.
     static var names: [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
             .filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted()

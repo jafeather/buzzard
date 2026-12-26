@@ -14,8 +14,10 @@ public struct HubState: Decodable, Equatable, Sendable {
     /// Read aloud: every reading of the game on the TV (`audio.urls`, only while reading aloud
     /// is on), to fetch ahead of time so a reading starts the moment its clue opens.
     public var audioURLs: [String]
+    /// The buzzer test, while it's on the TV: shown over the game.
+    public var buzzTest: BuzzTest?
 
-    enum CodingKeys: String, CodingKey { case game, theme, network, leaderboard, boot, sim, audio }
+    enum CodingKeys: String, CodingKey { case game, theme, network, leaderboard, boot, sim, audio, buzzTest = "buzz_test" }
     private struct Audio: Decodable { var urls: [String: String]? }
 
     public init(from d: Decoder) throws {
@@ -27,6 +29,7 @@ public struct HubState: Decodable, Equatable, Sendable {
         boot = try? c.decode(String.self, forKey: .boot)
         sim = try? c.decode(Bool.self, forKey: .sim)
         audioURLs = ((try? c.decode(Audio.self, forKey: .audio))?.urls ?? [:]).values.sorted()
+        buzzTest = try? c.decode(BuzzTest.self, forKey: .buzzTest)
     }
 
     public static func decode(_ data: Data) throws -> HubState {
@@ -229,9 +232,11 @@ public struct Player: Decodable, Equatable, Sendable, Identifiable {
     public var handicapMs: Int
     /// The most this player can wager on a Daily Double.
     public var maxWager: Int
+    /// When they buzzed on this clue; nil when they didn't (or on an older hub).
+    public var buzz: Buzz?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, color, score, joined, playing, excluded, avatar, catchUpMs = "catch_up_ms"
+        case id, name, color, score, joined, playing, excluded, avatar, buzz, catchUpMs = "catch_up_ms"
         case handicapMs = "handicap_ms", maxWager = "max_wager"
     }
 
@@ -248,6 +253,7 @@ public struct Player: Decodable, Equatable, Sendable, Identifiable {
         catchUpMs = (try? c.decode(Int.self, forKey: .catchUpMs)) ?? 0
         handicapMs = (try? c.decode(Int.self, forKey: .handicapMs)) ?? 0
         maxWager = (try? c.decode(Int.self, forKey: .maxWager)) ?? 0
+        buzz = try? c.decode(Buzz.self, forKey: .buzz)
     }
 }
 

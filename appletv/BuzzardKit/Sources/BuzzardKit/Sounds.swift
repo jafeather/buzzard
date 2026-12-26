@@ -5,7 +5,7 @@ import Foundation
 public enum Sounds {
     /// Every event type that has a sound in some theme.
     public static let types: [String] = ["open", "joined", "left", "buzz", "correct", "wrong", "timeout", "early",
-                               "daily_double", "final", "done", "start"] + ladder.keys.sorted()
+                               "daily_double", "final", "done", "start", "test_count", "test_go"] + ladder.keys.sorted()
     /// The types whose sound depends on the player (their own pitch).
     public static let perPlayer: Set<String> = ["joined", "left", "buzz", "select"]
     static let pitch: [String: Double] = ["R": 659, "G": 784, "B": 880, "Y": 988]
@@ -29,6 +29,9 @@ public enum Sounds {
     private static let themed = ["christmas": christmas, "newyear": newyear]
 
     static let classic: [String: Make] = [
+        // The buzzer test's countdown (not events from the hub: BuzzTestView plays them).
+        "test_count": { s, _ in s.tone(660, 0, 0.12, .triangle, gain: 0.25) },
+        "test_go": { s, _ in s.tone(1320, 0, 0.35, .triangle, gain: 0.3) },
         "open": { s, _ in s.tone(1320, 0, 0.08, .triangle, gain: 0.12) },
         "left": { s, f in s.tone(f * 2, 0, 0.1, .triangle, gain: 0.14); s.tone(f, 0.09, 0.2, .triangle, gain: 0.14) },
         "joined": { s, f in s.tone(f, 0, 0.1, .triangle, gain: 0.18); s.tone(f * 2, 0.09, 0.22, .triangle, gain: 0.18) },
@@ -121,6 +124,10 @@ public final class EventPlayer {
         public var player: String?
         public var theme: String
         public var volume: Float
+
+        public init(type: String, player: String? = nil, theme: String, volume: Float) {
+            self.type = type; self.player = player; self.theme = theme; self.volume = volume
+        }
     }
 
     private let output: (Play) -> Void
