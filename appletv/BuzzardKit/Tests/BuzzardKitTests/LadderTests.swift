@@ -1,7 +1,7 @@
 import XCTest
 @testable import BuzzardKit
 
-/// The quiz ladder's screens, from the hub's real states (appletv/Fixtures 15-26).
+/// The quiz ladder's screens, from the hub's real states (appletv/Fixtures 16-27).
 final class LadderTests: XCTestCase {
     let fixtures = FixtureTests()
     struct NotAQuestion: Error { var name: String }

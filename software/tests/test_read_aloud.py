@@ -383,6 +383,35 @@ def test_buzzing_opens_when_the_reading_ends(voice):
     run(go())
 
 
+def test_the_final_timer_starts_when_the_reading_ends(voice):
+    async def go():
+        g = hub.game
+        g.finalists, g.phase = ["R"], "final_wager"
+        await hub.do("settings", read_aloud=True)
+        await hub.do("final_clue")
+        assert hub.read and g.snapshot()["final"]["timer"] == "ready"
+        await asyncio.sleep(hub.read["ms"] / 1000)
+        assert g.snapshot()["final"]["timer"] == "ready"
+        for _ in range(40):
+            await asyncio.sleep(0.05)
+            if g.snapshot()["final"]["timer"] == "running":
+                break
+        assert g.snapshot()["final"]["timer"] == "running" and hub.snapshot()["opens_at"] is None
+    run(go())
+
+
+def test_the_host_starts_the_final_timer_without_reading(voice):
+    async def go():
+        g = hub.game
+        g.finalists, g.phase = ["R"], "final_wager"
+        await hub.do("settings", read_aloud=False, open_after_reading=False)
+        await hub.do("final_clue")
+        assert hub.opens_at is None
+        await hub.handle_press("H", 1)
+        assert g.snapshot()["final"]["timer"] == "running"
+    run(go())
+
+
 def test_no_auto_open_without_reading(voice):
     async def go():
         await hub.do("select", category=0, clue=0)   # reading off, open_after_reading off

@@ -40,7 +40,7 @@ public struct HubAction: Equatable, Sendable {
     public static let correct = HubAction("correct"), wrong = HubAction("wrong")
     public static let reveal = HubAction("reveal"), board = HubAction("board")
     public static let readReplay = HubAction("read_replay"), readStop = HubAction("read_stop")
-    public static let finalClue = HubAction("final_clue")
+    public static let finalClue = HubAction("final_clue"), finalTimer = HubAction("final_timer")
     public static func load(_ game: String) -> HubAction { .init("load", ["game_id": .string(game)]) }
     public static func select(_ category: Int, _ clue: Int) -> HubAction {
         .init("select", ["category": .int(category), "clue": .int(clue)])

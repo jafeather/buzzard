@@ -55,7 +55,7 @@ Typical requests and how to handle them:
 - "Emma is 9 and Dad is a grown-up" / "Emma turned 10": set_player_ages (remembered for the next games).
 - "What's the score?": call get_status.
 - Running the game yourself: host_action select -> open -> (players buzz) -> correct/wrong -> board.
-  Daily Double (phase dd_wager): daily_double_wager. After the last clue: final_jeopardy wager/show_clue/judge.
+  Daily Double (phase dd_wager): daily_double_wager. After the last clue: final_jeopardy wager/show_clue/start_timer/judge.
 - Running a quiz ladder: host_action join (who's in the hot seat) -> start -> answer (choice) -> lock ->
   the result shows by itself -> next. use_lifeline for 50:50, ask the family or a new question;
   walk_away keeps the money. Only lock when the player says it's their final answer.
@@ -970,15 +970,19 @@ async def daily_double_wager(player: str, amount: int) -> dict:
 
 
 @tool
-async def final_jeopardy(action: Literal["wager", "show_clue", "judge"], player: str | None = None,
+async def final_jeopardy(action: Literal["wager", "show_clue", "start_timer", "judge"], player: str | None = None,
                          amount: int | None = None, correct: bool | None = None) -> dict:
     """Final round, after the last board clue (phase final_wager, then final_clue).
 
     wager: player + amount (0 up to their score) for each finalist; keep wagers secret from players.
     show_clue: puts the final clue on the TV (missing wagers count as 0).
+    start_timer: starts the time to write the answers down (update_settings final_timer_s, 30 seconds by
+    default), once the clue has been read out; again starts it over. It starts by itself when the TV
+    reads the clue aloud. The status has final.timer (off, ready, running, up) and the deadline.
     judge: player + correct for each finalist; the game ends and results are saved when all are judged.
     """
-    mapping = {"wager": "final_wager", "show_clue": "final_clue", "judge": "final_judge"}
+    mapping = {"wager": "final_wager", "show_clue": "final_clue", "start_timer": "final_timer",
+               "judge": "final_judge"}
     await hub.do(mapping[action], player=player, amount=amount, correct=correct)
     return hub.game.snapshot()
 
@@ -1051,7 +1055,8 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
                           voice: str | None = None,
                           voice_speed: Literal["normal", "slower"] | None = None,
                           open_after_reading: bool | None = None,
-                          question_timer_s: int | None = None, game_model: str | None = None,
+                          question_timer_s: int | None = None, final_timer_s: int | None = None,
+                          game_model: str | None = None,
                           games_per_day: int | None = None, pair_to_host: bool | None = None) -> dict:
     """Change hub settings (saved). Pass only what changes.
 
@@ -1078,6 +1083,8 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     countdown shows on the TV. The host can still open early.
     question_timer_s: Quiz ladder: seconds to answer each question (0 = no limit, the default; up to
     120). Running out of time is like walking away. Counts from the next question.
+    final_timer_s: Final Jeopardy: seconds to write the answer down (default 30, the length of the
+    show's thinking music; 0 = no timer; up to 300). A timer that's already running isn't changed.
     game_model: which model make_game uses, by id (ai_account action=models lists them; "" = automatic).
     games_per_day: how many games a day make_game may write (0-50, default 10); only when the host asks.
     pair_to_host: only phones paired with the code on the TV can host the game and change settings
@@ -1087,7 +1094,7 @@ async def update_settings(buzz_timeout_s: float | None = None, sound_on: bool | 
     await hub.do("settings", buzz_timeout_s=buzz_timeout_s, sound_on=sound_on, volume=volume,
                  cloud_on=cloud_on, cloud_can_host=cloud_can_host, hub_name=hub_name, theme=theme,
                  stats_on=stats_on, read_aloud=read_aloud, voice=voice, voice_speed=voice_speed,
-                 open_after_reading=open_after_reading, question_timer_s=question_timer_s,
+                 open_after_reading=open_after_reading, question_timer_s=question_timer_s, final_timer_s=final_timer_s,
                  game_model=game_model, games_per_day=games_per_day, pair_to_host=pair_to_host)
     from . import themes, voices
     return {**hub.settings, "voices": voices.public_list(), "themes": [t["id"] for t in themes.public_list()],
@@ -1210,7 +1217,7 @@ ACTION_COVERAGE = {
     "adjust": "adjust_score", "name": "set_players", "load": "load_game", "end": "end_game",
     "rejudge": "fix_result", "final_rejudge": "fix_result",
     "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",
-    "final_clue": "final_jeopardy", "final_judge": "final_jeopardy",
+    "final_clue": "final_jeopardy", "final_timer": "final_jeopardy", "final_judge": "final_jeopardy",
     "handicap": "set_handicap", "catch_up": "set_catch_up", "birthday": "set_birthday", "age": "set_player_ages", "settings": "update_settings",
     "read_replay": "host_action", "read_stop": "host_action",
     "answer": "host_action", "lock": "host_action", "next": "host_action", "walk_away": "host_action",

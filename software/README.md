@@ -29,7 +29,8 @@ settings live in the same `~/.buzzard` folder.
 5. **Reveal answer** / **Back to board**. The player who answered right last picks next (shown on the TV).
 
 If nobody buzzes before the timer (settings page, default 5 s), time runs out. Each game hides one Daily Double
-(wager entered on the host phone), and games with a `final` end with Final Jeopardy. Finished games with named players
+(wager entered on the host phone), and games with a `final` end with Final Jeopardy: after the wagers and
+the clue, **H** (or "Start the timer") gives everyone 30 seconds to write their answer down (host page or settings page). Finished games with named players
 go into the all-time leaderboard. Sound: click the TV page once to enable it (browsers block audio until you do).
 
 ## Tests

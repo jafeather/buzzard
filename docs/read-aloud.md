@@ -11,7 +11,7 @@ and everything works offline. Built from [plans/read-aloud.md](plans/read-aloud.
   **Off** stops at once. While a clue is up: **↻ Replay** and **■ Stop reading**.
 - **What's read:** the clue only (the category and value are on screen). A Daily Double clue is read
   after the wager. In the final round the category is read when it's shown ("The final category
-  is: …"), then the clue.
+  is: …"), then the clue. The timer for writing the answer down starts when the clue has been read.
 - **Quiz ladder:** the question is read, then each answer as it appears. **Replay** reads the question again.
 - **Settings page → Voice:** who reads, US or British English; see [Voices](#voices).
 - **Settings page → Voice speed:** Normal or Slower (for young kids). Changing it re-makes the audio in

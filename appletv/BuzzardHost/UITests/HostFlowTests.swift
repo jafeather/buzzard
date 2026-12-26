@@ -183,6 +183,9 @@ final class HostFlowTests: XCTestCase {
         shot("couch-final")
         tap(red); tap("All in"); tap("Lock it in")
         tap("Show the final clue")
+        tap("Start the timer")
+        XCTAssertTrue(app.staticTexts["final-seconds"].waitForExistence(timeout: 5))
+        shot("couch-final-timer")
         tap("Show the answer")
         shot("couch-final-answer")
         // Not in the middle: on the 13-inch iPad simulator (iPadOS 26.5) this button ignores a tap at exactly

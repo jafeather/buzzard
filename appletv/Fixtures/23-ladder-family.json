@@ -7,10 +7,10 @@
  "cloud": null,
  "game": {
   "categories": [],
-  "deadline": null,
+  "deadline": 1767225600.0,
   "event": {
    "player": null,
-   "seq": 5,
+   "seq": 6,
    "type": "lifeline"
   },
   "game_id": "fixture-climb",
@@ -50,12 +50,12 @@
     }
    ],
    "correct": "B",
-   "deadline_s": null,
-   "family": false,
+   "deadline_s": 45.0,
+   "family": true,
    "level": 1,
    "levels": 10,
    "lifelines": {
-    "ask_family": true,
+    "ask_family": false,
     "fifty_fifty": false,
     "swap": true
    },
@@ -90,7 +90,7 @@
    "won": 0
   },
   "leaders": [],
-  "message": "Two wrong answers are gone",
+  "message": "Ask the family! Talk it over",
   "opens_at": null,
   "phase": "choosing",
   "players": [
@@ -142,10 +142,11 @@
   "read": null,
   "ring": {
    "color": "#ffffff",
-   "mode": "dim"
+   "mode": "pulse"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,
@@ -218,7 +219,7 @@
   },
   {
    "archived": false,
-   "archives_at": 1798490943.35319,
+   "archives_at": 1798492355.519572,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -231,7 +232,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798318143.35319,
+   "played_at": 1798319555.519572,
    "starred": false,
    "title": "Fixture Night"
   },

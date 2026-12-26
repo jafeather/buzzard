@@ -228,7 +228,10 @@ private struct CouchBar: View {
         case let .finalWagers(players, waiting):
             FinalWagers(players: players, waiting: waiting)
         case .finalClue:
-            row("Write down your answers. Everybody done?") {
+            row(g.final?.timer == .up ? "Time's up! Pens down." : "Write down your answers. Everybody done?") {
+                if g.final?.timer == .ready {
+                    Button("Start the timer") { session.act(.finalTimer) }.buttonStyle(.chunky(.go, fill: false))
+                }
                 Button("Show the answer", action: check).buttonStyle(.chunky(.gold, fill: false))
             }
         case let .finalCheck(answer, waiting):

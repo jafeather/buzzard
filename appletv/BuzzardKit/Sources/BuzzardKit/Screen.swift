@@ -13,7 +13,8 @@ public enum Screen: Equatable, Sendable {
               answering: Player?, response: String?)
     case dailyDouble(category: String, player: Player?)
     case finalCategory(category: String)
-    case finalClue(category: String, text: String)
+    /// `deadline`: when the time to write the answer down ends, while it's running.
+    case finalClue(category: String, text: String, timer: Final.Timer, seconds: Int, deadline: Date?)
     case done(standings: [Player], winners: [Player], finalResponse: String?)
     /// The quiz ladder: before the start (who's in the hot seat), a question, and the end.
     case ladderTitle(game: String, levels: Int, seat: Player?, everyone: [Player])
@@ -51,7 +52,9 @@ public enum Screen: Equatable, Sendable {
         case .finalWager:
             return .finalCategory(category: g.final?.category ?? "")
         case .finalClue:
-            return .finalClue(category: g.final?.category ?? "", text: g.final?.clue ?? "")
+            let timer = g.final?.timer ?? .off
+            return .finalClue(category: g.final?.category ?? "", text: g.final?.clue ?? "", timer: timer, seconds: g.final?.timerS ?? 0,
+                              deadline: timer == .running ? g.deadline.map { Date(timeIntervalSince1970: $0) } : nil)
         case .done:
             // Everyone who played, even if they were wrong on the last clue (excluded).
             let playing = g.players.filter(\.playing)

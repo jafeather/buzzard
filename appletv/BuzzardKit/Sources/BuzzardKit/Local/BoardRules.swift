@@ -65,7 +65,9 @@ struct Buzzer {
 public final class BoardRules {
     struct Clue { let value: Int, clue: String, response: String, raw: [String: Any] }
     struct Category { let name: String, clues: [Clue] }
-    struct Final { let category: String, clue: String, response: String, raw: [String: Any] }
+    struct Final { let category: String, clue: String, response: String, raw: [String: Any]
+        enum Clock: String { case off, ready, running, up }
+    }
     struct Spot: Hashable { let category: Int, clue: Int }
     struct Outcome { let value: Int, dailyDouble: Bool; var results: [String: Bool] = [:] }
 
@@ -83,8 +85,13 @@ public final class BoardRules {
     public private(set) var scores = Dictionary(uniqueKeysWithValues: LocalPlayer.ids.map { ($0, 0) })
     /// Goes up every time buzzing opens, for the buzz-in timer.
     public private(set) var openSeq = 0 { didSet { deadline = nil } }
-    /// When the buzz-in countdown on screen ends; set by whoever runs the timer, after each opening.
+    /// When the countdown on screen ends: the final's, or to buzz in (set by whoever runs that timer, after each opening).
     public var deadline: Double?
+    /// Seconds to write the final answer down; 0: no timer. A running one stays as it is.
+    public var finalTimerS: Int
+    private let clock: () -> Double
+    private var finalClock = Final.Clock.ready
+    private var finalClockS = 0
     private(set) var current: Spot?
     let dailyDoubles: Set<Spot>
     private var used: Set<Spot> = []
@@ -99,7 +106,8 @@ public final class BoardRules {
     private var message = ""
 
     /// Nil when it isn't a board game this app can play.
-    public init?(_ data: [String: Any], id: String, names: [String: String] = LocalPlayer.colorNames, dice: Dice = RandomDice()) {
+    public init?(_ data: [String: Any], id: String, names: [String: String] = LocalPlayer.colorNames, finalTimerS: Int = 30, dice: Dice = RandomDice(),
+                 clock: @escaping () -> Double = { Date().timeIntervalSince1970 }) {
         guard data["game_type"] as? String ?? "jeopardy" == "jeopardy", let list = data["categories"] as? [[String: Any]], !list.isEmpty else { return nil }
         categories = list.compactMap { c in
             guard let name = c["name"], let clues = c["clues"] as? [[String: Any]], !clues.isEmpty else { return nil }
@@ -115,7 +123,7 @@ public final class BoardRules {
             final = Final(category: "\(category)", clue: "\(clue)", response: "\(response)", raw: f)
         } else { final = nil }
         title = data["title"] as? String ?? "Board game"
-        self.id = id; self.names = names
+        self.id = id; self.names = names; self.finalTimerS = finalTimerS; self.clock = clock
 
         let cats = categories
         let spots = cats.indices.flatMap { c in cats[c].clues.indices.map { Spot(category: c, clue: $0) } }
@@ -302,13 +310,45 @@ public final class BoardRules {
         guard phase == .finalWager else { return }
         for p in finalists where finalWagers[p] == nil { finalWagers[p] = 0 }
         phase = .finalClue
+        deadline = nil
         message = "Write down your answers!"
+    }
+
+    /// The final's timer: ready while the clue is being read out.
+    private var finalTimerNow: Final.Clock { finalClock == .ready && finalTimerS <= 0 ? .off : finalClock }
+    public var finalTimerReady: Bool { phase == .finalClue && finalTimerNow == .ready && finalResults.isEmpty }
+
+    /// Starts the time to write the answer down. Again: starts it over.
+    public func finalTimer() throws {
+        guard phase == .finalClue else { throw no("the timer starts once the final clue is showing") }
+        guard finalResults.isEmpty else { throw no("the answers are already being judged") }
+        guard finalTimerS > 0 else { throw no("the final round's timer is off (settings: final_timer_s)") }
+        (finalClock, finalClockS) = (.running, finalTimerS)
+        deadline = clock() + Double(finalTimerS)
+        message = "Write down your answers!"
+    }
+
+    /// When `tick` has something to do.
+    public var nextDue: Double? { phase == .finalClue ? deadline : nil }
+
+    /// The final's time is up.
+    public func tick() {
+        guard let due = nextDue, clock() >= due else { return }
+        (finalClock, deadline) = (.up, nil)
+        message = "Time's up!"
+        note("timeout")
+    }
+
+    /// The hub's host button.
+    func hostButton() {
+        if !started { start() } else if phase == .finalClue { if finalTimerReady { try? finalTimer() } } else { open() }
     }
 
     public func finalJudge(_ player: String, _ correct: Bool) throws {
         guard phase == .finalClue else { throw no("final answers aren't being judged right now") }
         guard finalists.contains(player) else { throw no("\(name(player)) isn't in the final round") }
         finalResults[player] = correct
+        if finalClock == .running { (finalClock, deadline) = (.up, nil) }       // everyone was done early
         guard finalResults.count == finalists.count else { return }
         for (p, right) in finalResults { scores[p]! += right ? finalWagers[p]! : -finalWagers[p]! }
         finish()
@@ -375,10 +415,11 @@ public final class BoardRules {
                  "handicap_ms": (buzzer.handicap[p] ?? 0) / Buzzer.ms, "catch_up_ms": 0, "excluded": buzzer.excluded.contains(p),
                  "joined": joined.contains(p), "playing": active.contains(p), "max_wager": maxWager(p)] as [String: Any]
             },
-            "winner": or(buzzer.winner), "deadline": or(phase == .open ? deadline : nil),
+            "winner": or(buzzer.winner), "deadline": or(phase == .open || phase == .finalClue ? deadline : nil),
             "final": or(final.map { f in
                 refs(f.raw).merging(["category": f.category, "clue": f.clue, "response": f.response, "finalists": finalists,
-                                     "wagers": finalWagers, "results": finalResults]) { $1 }
+                                     "wagers": finalWagers, "results": finalResults, "timer": finalTimerNow.rawValue,
+                                     "timer_s": finalClock == .ready ? finalTimerS : finalClockS]) { $1 }
             }),
             "leaders": phase == .done ? leaders : [],
             "event": ["seq": event.seq, "type": event.type, "player": or(event.player)] as [String: Any], "corrections": [Any](),

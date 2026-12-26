@@ -6,123 +6,138 @@
  "boot": "fixture",
  "cloud": null,
  "game": {
-  "categories": [],
-  "deadline": null,
-  "event": {
-   "player": "B",
-   "seq": 8,
-   "type": "lock"
+  "answer_shown": true,
+  "catch_up": {
+   "cap_ms": 400,
+   "on": false,
+   "step_ms": 100,
+   "threshold": 2500
   },
-  "game_id": "fixture-climb",
-  "game_type": "ladder",
-  "ladder": {
-   "asked": 1,
-   "banked": 0,
-   "can_swap": false,
-   "choices": [
-    {
-     "button": "R",
-     "color": "#d32f2f",
-     "gone": true,
-     "id": "A",
-     "text": "Butter"
-    },
-    {
-     "button": "B",
-     "color": "#1976d2",
-     "gone": false,
-     "id": "B",
-     "text": "Honey"
-    },
-    {
-     "button": "G",
-     "color": "#2e8b37",
-     "gone": false,
-     "id": "C",
-     "text": "Milk"
-    },
-    {
-     "button": "Y",
-     "color": "#fdd835",
-     "gone": true,
-     "id": "D",
-     "text": "Jam"
-    }
-   ],
-   "correct": "B",
-   "deadline_s": null,
-   "family": false,
-   "level": 1,
-   "levels": 10,
-   "lifelines": {
-    "ask_family": false,
-    "fifty_fifty": false,
-    "swap": true
+  "categories": [
+   {
+    "clues": [
+     {
+      "outcome": {
+       "dd": false,
+       "results": {
+        "G": false
+       },
+       "value": 200
+      },
+      "used": true,
+      "value": 200
+     },
+     {
+      "outcome": {
+       "dd": true,
+       "results": {
+        "R": true
+       },
+       "value": 300
+      },
+      "used": true,
+      "value": 400
+     }
+    ],
+    "name": "Space"
    },
-   "menu": false,
-   "note": "A hive stores honey for the winter.",
-   "outcome": null,
-   "prize": 100,
-   "prizes": [
-    100,
-    500,
-    1000,
-    5000,
-    10000,
-    25000,
-    50000,
-    100000,
-    500000,
-    1000000
-   ],
-   "question": "What do bees make?",
-   "safe": [
-    3,
-    6
-   ],
-   "safe_amount": 0,
-   "seat": "G",
-   "selected": "B",
-   "shown": 4,
-   "spare": false,
-   "take_home": 0,
-   "walk_armed": false,
-   "won": 0
+   {
+    "clues": [
+     {
+      "outcome": {
+       "dd": false,
+       "results": {
+        "R": true
+       },
+       "value": 200
+      },
+      "used": true,
+      "value": 200
+     },
+     {
+      "outcome": {
+       "dd": false,
+       "results": {
+        "R": true
+       },
+       "value": 400
+      },
+      "used": true,
+      "value": 400
+     }
+    ],
+    "name": "Animals"
+   }
+  ],
+  "clue": null,
+  "corrections": [],
+  "current": null,
+  "deadline": 1767225600.0,
+  "event": {
+   "player": null,
+   "seq": 15,
+   "type": "final"
   },
+  "final": {
+   "category": "Oceans",
+   "clue": "The largest ocean on Earth",
+   "finalists": [
+    "R"
+   ],
+   "response": "What is the Pacific?",
+   "results": {},
+   "timer": "running",
+   "timer_s": 30,
+   "wagers": {
+    "R": 100
+   }
+  },
+  "game_id": "fixture-night",
+  "game_type": "jeopardy",
   "leaders": [],
-  "message": "B, locked in\u2026",
+  "message": "Write down your answers!",
   "opens_at": null,
-  "phase": "locked",
+  "phase": "final_clue",
+  "picker": "R",
   "players": [
    {
     "avatar": null,
     "buzz": null,
+    "catch_up_ms": 0,
     "color": "#e53935",
+    "excluded": false,
     "handicap_ms": 0,
     "id": "R",
-    "joined": false,
+    "joined": true,
+    "max_wager": 900,
     "name": "Dad",
-    "playing": false,
-    "score": 0
+    "playing": true,
+    "score": 900
    },
    {
     "avatar": null,
     "buzz": null,
+    "catch_up_ms": 0,
     "color": "#43a047",
+    "excluded": false,
     "handicap_ms": 0,
     "id": "G",
     "joined": true,
+    "max_wager": 400,
     "name": "Emma",
     "playing": true,
-    "score": 0
+    "score": -200
    },
    {
     "avatar": null,
     "buzz": null,
+    "catch_up_ms": 0,
     "color": "#1e88e5",
+    "excluded": false,
     "handicap_ms": 0,
     "id": "B",
     "joined": false,
+    "max_wager": 400,
     "name": "Blue",
     "playing": false,
     "score": 0
@@ -130,10 +145,13 @@
    {
     "avatar": null,
     "buzz": null,
+    "catch_up_ms": 0,
     "color": "#fdd835",
+    "excluded": false,
     "handicap_ms": 0,
     "id": "Y",
     "joined": false,
+    "max_wager": 400,
     "name": "Yellow",
     "playing": false,
     "score": 0
@@ -141,11 +159,12 @@
   ],
   "read": null,
   "ring": {
-   "color": "#1e88e5",
+   "color": "#ffffff",
    "mode": "pulse"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,
@@ -156,7 +175,9 @@
    "volume": 80
   },
   "started": true,
-  "title": "Fixture Climb"
+  "title": "Fixture Night",
+  "wager": null,
+  "winner": null
  },
  "games": [
   {
@@ -204,23 +225,6 @@
    "archives_at": null,
    "audience": "",
    "builtin": false,
-   "categories": [],
-   "clues": 10,
-   "difficulty": "",
-   "game_type": "ladder",
-   "has_sources": false,
-   "id": "fixture-climb",
-   "levels": 10,
-   "made_by": "",
-   "played_at": null,
-   "starred": false,
-   "title": "Fixture Climb"
-  },
-  {
-   "archived": false,
-   "archives_at": 1798490943.35319,
-   "audience": "",
-   "builtin": false,
    "categories": [
     "Space",
     "Animals"
@@ -231,7 +235,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798318143.35319,
+   "played_at": null,
    "starred": false,
    "title": "Fixture Night"
   },

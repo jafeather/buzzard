@@ -49,15 +49,19 @@ final class RecordingTests: XCTestCase {
         for (n, r) in games.enumerated() {
             let dice = RecordedDice()
             dice.left = r["dice"] as? [[Int]] ?? []
-            let g = try XCTUnwrap(BoardRules(XCTUnwrap(r["game"] as? [String: Any]), id: "recorded-\(n)", dice: dice))
+            var now = 0.0
+            let g = try XCTUnwrap(BoardRules(XCTUnwrap(r["game"] as? [String: Any]), id: "recorded-\(n)", finalTimerS: r["final_timer"] as? Int ?? 30,
+                                             dice: dice) { now })
             for (p, ms) in r["handicaps"] as? [String: Int] ?? [:] { g.setHandicap(p, ms: ms) }
             var want = try XCTUnwrap(r["first"] as? [String: Any])
             same(g.snapshot(), want, "game \(n), before it starts")
             for (i, s) in try XCTUnwrap(r["steps"] as? [[String: Any]]).enumerated() {
                 let what = "game \(n), step \(i) (\(s["op"] ?? ""))"
+                now = try XCTUnwrap(s["at"] as? Double)
                 var refused: String?
                 do { try play(g, s) } catch { refused = error.localizedDescription }
                 XCTAssertEqual(refused, s["error"] as? String, what)
+                XCTAssertEqual(g.nextDue ?? -1, s["due"] as? Double ?? -1, accuracy: 0.001, what)
                 want.merge(s["changed"] as? [String: Any] ?? [:]) { $1 }
                 guard same(g.snapshot(), want, what) else { return }
             }
@@ -81,6 +85,9 @@ final class RecordingTests: XCTestCase {
         case "dd_wager": try g.dailyDouble(p, amount)
         case "final_wager": try g.finalWager(p, amount)
         case "final_clue": g.finalClue()
+        case "final_timer": try g.finalTimer()
+        case "tick": g.tick()
+        case "host": g.hostButton()
         case "final_judge": try g.finalJudge(p, right)
         default: XCTFail("unknown step \(s)")
         }
