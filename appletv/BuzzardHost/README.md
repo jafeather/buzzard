@@ -12,7 +12,7 @@ hub, the hub picker, or the bottom of the iPad-only list.
 | --- | --- |
 | Play | The buttons for this moment, the clue and its answer, wagers, the final round, quiz ladder controls, read-aloud, the board (tap a played clue to fix its result), players, the all-time table |
 | Games | The library: play, preview with answers and sources, star, archive (played games show when, and when they go there by themselves), import JSON; make a new game with your own AI account |
-| Settings | Game, players' ages, sound and voice, theme and birthdays, AI assistants (and the account that makes games: a ChatGPT plan, or a Claude or OpenAI key), Wi-Fi, diagnostics (buttons, ring, ring colors, cards, storage), feedback, this hub |
+| Settings | Game, players' ages, sound and voice, theme and birthdays, AI assistants (and the account that makes games: a ChatGPT plan, or a Claude or OpenAI key), Wi-Fi, diagnostics (buttons, ring, ring colors, cards, storage), feedback, this hub (restart and shut it down) |
 
 An iPad shows the buttons and the board side by side, and the settings list next to the open page.
 

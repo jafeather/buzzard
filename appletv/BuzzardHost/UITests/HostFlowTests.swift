@@ -541,6 +541,13 @@ final class HostFlowTests: XCTestCase {
             let there = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@ OR label BEGINSWITH[c] %@", expect, expect)).firstMatch
             XCTAssertTrue(there.waitForExistence(timeout: 10), "\(page): no \"\(expect)\" in:\n\(app.debugDescription)")
             Thread.sleep(forTimeInterval: 1)            // lists fill in from the hub
+            if page == "hub" {                          // a hub in simulator mode only says what it would do
+                let restart = app.buttons["Restart the hub"]
+                scrollTo(restart)
+                restart.tap()
+                app.alerts.buttons["Restart"].firstMatch.tap()
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Simulator: a real hub would restart'")).firstMatch.waitForExistence(timeout: 10))
+            }
             shot("settings-\(page)")
             // An iPad keeps the list beside the page; an iPhone goes back to it.
             let back = app.navigationBars.buttons.matching(NSPredicate(format: "label == 'Settings' OR identifier == 'BackButton'")).firstMatch

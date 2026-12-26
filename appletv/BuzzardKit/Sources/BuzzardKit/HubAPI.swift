@@ -205,6 +205,18 @@ public struct HubAPI: Sendable {
         return try decode(await send("POST", ["api", "feedback"], body: .object(b), timeout: 30))
     }
 
+    // MARK: restart and shut down (software/buzzard/power.py)
+
+    public enum Power: String, Sendable { case restart, shutdown }
+
+    /// Returns what the hub says happens next. `duringGame`: go ahead although the game being played is lost.
+    public func power(_ what: Power, duringGame: Bool) async throws -> String {
+        struct R: Decodable { var message: String }
+        let r: R = try decode(await send("POST", ["api", "power"],
+                                         body: .object(["action": .string(what.rawValue), "during_game": .bool(duringGame)]), timeout: 30))
+        return r.message
+    }
+
     // MARK: who can host (software/buzzard/access.py)
 
     /// Pairs this device with the code on the TV: the key to use from now on.
