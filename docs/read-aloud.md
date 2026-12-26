@@ -17,9 +17,9 @@ and everything works offline. Built from [plans/read-aloud.md](plans/read-aloud.
 - **Settings page → Voice speed:** Normal or Slower (for young kids). Changing it re-makes the audio in
   the background; until then clues play silently.
 - **Buzzing opens by itself when the reading ends**, 0.3 s after, as if the host pressed the host
-  button: the buzz-in timer starts and the TV shows "BUZZ NOW!". A countdown bar shows while the
-  clue is read, and the lid's LED ring mirrors it: violet lights go out one by one, clockwise from
-  the top, then the ring turns white when buzzing opens. The host can still open early; **Stop reading** leaves opening to the host.
+  button: the buzz-in timer starts and the TV shows "BUZZ NOW!". Nothing counts down to it, as on
+  the real show, so players react instead of timing their press: the lid's LED ring stays dark while the
+  clue is read, then turns all white the moment buzzing opens. The host can still open early; **Stop reading** leaves opening to the host.
 - **Settings page → Open buzzing by itself when clues aren't read aloud:** the same for clues that
   aren't read (reading off, or that clue's audio not ready), timed from the clue's length (0.35 s a
   word + 1.5 s, 3 to 10 s). This is the first step toward playing without a host.
@@ -82,7 +82,7 @@ clue opens -> hub puts game.read {key, url, ms, seq} in the state -> TV plays it
   through Web Audio with the sound effects' volume and on/off. It stops when `read` goes away
   (phase change, Stop, Off) and never starts a reading mid-clue after a reload.
 - **The Apple TV app** does the same (`ReadPlayer` in BuzzardKit decides, `ReadingAudio` plays
-  the MP3 with AVAudioPlayer): the speaker icon, the reading countdown and "BUZZ NOW!" match the
+  the MP3 with AVAudioPlayer): the speaker icon and "BUZZ NOW!" match the
   web TV.
 - **Keeping a game on an iPad** (`appletv/BuzzardHost`) copies its audio: `GET /api/games/<id>/readings` lists
   what's ready as `{"readings": {"q0": {"url", "ms"}, "q0-1": …}}` (a question, and its second answer).

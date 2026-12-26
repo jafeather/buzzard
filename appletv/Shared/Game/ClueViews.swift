@@ -49,8 +49,7 @@ struct ClueView: View {
     let answering: Player?
     let response: String?
     let window: TimeInterval
-    /// Read aloud: buzzing opens by itself when the reading countdown ends, then BUZZ NOW!
-    var countdown: ReadingCountdown? = nil
+    /// Buzzing opened by itself: BUZZ NOW!
     var buzzNow = false
 
     var body: some View {
@@ -82,8 +81,6 @@ struct ClueView: View {
         .overlay(alignment: .bottom) {
             if open, let deadline {
                 CountdownBar(deadline: deadline, window: window)
-            } else if let countdown {
-                ReadingBar(countdown: countdown)
             }
         }
     }
@@ -141,24 +138,6 @@ struct CountdownBar: View {
                 }
                 .frame(width: geo.size.width * left)
                 .clipShape(Capsule())
-            }
-            .frame(height: 15)
-        }
-    }
-}
-
-/// While a clue is read aloud: empties as the reading goes, then buzzing opens by itself.
-private struct ReadingBar: View {
-    @Environment(\.colors) private var t
-    let countdown: ReadingCountdown
-
-    var body: some View {
-        TimelineView(.animation) { tl in
-            let left = countdown.remaining(now: tl.date)
-            GeometryReader { geo in
-                LinearGradient(colors: [t.gold, t.zap], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: geo.size.width * left)
-                    .clipShape(Capsule())
             }
             .frame(height: 15)
         }

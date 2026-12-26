@@ -35,7 +35,8 @@ final class FrameTests: XCTestCase {
         let open = try frame("open")
         XCTAssertEqual(open.title, "Fixture Night")
         XCTAssertEqual(open.message, "Buzz in!")
-        XCTAssertEqual(open.ring, Ring(mode: "pulse", color: "#ffffff"))
+        XCTAssertEqual(open.ring, Ring(mode: "solid", color: "#ffffff"))     // all white the moment buzzing opens
+        XCTAssertEqual(try frame("reading").ring?.mode, "off")                // and dark until then
         let done = try frame("done")
         XCTAssertEqual(done.message, "Dad wins!")
         XCTAssertEqual(done.leaderboard.map(\.name), ["Dad", "Emma"])

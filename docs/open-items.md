@@ -151,8 +151,7 @@ See `v1-spec.md` for the full v1 feature list.
 ## Next (added 2026-12-18)
 
 - [x] **Read clues aloud (Piper)**: built 2026-12-19, [read-aloud.md](read-aloud.md). Host page
-  switch, Replay/Stop, voice speed, and buzzing that opens when the reading ends with a countdown
-  on the TV. Decided: GPL worker in `software/tts/` (own LICENSE), default voice
+  switch, Replay/Stop, voice speed, and buzzing that opens when the reading ends. Decided: GPL worker in `software/tts/` (own LICENSE), default voice
   `en_US-norman-medium` (male, public domain; was `ljspeech` until 2026-12-19, changed for a more
   game-show-host sound), normal speed by default (Slower on the host page).
   - [ ] On the Pi: listen to `norman` on the TV; if it's not right, pick `en_US-ryan-high` on the settings page
@@ -163,19 +162,19 @@ See `v1-spec.md` for the full v1 feature list.
     and time a game.
   - [x] Make the audio on a faster computer first (`buzzard-voice` on Tailscale), the Pi as backup (built 2026-12-26).
     - [ ] Set it up on the homelab, and check `/diag` on the hub.
-  - [x] Apple TV app: play `game.read` (the state already carries it) and draw the `opens_at` countdown (done 2026-12-19).
-  - [x] LED ring mirrors the reading countdown (done 2026-12-22): violet LEDs go out clockwise, then white.
+  - [x] Apple TV app: play `game.read` (the state already carries it) and draw the `opens_at` countdown (done 2026-12-19; the countdown was removed 2026-12-26).
+  - [x] No countdown to buzzing (2026-12-26): the LED ring (which counted down in violet since 2026-12-22) stays
+    dark during the clue, then turns all white when buzzing opens, and the TV's reading bar is gone. A
+    countdown let players time their press, and the real show has none.
 - [ ] **Play without a host.** The TV reads the clue and the buzzers open when it finishes. After an
   answer the TV shows the response, and the other players press to challenge within 5 s (majority
   overrules; the host button, if held, overrides). A wrong answer doesn't reopen the clue (a setting
   could switch to Jeopardy's rule). Daily Double and Final wagers by buttons (tap to raise, hold to
   lock). Builds on read-aloud.
-  - **On-screen reading countdown** (no host needed to see what's happening): while the clue is
-    up, the TV shows a bar or ring that empties over the reading time, then "BUZZ NOW!" and the
-    buzzers open. Reading time = the clue's audio length when read-aloud is on. Without audio it's
+  - **Opening without a host:** the ring is dark while the clue is up, then turns white with
+    "BUZZ NOW!" on the TV and the buzzers open. Reading time = the clue's audio length when read-aloud is on. Without audio it's
     estimated from the clue (about 0.35 s a word + 1.5 s, between 3 and 10 s), with a setting for
-    slower readers. The box's LED ring mirrors it (a sweep that closes as time runs out, then the
-    "open" color). After an answer, the same bar times the 5 s challenge window.
+    slower readers. After an answer, a bar times the 5 s challenge window.
 - [ ] **Answer by microphone (later).** Whisper (whisper.cpp) on the Pi with a USB conference mic.
   The buzz starts a 5 s recording, transcribed in about 1-3 s, then compared with the response and
   a new per-clue `accept` list the AI writes. When unsure, fall back to the challenge vote.

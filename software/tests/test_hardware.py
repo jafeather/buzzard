@@ -60,22 +60,10 @@ def test_frames_follow_the_game():
     dim = frame({"mode": "dim", "color": "#ffffff"})[0]
     assert 0 < dim[0] < 60
     # buzz-in countdown: half the time left -> half the LEDs lit
-    half = frame({"mode": "pulse", "color": "#ffffff"}, remaining=2.5, limit=5.0)
-    assert sum(p != lights.OFF for p in half) == 8
-
-
-def test_reading_countdown_frames():
-    def reading(left, **kw):
-        return lights.frame({"mode": "dim", "color": "#ffffff"}, True, kw.get("event"), kw.get("age", 10.0),
-                            0.0, COLORS, reading_left=left)
-    assert reading(1.0) == lights.fill(lights.READING)
-    assert reading(0.5) == [lights.OFF] * 8 + [lights.READING] * 8      # clockwise from the top
-    assert reading(0.0) == lights.fill(lights.OFF)
-    part = reading(1 - 0.5 / 16)                     # the LED whose turn it is fades
-    assert 0 < part[0][2] < lights.READING[2] and part[1:] == [lights.READING] * 15
-    # an early press still blinks that player's colour over the countdown
-    early = reading(0.5, event={"type": "early", "player": "G"}, age=0.01)
-    assert early == lights.fill(lights.hex_rgb(COLORS["G"]))
+    white = {"mode": "solid", "color": "#ffffff"}
+    assert all(frame(white, t=t / 10, remaining=5.0, limit=5.0) == lights.fill((255, 255, 255)) for t in range(10))
+    half = frame(white, remaining=2.5, limit=5.0)
+    assert half == [(255, 255, 255)] * 8 + [lights.OFF] * 8
 
 
 def test_event_animations():

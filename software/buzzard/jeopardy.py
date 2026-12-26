@@ -468,12 +468,15 @@ class Game(GameBase):
         return {**snap, "clue": clue, "final": final}
 
     def ring(self) -> dict:
-        """What the lid ring should show."""
-        if self.phase == "open" or self.phase == "final_clue" and self.final_clock == "running":
+        """What the lid ring should show. Dark while a clue is read, then all white the moment
+        buzzing opens: "wait for the light" is the players' only cue, so nothing leads up to it."""
+        if self.phase == "open":
+            return {"mode": "solid", "color": "#ffffff"}
+        if self.phase == "final_clue" and self.final_clock == "running":
             return {"mode": "pulse", "color": "#ffffff"}
         if self.phase == "answering":
             return {"mode": "solid", "color": COLORS[self.buzzer.winner]}
-        if self.phase in ("reading", "dd_wager", "final_clue"):
+        if self.phase in ("dd_wager", "final_clue"):
             return {"mode": "dim", "color": "#ffffff"}
         if self.phase == "done":
             return {"mode": "pulse", "color": COLORS[self.leaders()[0]]}

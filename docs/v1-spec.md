@@ -93,7 +93,7 @@ Each remote has a fixed color (red, green, blue, yellow), matching its socket la
 
 ## 8. Buzzing rules
 
-- **Lockout until the host opens buzzing**: the host reads the clue and presses the host button. The ring turns white (or pulses) to show buzzing is open.
+- **Lockout until the host opens buzzing**: the host reads the clue and presses the host button. The ring is dark until then, and turns all white the moment buzzing opens.
 - **Early-buzz penalty**: pressing before it opens locks that player out for 0.25 s (adjustable, like the real show).
 - **First press wins**, using kernel timestamps. The ring turns that player's color with a sound.
 - **Wrong answer**: the host marks it wrong, that player is locked out of that clue, and buzzing reopens for the rest.

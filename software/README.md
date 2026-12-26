@@ -22,8 +22,8 @@ settings live in the same `~/.buzzard` folder.
 
 ### How a clue plays
 
-1. Host taps a value: the clue shows on the TV, the ring glows dim (or counts down in violet when buzzing will open by itself). Buzzing now is **early** and locks that player out for 0.25 s.
-2. Host presses **H** (or "Open buzzing"): the ring pulses white.
+1. Host taps a value: the clue shows on the TV, the ring is dark. Buzzing now is **early** and locks that player out for 0.25 s.
+2. Host presses **H** (or "Open buzzing"): the ring turns all white.
 3. First press wins (by timestamp): the ring and the TV show that player's color.
 4. Host marks **Correct** (+value) or **Wrong** (−value, that player is out for this clue, buzzing reopens for the rest).
 5. **Reveal answer** / **Back to board**. The player who answered right last picks next (shown on the TV).

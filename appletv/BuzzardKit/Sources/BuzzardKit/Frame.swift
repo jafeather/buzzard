@@ -10,9 +10,7 @@ public struct TVFrame: Equatable, Sendable {
     /// The scores strip: empty before the start and at game over (that screen has a podium).
     public var scores: [Score]
     public var ring: Ring?
-    /// Read aloud: when buzzing opens by itself (phase `reading` only), for the reading
-    /// countdown; and whether to show "BUZZ NOW!" once it has opened by itself.
-    public var opensAt: Date?
+    /// Whether to show "BUZZ NOW!", once buzzing has opened by itself.
     public var buzzNow: Bool
     /// How long the buzz window lasts (settings.buzz_timeout_s), for the countdown bar.
     public var buzzWindow: Double
@@ -65,7 +63,6 @@ public struct TVFrame: Equatable, Sendable {
         let volume = Float(max(0, min(100, g.settings.volume))) / 100
         return TVFrame(screen: Screen.from(s), title: g.title, message: g.message ?? "", scores: scores,
                        ring: g.ring,
-                       opensAt: g.phase == .reading ? g.opensAt.map { Date(timeIntervalSince1970: $0) } : nil,
                        buzzNow: g.phase == .open && (g.settings.openAfterReading || g.settings.readAloud),
                        buzzWindow: g.settings.buzzTimeoutS, theme: s.theme,
                        palette: .forTheme(s.theme?.id, banner: s.theme?.banner), boot: s.boot, network: s.network,
