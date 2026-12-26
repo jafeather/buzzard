@@ -23,6 +23,12 @@ done
 [ ${#APPS[@]} -gt 0 ] || APPS=(BuzzardHost BuzzardTV)
 : "${BUZZARD_TEAM:?set it to your paid team id}"
 
+# With only the command line tools selected (xcode-select), use Xcode itself for this run.
+XCODE=/Applications/Xcode.app/Contents/Developer
+if [ -z "${DEVELOPER_DIR:-}" ] && [ -d "$XCODE" ] && ! xcodebuild -version > /dev/null 2>&1; then
+  export DEVELOPER_DIR=$XCODE
+fi
+
 # Every upload needs a higher build number than the last: the time (UTC), as 20261226.2010.
 BUILD="$(date -u +%Y%m%d).$((10#$(date -u +%H%M)))"
 
