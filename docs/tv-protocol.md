@@ -63,10 +63,10 @@ any time, so decoders must ignore them.
 | `picker` | Player id who picks next |
 | `winner` | Player id who buzzed in (during `answering`) |
 | `wager` | Daily Double wager |
-| `deadline` | Unix time when the buzz window closes (`open`), for a countdown bar |
+| `deadline` | Unix time when the buzz window closes (`open`) or the final's timer ends (`final_clue`), for a countdown; else `null` |
 | `read` | Read aloud ([read-aloud.md](read-aloud.md)): `{key, url, ms, seq, started}` while the TV should be reading the clue (or final category / clue) aloud, else `null`. Fetch `url` from the hub and play it once per `seq` (Replay bumps it); stop when it goes `null` or changes. Don't start one already in progress when you connect |
 | `opens_at` | Unix time when buzzing opens by itself (`reading`: when the clue is read aloud, or with `settings.open_after_reading`); else `null`. Don't show it to players: a countdown would let them time their press |
-| `final` | `{category, clue, response, finalists[], wagers{}, results{}}`; show the category in `final_wager`, the clue in `final_clue` |
+| `final` | `{category, clue, response, finalists[], wagers{}, results{}, timer, timer_s}`; show the category in `final_wager`, the clue in `final_clue`. `timer`: `off`, `ready` (the clue is being read out), `running` (until `deadline`) or `up`; `timer_s`: how long it is in all |
 | `leaders[]` | Player ids in the lead (`done`) |
 | `event` | `{type, player?, seq}`: what just happened, for sounds and animations. `seq` increases, so play each once |
 | `message` | A short line for the host; TVs may show it small or not at all |

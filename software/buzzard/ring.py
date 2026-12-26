@@ -182,6 +182,9 @@ class RingDriver:
         elif g.game_type == "ladder" and g.deadline:  # question timer, or the family talking
             limit = g.deadline_s or None
             remaining = max(0.0, g.deadline - time.time())
+        elif g.phase == "final_clue" and g.deadline:  # time to write the final answer down
+            limit = g.final_clock_s or None
+            remaining = max(0.0, g.deadline - time.time())
         ring = dict(g.ring())
         ring["color"] = self._swap.get(ring.get("color", "").lower(), ring.get("color", "#000000"))
         return lights.frame(ring, g.started, ev, now - self._event_at, t, self._led,

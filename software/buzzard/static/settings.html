@@ -32,6 +32,9 @@
     <div class="row">Quiz ladder: time to answer
       <input type="range" id="qtimer" min="0" max="120" step="15"><span id="qtimer-v" class="s"></span></div>
     <p class="sub" style="margin:0">Seconds for each question; running out is like walking away. It stops during lifelines. Starts with the next question.</p>
+    <div class="row">Final round: time to answer
+      <input type="range" id="ftimer" min="0" max="120" step="5"><span id="ftimer-v" class="s"></span></div>
+    <p class="sub" style="margin:0">Seconds to write the final answer down; 30 is how long the show's thinking music lasts. It starts by itself when the TV has read the clue aloud, else with the host button or Start the timer.</p>
   </div>
 
   <h2>Handicap <span class="sub">(slows a buzzer so younger players get a chance)</span></h2>
@@ -248,6 +251,8 @@ $("timeout").oninput = (e) => ($("timeout-v").textContent = +e.target.value ? `$
 $("timeout").onchange = (e) => act("settings", { buzz_timeout_s: +e.target.value });
 $("qtimer").oninput = (e) => ($("qtimer-v").textContent = +e.target.value ? `${e.target.value}s` : "no limit");
 $("qtimer").onchange = (e) => act("settings", { question_timer_s: +e.target.value });
+$("ftimer").oninput = (e) => ($("ftimer-v").textContent = +e.target.value ? `${e.target.value}s` : "no timer");
+$("ftimer").onchange = (e) => act("settings", { final_timer_s: +e.target.value });
 let THEMES = [];
 fetch("/api/themes").then((r) => r.json()).then((j) => { THEMES = j.themes; if (S) render(); });
 $("theme").onchange = (e) => act("settings", { theme: e.target.value });
@@ -676,6 +681,8 @@ function render() {
     el.onchange = () => act("handicap", { player: el.dataset.p, ms: +el.value });
   });
 
+  const ft = g.settings.final_timer_s ?? 30;
+  $("ftimer").value = ft; $("ftimer-v").textContent = ft ? `${ft}s` : "no timer";
   const qt = g.settings.question_timer_s || 0;
   $("qtimer").value = qt; $("qtimer-v").textContent = qt ? `${qt}s` : "no limit";
   $("cu-card").classList.toggle("hide", !g.catch_up);           // a quiz ladder has no buzzing to slow down

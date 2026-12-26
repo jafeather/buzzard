@@ -83,16 +83,16 @@
    "safe_amount": 0,
    "seat": "G",
    "selected": null,
-   "shown": 2,
+   "shown": 4,
    "spare": false,
    "take_home": 0,
    "walk_armed": false,
    "won": 0
   },
   "leaders": [],
-  "message": "Question 1: for $100",
+  "message": "Press the color of your answer",
   "opens_at": null,
-  "phase": "question",
+  "phase": "choosing",
   "players": [
    {
     "avatar": null,
@@ -146,6 +146,7 @@
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,
@@ -218,7 +219,7 @@
   },
   {
    "archived": false,
-   "archives_at": 1798490943.35319,
+   "archives_at": 1798492355.519572,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -231,7 +232,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798318143.35319,
+   "played_at": 1798319555.519572,
    "starred": false,
    "title": "Fixture Night"
   },

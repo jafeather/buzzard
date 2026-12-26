@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import rule_recordings  # noqa: E402
 
 RARE = {"ladder.json": ['"type":"top"', '"timeout"'],
-        "board.json": ['"type":"early"', '"type":"timeout"', "Nobody got it", '"type":"daily_double"', '"phase":"final_clue"', " win!"]}
+        "board.json": ['"type":"early"', '"type":"timeout"', "Nobody got it", '"type":"daily_double"', '"phase":"final_clue"', '"timer":"running"', '"timer":"up"', '"timer":"off"', " win!"]}
 
 
 @pytest.mark.parametrize("name", rule_recordings.FILES)

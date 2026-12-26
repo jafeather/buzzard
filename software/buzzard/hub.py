@@ -42,6 +42,7 @@ ACTIONS = {
     "dd_wager": "Daily Double: needs player and amount (5 up to max(score, top clue value)).",
     "final_wager": "Final Jeopardy: record a wager, needs player and amount (0 up to their score).",
     "final_clue": "Final Jeopardy: show the final clue (missing wagers count as 0).",
+    "final_timer": "Final Jeopardy: start the time to write the answers down, once the clue has been read (the physical host button does this too); again starts it over. Starts by itself when the clue is read aloud.",
     "final_judge": "Final Jeopardy: needs player and correct (true/false). Game ends when all are judged.",
     "adjust": "Change a player's score: needs player and delta (e.g. -200).",
     "name": "Set a player's display name: needs player and name. Loads their saved handicap.",
@@ -53,7 +54,7 @@ ACTIONS = {
     "read_stop": "Stop reading the clue aloud (also cancels opening buzzing when the reading ends).",
     "birthday": "Save a family birthday, so the birthday theme shows that day with the name on the title screen: needs name and date (month-day, MM-DD); an empty date forgets that name's birthday.",
     "age": "Remember roughly how old a player is, so planning a new game doesn't have to ask: needs name and age (1-120, or adult); an empty age forgets it.",
-    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or halloween), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice (the voice that reads, e.g. en_GB-cori-high; downloaded the first time, then all audio is re-made), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length), question_timer_s (quiz ladder: seconds to answer each question, 0 = no limit, up to 120), game_model (which AI model writes games, by id; empty = automatic), games_per_day (how many games a day the hub may make with the owner's AI account, 0-50), pair_to_host (only phones paired with the TV's code can host and change settings).",
+    "settings": "Change settings (any of): buzz_timeout_s (seconds to buzz in after opening, 0 = no limit), sound_on (TV sound effects on/off), volume (TV sound volume 0-100), cloud_on (allow cloud AI assistants), cloud_can_host (cloud assistants may also run a game), stats_on (send health stats, never game content, to the owner's dashboard through the relay), hub_name (this hub's name for assistants linked to several hubs), theme (auto = by date, or a theme id such as classic, christmas or halloween), read_aloud (read each clue aloud on the TV; buzzing opens by itself when the reading ends), voice (the voice that reads, e.g. en_GB-cori-high; downloaded the first time, then all audio is re-made), voice_speed (normal or slower), open_after_reading (also open buzzing by itself for clues that aren't read aloud, after a time worked out from the clue's length), question_timer_s (quiz ladder: seconds to answer each question, 0 = no limit, up to 120), final_timer_s (Final Jeopardy: seconds to write the answer down, 0 = no timer, up to 300), game_model (which AI model writes games, by id; empty = automatic), games_per_day (how many games a day the hub may make with the owner's AI account, 0-50), pair_to_host (only phones paired with the TV's code can host and change settings).",
     "load": "Load a saved game by game_id (scores reset, names and handicaps kept).",
     "rejudge": "Fix what happened on a clue already played (or the one whose answer is showing): needs category, clue and results ({player: true/false} for everyone who answered, at most one true; {} = nobody). Daily Double: one player, optional amount = corrected wager. Scores move by the difference.",
     "final_rejudge": "After the game: fix one player's Final Jeopardy result. Needs player and correct.",
@@ -387,12 +388,12 @@ class Hub:
         return True
 
     def _schedule_open(self, text: str) -> None:
-        """Open buzzing by itself (as if the host pressed the host button) 0.3 s after the clue
-        has been read aloud. With open_after_reading, also for a clue that isn't read aloud, after
-        a time worked out from its length. The TV and the LED ring show nothing until then:
-        a countdown would let players time their press."""
+        """Open buzzing (in the final: start the timer) by itself, as if the host pressed the host
+        button, 0.3 s after the clue has been read aloud. With open_after_reading, also for a clue that isn't read aloud, after
+        a time worked out from its length. Before buzzing opens, the TV
+        and the LED ring show nothing: a countdown would let players time their press."""
         g = self.game
-        if not (g.phase == "reading" and (self.read or self.settings.get("open_after_reading"))):
+        if not (self._awaits_host(g) and (self.read or self.settings.get("open_after_reading"))):
             self.opens_at = None
             return
         if self.read:
@@ -405,12 +406,17 @@ class Hub:
         target, at = self._read_target, self.opens_at
         asyncio.get_running_loop().create_task(self._auto_open(g, target, at))
 
+    @staticmethod
+    def _awaits_host(g: GameBase) -> bool:
+        """A clue is being read out, and the host button is next: opens buzzing, or starts the final's timer."""
+        return g.phase == "reading" or g.phase == "final_clue" and g.snapshot()["final"]["timer"] == "ready"
+
     async def _auto_open(self, game: Game, target, at: float) -> None:
         await asyncio.sleep(max(0.0, at - time.time()))
         if (game is self.game and self._read_target == target and self.opens_at == at
-                and game.phase == "reading"):
+                and self._awaits_host(game)):
             self.opens_at = None
-            game.open_buzzers()
+            game.host_button()
             await self.broadcast()
 
     def _update_read(self) -> None:
@@ -566,7 +572,7 @@ class Hub:
                  question_timer_s: int | None = None, date: str | None = None,
                  age: int | str | None = None, game_model: str | None = None,
                  games_per_day: int | None = None, pair_to_host: bool | None = None,
-                 step: str | None = None) -> None:
+                 step: str | None = None, final_timer_s: int | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -618,6 +624,8 @@ class Hub:
             g.final_wager(player_id(player), amount)
         elif action == "final_clue":
             g.final_clue()
+        elif action == "final_timer":
+            g.final_timer()
         elif action == "final_judge":
             need(player=player, correct=correct)
             g.final_judge(player_id(player), bool(correct))
@@ -694,11 +702,11 @@ class Hub:
         elif action == "settings":
             vals = (buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, hub_name, theme, stats_on,
                     read_aloud, voice, voice_speed, open_after_reading, question_timer_s, game_model, games_per_day,
-                    pair_to_host)
+                    pair_to_host, final_timer_s)
             if all(v is None for v in vals):
                 raise ValueError("settings needs buzz_timeout_s, sound_on, volume, cloud_on, cloud_can_host, "
                                  "hub_name, theme, stats_on, read_aloud, voice, voice_speed, open_after_reading, "
-                                 "question_timer_s, game_model, games_per_day or pair_to_host")
+                                 "question_timer_s, final_timer_s, game_model, games_per_day or pair_to_host")
             if pair_to_host is not None:
                 self.settings[access.SETTING] = bool(pair_to_host)
             if games_per_day is not None:
@@ -757,6 +765,10 @@ class Hub:
                 if not 0 <= int(question_timer_s) <= 120:
                     raise ValueError("question_timer_s must be 0 to 120 (0 = no limit)")
                 self.settings["question_timer_s"] = int(question_timer_s)
+            if final_timer_s is not None:
+                if not 0 <= int(final_timer_s) <= 300:
+                    raise ValueError("final_timer_s must be 0 to 300 (0 = no timer)")
+                self.settings["final_timer_s"] = int(final_timer_s)
             if sound_on is not None:
                 self.settings["sound_on"] = bool(sound_on)
             if volume is not None:

@@ -86,7 +86,39 @@ struct ClueView: View {
     }
 }
 
-/// The buzz window (or a quiz ladder's timer) running out: full width when it opens, nothing
+/// The final clue, and the time left to write the answer down: dimmed until the clue has been read.
+struct FinalClueView: View {
+    @Environment(\.colors) private var t
+    let category: String
+    let text: String
+    let timer: Final.Timer
+    let seconds: Int
+    let deadline: Date?
+
+    var body: some View {
+        OverlayText(top: "Final round · \(category)", text: text, below: timer == .up ? "Time's up! Pens down" : nil) {
+            if let deadline {
+                TimelineView(.periodic(from: deadline.addingTimeInterval(-Double(seconds)), by: 0.25)) { tl in
+                    let left = min(Double(seconds), deadline.timeIntervalSince(tl.date))
+                    number(Countdown.clock(left), left <= 5 ? t.coral : t.gold)
+                }
+            } else if timer == .ready {
+                number(Countdown.clock(Double(seconds)), t.gold).opacity(0.45)
+            }
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: timer)
+        .overlay(alignment: .bottom) {
+            if let deadline { CountdownBar(deadline: deadline, window: Double(seconds)) }
+        }
+    }
+
+    private func number(_ s: String, _ color: Color) -> some View {
+        Text(s).font(.display(140)).monospacedDigit().foregroundStyle(color).inkShadow(5).padding(.top, 32)
+            .accessibilityIdentifier("final-seconds")
+    }
+}
+
+/// The buzz window (or a quiz ladder's or the final's timer) running out: full width when it opens, nothing
 /// when it closes.
 struct CountdownBar: View {
     @Environment(\.colors) private var t
@@ -165,4 +197,5 @@ private struct FixturePreview: View {
 #Preview("Daily Double correct (11)") { FixturePreview(name: "daily-double-correct") }
 #Preview("Final category (12)") { FixturePreview(name: "final-wager") }
 #Preview("Final clue (13)") { FixturePreview(name: "final-clue") }
+#Preview("Final timer (14)") { FixturePreview(name: "final-timer") }
 #endif

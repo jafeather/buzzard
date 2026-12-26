@@ -9,6 +9,8 @@ Phases:
 from __future__ import annotations
 
 import random
+import time
+from collections.abc import Callable
 
 from .base import DEFAULT_SETTINGS, GameBase
 from .engine import COLORS, PLAYERS
@@ -30,11 +32,13 @@ def catch_up_delay(lead: int, conf: dict) -> int:
 class Game(GameBase):
     game_type = "jeopardy"
     actions = {"select", "open", "correct", "wrong", "reveal", "board", "dd_wager", "final_wager",
-               "final_clue", "final_judge", "adjust", "catch_up", "rejudge", "final_rejudge"}
+               "final_clue", "final_timer", "final_judge", "adjust", "catch_up", "rejudge", "final_rejudge"}
 
     def __init__(self, data: dict, game_id: str = "", settings: dict | None = None,
-                 seed: int | None = None, catch_up: dict | None = None):
+                 seed: int | None = None, catch_up: dict | None = None,
+                 clock: Callable[[], float] = time.time):
         super().__init__(data, game_id, settings)
+        self.clock = clock
         self.catch_up = {**DEFAULT_CATCH_UP, **(catch_up or {})}
         self.catch_up_used = False              # on for at least one buzzer clue (kept in the history)
         self.used: set[tuple[int, int]] = set()
@@ -46,6 +50,8 @@ class Game(GameBase):
         self.final_wagers: dict[str, int] = {}
         self.final_results: dict[str, bool] = {}
         self.finalists: list[str] = []
+        self.final_clock = "ready"              # the final's timer: ready, running or up
+        self.final_clock_s = 0                  # how long the running (or finished) one is in all
         self.answer_shown = False               # response visible on the TV during reveal
         self.daily_doubles = self._pick_daily_doubles(seed)
         # What happened on each clue, so a mis-tap can be fixed later:
@@ -176,9 +182,13 @@ class Game(GameBase):
             self._event("start")
 
     def host_button(self) -> None:
-        """The physical host button: starts the game from the title screen, then opens buzzing."""
+        """The physical host button: starts the game from the title screen, then opens buzzing.
+        In the final it starts the timer (only once, so a second press can't start it over)."""
         if not self.started:
             self.start()
+        elif self.phase == "final_clue":
+            if self._final_timer_view()["timer"] == "ready" and not self.final_results:
+                self.final_timer()
         else:
             self.open_buzzers()
 
@@ -277,7 +287,40 @@ class Game(GameBase):
             for p in self.finalists:
                 self.final_wagers.setdefault(p, 0)
             self.phase = "final_clue"
+            self.deadline = None                # what's left of the last clue's
             self.message = "Write down your answers!"
+
+    def final_timer(self) -> None:
+        """Start the time to write the answer down, once the clue has been read. Again: start over."""
+        if self.phase != "final_clue":
+            raise ValueError("the timer starts once the final clue is showing")
+        if self.final_results:
+            raise ValueError("the answers are already being judged")
+        limit = int(self.settings.get("final_timer_s") or 0)
+        if limit <= 0:
+            raise ValueError("the final round's timer is off (settings: final_timer_s)")
+        self.final_clock, self.final_clock_s = "running", limit
+        self.deadline = self.clock() + limit
+        self.message = "Write down your answers!"
+
+    def next_due(self) -> float | None:
+        return self.deadline if self.phase == "final_clue" else None
+
+    def tick(self) -> bool:
+        """The final's time is up. The host still judges every answer."""
+        if self.phase != "final_clue" or self.deadline is None or self.clock() < self.deadline:
+            return False
+        self.final_clock, self.deadline = "up", None
+        self.message = "Time's up!"
+        self._event("timeout")
+        return True
+
+    def _final_timer_view(self) -> dict:
+        """timer: off, ready, running or up; timer_s: how long it is in all."""
+        if self.final_clock == "ready":
+            limit = int(self.settings.get("final_timer_s") or 0)
+            return {"timer": "ready" if limit > 0 else "off", "timer_s": limit}
+        return {"timer": self.final_clock, "timer_s": self.final_clock_s}
 
     def final_judge(self, player: str, correct: bool) -> None:
         if self.phase != "final_clue":
@@ -285,6 +328,8 @@ class Game(GameBase):
         if player not in self.finalists:
             raise ValueError(f"{self.names[player]} isn't in the final round")
         self.final_results[player] = bool(correct)
+        if self.final_clock == "running":       # everyone was done early
+            self.final_clock, self.deadline = "up", None
         if set(self.final_results) == set(self.finalists):
             for p, ok in self.final_results.items():
                 self.scores[p] += self.final_wagers[p] if ok else -self.final_wagers[p]
@@ -418,7 +463,7 @@ class Game(GameBase):
         if final:
             show = {"category": self.phase.startswith("final") or self.phase == "done",
                     "clue": self.phase in ("final_clue", "done"), "response": self.phase == "done"}
-            final = {k: final[k] for k in ("finalists", "wagers", "results")} | {
+            final = {k: final[k] for k in ("finalists", "wagers", "results", "timer", "timer_s")} | {
                 k: final[k] if on else "" for k, on in show.items()}
         return {**snap, "clue": clue, "final": final}
 
@@ -427,6 +472,8 @@ class Game(GameBase):
         buzzing opens: "wait for the light" is the players' only cue, so nothing leads up to it."""
         if self.phase == "open":
             return {"mode": "solid", "color": "#ffffff"}
+        if self.phase == "final_clue" and self.final_clock == "running":
+            return {"mode": "pulse", "color": "#ffffff"}
         if self.phase == "answering":
             return {"mode": "solid", "color": COLORS[self.buzzer.winner]}
         if self.phase in ("dd_wager", "final_clue"):
@@ -469,11 +516,12 @@ class Game(GameBase):
                          "joined": p in self.joined, "playing": p in self.active,
                          "max_wager": self.max_wager(p)} for p in PLAYERS],
             "winner": self.buzzer.winner,
-            "deadline": self.deadline if self.phase == "open" else None,
+            "deadline": self.deadline if self.phase in ("open", "final_clue") else None,
             "final": final and {
                 "category": final["category"], "clue": final["clue"],
                 "response": final["response"], "finalists": self.finalists, **refs(final),
                 "wagers": self.final_wagers, "results": self.final_results,
+                **self._final_timer_view(),
             },
             "leaders": self.leaders() if self.phase == "done" else [],
             "event": self.event,

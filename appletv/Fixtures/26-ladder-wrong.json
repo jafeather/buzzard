@@ -4,186 +4,113 @@
  },
  "birthdays": [],
  "boot": "fixture",
- "buzz_test": {
-  "count_s": 3,
-  "go_at": 1767225590.0,
-  "now": 1767225600.0,
+ "cloud": null,
+ "game": {
+  "categories": [],
+  "deadline": null,
+  "event": {
+   "player": "G",
+   "seq": 13,
+   "type": "wrong"
+  },
+  "game_id": "fixture-climb",
+  "game_type": "ladder",
+  "ladder": {
+   "asked": 2,
+   "banked": 100,
+   "can_swap": false,
+   "choices": [
+    {
+     "button": "R",
+     "color": "#d32f2f",
+     "gone": false,
+     "id": "A",
+     "text": "Mars"
+    },
+    {
+     "button": "B",
+     "color": "#1976d2",
+     "gone": false,
+     "id": "B",
+     "text": "Venus"
+    },
+    {
+     "button": "G",
+     "color": "#2e8b37",
+     "gone": false,
+     "id": "C",
+     "text": "Jupiter"
+    },
+    {
+     "button": "Y",
+     "color": "#fdd835",
+     "gone": false,
+     "id": "D",
+     "text": "Saturn"
+    }
+   ],
+   "correct": "A",
+   "deadline_s": null,
+   "family": false,
+   "level": 2,
+   "levels": 10,
+   "lifelines": {
+    "ask_family": false,
+    "fifty_fifty": false,
+    "swap": true
+   },
+   "menu": false,
+   "outcome": "wrong",
+   "prize": 500,
+   "prizes": [
+    100,
+    500,
+    1000,
+    5000,
+    10000,
+    25000,
+    50000,
+    100000,
+    500000,
+    1000000
+   ],
+   "question": "Which planet is the Red Planet?",
+   "safe": [
+    3,
+    6
+   ],
+   "safe_amount": 0,
+   "seat": "G",
+   "selected": "B",
+   "shown": 4,
+   "spare": false,
+   "take_home": 0,
+   "walk_armed": false,
+   "won": 1
+  },
+  "leaders": [],
+  "message": "It was A, Mars.",
+  "opens_at": null,
   "phase": "result",
   "players": [
    {
-    "after_go_ms": 240.5,
-    "avatar": null,
-    "behind_ms": 28.5,
-    "color": "#e53935",
-    "early_ms": null,
-    "handicap_ms": 0,
-    "id": "R",
-    "name": "Dad",
-    "place": 2,
-    "total": {
-     "behind_ms": 28.5,
-     "early": 0,
-     "late_ms": -10.5,
-     "rounds": 5,
-     "slow": false,
-     "wins": 0
-    }
-   },
-   {
-    "after_go_ms": 212.0,
-    "avatar": null,
-    "behind_ms": 0.0,
-    "color": "#43a047",
-    "early_ms": null,
-    "handicap_ms": 0,
-    "id": "G",
-    "name": "Emma",
-    "place": 1,
-    "total": {
-     "behind_ms": 0.0,
-     "early": 0,
-     "late_ms": -39.0,
-     "rounds": 5,
-     "slow": false,
-     "wins": 5
-    }
-   },
-   {
-    "after_go_ms": 331.0,
-    "avatar": null,
-    "behind_ms": 119.0,
-    "color": "#1e88e5",
-    "early_ms": null,
-    "handicap_ms": 0,
-    "id": "B",
-    "name": "Blue",
-    "place": 4,
-    "total": {
-     "behind_ms": 121.0,
-     "early": 0,
-     "late_ms": 92.5,
-     "rounds": 5,
-     "slow": true,
-     "wins": 0
-    }
-   },
-   {
-    "after_go_ms": 251.0,
-    "avatar": null,
-    "behind_ms": 39.0,
-    "color": "#fdd835",
-    "early_ms": null,
-    "handicap_ms": 0,
-    "id": "Y",
-    "name": "Yellow",
-    "place": 3,
-    "total": {
-     "behind_ms": 39.0,
-     "early": 0,
-     "late_ms": 10.5,
-     "rounds": 5,
-     "slow": false,
-     "wins": 0
-    }
-   }
-  ],
-  "round": 5,
-  "rounds": 5,
-  "verdict": {
-   "kind": "slow",
-   "rounds_left": 0,
-   "slow": [
-    "B"
-   ]
-  },
-  "winner": "G"
- },
- "cloud": null,
- "game": {
-  "answer_shown": false,
-  "catch_up": {
-   "cap_ms": 400,
-   "on": false,
-   "step_ms": 100,
-   "threshold": 2500
-  },
-  "categories": [
-   {
-    "clues": [
-     {
-      "used": false,
-      "value": 200
-     },
-     {
-      "used": false,
-      "value": 400
-     }
-    ],
-    "name": "Space"
-   },
-   {
-    "clues": [
-     {
-      "used": false,
-      "value": 200
-     },
-     {
-      "used": false,
-      "value": 400
-     }
-    ],
-    "name": "Animals"
-   }
-  ],
-  "clue": null,
-  "corrections": [],
-  "current": null,
-  "deadline": null,
-  "event": {
-   "player": null,
-   "seq": 0,
-   "type": ""
-  },
-  "final": {
-   "category": "Oceans",
-   "clue": "The largest ocean on Earth",
-   "finalists": [],
-   "response": "What is the Pacific?",
-   "results": {},
-   "wagers": {}
-  },
-  "game_id": "fixture-night",
-  "game_type": "jeopardy",
-  "leaders": [],
-  "message": "",
-  "opens_at": null,
-  "phase": "board",
-  "picker": null,
-  "players": [
-   {
     "avatar": null,
     "buzz": null,
-    "catch_up_ms": 0,
     "color": "#e53935",
-    "excluded": false,
     "handicap_ms": 0,
     "id": "R",
     "joined": false,
-    "max_wager": 400,
     "name": "Dad",
-    "playing": true,
+    "playing": false,
     "score": 0
    },
    {
     "avatar": null,
     "buzz": null,
-    "catch_up_ms": 0,
     "color": "#43a047",
-    "excluded": false,
     "handicap_ms": 0,
     "id": "G",
-    "joined": false,
-    "max_wager": 400,
+    "joined": true,
     "name": "Emma",
     "playing": true,
     "score": 0
@@ -191,39 +118,34 @@
    {
     "avatar": null,
     "buzz": null,
-    "catch_up_ms": 0,
     "color": "#1e88e5",
-    "excluded": false,
     "handicap_ms": 0,
     "id": "B",
     "joined": false,
-    "max_wager": 400,
     "name": "Blue",
-    "playing": true,
+    "playing": false,
     "score": 0
    },
    {
     "avatar": null,
     "buzz": null,
-    "catch_up_ms": 0,
     "color": "#fdd835",
-    "excluded": false,
     "handicap_ms": 0,
     "id": "Y",
     "joined": false,
-    "max_wager": 400,
     "name": "Yellow",
-    "playing": true,
+    "playing": false,
     "score": 0
    }
   ],
   "read": null,
   "ring": {
-   "color": "#000000",
-   "mode": "off"
+   "color": "#e53935",
+   "mode": "solid"
   },
   "settings": {
    "buzz_timeout_s": 5,
+   "final_timer_s": 30,
    "open_after_reading": false,
    "question_timer_s": 0,
    "read_aloud": false,
@@ -233,10 +155,8 @@
    "voice_speed": "normal",
    "volume": 80
   },
-  "started": false,
-  "title": "Fixture Night",
-  "wager": null,
-  "winner": null
+  "started": true,
+  "title": "Fixture Climb"
  },
  "games": [
   {
@@ -281,7 +201,7 @@
   },
   {
    "archived": false,
-   "archives_at": 1798490943.5016174,
+   "archives_at": null,
    "audience": "",
    "builtin": false,
    "categories": [],
@@ -292,13 +212,13 @@
    "id": "fixture-climb",
    "levels": 10,
    "made_by": "",
-   "played_at": 1798318143.5016174,
+   "played_at": null,
    "starred": false,
    "title": "Fixture Climb"
   },
   {
    "archived": false,
-   "archives_at": 1798490943.35319,
+   "archives_at": 1798492355.519572,
    "audience": "",
    "builtin": false,
    "categories": [
@@ -311,7 +231,7 @@
    "has_sources": true,
    "id": "fixture-night",
    "made_by": "",
-   "played_at": 1798318143.35319,
+   "played_at": 1798319555.519572,
    "starred": false,
    "title": "Fixture Night"
   },
@@ -340,24 +260,7 @@
   }
  ],
  "idle_s": 0,
- "leaderboard": [
-  {
-   "avatar": null,
-   "best": 1000,
-   "catch_up_games": 0,
-   "games": 1,
-   "name": "Dad",
-   "wins": 1
-  },
-  {
-   "avatar": null,
-   "best": -200,
-   "catch_up_games": 0,
-   "games": 1,
-   "name": "Emma",
-   "wins": 0
-  }
- ],
+ "leaderboard": [],
  "maker": {
   "ai": "",
   "connected": false,

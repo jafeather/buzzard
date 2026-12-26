@@ -68,8 +68,8 @@ struct TVView: View {
                 DailyDoubleView(category: category, player: player)
             case let .finalCategory(category):
                 OverlayText(top: "Final round", text: category, below: touch == nil ? "Tell the host your wager" : "How much will you risk?")
-            case let .finalClue(category, text):
-                OverlayText(top: "Final round · \(category)", text: text)
+            case let .finalClue(category, text, timer, seconds, deadline):
+                FinalClueView(category: category, text: text, timer: timer, seconds: seconds, deadline: deadline)
             case let .done(standings, winners, finalResponse):
                 DoneView(standings: standings, winners: winners, finalResponse: finalResponse,
                          message: frame.message, leaderboard: frame.leaderboard)

@@ -57,7 +57,7 @@ public final class LocalHub {
             if let p = last.first { g.join(p) }
             setPace(g)
             (ladder, board) = (g, nil)
-        } else if let data = store.data(id), let g = BoardRules(data, id: id, names: names, dice: dice) {
+        } else if let data = store.data(id), let g = BoardRules(data, id: id, names: names, finalTimerS: store.saved.finalTimerS, dice: dice, clock: clock) {
             for p in last { g.join(p) }
             (ladder, board) = (nil, g)
         } else {
@@ -133,6 +133,7 @@ public final class LocalHub {
         case "dd_wager": try g.dailyDouble(p, a.number("amount") ?? 0)
         case "final_wager": try g.finalWager(p, a.number("amount") ?? 0)
         case "final_clue": g.finalClue()
+        case "final_timer": try g.finalTimer()
         case "final_judge": try g.finalJudge(p, a.flag("correct") ?? false)
         case "end": return try load(g.id)
         case "read_replay":
@@ -169,6 +170,10 @@ public final class LocalHub {
             store.saved.questionTimerS = min(120, max(0, v))
             ladder?.timerS = Double(store.saved.questionTimerS)
         }
+        if case .int(let v)? = a.fields["final_timer_s"] {
+            store.saved.finalTimerS = min(300, max(0, v))
+            board?.finalTimerS = store.saved.finalTimerS
+        }
         if case .string(let v)? = a.fields["theme"] { store.saved.theme = v }
         update()
     }
@@ -180,8 +185,9 @@ public final class LocalHub {
         timerFor = nil
         ladder?.tick()
         if let board {
-            if let at = opensAt, at <= clock() { opensAt = nil; board.open() }
+            if let at = opensAt, at <= clock() { opensAt = nil; board.hostButton() }
             if let at = board.decidedAt { if at <= uptime() { board.resolve(uptime()) } }
+            else if board.phase == .finalClue { board.tick() }
             else if board.phase == .open, let end = board.deadline, end <= clock() { board.timeout() }
         }
         update()
@@ -191,14 +197,14 @@ public final class LocalHub {
     private var due: Double? {
         guard let board else { return ladder?.nextDue }
         if let at = board.decidedAt { return clock() + max(0, Double(at - uptime()) / 1e9) }
-        return board.phase == .open ? board.deadline : opensAt
+        return board.phase == .open ? board.deadline : board.nextDue ?? opensAt
     }
 
     private func update() {
         guard ladder != nil || board != nil else { return }
         updateReading()
         if let board {
-            if board.phase != .reading { opensAt = nil }
+            if board.phase != .reading, !board.finalTimerReady { opensAt = nil }
             if board.phase == .open, openSeq != board.openSeq {
                 openSeq = board.openSeq
                 board.deadline = clock() + Self.buzzS
@@ -239,11 +245,11 @@ public final class LocalHub {
         let s = store.saved
         if (game["message"] as? String)?.hasPrefix("Host is reading") == true { game["message"] = "Wait until the pads light up!" }
         if board?.phase == .ddWager, game["picker"] is NSNull { game["message"] = "Daily Double!" }     // the rules mention a host
-        game["opens_at"] = opensAt ?? NSNull()
+        game["opens_at"] = (board?.phase == .reading ? opensAt : nil) ?? NSNull()
         game["players"] = (game["players"] as! [[String: Any]]).map { p in
             p.merging(["avatar": store.avatar(p["name"] as! String)?.absoluteString as Any? ?? NSNull()]) { $1 }
         }
-        game["settings"] = ["sound_on": s.soundOn, "volume": s.volume, "read_aloud": s.readAloud, "question_timer_s": s.questionTimerS,
+        game["settings"] = ["sound_on": s.soundOn, "volume": s.volume, "read_aloud": s.readAloud, "question_timer_s": s.questionTimerS, "final_timer_s": s.finalTimerS,
                             "buzz_timeout_s": Self.buzzS, "open_after_reading": true, "theme": s.theme] as [String: Any]
         game["read"] = read ?? NSNull()
         let state: [String: Any] = [
@@ -267,9 +273,9 @@ public final class LocalHub {
         if let board { schedulePads(board) }
     }
 
-    /// The pads light up 0.3 s after the clue has been read aloud, or after the time it takes to read it.
+    /// The pads light up (in the final, the timer starts) 0.3 s after the clue has been read aloud, or after the time it takes to read it.
     private func schedulePads(_ g: BoardRules) {
-        guard g.phase == .reading else { return opensAt = nil }
+        guard g.phase == .reading || g.finalTimerReady else { return opensAt = nil }
         let words = Double(g.reading!.text.split(whereSeparator: \.isWhitespace).count)
         opensAt = clock() + 0.3 + ((read?["ms"] as? Int).map { Double($0) / 1000 } ?? min(10, max(3, 0.35 * words + 1.5)))
     }

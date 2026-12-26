@@ -483,8 +483,8 @@ function renderFinal(g) {
   box.classList.toggle("hide", !on);
   if (!on) { box.dataset.key = ""; return; }
   const F = g.final, fins = g.players.filter((p) => F.finalists.includes(p.id));
-  const key = g.phase + JSON.stringify(F.wagers) + JSON.stringify(F.results);
-  if (box.dataset.key === key) return;
+  const key = g.phase + JSON.stringify(F.wagers) + JSON.stringify(F.results) + (g.phase === "final_clue" ? F.timer + F.timer_s : "");
+  if (box.dataset.key === key) return finalClock(g);
   box.dataset.key = key;
   if (g.phase === "final_wager") {
     box.innerHTML = `<p class="sub">Get each wager privately (0 to their score), then show the clue.</p>` +
@@ -493,22 +493,45 @@ function renderFinal(g) {
         <input type="number" inputmode="numeric" min="0" max="${Math.max(p.score, 0)}" data-p="${p.id}"
           placeholder="0–${Math.max(p.score, 0)}" value="${F.wagers[p.id] ?? ""}">
         <span class="s">${F.wagers[p.id] != null ? "✓" : ""}</span></div>`).join("") +
-      `<div class="btns"><button class="gold go" id="final-show">Show final clue</button></div>`;
-    box.querySelectorAll("input").forEach((el) =>
+      `<div class="row">Time to answer <input type="range" id="final-s" min="0" max="120" step="5"><span id="final-s-v" class="s"></span></div>
+      <div class="btns"><button class="gold go" id="final-show">Show final clue</button></div>`;
+    $("final-s").oninput = (e) => ($("final-s-v").textContent = secsText(+e.target.value));
+    $("final-s").onchange = (e) => act("settings", { final_timer_s: +e.target.value });
+    box.querySelectorAll("input[data-p]").forEach((el) =>
       el.onchange = () => el.value !== "" && act("final_wager", { player: el.dataset.p, amount: +el.value }));
     $("final-show").onclick = () => act("final_clue");
   } else {
-    box.innerHTML = `<p class="sub">Read each answer, then mark it.</p>` + fins.map((p) => {
+    const judging = Object.keys(F.results).length > 0;
+    box.innerHTML = (F.timer === "off" || judging ? "" : F.timer === "ready"
+      ? `<p class="sub">Read the clue out, then start the timer (or press the host button). If the TV reads it, the timer starts by itself.</p>
+        <div class="btns"><button class="gold go" id="final-timer">Start the timer (${secsText(F.timer_s)})</button></div>`
+      : `<div class="row"><b id="final-left" style="flex:1;font-size:22px;color:var(--gold)"></b>
+        <button id="final-timer" style="font-size:14px;padding:9px">↻ Start over</button></div>`)
+      + `<p class="sub">Read each answer, then mark it.</p>` + fins.map((p) => {
       const r = F.results[p.id];
       return `<div class="row"><span class="dot" style="background:${p.color}"></span>
         <span style="flex:1">${esc(p.name)} <span class="sub">wagered ${money(F.wagers[p.id] || 0)}</span></span>
         ${r === undefined ? `<button class="ok" data-p="${p.id}" data-c="1">✓</button><button class="no" data-p="${p.id}" data-c="0">✗</button>`
           : r ? "✓ right" : "✗ wrong"}</div>`;
     }).join("");
-    box.querySelectorAll("button").forEach((el) =>
+    if ($("final-timer")) $("final-timer").onclick = () => act("final_timer");
+    box.querySelectorAll("button[data-c]").forEach((el) =>
       el.onclick = () => act("final_judge", { player: el.dataset.p, correct: el.dataset.c === "1" }));
   }
+  finalClock(g);
 }
+
+const secsText = (s) => (s ? `${s}s` : "no timer");
+function finalClock(g) {                   // the final's timer: its length before, the seconds left while it runs
+  const len = $("final-s");
+  if (len && document.activeElement !== len) {
+    len.value = g.settings.final_timer_s ?? 30;
+    $("final-s-v").textContent = secsText(g.settings.final_timer_s ?? 30);
+  }
+  const left = $("final-left");
+  if (left) left.textContent = g.deadline ? `${Math.max(0, Math.ceil(g.deadline - Date.now() / 1000))} seconds left` : "Time's up!";
+}
+setInterval(() => S && S.game.phase === "final_clue" && finalClock(S.game), 250);
 
 function renderFinalFix(g, box) {          // after the game: flip a Final result if it was mis-tapped
   box.classList.remove("hide");

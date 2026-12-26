@@ -25,6 +25,7 @@ public final class LocalStore {
         var soundOn = true
         var volume = 80
         var questionTimerS = 0
+        var finalTimerS = 30
         var theme = "auto"
 
         init() {}
@@ -40,6 +41,7 @@ public final class LocalStore {
             soundOn = (try? c.decode(Bool.self, forKey: .soundOn)) ?? true
             volume = (try? c.decode(Int.self, forKey: .volume)) ?? 80
             questionTimerS = (try? c.decode(Int.self, forKey: .questionTimerS)) ?? 0
+            finalTimerS = (try? c.decode(Int.self, forKey: .finalTimerS)) ?? 30
             theme = (try? c.decode(String.self, forKey: .theme)) ?? "auto"
         }
     }
@@ -91,6 +93,8 @@ public final class LocalStore {
     public var readAloud: Bool { get { saved.readAloud } set { saved.readAloud = newValue } }
     /// Seconds to answer; 0: no limit.
     public var questionTimerS: Int { get { saved.questionTimerS } set { saved.questionTimerS = min(120, max(0, newValue)) } }
+    /// Seconds to write the final answer down; 0: no timer.
+    public var finalTimerS: Int { get { saved.finalTimerS } set { saved.finalTimerS = min(300, max(0, newValue)) } }
     /// "auto" (by date) or a theme's id.
     public var themeChoice: String { get { saved.theme } set { saved.theme = newValue } }
     public var theme: Theme? {

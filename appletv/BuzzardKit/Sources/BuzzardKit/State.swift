@@ -265,8 +265,15 @@ public struct Final: Decodable, Equatable, Sendable {
     public var wagers: [String: Int]
     public var results: [String: Bool]
     public var refs: References?
+    /// The time to write the answer down.
+    public var timer: Timer
+    /// How long it is in all, in seconds.
+    public var timerS: Int
 
-    enum CodingKeys: String, CodingKey { case category, clue, response, finalists, wagers, results }
+    /// `ready`: the clue is being read out. `off`: no timer, also with a hub from before it had one.
+    public enum Timer: String, Decodable, Sendable { case off, ready, running, up }
+
+    enum CodingKeys: String, CodingKey { case category, clue, response, finalists, wagers, results, timer, timerS = "timer_s" }
 
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -277,6 +284,8 @@ public struct Final: Decodable, Equatable, Sendable {
         wagers = (try? c.decode([String: Int].self, forKey: .wagers)) ?? [:]
         results = (try? c.decode([String: Bool].self, forKey: .results)) ?? [:]
         refs = try? References(from: d)
+        timer = (try? c.decode(Timer.self, forKey: .timer)) ?? .off
+        timerS = (try? c.decode(Int.self, forKey: .timerS)) ?? 0
     }
 }
 
@@ -305,6 +314,8 @@ public struct Settings: Decodable, Equatable, Sendable {
     public var openAfterReading = false
     // For the host app's settings screen.
     public var questionTimerS: Int = 0
+    /// Nil when the hub is older than the final round's timer.
+    public var finalTimerS: Int?
     public var voiceSpeed = "normal"
     public var theme = "auto"
     public var hubName = ""
@@ -318,6 +329,7 @@ public struct Settings: Decodable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case soundOn = "sound_on", volume, buzzTimeoutS = "buzz_timeout_s"
         case readAloud = "read_aloud", openAfterReading = "open_after_reading"
+        case finalTimerS = "final_timer_s"
         case questionTimerS = "question_timer_s", voiceSpeed = "voice_speed", theme, hubName = "hub_name"
         case cloudOn = "cloud_on", cloudCanHost = "cloud_can_host", statsOn = "stats_on", gamesPerDay = "games_per_day"
         case pairToHost = "pair_to_host"
@@ -333,6 +345,7 @@ public struct Settings: Decodable, Equatable, Sendable {
         readAloud = (try? c.decode(Bool.self, forKey: .readAloud)) ?? false
         openAfterReading = (try? c.decode(Bool.self, forKey: .openAfterReading)) ?? false
         questionTimerS = (try? c.decode(Int.self, forKey: .questionTimerS)) ?? 0
+        finalTimerS = try? c.decode(Int.self, forKey: .finalTimerS)
         voiceSpeed = (try? c.decode(String.self, forKey: .voiceSpeed)) ?? "normal"
         theme = (try? c.decode(String.self, forKey: .theme)) ?? "auto"
         hubName = (try? c.decode(String.self, forKey: .hubName)) ?? ""

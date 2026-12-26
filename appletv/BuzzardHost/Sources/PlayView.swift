@@ -109,6 +109,7 @@ struct PlayView: View {
             if h.showsClueButtons { clueButtons(g, h) }
             if g.phase == .ddWager { DailyDoublePanel(game: g) }
             if g.phase == .finalWager { FinalWagersView(game: g) }
+            if g.phase == .finalClue, let f = g.final, f.timer != .off, f.results.isEmpty { FinalTimerView(final: f, deadline: g.deadline) }
             if g.phase == .finalClue || (g.phase == .done && !(g.final?.results.isEmpty ?? true)) {
                 FinalResultsView(game: g) { ask = $0 }
             }

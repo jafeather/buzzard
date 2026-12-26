@@ -133,6 +133,16 @@ private struct GameSettings: View {
                 Note("Running out is like walking away. It stops during lifelines. Starts with the next question.")
             }
             .listRowBackground(t.plum)
+            if let f = s.finalTimerS {
+                Section {
+                    HubSlider(title: "Final round: time to answer", value: f, range: 0...120, step: 5, label: { $0 == 0 ? "no timer" : "\($0) s" }) {
+                        await session.send(.settings("final_timer_s", .int($0)))
+                    }
+                } footer: {
+                    Note("Seconds to write the final answer down. It starts by itself when the TV has read the clue aloud, else with the host button or Start the timer.")
+                }
+                .listRowBackground(t.plum)
+            }
             Section {
                 ForEach(g.players) { p in
                     HubSlider(title: p.name, value: p.handicapMs, range: 0...300, step: 25, label: { $0 == 0 ? "off" : "\($0) ms" }) {

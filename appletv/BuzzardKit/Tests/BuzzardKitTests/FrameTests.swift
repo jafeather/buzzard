@@ -104,6 +104,10 @@ final class FrameTests: XCTestCase {
         XCTAssertNil(odd.theme)
     }
 
+    func testClock() {
+        XCTAssertEqual([29.2, 0, -3, 60, 64.5].map(Countdown.clock), ["30", "0", "0", "1:00", "1:05"])
+    }
+
     func testCountdown() {
         let now = Date(timeIntervalSince1970: 1000)
         XCTAssertEqual(Countdown.remaining(deadline: now.addingTimeInterval(5), window: 5, now: now), 1)
