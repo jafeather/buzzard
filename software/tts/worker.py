@@ -13,11 +13,13 @@ Keeps one voice loaded and answers requests on a Unix socket, one at a time:
     -> {"op": "info"}\\n
     <- {"ok": true, "bytes": 0, "id": ..., "sha256": ..., "name": ..., "license": ..., "threads": n}\\n
     -> {"op": "say", "text": "...", "length_scale": 1.0}\\n
-    <- {"ok": true, "bytes": N}\\n + N bytes of WAV (mono, 16-bit)
+    <- {"ok": true, "bytes": N, "id": ..., "sha256": ...}\\n + N bytes of WAV (mono, 16-bit)
     <- {"ok": false, "error": "..."}\\n on a bad request
 
 Both take an optional "voice": "<id>": if another voice is loaded, that one is loaded first, from
 the folder of --voice or from --voices (where the app downloads the voices the host picks).
+
+server.py does the same on a faster computer, for hubs on the owner's Tailscale network.
 
 Runs as buzzard-tts.service (provision/systemd): low priority, limited CPU and memory, no network.
 
@@ -138,7 +140,7 @@ def handle(voice: Voice, line: bytes) -> tuple[dict, bytes]:
                 raise ValueError("length_scale must be 0.5 to 2.0")
             voice.use(req.get("voice"))
             wav = voice.say(text, scale)
-            return {"ok": True, "bytes": len(wav)}, wav
+            return {"ok": True, "bytes": len(wav), "id": voice.info["id"], "sha256": voice.info["sha256"]}, wav
         raise ValueError("op must be info or say")
     except Exception as e:                  # noqa: BLE001 - one bad request never stops the service
         return {"ok": False, "error": str(e)[:300]}, b""
@@ -165,7 +167,9 @@ def bench(voice: Voice, games: list[str]) -> None:
     for g in games:
         with open(g) as f:
             data = json.load(f)
-        texts += [q.get("say") or q["clue"] for c in data["categories"] for q in c["clues"]]
+        texts += [q.get("say") or q["clue"] for c in data.get("categories", []) for q in c["clues"]]
+        for q in data.get("questions", []):                    # a quiz ladder: its answers are read too
+            texts += [q.get("say") or q["question"], str(q["correct"]), *map(str, q["wrong"])]
         if data.get("final"):
             texts += [data["final"]["category"], data["final"].get("say") or data["final"]["clue"]]
     audio = 0.0

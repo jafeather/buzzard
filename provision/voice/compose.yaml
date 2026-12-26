@@ -1,0 +1,32 @@
+# The voice computer: makes the read-aloud audio for every hub, much faster than a Pi (docs/read-aloud.md).
+# Runs on any always-on computer with Docker. It joins your Tailscale network as its own machine,
+# `buzzard-voice`, and opens no port on the computer or the internet. Hubs find it by that name; when
+# it's off they make the audio themselves.
+#
+#   docker compose up -d --build
+#   docker compose logs tailscale      # open the login link it shows, once
+services:
+  voice:
+    build:
+      context: ../../software
+      dockerfile: tts/Dockerfile
+    volumes: [voices:/voices]            # downloaded voices, 60-120 MB each
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  tailscale:
+    image: tailscale/tailscale:v1.106.6
+    network_mode: service:voice          # the voice server listens on 127.0.0.1:5170, for Tailscale only
+    environment:
+      TS_HOSTNAME: buzzard-voice         # the hubs look for exactly this name
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_AUTH_ONCE: "true"
+    volumes: [tailscale:/var/lib/tailscale]
+    depends_on: [voice]
+    restart: unless-stopped
+
+volumes:
+  voices:
+  tailscale:

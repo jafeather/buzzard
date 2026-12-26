@@ -267,6 +267,9 @@ async function tick() {
       ? `${esc(d.voice.voice_name || d.voice.voice)} · ${esc(d.voice.license || "")} · queue ${d.voice.queue}`
         + `${d.voice.making ? ` (making ${esc(d.voice.making)})` : ""} · ${d.voice.made} made since start`
       : `<span class="warn">not running${d.voice.voice ? ` (last voice: ${esc(d.voice.voice)})` : ""}: ${esc(d.voice.error || "starting…")}</span>`],
+    ["Voice computer", !d.voice || !d.voice.computer ? "–" : d.voice.computer.up
+      ? `${d.voice.computer.name} makes the audio · ${d.voice.computer.made} made since start`
+      : `not used, the hub makes the audio: ${d.voice.computer.note}`],
   ];
   const html = new Set(["Power / throttling", "HTTPS", "DNS record", "Cloud AI", "Health stats", "Voice (read aloud)"]);
   $("sys").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${html.has(k) ? v : esc(v)}</dd>`).join("");

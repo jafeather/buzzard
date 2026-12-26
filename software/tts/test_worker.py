@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 os.environ.setdefault("BUZZARD_DATA", tempfile.mkdtemp(prefix="buzzard-tts-test-"))
 
+import server  # noqa: E402
 import worker  # noqa: E402
 
 
@@ -91,3 +92,42 @@ def test_socket_round_trip_with_the_app_client():
             assert "text" in str(e)
     finally:
         tts.SOCKET = old
+
+
+def test_voice_computer_with_the_app_client(tmp_path, monkeypatch):
+    """server.py over TCP, asked by the hub's client, which finds it by its Tailscale name."""
+    from buzzard import tailnet, tts, voices
+    assert server.BASE == voices.BASE                # one pinned revision
+    monkeypatch.setattr(server, "download", lambda voice, folder: (_ for _ in ()).throw(OSError("offline")))
+    fake = {"id": "fake", "sha256": "abc"}
+    with server.Server(("127.0.0.1", 0), FakeVoice(), str(tmp_path)) as srv:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        monkeypatch.setattr(tts, "COMPUTER_PORT", srv.server_address[1])
+        asked = []
+        monkeypatch.setattr(tailnet, "find", lambda status, name: asked.append(name) or ("127.0.0.2", "127.0.0.1", ""))
+
+        async def go():
+            pc = tts.VoiceComputer()
+            await pc.check()
+            assert pc.view()["up"] and asked == ["buzzard-voice"]
+            wavs = await asyncio.gather(*(pc.synth("Hello there.", 1.0, fake) for _ in range(5)))
+            assert all(w and wave.open(io.BytesIO(w)).getnframes() == 19200 for w in wavs) and pc.made == 5
+            # the same voice id with another file: the audio would be saved under the wrong name
+            assert await pc.synth("Hello.", 1.0, {"id": "fake", "sha256": "other"}) is None
+            assert not pc.view()["up"] and "different version" in pc.note
+            await pc.check()
+            # a listed voice that isn't there yet: the hub makes this one, and nobody waits
+            assert await pc.synth("Hello.", 1.0, {"id": "en_US-joe-medium", "sha256": "x"}) is None
+            assert "still downloading en_US-joe-medium" in pc.note
+        asyncio.run(go())
+        srv.shutdown()
+
+
+def test_voice_computer_keeps_only_a_matching_download(tmp_path, monkeypatch):
+    monkeypatch.setattr(server.urllib.request, "urlopen", lambda url, timeout: io.BytesIO(b"tampered"))
+    try:
+        server.download("en_US-joe-medium", str(tmp_path))
+        raise AssertionError("a wrong checksum should fail")
+    except RuntimeError as e:
+        assert "checksum" in str(e)
+    assert not list(tmp_path.glob("*.onnx")) and not list(tmp_path.glob("*.part"))

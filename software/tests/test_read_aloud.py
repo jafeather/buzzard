@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from buzzard import storage, tts, voices
+from buzzard import storage, tailnet, tts, voices
 from buzzard.hub import hub
 
 GAME = {"title": "Read Aloud Test", "daily_doubles": 0, "categories": [
@@ -567,3 +567,46 @@ def test_an_app_can_keep_a_games_readings(client, voice):
     for r in j.values():
         assert r["ms"] > 0 and client.get(r["url"]).status_code == 200
     assert client.get("/api/games/nope-not-here/readings").status_code == 404
+
+
+# --- the voice computer (buzzard-voice) ----------------------------------------------------
+def test_voice_computer_first_then_the_hub(voice, monkeypatch):
+    """Each reading comes from buzzard-voice while it answers, and from the hub when it doesn't."""
+    asked, on = [], [True]
+
+    async def ask(req, timeout, tcp):
+        asked.append(req.get("text"))
+        if not on[0] or len(asked) > 2:
+            raise tts.VoiceDown("gone")
+        return {"ok": True, "id": "beep", "sha256": "0"}, tts.beep_wav(req["text"])
+    monkeypatch.setattr(tts, "_ask", ask)
+    monkeypatch.setattr(tailnet, "find", lambda status, name: ("100.64.0.1", "100.64.0.5", ""))
+    for p in tts.cache_dir().glob("*.*"):
+        if p.name != "voice.json":
+            p.unlink()
+    voice.calls.clear()
+    m = tts.Maker(voice.synth, tts.beep_info, computer=tts.VoiceComputer())
+    assert run(m.connect()) and run(m.make_game(voice.gid))
+    st = m.status(voice.gid)
+    assert st["ready"] == st["total"] == 6           # it went away halfway: nothing is missing
+    assert m.made == 6 and m.computer.made == 2 and len(voice.calls) == 4
+    assert len(asked) == 3                           # not asked again for every clue
+    assert m.view()["computer"] == {"name": "buzzard-voice", "up": False, "note": "gone", "made": 2}
+
+
+@pytest.mark.parametrize("wav", [b"", b"not a recording"])
+def test_a_broken_recording_is_not_kept(monkeypatch, wav):
+    async def ask(req, timeout, tcp):
+        return {"ok": True, "id": "beep", "sha256": "0"}, wav
+    monkeypatch.setattr(tts, "_ask", ask)
+    monkeypatch.setattr(tailnet, "find", lambda status, name: ("100.64.0.1", "100.64.0.5", ""))
+    pc = tts.VoiceComputer()
+    assert run(pc.synth("Hello.", 1.0, {"id": "beep", "sha256": "0"})) is None and "broken" in pc.note
+
+
+def test_no_voice_computer(monkeypatch):
+    """Most hubs: no such machine, or no Tailscale. The hub's own voice, and a calm note."""
+    monkeypatch.setattr(tailnet, "_status", lambda: {})
+    pc = tts.VoiceComputer()
+    assert run(pc.synth("Hello.", 1.0, {"id": "beep", "sha256": "0"})) is None
+    assert pc.view()["note"] == tailnet.NO_TAILSCALE

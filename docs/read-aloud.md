@@ -64,7 +64,8 @@ Under 500 characters. Add it only where a name, symbol, formula or number would 
 ```
 game saved (MCP save_game, import) / loaded / found at startup
   -> queue (the loaded game first, then games just saved, then the rest, newest first)
-  -> voice service (buzzard-tts.service, Piper, low priority)          text in, WAV out
+  -> buzzard-voice, if there is one (a faster computer, over Tailscale)  text in, WAV out
+     else the voice service (buzzard-tts.service, Piper, low priority)
   -> <data>/tts/<key>.mp3 + <key>.json (length in ms)                  one file per reading
 clue opens -> hub puts game.read {key, url, ms, seq} in the state -> TV plays it
 ```
@@ -90,13 +91,46 @@ clue opens -> hub puts game.read {key, url, ms, seq} in the state -> TV plays it
 
 Piper is GPL-3.0 and Buzzard is MIT, so the voice runs as its own program that the app only talks
 to over a Unix socket (`/run/buzzard-tts/tts.sock`): a JSON line in (`{"op": "say", "text",
-"length_scale", "voice"}` or `{"op": "info", "voice"}`), a JSON line plus WAV bytes out. `software/tts/` has its own
+"length_scale", "voice"}` or `{"op": "info", "voice"}`), a JSON line plus WAV bytes out, with the id and SHA-256 of the voice that spoke. `software/tts/` has its own
 `LICENSE` and its own lock file, installed into `/opt/buzzard/tts/venv`.
 
 `buzzard-tts.service` runs it as its own user (`buzzard-tts`, in the app's group so only the app
 can reach the socket) at `Nice=15`, idle I/O, one CPU core (`CPUQuota=100%`), `MemoryMax=700M`,
 with no network at all (`PrivateNetwork=yes`). Buzz timing can't be affected: presses are
 timestamped by the kernel.
+
+### A faster computer for the audio (optional)
+
+A Pi needs minutes for a game, more with a *high* voice. Any always-on computer with Docker, such as a virtual
+machine in a homelab, can make the audio instead. It's the same voices and the same sound.
+
+- **Hubs need no setup.** They look for a machine called `buzzard-voice` on their Tailscale network, ask it first,
+  and check every 5 minutes whether it's there. The requests only travel over Tailscale.
+- **The Pi is the backup, clue by clue.** If the computer is off, slow (30 s) or fails, the hub makes that reading itself and
+  tries the computer again a minute later. A game can be made partly by each. Without Tailscale or the machine,
+  everything works as before.
+- **The finished audio is kept on the hub**, so games play offline as before. The hub also keeps its own copy of the voice, and
+  only accepts audio made with exactly the same voice file.
+- **See which one is used:** `/diag` → **Voice computer**, or `game_audio` over MCP (`service.computer`).
+
+**Set it up once** (4 CPU cores, 2 GB of memory and 10 GB of disk are plenty):
+
+```bash
+git clone https://github.com/jafeather/buzzard && cd buzzard/provision/voice
+docker compose up -d --build
+docker compose logs tailscale        # open the login link it shows
+```
+
+In the [Tailscale admin console](https://login.tailscale.com/admin/machines) the machine must be called exactly
+`buzzard-voice`; choose **Disable key expiry** for it. If access rules limit your network, hubs need TCP port 5170 on it. There's no
+password: any machine that can reach it on Tailscale can have text read. To update it: `git pull`, then
+`docker compose up -d --build`.
+
+It runs `software/tts/server.py`: the protocol above over TCP, and the voices of the list below, each downloaded the first
+time a hub asks for it (the hub makes the audio itself meanwhile).
+
+Measured on 4 cloud CPU cores (2026-12-26), the 32 readings of a full game: 2.5 s with Norman (medium), 13 s with Cori
+(high). Turning each reading into an MP3 still happens on the hub and comes on top.
 
 ### Voices
 

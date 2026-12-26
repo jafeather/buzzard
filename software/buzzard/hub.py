@@ -121,7 +121,8 @@ class Hub:
         self.tts = None if mode == "off" else tts.Maker(
             *((tts.beep_synth, tts.beep_info) if mode == "beep" else (tts.socket_synth, tts.socket_info)),
             paused=lambda: self.game.phase in ("open", "answering"),
-            install=tts.beep_install if mode == "beep" else voices.install)
+            install=tts.beep_install if mode == "beep" else voices.install,
+            computer=None if mode == "beep" else tts.VoiceComputer())
         if self.tts:
             self.tts.set_speed(self.settings.get("voice_speed"))
             if self.settings.get("voice") in voices.CATALOG:    # else the installed default

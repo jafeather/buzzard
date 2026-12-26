@@ -1,6 +1,7 @@
-"""The owner's inbox: the machine called `buzzard-inbox` on the owner's Tailscale network (docs/deploy.md §6c).
+"""The owner's own machines on their Tailscale network, found by name: `buzzard-inbox` (docs/deploy.md §6c)
+and `buzzard-voice`, which makes read-aloud audio (docs/read-aloud.md, used by tts.py).
 
-Bug reports and system update alerts go there and nowhere else. There is no address to set up on a hub:
+Bug reports and system update alerts go to the inbox and nowhere else. There is no address to set up on a hub:
 it asks Tailscale for a machine with that name. Every message leaves from the hub's own Tailscale
 address to one inside the same Tailscale network, so it can't go out over the internet, whatever a
 DNS server or proxy says; without Tailscale nothing is sent.
@@ -15,13 +16,15 @@ import json
 import subprocess
 
 NAME = "buzzard-inbox"
+VOICE = "buzzard-voice"
 PORT = 80
 TOPIC = "buzzard"                                      # the ntfy topic to subscribe to
 TAILSCALE = ipaddress.ip_network("100.64.0.0/10")       # the addresses Tailscale gives out
 
 NO_TAILSCALE = "this hub isn't connected to Tailscale"
-NO_INBOX = f"there's no machine called {NAME} on this hub's Tailscale network"
-OFF = f"{NAME} is switched off or offline"
+_NONE = "there's no machine called {} on this hub's Tailscale network"
+_OFF = "{} is switched off or offline"
+NO_INBOX, OFF = _NONE.format(NAME), _OFF.format(NAME)
 NO_ANSWER = f"{NAME} didn't answer"
 
 
@@ -45,8 +48,8 @@ def _address(node: dict) -> str:
     return ""
 
 
-def find(status: dict | None = None) -> tuple[str, str, str]:
-    """(this hub's Tailscale address, the inbox's, "") or ("", "", why not)."""
+def find(status: dict | None = None, name: str = NAME) -> tuple[str, str, str]:
+    """(this hub's Tailscale address, that machine's (default: the inbox), "") or ("", "", why not)."""
     s = _status() if status is None else status
     me = _address(s.get("Self") or {})
     if s.get("BackendState") != "Running" or not me:
@@ -55,12 +58,12 @@ def find(status: dict | None = None) -> tuple[str, str, str]:
     # ending, and HostName is only what a machine calls itself.
     suffix = str(s.get("MagicDNSSuffix") or "").strip(".").lower()
     for node in (s.get("Peer") or {}).values():
-        if suffix and str(node.get("DNSName") or "").strip(".").lower() == f"{NAME}.{suffix}":
+        if suffix and str(node.get("DNSName") or "").strip(".").lower() == f"{name}.{suffix}":
             ip = _address(node)
             if not ip:
                 break
-            return (me, ip, "") if node.get("Online") else ("", "", OFF)
-    return "", "", NO_INBOX
+            return (me, ip, "") if node.get("Online") else ("", "", _OFF.format(name))
+    return "", "", _NONE.format(name)
 
 
 def send(title: str, text: str, tag: str) -> str:

@@ -160,6 +160,8 @@ See `v1-spec.md` for the full v1 feature list.
     demand.
   - [ ] On the Pi: pick `en_GB-cori-high`, check it stays under the voice service's memory limit
     and time a game.
+  - [x] Make the audio on a faster computer first (`buzzard-voice` on Tailscale), the Pi as backup (built 2026-12-26).
+    - [ ] Set it up on the homelab, and check `/diag` on the hub.
   - [x] Apple TV app: play `game.read` (the state already carries it) and draw the `opens_at` countdown (done 2026-12-19).
   - [x] LED ring mirrors the reading countdown (done 2026-12-22): violet LEDs go out clockwise, then white.
 - [ ] **Play without a host.** The TV reads the clue and the buzzers open when it finishes. After an
