@@ -1,6 +1,6 @@
-# Buzzard Host (the iPhone and iPad app)
+# Buzzard for iPhone and iPad
 
-SwiftUI, iOS 17, one app for both. It does what the hub's web pages for the host do: run a game
+SwiftUI, iOS 17, one app for both, called **Buzzard** on the Home Screen (`BuzzardHost` in the code). It does what the hub's web pages for the host do: run a game
 (`/host`), change settings (`/settings`) and check the hardware (`/diag`). It can also show the game
 itself, for [playing without a TV](#playing-without-a-tv).
 

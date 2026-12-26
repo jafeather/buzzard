@@ -255,7 +255,7 @@ private struct ConnectingView: View {
             Text(session.hub.url.absoluteString).foregroundStyle(t.zap)
             if let problem = session.problem {
                 Text(problem).font(.nunito(14)).foregroundStyle(t.muted).multilineTextAlignment(.center)
-                Text("Is the hub on, and this device on the same Wi-Fi? If you turned off Local Network for Buzzard Host, turn it on in the Settings app.")
+                Text("Is the hub on, and this device on the same Wi-Fi? If you turned off Local Network for Buzzard, turn it on in the Settings app.")
                     .font(.nunito(14)).foregroundStyle(t.muted).multilineTextAlignment(.center)
             }
             VStack(spacing: 12) {

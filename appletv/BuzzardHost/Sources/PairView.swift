@@ -90,7 +90,7 @@ struct PhoneSettings: View {
         Section {
             LabeledContent("Code for another phone") { Text(code ?? "On the TV").font(.lilita(22)).foregroundStyle(t.gold) }
         } footer: {
-            Note("Enter it in Buzzard Host there, or at \(session.hub.url.appendingPathComponent("host").absoluteString) in a browser.")
+            Note("Enter it in the Buzzard app there, or at \(session.hub.url.appendingPathComponent("host").absoluteString) in a browser.")
         }
         .listRowBackground(t.plum)
         Section("Paired") {

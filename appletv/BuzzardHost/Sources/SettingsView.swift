@@ -625,7 +625,7 @@ private struct WifiSettings: View {
     private func join() {
         guard wifi?.hotspot == true else { return add(join: true) }
         ask = Ask(title: "Join \(ssid)?",
-                  message: "This device is on the hub's hotspot, which turns off when the hub joins \(ssid). Connect this device to \(ssid) too, then open Buzzard Host again. If the hub can't join, the hotspot comes back.",
+                  message: "This device is on the hub's hotspot, which turns off when the hub joins \(ssid). Connect this device to \(ssid) too, then open Buzzard again. If the hub can't join, the hotspot comes back.",
                   button: "Join") { add(join: true) }
     }
 

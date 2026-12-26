@@ -41,7 +41,7 @@ struct HubPickerView: View {
                     HStack(spacing: 12) { ProgressView(); Text("Looking for hubs on this Wi-Fi…") }
                 }
             } header: { Text("On this network") } footer: {
-                Note("The hub must be on, and this device on the same Wi-Fi. If iOS asked about your local network, Buzzard Host needs it: Settings app, Privacy & Security, Local Network.")
+                Note("The hub must be on, and this device on the same Wi-Fi. If iOS asked about your local network, Buzzard needs it: Settings app, Privacy & Security, Local Network.")
             }
             .listRowBackground(t.plum)
             Section {

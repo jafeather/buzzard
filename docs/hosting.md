@@ -2,13 +2,13 @@
 
 Out of the box, anyone on your home network can open the host page, run the game, change settings and
 see the answers. To allow only your own phones: host page → **Settings → Who can host → Only paired
-phones: On**. In the Buzzard Host app it's under **Settings → Who can host**. Turning it on pairs the phone you do it on.
+phones: On**. In the Buzzard app for iPhone and iPad it's under **Settings → Who can host**. Turning it on pairs the phone you do it on.
 
 **Pair another phone, tablet or computer** (once each):
 
 - scan the **Host the game** QR code on the TV's title screen, which has the code in it, or
 - open `http://buzzard.local/host` and type the 6-digit code from the TV, or
-- in the Buzzard Host app, choose the hub and type the code.
+- in the Buzzard app for iPhone and iPad, choose the hub and type the code.
 
 No TV? A phone that's already paired shows the code under **Settings → Who can host**. The code changes
 every time the hub starts; paired phones stay paired. After five wrong codes the hub waits 10 minutes.
