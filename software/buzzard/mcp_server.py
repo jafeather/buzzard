@@ -1147,7 +1147,10 @@ async def game_audio(game_id: str | None = None, action: Literal["status", "make
     The hub makes the audio by itself when a game is saved, so this is rarely needed.
     status: how many of the game's readings are ready, the voice service's state (service.choice =
     the voice the host picked, switching/percent = it's being downloaded or loaded, voice_error =
-    why it isn't in use) and the voices to pick from (update_settings voice).
+    why it isn't in use) and the voices to pick from (update_settings voice). service.computer is the
+    owner's faster computer for making audio, `buzzard-voice` on their Tailscale network: up = it's
+    used first, made = readings it made since start, note = why it isn't used. Without it the hub
+    makes the audio itself, only slower; it's optional and there's nothing to set up on the hub.
     make: move the game to the front of the queue (the loaded game is always first).
     clear: delete this game's audio to free space (give game_id; not while it's being played). The
     game itself stays, and its audio is made again when it's next put on the TV, which takes a few
@@ -1163,6 +1166,8 @@ async def game_audio(game_id: str | None = None, action: Literal["status", "make
         await hub.do("clear_audio" if action == "clear" else "clear_all_audio", game_id=game_id)
     gid = game_id or hub.game.game_id
     storage.find(gid)
+    if action == "status" and hub.tts.computer:
+        await hub.tts.computer.check()
     if action == "make":
         hub.tts.restore(gid)
         hub.tts.queue(gid, front=gid == hub.game.game_id or not hub.tts.order)

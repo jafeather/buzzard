@@ -2,7 +2,8 @@
 
 The voice itself (Piper) runs as its own program, buzzard-tts.service (software/tts/, GPL-3.0),
 and this module talks to it over a Unix socket. It only ever sends text and gets WAV back, so the
-app stays MIT and never imports Piper.
+app stays MIT and never imports Piper. If the owner runs a faster computer for this (`buzzard-voice` on
+their Tailscale network, software/tts/server.py), it's asked first and the hub's own voice is the backup.
 
     game saved / loaded / found at startup -> queue -> voice service -> <data>/tts/<key>.mp3
 
@@ -28,7 +29,7 @@ import wave
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from . import storage, voices
+from . import storage, tailnet, voices
 
 log = logging.getLogger("buzzard.tts")
 
@@ -36,6 +37,9 @@ SOCKET = os.environ.get("BUZZARD_TTS_SOCK", "/run/buzzard-tts/tts.sock")
 SPEEDS = {"normal": 1.0, "slower": 1.15}           # Piper length_scale per voice_speed setting
 END_PAD_S = 0.25                                    # silence after the clue, so it isn't clipped
 RETRY_S = 60.0                                      # voice service down: try again this often
+COMPUTER_PORT = 5170                                # the voice computer (software/tts/server.py)
+COMPUTER_CHECK_S = 300.0                            # look for it this often when there's nothing to make
+MAX_WAV = 50_000_000                                # no reading is anywhere near this long
 
 
 # --- text preparation ---------------------------------------------------------------------
@@ -229,19 +233,26 @@ class _Changed(Exception):
     """The host picked another voice while this one was downloading."""
 
 
-async def _ask(req: dict, timeout: float = 120.0) -> tuple[dict, bytes]:
-    """One request to the voice service: a JSON line out, a JSON line (+ N bytes) back."""
+async def _ask(req: dict, timeout: float = 120.0, tcp: tuple[str, str] | None = None) -> tuple[dict, bytes]:
+    """One request to the voice service: a JSON line out, a JSON line (+ N bytes) back.
+    tcp: (our address, its address) for the voice computer, instead of the hub's own socket."""
+    where = f"{tcp[1]}:{COMPUTER_PORT}" if tcp else SOCKET
     try:
-        reader, writer = await asyncio.wait_for(asyncio.open_unix_connection(SOCKET), 3)
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(tcp[1], COMPUTER_PORT, local_addr=(tcp[0], 0)) if tcp
+            else asyncio.open_unix_connection(SOCKET), 3)
     except (OSError, asyncio.TimeoutError) as e:
-        raise VoiceDown(f"voice service not reachable at {SOCKET}: {e}") from e
+        raise VoiceDown(f"voice service not reachable at {where}: {e or 'no answer'}") from e
     try:
         writer.write(json.dumps(req).encode() + b"\n")
         await writer.drain()
         head = json.loads(await asyncio.wait_for(reader.readline(), timeout))
         if not head.get("ok"):
             raise RuntimeError(head.get("error") or "voice service error")
-        body = await asyncio.wait_for(reader.readexactly(int(head.get("bytes", 0))), timeout)
+        size = int(head.get("bytes", 0))
+        if not 0 <= size <= MAX_WAV:
+            raise ValueError("bad length")
+        body = await asyncio.wait_for(reader.readexactly(size), timeout)
         return head, body
     except (OSError, asyncio.IncompleteReadError, ValueError, asyncio.TimeoutError) as e:
         raise VoiceDown(f"voice service failed: {e}") from e
@@ -265,6 +276,73 @@ async def socket_synth(text: str, length_scale: float, voice: str | None = None)
     return wav
 
 
+class VoiceComputer:
+    """The owner's faster computer for making audio: the machine called `buzzard-voice` on their
+    Tailscale network (docs/read-aloud.md). Nothing to set up on the hub, and nothing depends on it:
+    synth() returns None whenever it can't help, and the hub's own voice makes that reading."""
+
+    def __init__(self):
+        self.addresses: tuple[str, str] | None = None      # (the hub's, its) while it works
+        self.note = "not looked for yet"                   # why it isn't used
+        self.made = 0                                      # readings it made since start
+        self._retry_at = 0.0                               # monotonic time to try again after a failure
+
+    async def _request(self, req: dict, timeout: float) -> tuple[dict, bytes]:
+        if not self.addresses:
+            me, it, why = await asyncio.to_thread(tailnet.find, None, tailnet.VOICE)
+            if why:
+                raise VoiceDown(why)
+            self.addresses = (me, it)
+        return await _ask(req, timeout, self.addresses)
+
+    def _failed(self, e: Exception) -> None:
+        note = str(e)[:200] or type(e).__name__
+        if note != self.note:
+            log.info("voice computer not used, making audio on the hub: %s", note)
+        self.addresses, self.note = None, note
+        # It answered but can't do it yet (fetching the voice): ask again sooner.
+        self._retry_at = time.monotonic() + (RETRY_S if isinstance(e, VoiceDown) else RETRY_S / 4)
+
+    async def synth(self, text: str, length_scale: float, voice: dict) -> bytes | None:
+        if time.monotonic() < self._retry_at:
+            return None
+        try:
+            head, wav = await self._request({"op": "say", "text": text, "length_scale": length_scale,
+                                             "voice": voice.get("id")}, 30)
+            # Files are named after the hub's voice file, so it has to be the very same voice.
+            if (head.get("id"), head.get("sha256")) != (voice.get("id"), voice.get("sha256")):
+                raise VoiceDown(f"{tailnet.VOICE} has a different version of this voice")
+            try:
+                with wave.open(io.BytesIO(wav)) as w:
+                    if not w.getnframes():
+                        raise ValueError("no sound")
+            except (wave.Error, EOFError, ValueError) as e:
+                raise VoiceDown(f"{tailnet.VOICE} sent a broken recording: {e}") from e
+        except Exception as e:              # noqa: BLE001 - whatever it is, the hub makes this one
+            self._failed(e)
+            return None
+        self.note = ""
+        self.made += 1
+        return wav
+
+    async def check(self) -> None:
+        """Is it there? For /diag, and so that it's used again soon after it comes back."""
+        try:
+            await self._request({"op": "info"}, 30)
+            self.note, self._retry_at = "", 0.0
+        except Exception as e:              # noqa: BLE001
+            self._failed(e)
+
+    async def watch(self) -> None:
+        while True:
+            await self.check()
+            await asyncio.sleep(COMPUTER_CHECK_S)
+
+    def view(self) -> dict:
+        return {"name": tailnet.VOICE, "up": bool(self.addresses) and not self.note, "note": self.note,
+                "made": self.made}
+
+
 # --- the queue ----------------------------------------------------------------------------
 class Maker:
     """Works through games in priority order and makes any reading that's missing.
@@ -278,8 +356,10 @@ class Maker:
     def __init__(self, synth: Callable[[str, float, str | None], Awaitable[bytes]] = socket_synth,
                  info: Callable[[str | None], Awaitable[dict]] = socket_info,
                  paused: Callable[[], bool] = lambda: False,
-                 install: Callable[[str, Callable], Awaitable[None]] = voices.install):
+                 install: Callable[[str, Callable], Awaitable[None]] = voices.install,
+                 computer: VoiceComputer | None = None):
         self.synth, self.info, self.paused, self.install = synth, info, paused, install
+        self.computer = computer           # asked first; `synth` is the hub's own voice, the backup
         self.choice: str | None = None     # the voice the host picked; None = the installed default
         self.switching = False             # picked, not in use yet
         self.percent: int | None = None    # download progress of the picked voice
@@ -293,6 +373,7 @@ class Maker:
         self.made = 0                      # readings made since start (/diag)
         self._wake = asyncio.Event()
         self._task: asyncio.Task | None = None
+        self._watch: asyncio.Task | None = None    # looks for the voice computer
         self._status: dict[str, tuple] = {}       # game id -> (signature, scan)
         self._last_gc = -1e9               # monotonic time of the last clean-up (once a day, when idle)
         self.on_progress: Callable[[], Awaitable[None]] | None = None   # e.g. tell the host page
@@ -459,8 +540,13 @@ class Maker:
     def start(self) -> None:
         if not self._task:
             self._task = asyncio.get_running_loop().create_task(self.run())
+            if self.computer:
+                self._watch = asyncio.get_running_loop().create_task(self.computer.watch())
 
     async def stop(self) -> None:
+        if self._watch:
+            self._watch.cancel()
+            self._watch = None
         if self._task:
             self._task.cancel()
             try:
@@ -581,7 +667,9 @@ class Maker:
             if not text or self.find(text):
                 continue
             k = key(self.voice, self.speed, text)
-            wav = await self.synth(text, self.speed, self.voice.get("id"))
+            wav = await self.computer.synth(text, self.speed, self.voice) if self.computer else None
+            if wav is None:
+                wav = await self.synth(text, self.speed, self.voice.get("id"))
             await store(k, wav)
             self.made += 1
             self._status.pop(game_id, None)
@@ -619,7 +707,8 @@ class Maker:
                 "license": self.voice and self.voice.get("license"),
                 "error": self.error, "queue": len(self.order), "making": self.current,
                 "made": self.made, "speed": self.speed, "choice": self.choice,
-                "switching": self.switching, "percent": self.percent, "voice_error": self.voice_error}
+                "switching": self.switching, "percent": self.percent, "voice_error": self.voice_error,
+                "computer": self.computer and self.computer.view()}
 
 
 def beep_wav(text: str, length_scale: float = 1.0, rate: int = 22050) -> bytes:

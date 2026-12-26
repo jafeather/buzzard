@@ -21,6 +21,11 @@ def test_finds_the_inbox():
     assert tailnet.find(tail()) == ("100.64.0.1", "100.64.0.3", "")
 
 
+def test_finds_another_machine_by_name():
+    assert "called buzzard-voice" in tailnet.find(tail(), tailnet.VOICE)[2]
+    assert tailnet.find(tail(DNSName="buzzard-voice.tail1234.ts.net."), tailnet.VOICE)[1] == "100.64.0.3"
+
+
 @pytest.mark.parametrize("status,why", [
     ({}, tailnet.NO_TAILSCALE),
     ({**tail(), "BackendState": "Stopped"}, tailnet.NO_TAILSCALE),
