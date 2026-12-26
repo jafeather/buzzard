@@ -56,7 +56,7 @@
   #store td:last-child, #store th:last-child, #audio td:nth-child(2) { text-align: right; white-space: nowrap; }
   #store small, #audio small { display: block; color: var(--soft); }
   #audio td:last-child { text-align: right; } #audio button { font-size: 13px; padding: 7px 10px; }
-  #audio button:disabled { opacity: .45; cursor: default; }
+  #audio button:disabled, #btBtns button:disabled { opacity: .45; cursor: default; }
   .calrow .sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #0006; }
 </style>
 </head>
@@ -72,6 +72,23 @@
     <div class="err" id="btnErr"></div>
     <div id="pads"></div>
     <div class="note" id="btnNote"></div>
+  </div>
+
+  <h2>Buzzer test</h2>
+  <div class="card">
+    <div class="note" style="margin-top:0">Is every button equally fast? The TV counts down, everyone presses at GO, and it shows who was first
+      and how far behind the others were. Several rounds show whether one button keeps coming in late.</div>
+    <div class="err" id="btErr" style="margin-top:8px"></div>
+    <div id="btBtns" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
+      <button data-step="open">Show on the TV</button><button data-step="go">Start countdown</button>
+      <button data-step="clear">Start over</button><button data-step="close">Close</button></div>
+    <div id="btOut" hidden>
+      <b id="btVerdict"></b>
+      <div style="overflow-x:auto"><table style="margin-top:8px"><thead><tr><th>Button</th><th>This round</th><th>Wins</th><th>Usually behind first</th><th>Too early</th><th>Handicap</th></tr></thead>
+        <tbody id="btRows"></tbody></table></div>
+    </div>
+    <div class="note">Handicaps are left out of the test but count in a game. The test measures the person and the button together:
+      to tell them apart, press all the buttons at once with a flat book, or swap buttons, start over and see whether the lag moves.</div>
   </div>
 
   <h2>Lid ring</h2>
@@ -246,6 +263,7 @@ async function tick() {
   }
 
   renderCards(d.nfc);
+  renderTest(d.buzz_test);
 
   // system
   const s = d.system, th = s.throttled;
@@ -274,6 +292,26 @@ async function tick() {
   const html = new Set(["Power / throttling", "HTTPS", "DNS record", "Cloud AI", "Health stats", "Voice (read aloud)"]);
   $("sys").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${html.has(k) ? v : esc(v)}</dd>`).join("");
 }
+// Buzzer test (buzz-test.js has the words, shared with the TV)
+$("btBtns").querySelectorAll("button").forEach((b) => b.onclick = async () => {
+  $("btErr").textContent = "";
+  const r = await post("/api/action", { action: "buzz_test", step: b.dataset.step });
+  if (!r.ok) $("btErr").textContent = (await r.json()).detail;
+  tick();
+});
+function renderTest(t) {
+  const btn = (s) => $("btBtns").querySelector(`[data-step=${s}]`), busy = !!t && (t.phase === "countdown" || t.phase === "open");
+  btn("open").hidden = !!t; btn("clear").hidden = btn("close").hidden = !t; btn("go").disabled = busy;
+  $("btOut").hidden = !t;
+  if (!t || !window.buzzTest) return;
+  const { ms, verdictText } = window.buzzTest;
+  $("btVerdict").textContent = verdictText(t);
+  $("btRows").innerHTML = t.players.map((p) => `<tr><td><span class="b" style="background:${p.color}"></span>${esc(p.name)}</td>
+    <td>${p.place ? (p.place === 1 ? "first" : "+" + ms(p.behind_ms)) : p.early_ms != null ? "too early" : busy || !t.round ? "" : "no press"}</td>
+    <td>${p.total.wins || "–"}</td><td>${p.total.rounds ? ms(p.total.behind_ms) : "–"}</td>
+    <td>${p.total.early || "–"}</td><td>${p.handicap_ms ? `+${p.handicap_ms} ms` : "–"}</td></tr>`).join("");
+}
+
 // Storage: what fills the microSD card, and clearing games' voice audio (docs/read-aloud.md).
 // Measured when the page opens, every 30 s, and after clearing.
 const size = (b) => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.round(b / 1e3) + " KB";
@@ -374,6 +412,6 @@ async function statsTick() {
 statsTick(); setInterval(statsTick, 10000);
 tick(); setInterval(tick, 250);
 </script>
-<script type="module">import { loadTheme } from "/static/shared.js"; loadTheme();</script>
+<script type="module">import { loadTheme } from "/static/shared.js"; import * as buzzTest from "/static/buzz-test.js"; window.buzzTest = buzzTest; loadTheme();</script>
 </body>
 </html>

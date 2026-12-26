@@ -7,6 +7,7 @@
 <link rel="icon" href="/static/img/favicon.png">
 <link rel="stylesheet" href="/static/theme.css">
 <link rel="stylesheet" href="/static/ladder.css">
+<link rel="stylesheet" href="/static/buzz-test.css">
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -162,7 +163,8 @@
 
 <script type="module">
 import { connect, esc, BUTTONS, asset, themeReady } from "/static/shared.js";
-import { enableSound, soundReady, play, setSound, SOUNDS, setThemeSounds, playClip, stopClip } from "/static/sounds.js";
+import { enableSound, soundReady, play, setSound, SOUNDS, tone, setThemeSounds, playClip, stopClip } from "/static/sounds.js";
+import { showBuzzTest } from "/static/buzz-test.js";
 import { ladderScreen, ladderClock, titleWords } from "/static/ladder-tv.js";
 
 const $ = (id) => document.getElementById(id);
@@ -269,6 +271,7 @@ function render() {
       `<div class="picker-tag" style="background:${pk.color};color:${textOn(pk.color)}">${esc(pk.name)} picks</div>`);
 
   renderOverlay(g);
+  showBuzzTest(S.buzz_test, { tone, SOUNDS });
 
   // scores (the game-over screen has its own podium)
   $("scores").style.opacity = g.phase === "done" || !g.started || g.ladder ? "0" : "";

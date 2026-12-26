@@ -117,6 +117,12 @@ on the title screen. `host` is the mDNS name (`buzzard.local`), `https` the hub'
 `null`). Show `https://<https host>/host` and `/connect` when there's an HTTPS address and no
 hotspot; on the hotspot, `10.42.0.1`; otherwise `host` or `ip`.
 
+`buzz_test` (only there while the buzzer test is on the TV; show it over the game): `{phase, round, count_s, go_at, now,
+winner, players[], rounds, verdict}`. `phase` is `ready`, `countdown`, `open` (after GO) or `result`. No message comes at GO
+itself: count down to `go_at` on your own, using `go_at - now` as the time left when the round's first message arrives, so clocks needn't agree.
+`players[]`: `{id, name, color, avatar, place, behind_ms, after_go_ms, early_ms, handicap_ms, total}`. The web TV page
+draws it (`static/buzz-test.js`); the Apple TV and iPad apps don't yet.
+
 `leaderboard[]`: all-time `{name, avatar, games, wins, best, catch_up_games}`, best first, for the game-over
 screen. It is for the type of game on the TV; for a quiz ladder `games` are climbs and it goes by `best`.
 

@@ -19,6 +19,7 @@ from . import access, cards, diag, history, maker, portal, storage, tts, voices,
 from .metrics import metrics
 from .base import DEFAULT_SETTINGS, GameBase
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
+from .fairness import BuzzTest
 from .jeopardy import Game
 from .ladder import LadderGame, default_pace
 
@@ -64,6 +65,7 @@ ACTIONS = {
     "walk_away": "Quiz ladder: stop here and take home what the last right answer won.",
     "skip": "Quiz ladder: replace a bad question with another at the same level. Doesn't use a lifeline.",
     "accept_answer": "Quiz ladder fix: count the last answer as right after it was marked wrong (or time ran out). The climb goes on.",
+    "buzz_test": "Buzzer test on the TV: a countdown, everyone presses at GO, and the TV shows who was first and how far behind each button was. Needs step: open (put the test on the TV), go (start a countdown; also opens the test, and so does the physical host button once it's open), clear (forget the rounds so far) or close (back to the game). Only between clues; the game waits. Handicaps are left out.",
     "end": "End the game early: back to the title screen with the same game, fresh. Scores and progress are lost; nothing is added to the history.",
 }
 
@@ -106,6 +108,7 @@ class Hub:
         self._tick_key = None                      # (game, unix time) of the next tick already planned
         self._asked = (None, 0)                    # quiz ladder: (game, questions shown) last saved
         self._recorded: tuple = (None, -1, 0.0)    # (game, revision, ts) last saved to history
+        self.buzz_test: BuzzTest | None = None     # the buzzer test, while it's on the TV
         self.press_log: deque = deque(maxlen=40)   # every press and what the game did with it (/diag)
         self.last_activity = time.monotonic()      # any press or host action (updates wait for idle games)
         self.buttons = None                        # gpio.ButtonReader when running on the Pi
@@ -172,6 +175,50 @@ class Hub:
         snap["opens_at"] = self.opens_at if self.game.phase == "reading" else None
         return snap
 
+    # --- buzzer test (fairness.py) ---------------------------------------------
+    def buzz_test_view(self) -> dict | None:
+        """The buzzer test as the screens see it, or None when it isn't on the TV."""
+        if not self.buzz_test:
+            return None
+        view = self.buzz_test.view(time.monotonic_ns(), time.time())
+        shown = {p["id"]: p for p in self.snapshot()["players"]}
+        for p in view["players"]:
+            p.update({k: shown[p["id"]][k] for k in ("name", "color", "avatar")},
+                     handicap_ms=round(self.game.buzzer.delay_ns(p["id"]) / 1e6))
+        return view
+
+    def _between_clues(self) -> bool:
+        return not self.game.started or self.game.phase in ("board", "done")
+
+    def _buzz_test_step(self, step: str) -> None:
+        now = time.monotonic_ns()
+        if step not in ("open", "go", "clear", "close"):
+            raise ValueError("step must be open, go, clear or close")
+        if step == "close":
+            self.buzz_test = None
+            return
+        if not self._between_clues():
+            raise ValueError("finish what's on the TV first: the buzzer test works on the title screen, "
+                             "on the board and after the game")
+        if not self.buzz_test:
+            self.buzz_test = BuzzTest(now)
+            asyncio.get_running_loop().create_task(self._run_buzz_test(self.buzz_test))
+        if step == "go":
+            self.buzz_test.go(now)
+        elif step == "clear":
+            self.buzz_test.clear(now)
+
+    async def _run_buzz_test(self, test: BuzzTest) -> None:
+        """End each round in time, and take a forgotten test off the TV."""
+        while self.buzz_test is test:
+            now = time.monotonic_ns()
+            if test.idle(now):
+                self.buzz_test = None
+                await self.broadcast()
+            elif test.tick(now):
+                await self.broadcast()
+            await asyncio.sleep(0.05)
+
     async def set_avatar(self, player: str, image: bytes | None = None, svg: str | None = None,
                          url: str | None = None, remove: bool = False) -> dict:
         """Set (or remove) a player's picture. player: a color (red, R…) for whoever plays it now,
@@ -201,6 +248,8 @@ class Hub:
         """Everything a host needs, or (host=False) only what a TV shows: no birthdays, no game list,
         and no answer before it's on the screen. Only that one says "host", so pages know to pair."""
         from . import themes
+        test = self.buzz_test_view()
+        test = {"buzz_test": test} if test else {}
         if not host:
             audio = self.audio_state()
             return {"host": False, "theme": themes.active(self.settings), "birthdays": [], "cloud": None,
@@ -208,13 +257,13 @@ class Hub:
                     "network": diag.network(), "wifi_job": self.wifi.job.view(),
                     "idle_s": int(time.monotonic() - self.last_activity),
                     "leaderboard": history.leaderboard(self.game.game_type),
-                    "audio": {k: audio[k] for k in ("available", "urls") if k in audio}, "maker": None}
+                    "audio": {k: audio[k] for k in ("available", "urls") if k in audio}, "maker": None, **test}
         return {"theme": themes.active(self.settings), "birthdays": storage.birthdays(), "cloud": self.cloud.status() if self.cloud else None,
                 "game": self.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "idle_s": int(time.monotonic() - self.last_activity),
                 "leaderboard": history.leaderboard(self.game.game_type),
-                "audio": self.audio_state(), "maker": self.maker.view()}
+                "audio": self.audio_state(), "maker": self.maker.view(), **test}
 
     def audio_state(self) -> dict:
         """Read-aloud: the voice service, and how much of each game's audio is ready."""
@@ -436,7 +485,17 @@ class Hub:
                  "phase": self.game.phase, "lag_ms": round((time.monotonic_ns() - ts) / 1e6, 2)}
         self.press_log.append(entry)
         metrics.pressed.add(button)
-        if button == HOST:
+        if self.buzz_test:                              # the game behind it doesn't see these
+            entry["phase"] = "buzzer test"
+            if button != HOST:
+                entry["result"] = self.buzz_test.press(button, ts)
+                self.buzz_test.tick(time.monotonic_ns())
+            elif self.buzz_test.running:
+                entry["result"] = "host (no effect)"
+            else:
+                self.buzz_test.go(time.monotonic_ns())
+                entry["result"] = "host"
+        elif button == HOST:
             before = (self.game.phase, self.game.started)
             self.game.host_button()
             changed = (self.game.phase, self.game.started) != before
@@ -502,7 +561,8 @@ class Hub:
                  cap_ms: int | None = None, choice: str | None = None, lifeline: str | None = None,
                  question_timer_s: int | None = None, date: str | None = None,
                  age: int | str | None = None, game_model: str | None = None,
-                 games_per_day: int | None = None, pair_to_host: bool | None = None) -> None:
+                 games_per_day: int | None = None, pair_to_host: bool | None = None,
+                 step: str | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -619,6 +679,9 @@ class Hub:
                 on_tv = set() if g.phase == "done" else {g.game_id}
                 self.tts.clear({x["id"] for x in storage.list_all(include_archived=True)} - on_tv)
                 self.tts.collect_garbage()              # also what no game uses any more
+        elif action == "buzz_test":
+            need(step=step)
+            self._buzz_test_step(step)
         elif action == "birthday":
             from . import themes
             storage.save_birthday(*themes.check_birthday(name, date))
@@ -706,6 +769,9 @@ class Hub:
                 metrics.game_ended_early(g.played)
             need(game_id=game_id)
             self._load(game_id)
+        if self.buzz_test and (self.game is not g or not self._between_clues()
+                               or g.started and action == "start"):
+            self.buzz_test = None                       # the host went on with a game
         await self.broadcast()
 
 
