@@ -192,7 +192,7 @@ private final class SignInCatcher {
             c.start(queue: .main)
             c.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] data, _, _, _ in
                 let reply = data.flatMap(SignInReply.address)
-                let text = reply == nil ? "" : "<!DOCTYPE html><meta name=viewport content='width=device-width'><p style='font:18px sans-serif'>Done. Go back to Buzzard Host."
+                let text = reply == nil ? "" : "<!DOCTYPE html><meta name=viewport content='width=device-width'><p style='font:18px sans-serif'>Done. Go back to the Buzzard app."
                 let head = "HTTP/1.1 \(reply == nil ? "404 Not Found" : "200 OK")\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n"
                 c.send(content: Data((head + text).utf8), completion: .contentProcessed { _ in c.cancel() })
                 guard let reply else { return }
