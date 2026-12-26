@@ -124,6 +124,10 @@ public final class EventPlayer {
         public var player: String?
         public var theme: String
         public var volume: Float
+
+        public init(type: String, player: String? = nil, theme: String, volume: Float) {
+            self.type = type; self.player = player; self.theme = theme; self.volume = volume
+        }
     }
 
     private let output: (Play) -> Void

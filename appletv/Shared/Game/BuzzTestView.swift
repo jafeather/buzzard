@@ -27,7 +27,7 @@ struct BuzzTestView: View {
             Text("Are the buzzers fair?").font(.display(97)).foregroundStyle(t.gold).inkShadow(6)
             Text("The TV counts down 3, 2, 1. Press your button when it says GO!\nYou'll see who was first, and how many thousandths of a second behind everyone else was.")
                 .font(.body(36)).foregroundStyle(t.cream).lineSpacing(12).multilineTextAlignment(.center)
-                .frame(maxWidth: 1400)
+                .frame(maxWidth: 1720)
             HStack(spacing: 36) {
                 ForEach(test.players) { p in
                     Text(p.name).font(.display(34)).foregroundStyle(t.cream).lineLimit(1)
