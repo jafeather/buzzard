@@ -52,7 +52,7 @@ jobs:
           python -m pytest -q tts          # the voice service's socket protocol (stand-in voice)
 
       - name: Shell scripts
-        run: shellcheck provision/*.sh provision/files/*.sh provision/files/buzzard-update appletv/BuzzardHost/*.sh
+        run: shellcheck provision/*.sh provision/files/*.sh provision/files/buzzard-update appletv/*.sh appletv/BuzzardHost/*.sh
 
       - name: Playbook syntax
         run: |

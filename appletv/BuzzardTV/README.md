@@ -43,7 +43,7 @@ Run `xcodegen` again after adding files or changing `project.yml`.
 2. Pair the Apple TV: on the TV, Settings → Remotes and Devices → Remote App and Devices; in
    Xcode, Window → Devices and Simulators.
 3. In the project, BuzzardTV target → Signing & Capabilities: pick your team. A free account
-   may need a unique bundle id (change `dev.buzzard.tv` locally; don't commit your team).
+   may need a unique bundle id (change `dev.buzzard.host` locally; don't commit your team).
 4. Choose the Apple TV as the run destination and press Run.
 
 **Reinstalling every 7 days** (free account), from the command line once the team is set up:
@@ -58,3 +58,9 @@ xcrun devicectl device install app --device <device id> build/Build/Products/Deb
 
 The team id is in Xcode → Settings → Accounts (or the generated project after picking a team);
 keep it out of `project.yml`.
+
+## TestFlight (paid membership)
+
+Both apps go up together with `../testflight.sh`: see the
+[iPhone and iPad app](../BuzzardHost/README.md#testflight-paid-membership). On the Apple TV, get the TestFlight app
+from the App Store and sign in with the invited Apple Account.
