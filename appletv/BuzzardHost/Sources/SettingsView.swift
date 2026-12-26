@@ -685,6 +685,9 @@ private struct FeedbackView: View {
 private struct HubSettings: View {
     let state: HostState
     let leave: () -> Void
+    @State private var ask: Ask?
+    @State private var working = false
+    @State private var result: (text: String, bad: Bool)?
     @Environment(HostSession.self) private var session
     @Environment(\.colors) private var t
     @Environment(\.changeMode) private var changeMode
@@ -703,6 +706,35 @@ private struct HubSettings: View {
                 Button(PlayMode.alone.title) { changeMode(.alone) }.buttonStyle(.textRow)
             } footer: { Note("A game on this hub keeps going. \(PlayMode.alone.title) needs no hub: \(PlayMode.alone.about)") }
             .listRowBackground(t.plum)
+            Section {
+                Group {
+                    Button("Restart the hub") { confirm(.restart) }
+                    Button("Shut down the hub") { confirm(.shutdown) }
+                }
+                .buttonStyle(.textRow).disabled(working || !session.connected)
+                if let result { Note(result.text, bad: result.bad) }
+            } footer: { Note("To turn it on again after a shutdown, press the hub's power button, or unplug the power and plug it back in.") }
+            .listRowBackground(t.plum)
+        }
+        .confirms($ask)
+        // Back after a restart: what the hub said before no longer holds.
+        .onChange(of: state.hub.boot) { result = nil }
+    }
+
+    private func confirm(_ what: HubAPI.Power) {
+        let off = what == .shutdown, playing = HostScreen(state.game).playing
+        ask = Ask(title: off ? "Shut down the hub?" : "Restart the hub?",
+                  message: (off ? "Someone has to turn it on again at the hub itself." : "It takes about a minute.")
+                      + (playing ? " The game being played will be lost." : ""),
+                  button: off ? "Shut down" : "Restart", destructive: off || playing) { run(what, duringGame: playing) }
+    }
+
+    private func run(_ what: HubAPI.Power, duringGame: Bool) {
+        working = true
+        Task {
+            do { result = (try await session.api.power(what, duringGame: duringGame), false) }
+            catch { result = (error.localizedDescription, true) }
+            working = false
         }
     }
 }

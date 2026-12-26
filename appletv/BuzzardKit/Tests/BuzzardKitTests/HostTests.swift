@@ -317,6 +317,15 @@ final class LiveHubTests: XCTestCase {
         XCTAssertEqual(s.game.catchUp?.on, true); XCTAssertEqual(s.game.player("R")?.handicapMs, 50)
         try await api.act(.birthday("Emma", ""))
 
+        let restart = try await api.power(.restart, duringGame: false)
+        XCTAssertTrue(restart.contains("Simulator"))
+        try await api.act(.start)
+        do { _ = try await api.power(.shutdown, duringGame: false); XCTFail("a game is on") }
+        catch let e as HubError { guard case .refused(let why) = e else { return XCTFail("\(e)") }; XCTAssertTrue(why.contains("game")) }
+        let off = try await api.power(.shutdown, duringGame: true)
+        XCTAssertTrue(off.contains("Simulator"))
+        try await api.act(.end)
+
         let themes = try await api.themes(), voices = try await api.voices(), wifi = try await api.wifi(scan: true)
         XCTAssertFalse(themes.isEmpty); XCTAssertFalse(voices.isEmpty); XCTAssertFalse(wifi.nearby?.isEmpty ?? true)
         try await api.addWifi("Mom & Dad/5G", password: "longenough", join: false)
