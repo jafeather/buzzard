@@ -110,6 +110,24 @@ the hub. If it was refused: Settings → Privacy & Security → Local Network.
 
 ## TestFlight (paid membership)
 
-In App Store Connect, create an app with the bundle id. Then in Xcode: Product → Archive →
-Distribute App → TestFlight. Raise `CURRENT_PROJECT_VERSION` in `project.yml` for each upload. A
-build expires after 90 days.
+`../testflight.sh` builds this app and the Apple TV app for release and uploads both. They share the bundle id
+`dev.buzzard.host`, so App Store Connect has one app, Buzzard, with an iOS and a tvOS side.
+
+Once:
+
+1. Accept the agreements on https://developer.apple.com/account, and sign in to Xcode → Settings → Accounts with
+   that Apple Account. The team id is under Membership details.
+2. `BUZZARD_TEAM=<team id> ../testflight.sh --check` builds both without uploading, and registers the bundle id.
+   Xcode may ask for a device first: connect the iPhone, and pair the Apple TV.
+3. In App Store Connect → Apps → + → New App: platforms iOS and tvOS, the name, and the bundle id. A name has to
+   be unique in the whole App Store; it can differ from the name under the icon.
+
+For each version: `BUZZARD_TEAM=<team id> ../testflight.sh`. It sets the build number from the time, so there is
+nothing to raise; change `MARKETING_VERSION` in both `project.yml` files for a new version number. Then in App Store
+Connect → TestFlight, add testers. People on your App Store Connect team can test right away; anyone else needs
+Apple's beta review first. A build expires after 90 days.
+
+`../Shared/PrivacyInfo.xcprivacy` is the privacy manifest Apple requires, for both apps.
+
+TestFlight can update an iPhone or iPad app that was installed from Xcode with the same team, and then its games,
+results and pairing stay. The Apple TV app used to be `dev.buzzard.tv`, so there TestFlight adds a new app: delete the old one.

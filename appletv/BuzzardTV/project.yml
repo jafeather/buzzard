@@ -33,7 +33,8 @@ targets:
       - package: BuzzardKit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.tv
+        # The iPhone and iPad app's id on purpose: App Store Connect then has one Buzzard for all three.
+        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.host
         PRODUCT_NAME: Buzzard
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "3"
@@ -42,6 +43,8 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Buzzard
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIRequiredDeviceCapabilities: [arm64]
         UILaunchScreen:
           UIImageName: Launch
@@ -55,6 +58,8 @@ targets:
         # Hubs without an HTTPS name are reached as http://buzzard.local or by IP.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Only the encryption that comes with tvOS (HTTPS), so TestFlight needn't ask each time.
+        ITSAppUsesNonExemptEncryption: false
   BuzzardTVUITests:
     type: bundle.ui-testing
     platform: tvOS
@@ -63,7 +68,7 @@ targets:
       - target: BuzzardTV
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.tv.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.buzzard.host.uitests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "3"

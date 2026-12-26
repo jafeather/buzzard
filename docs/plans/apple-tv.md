@@ -32,7 +32,7 @@ fraction of a second late.
    - CI job `appletv` (macOS): `swift test`, plus a tvOS build of the package.
 2. **Xcode project and the first screen (done).** `appletv/BuzzardTV` ([README](../../appletv/BuzzardTV/README.md)).
    - `project.yml` for XcodeGen (the `.xcodeproj` and `Info.plist` are generated, not committed):
-     tvOS 17 app `dev.buzzard.tv`, BuzzardKit as a local package, `appletv/Art` wired in (asset
+     tvOS 17 app (bundle id `dev.buzzard.host` since TestFlight, shared with the iPhone and iPad app), BuzzardKit as a local package, `appletv/Art` wired in (asset
      catalog, layered icon and Top Shelf, launch image, fonts in `UIAppFonts`). Info.plist has
      `NSLocalNetworkUsageDescription`, `NSBonjourServices` and `NSAllowsLocalNetworking`.
    - Hub picker on first launch: the Bonjour list (using the `https` TXT address when there is
@@ -116,11 +116,11 @@ fraction of a second late.
        the logo comes from the hub (`theme.banner`), so a birthday shows the name.
      - Checked in the Simulator against a local simulator hub. **To do on the real TV:** the
        confetti's CPU, and how the New Year's sounds come across.
-6. **Distribution: free Apple ID for now (decided 2026-12-19).** Installed from Xcode onto the
+6. **Distribution: TestFlight** since Jason joined the paid program (2026-12-26): `appletv/testflight.sh`,
+   [how](../../appletv/BuzzardHost/README.md#testflight-paid-membership). Before that, a free Apple ID: installed from Xcode onto the
    Apple TV; a free account's install expires after 7 days, so reinstall weekly
-   ([README](../../appletv/BuzzardTV/README.md#install-on-an-apple-tv)). TestFlight for family
-   devices and the App Store (with a demo mode and a privacy note: local network only, no data
-   collected) wait for a paid account.
+   ([README](../../appletv/BuzzardTV/README.md#install-on-an-apple-tv)). The App Store still
+   needs a demo mode for Apple's reviewers and a privacy note (local network only, no data collected).
 
 ## Quiz ladder screens (2026-12-22)
 
@@ -133,8 +133,7 @@ tests prove it on fixtures 15–26. Still to do: look at it on a real Apple TV.
 
 - A Mac with Xcode 16 or later, the Apple TV on the same network, and the Apple ID to sign with
   (for section 2 onward). Everything before that runs in CI.
-- Decided: a free Apple ID for now. Paying for the Apple Developer Program (TestFlight, App
-  Store) can come later.
+- Done 2026-12-26: joined the paid Apple Developer Program, for TestFlight.
 
 ## Risks
 
