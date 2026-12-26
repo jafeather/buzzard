@@ -72,6 +72,14 @@ any time, so decoders must ignore them.
 | `message` | A short line for the host; TVs may show it small or not at all |
 | `ring` | The LED ring's current colors (TVs can ignore it) |
 
+### Multi-round game (`game.match`)
+
+Only there while a round of a multi-round game is on the TV. The round itself is a normal board.
+`match`: `{id, title, round, rounds, last, finals, host, next_host, plan[]}`; `round` counts from 1, `host` and `next_host`
+are `{player, name}` (`player` is `null` for somebody without a buzzer), `plan[]` has `{round, game_id, host}` for every round.
+`players[]` also have `hosting` (hosts this round: not `playing`, but show the score) and `standing` (has a score in this game:
+show them on the final screen). `done` with `last: false` means the round is over, not the game. `leaderboard` is the one for multi-round games.
+
 ### Quiz ladder (`game_type: "ladder"`)
 
 `phase` is `question` (the answers appear one by one), `choosing`, `locked`, `result` or `done`. There are no

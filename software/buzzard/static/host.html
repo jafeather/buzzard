@@ -17,6 +17,7 @@
     <span class="tools"><button class="tb gold hide" id="choose-game">Choose a game</button>
       <button class="tb hide" id="end-game">End game</button>
       <a class="tb" id="to-settings" href="/settings">Settings</a></span></div>
+  <div id="match" class="hide"></div>   <!-- multi-round games: match-host.js -->
   <div id="phase"></div>
   <div id="msg"></div>
   <div id="clue"></div>
@@ -59,6 +60,7 @@
   <div id="game-panel" class="hide">
     <h2>Choose a game <button id="close-games">Close</button></h2>
     <a class="tb gold" href="/make" style="display:block;text-align:center;padding:13px;margin-bottom:10px;background:var(--gold);color:var(--ink)">✨ Make a new game</a>
+    <button id="new-match" style="width:100%;margin-bottom:10px;font-size:14px;padding:9px">New multi-round game: everyone hosts a round</button>
     <div class="glist" id="glist"></div>
     <button id="show-archived" style="width:100%;margin-top:10px;font-size:14px;padding:9px">Show archived games</button>
     <div class="glist" id="garch" style="margin-top:8px"></div>
@@ -92,6 +94,7 @@
 
 <script type="module">
 import { connect, act, esc } from "/static/shared.js";
+import { renderMatch, matchMeta, matchPreview, newMatch } from "/static/match-host.js";
 import { renderLadder, ladderPhase, ladderPreview } from "/static/ladder-host.js";
 const $ = (id) => document.getElementById(id);
 const money = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(n).toLocaleString();
@@ -106,13 +109,14 @@ $("bt-close").onclick = () => act("buzz_test", { step: "close" });
 $("board-btn").onclick = () => act("board");
 // --- game library: list, preview, archive -------------------------------------------------
 let showArchived = false;
-const gameMeta = (x) => [x.audience, x.difficulty, x.game_type === "ladder"
+const gameMeta = (x) => [x.audience, x.difficulty, x.game_type === "match" ? matchMeta(x) : x.game_type === "ladder"
   ? `Quiz ladder · ${x.levels} levels · ${x.clues} questions` : `${x.categories.length} categories · ${x.clues} clues`,
   x.made_by ? "by " + x.made_by : "", x.builtin ? "built-in" : ""].filter(Boolean).map(esc).join(" · ");
 const playedDay = (t) => new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric" });
 const archiveNote = (x) => x.archives_at && x.archives_at * 1000 > Date.now()
   ? `<div class="m">Goes to the archive ${esc(new Date(x.archives_at * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}. Star it to keep it here.</div>` : "";
 function gameItem(x, current) {
+  if (S.game.match) current = S.game.match.id;
   return `<div class="gitem ${x.id === current ? "on" : ""}">
     <div class="t">${x.starred ? "★ " : ""}${x.made_by ? "✨ " : ""}${esc(x.title)}
       ${x.id === current ? `<span class="tag">on the TV</span>` : ""} ${x.played_at ? `<span class="tag">played ${esc(playedDay(x.played_at))}</span>` : ""} ${x.has_sources ? `<span class="tag">sources</span>` : ""}
@@ -134,7 +138,7 @@ function wireGames(box) {
 }
 function renderGames() {
   if (!S || $("game-panel").classList.contains("hide")) return;
-  const key = JSON.stringify([S.games, S.game.game_id, S.audio && S.audio.games]);
+  const key = JSON.stringify([S.games, S.game.game_id, S.game.match?.id, S.audio && S.audio.games]);
   if ($("glist").dataset.key !== key) {
     $("glist").dataset.key = key;
     $("glist").innerHTML = S.games.map((x) => gameItem(x, S.game.game_id)).join("") || `<p class="sub">No games.</p>`;
@@ -154,7 +158,8 @@ $("show-archived").onclick = () => {
   if (showArchived) loadArchived(); else $("garch").innerHTML = "";
 };
 async function playGame(id) {
-  if (!confirm("Put this game on the TV? Scores reset.")) return;
+  const next = S.games.find((x) => x.id === id)?.next_round;
+  if (!confirm(next ? `Go on with round ${next}? The scores so far are kept.` : "Put this game on the TV? Scores reset.")) return;
   await act("load", { game_id: id });
   closeSheet(); showGames(false);
 }
@@ -205,7 +210,7 @@ async function openPreview(id) {
       · answers shown: keep this screen from the players${audio && audio.available && audio.voice ? " · " + esc(audioText(audio)) : ""}</div>` +
     (warn.length ? `<div class="refs" style="border-color:#f5a623"><b>Problems in this game</b>${warn.map((w) => `<div>${esc(w.replace(/ Change one so.*$/, ""))}</div>`).join("")}
       <div class="sub">Ask your AI to "fix the problems in this game" (it can read this list too).</div></div>` : "") +
-    (g.game_type === "ladder" ? ladderPreview(g, refsHtml) : g.categories.map((c) => `<h4>${esc(c.name)}</h4>` + c.clues.map((q) => `<div class="pq"><span class="v">$${esc(q.value)}</span>${esc(q.clue)}
+    (g.game_type === "match" ? matchPreview(info) : g.game_type === "ladder" ? ladderPreview(g, refsHtml) : g.categories.map((c) => `<h4>${esc(c.name)}</h4>` + c.clues.map((q) => `<div class="pq"><span class="v">$${esc(q.value)}</span>${esc(q.clue)}
         ${q.daily_double ? `<span class="tag">Daily Double</span>` : ""}<div class="a">${esc(q.response)}</div>${q.say ? `<div class="sub">🔊 Read aloud as: ${esc(q.say)}</div>` : ""}${refsHtml(q, false)}</div>`).join("")).join("")) +
     (g.final ? `<h4>Final: ${esc(g.final.category)}</h4><div class="pq">${esc(g.final.clue)}<div class="a">${esc(g.final.response)}</div>${refsHtml(g.final, false)}</div>` : "") +
     `<div class="btns" style="margin-top:14px"><button data-close="1">Close</button>${info.archived
@@ -229,9 +234,11 @@ function showGames(on) {
   if (on) { $("glist").dataset.key = ""; renderGames(); scrollTo({ top: 0, behavior: "smooth" }); }
 }
 $("choose-game").onclick = () => showGames($("game-panel").classList.contains("hide"));
+$("new-match").onclick = () => newMatch(S, openSheet, closeSheet);
 $("close-games").onclick = () => showGames(false);
 $("end-game").onclick = () =>
-  confirm("End this game now? Scores and progress are lost, and it won't count on the leaderboard.") && act("end");
+  confirm(S.game.match ? "End this round now? It starts again from the title screen, with the scores it began with."
+    : "End this game now? Scores and progress are lost, and it won't count on the leaderboard.") && act("end");
 $("dd-go").onclick = () => act("dd_wager", { player: $("dd-player").value, amount: +$("dd-amount").value });
 $("dd-player").onchange = () => render();
 $("ra-on").onclick = () => act("settings", { read_aloud: true });
@@ -294,6 +301,7 @@ function render() {
   $("bt-go").disabled = ["countdown", "open"].includes(S.buzz_test?.phase);
   const g = S.game;
   const lad = g.ladder;
+  renderMatch(g, S.games);
   $("phase").textContent = lad ? ladderPhase(g) : g.phase.replace("_", " ");
   $("msg").textContent = g.message || (lad ? (g.players.some((p) => p.joined) ? `${g.players.find((p) => p.joined).name} is in the hot seat` : "Who's in the hot seat?") : "") || (g.picker ? `${g.players.find((p) => p.id === g.picker).name} picks` : "Pick a clue");
   const fin = g.phase.startsWith("final") || (g.phase === "done" && g.final);
@@ -302,7 +310,7 @@ function render() {
   if (lad && g.started) $("clue").textContent = lad.question;
   $("resp").textContent = g.clue ? `Answer: ${g.clue.response}` : fin && g.final ? `Answer: ${g.final.response}` : "";
 
-  $("play-btns").classList.toggle("hide", !!fin || (!!lad && g.started));
+  $("play-btns").classList.toggle("hide", !!fin || (!!g.match && g.phase === "done") || (!!lad && g.started));
   for (const id of ["open", "correct", "wrong", "reveal", "board-btn", "fix-btn", "board", "board-h"])
     $(id).classList.toggle("hide", !!lad);
   $("ladder").classList.toggle("hide", !lad);
@@ -325,7 +333,7 @@ function render() {
   // Daily Double wager
   $("dd").classList.toggle("hide", g.phase !== "dd_wager");
   if (g.phase === "dd_wager" && !$("dd").dataset.on) {
-    $("dd-player").innerHTML = g.players.map((p) =>
+    $("dd-player").innerHTML = g.players.filter((p) => !p.hosting).map((p) =>
       `<option value="${p.id}" ${p.id === g.picker ? "selected" : ""}>${esc(p.name)}</option>`).join("");
     $("dd-amount").value = "";
   }
@@ -361,13 +369,14 @@ function render() {
       : pre
       ? (g.players.some((p) => p.joined) ? "Only checked-in players play. Players press their button to join, or tap In/Out."
                                           : "Players press their button on the title screen to join (nobody = everyone plays).")
-      : (g.players.some((p) => !p.playing) ? "Players marked 'out' sit this game out." : "");
+      : (g.players.some((p) => !p.playing && !p.hosting) ? "Players marked 'out' sit this game out." : "");
     $("players").innerHTML = g.players.map((p) => `
-      <div class="row" style="${!pre && !p.playing ? "opacity:.45" : ""}">
+      <div class="row" style="${!pre && !p.playing && !p.hosting ? "opacity:.45" : ""}">
         <button class="avatar" style="border-color:${p.color}" data-av="${p.id}" title="Player picture">${p.avatar
           ? `<img src="${esc(p.avatar)}" alt="">` : "📷"}</button>
         <input type="text" data-p="${p.id}" value="${esc(p.name)}">
-        ${pre ? `<button class="${p.joined ? "ok" : ""}" data-join="${p.id}" data-on="${p.joined ? 0 : 1}" style="min-width:58px">${lad ? (p.joined ? "Hot seat ✓" : "Hot seat") : p.joined ? "In ✓" : "Out"}</button>`
+        ${p.hosting ? `<span class="tag">hosting</span>` : ""}${g.match && (pre || p.hosting) ? `<span class="s">${money(p.score)}</span>` : ""}
+        ${p.hosting ? "" : pre ? `<button class="${p.joined ? "ok" : ""}" data-join="${p.id}" data-on="${p.joined ? 0 : 1}" style="min-width:58px">${lad ? (p.joined ? "Hot seat ✓" : "Hot seat") : p.joined ? "In ✓" : "Out"}</button>`
               : lad ? `<span class="s">${p.playing ? money(p.score) : ""}</span>` : `<span class="s">${p.playing ? money(p.score) : "out"}</span>
         <button data-p="${p.id}" data-d="-100">−</button><button data-p="${p.id}" data-d="100">+</button>`}
       </div>`).join("");

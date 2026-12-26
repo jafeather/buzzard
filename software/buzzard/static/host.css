@@ -105,3 +105,10 @@ section { scroll-margin-top: calc(var(--top-h, 130px) + 14px); }
 .btns.three { grid-template-columns: 1fr 1fr 1fr; }
 /* Not paired, on the hub's own setup Wi-Fi: only the Wi-Fi section */
 .wifi-only section:not(#wifi), .wifi-only .jump, .wifi-only .tb, .wifi-only [data-forget] { display: none !important; }
+/* multi-round games (match-host.js) */
+#match .row { margin: 6px 0; } #match select { flex: 1; }
+#match .up { font-weight: 800; color: var(--soft); font-size: 14px; }
+#hand-over { position: fixed; inset: 0; z-index: 30; background: var(--night); display: flex; flex-direction: column; align-items: center;
+             justify-content: center; text-align: center; gap: 14px; padding: 24px; }
+#hand-over .big { font-family: var(--display); font-size: 34px; color: var(--gold); }
+.mr { border-top: 1px solid var(--line); padding: 10px 0; } .mr b { color: var(--zap); } .mr select { margin-top: 6px; }

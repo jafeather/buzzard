@@ -36,6 +36,7 @@ Buzzard is a family game-show buzzer system (Jeopardy-style) running on a box co
 Four players have colored buttons: red, green, blue, yellow. A host button opens buzzing.
 There are two kinds of game (game_type): "jeopardy", a board of clues for up to four players, and
 "ladder", the Quiz Ladder: one player climbs 15 (or 10) multiple-choice questions for pretend money.
+A multi-round game strings several jeopardy boards together: scores carry on, and each round has another player as host.
 
 Typical requests and how to handle them:
 - "I want to play a new Buzzard game" / "make us a game" / "make a game about X": call plan_game right
@@ -48,6 +49,8 @@ Typical requests and how to handle them:
 - "Make a quiz ladder" / "a new ladder game" / "a multiple-choice game, one player going for the million": the same steps
   with game_type="ladder" in every plan_game call and in get_game_format: leave it out there and you get
   the format and tips of the Jeopardy-style board, which don't fit.
+- "Make a multi-round game" / "four rounds, each of us hosts one": plan_game with rounds, write and save_game each board
+  (load=false), then save_multi_round with their ids in order (load=true to play now). host_action next_round goes on.
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
 - "Archive the old games": archive_game (reversible; list_games include_archived shows them). Played games
   are archived by themselves after 48 hours (starred ones stay). "Play that one again": load_game works on them too.
@@ -86,7 +89,7 @@ _EXPECTED = (ValueError, FileNotFoundError, IndexError, KeyError, TypeError)
 CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("caller", default={"kind": "local", "name": ""})
 
 # What cloud assistants (through the relay, docs/cloud.md) may use. The hub decides, not the relay.
-CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "set_player_ages", "send_feedback", "get_game_format", "list_games", "get_game", "save_game", "star_game",
+CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "set_player_ages", "send_feedback", "get_game_format", "list_games", "get_game", "save_game", "save_multi_round", "star_game",
                "archive_game", "list_actions", "get_history", "set_player_avatar"}
 # Running a game from the cloud: only when the host allows it on the settings page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "adjust_score", "fix_result", "daily_double_wager",
@@ -150,6 +153,7 @@ mcp.list_tools = _list_tools_for_caller
 
 GAME_FORMAT = {
     "format_for": "jeopardy: the board of clues",
+    "multi_round": "For a multi-round game, save one board per round like this, then call save_multi_round.",
     "other_format": "This is NOT the format for a Quiz Ladder (multiple choice, one player). For one, call "
                     "get_game_format again with game_type=\"ladder\": its format, tips and examples are different.",
     "schema": {
@@ -452,7 +456,7 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
               notes: str | None = None, you_choose: bool = False,
               asked: list[Literal["game", "players", "ages", "seats", "pictures", "topics", "angle",
                                   "lineup", "finish"]] | None = None,
-              game_type: Literal["jeopardy", "ladder"] | None = None) -> dict:
+              game_type: Literal["jeopardy", "ladder"] | None = None, rounds: int | None = None) -> dict:
     """Guide the user through setting up a new game, one question at a time. Call this first, right
     away, when someone wants a new game, even if all they said is "I want to play a new Buzzard game".
 
@@ -467,6 +471,8 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     multiple choice; categories are then its topics, and size quick means 10 levels instead of 15).
     If the user says ladder, multiple choice or "going for the million", pass "ladder", on every call.
     Leave it out if the user hasn't said.
+    rounds: 2 to 8 for a multi-round game (a board per round, scores carry on, another player hosts each
+    round); one per player if they don't say how many. Pass it on every call.
 
     Returns ready, and seats: who's on which buzzer color now, their saved age and who has a picture. If not ready:
     ask_user (the one question to ask now: ask, how to ask it, options to pick from), still_to_come
@@ -480,7 +486,7 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     return game_plan.plan(request=request, audience=audience, categories=categories,
                           difficulty=difficulty, size=size, final=final, notes=notes,
                           you_choose=you_choose, asked=asked, seats=seats,
-                          can_set_players=can_name, game_type=game_type,
+                          can_set_players=can_name, game_type=game_type, rounds=rounds,
                           regulars=[p["name"] for p in history.list_players()][:8],
                           ages=history.ages())
 
@@ -510,7 +516,7 @@ def get_game_format(game_type: Literal["jeopardy", "ladder"] = "jeopardy") -> di
 
 @tool
 def list_games(include_archived: bool = False) -> list[dict]:
-    """Saved games: id, title, game_type (jeopardy or ladder), categories, audience, starred, builtin, made_by, number of clues,
+    """Saved games: id, title, game_type (jeopardy, ladder, or match = a multi-round game, with its rounds and, if it was left half-way, next_round), categories, audience, starred, builtin, made_by, number of clues,
     whether they have fact-check sources. Starred first. Archived games are hidden unless
     include_archived (then marked archived: true). played_at (unix time, null = never) is when a game was
     last played to the end; archives_at is when it will be archived by itself, 48 hours later (null for
@@ -580,6 +586,36 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
 
 
 @tool
+async def save_multi_round(title: str, game_ids: list[str], hosts: list[str] | None = None,
+                           finals: Literal["each", "last", "none"] = "each", game_id: str | None = None,
+                           overwrite: bool = False, load: bool = False) -> dict:
+    """Make a multi-round game from boards that are already saved: 2 to 8 rounds, one board each, with
+    the scores carried from round to round and a different player hosting each round. Whoever hosts a
+    round sees its answers, so they don't buzz in it and keep the score they had.
+
+    game_ids: the rounds' boards in order (save each with save_game first, load=false; jeopardy boards
+    only, no repeats). One round per player is fair: everyone hosts once and plays the rest.
+    hosts: who hosts each round, in order: a player's name, their button color, or anyone else's name
+    if they have no buzzer. Leave it out to let the players take turns. finals: which rounds play their
+    board's final (each: everyone misses one, the round they host; last: only the last round).
+    game_id, overwrite, load: as in save_game. It's saved in the library like a game: load_game plays it
+    (and goes on where it was left between two rounds), archive_game, star_game and delete_game work too.
+    Returns the saved id and rounds: each board and who would host it with the names on the buzzers now
+    (player null = somebody without a buzzer; check the spelling against set_players).
+    """
+    from .match import Match
+    if hosts and len(hosts) > len(game_ids):
+        raise ValueError(f"{len(hosts)} hosts for {len(game_ids)} rounds")
+    rounds = [{"game_id": g, **({"host": h} if h else {})}
+              for g, h in zip(game_ids, [*(hosts or []), *[""] * len(game_ids)])]
+    data = {"game_type": "match", "title": title, "finals": finals, "rounds": rounds}
+    out = await save_game(data, game_id=game_id, overwrite=overwrite, load=load)
+    plan = Match(data, out["game_id"]).plan(hub.game.names)
+    return {**out, "rounds": [{"round": i + 1, "game_id": r["game_id"], "host": h}
+                              for i, (r, h) in enumerate(zip(rounds, plan))]}
+
+
+@tool
 async def archive_game(game_id: str, archived: bool = True) -> dict:
     """Archive a game (hidden from the game lists, not deleted) or restore it (archived=false).
     Works for built-in games too. Use list_games(include_archived=true) to see archived ones.
@@ -608,7 +644,8 @@ async def delete_game(game_id: str) -> dict:
 
 @tool
 async def load_game(game_id: str) -> dict:
-    """Put a saved game on the TV. Resets scores; keeps player names."""
+    """Put a saved game on the TV. Resets scores; keeps player names. A multi-round game that was left
+    between two rounds goes on with the next one (host_action start_over begins again)."""
     await hub.do("load", game_id=game_id)
     return hub.game.snapshot()
 
@@ -617,7 +654,8 @@ async def load_game(game_id: str) -> dict:
 async def end_game() -> dict:
     """End the game in progress before it's finished: the TV goes back to the title screen with
     the same game, ready to start again. Scores and progress are lost and nothing is added to
-    the leaderboard. Confirm with the user first. Names and handicaps are kept."""
+    the leaderboard. Confirm with the user first. Names and handicaps are kept. In a multi-round game
+    only this round starts again, with the scores it began with."""
     await hub.do("end")
     return hub.game.snapshot()
 
@@ -687,7 +725,8 @@ async def adjust_score(player: str, delta: int) -> list[dict]:
 @tool
 async def host_action(action: Literal["join", "leave", "start", "select", "open", "correct", "wrong",
                                       "reveal", "board", "read_replay", "read_stop",
-                                      "answer", "lock", "next", "walk_away", "skip"],
+                                      "answer", "lock", "next", "walk_away", "skip",
+                                      "next_round", "round_host", "start_over"],
                       category: int | None = None, clue: int | None = None,
                       player: str | None = None,
                       choice: Literal["A", "B", "C", "D"] | None = None) -> dict:
@@ -705,6 +744,11 @@ async def host_action(action: Literal["join", "leave", "start", "select", "open"
     start -> answer (needs choice, changeable) -> lock (final; only when the player says so) -> the
     result shows by itself -> next. walk_away: stop and keep the last amount won (check with the
     player first). skip: replace a bad question without using a lifeline. See also use_lifeline.
+
+    Multi-round game ("match" in the status has the round, its host and who hosts the others): when a
+    round is over (phase done), next_round puts the next board on the title screen with the scores so
+    far; start begins it. round_host (needs player, or player="none"): someone else hosts this round,
+    on its title screen only. start_over: back to round 1 with every score at 0 (ask the user first).
     Returns the new status.
     """
     await hub.do(action, category=category, clue=clue, player=player, choice=choice)
@@ -1167,10 +1211,10 @@ async def set_birthday(name: str, date: str = "") -> dict:
 
 
 @tool
-def get_history(game_type: Literal["jeopardy", "ladder"] = "jeopardy") -> dict:
+def get_history(game_type: Literal["jeopardy", "ladder", "match"] = "jeopardy") -> dict:
     """All-time leaderboard (games, wins, best score per player) and saved players with handicaps.
     Each game_type has its own: for a ladder, games are climbs, wins are climbs to the top, and it's
-    ordered by the best climb. catch_up_games / catch_up: played with the automatic catch-up handicap on."""
+    ordered by the best climb. "match" is multi-round games, counted once each. catch_up_games / catch_up: played with the automatic catch-up handicap on."""
     return {"leaderboard": history.leaderboard(game_type), "players": history.list_players(),
             "recent": history.recent(10)}
 
@@ -1222,6 +1266,7 @@ ACTION_COVERAGE = {
     "read_replay": "host_action", "read_stop": "host_action",
     "answer": "host_action", "lock": "host_action", "next": "host_action", "walk_away": "host_action",
     "skip": "host_action", "lifeline": "use_lifeline", "accept_answer": "fix_result",
+    "next_round": "host_action", "round_host": "host_action", "start_over": "host_action",
     "buzz_test": "buzz_test", "clear_audio": "game_audio", "clear_all_audio": "game_audio",
 }
 

@@ -45,6 +45,7 @@ pytest
 |---|---|
 | `buzzard/engine.py` | Buzzer arbitration: first press by timestamp, early-buzz penalty, wrong-answer lockout, handicaps (manual and automatic catch-up) |
 | `buzzard/base.py` | What every kind of game shares: players joining, settings, events, timers |
+| `buzzard/match.py` | Multi-round games: a board per round, a host for each, scores that carry on |
 | `buzzard/ladder.py` | Quiz Ladder rules (multiple choice, one player; [plan](../docs/plans/quiz-ladder.md)) |
 | `buzzard/jeopardy.py` | Jeopardy rules, scores, game loading/validation, ring state |
 | `buzzard/hub.py` | Running hub: current game, `ACTIONS`, `do()` and `handle_press()`, the single path for web, MCP and (later) GPIO |
