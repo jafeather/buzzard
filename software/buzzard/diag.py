@@ -205,4 +205,5 @@ def report(hub, sim: bool) -> dict:
             "nfc": hub.cards_status(), "presses": presses, "system": system(), "network": network(), "https": https_info(),
             "cloud": hub.cloud.status() if getattr(hub, "cloud", None) else None,
             "voice": hub.tts.view() if getattr(hub, "tts", None) else None,
-            "phase": hub.game.phase}
+            "phase": hub.game.phase,
+            "buzz_test": hub.buzz_test_view() if getattr(hub, "buzz_test", None) else None}

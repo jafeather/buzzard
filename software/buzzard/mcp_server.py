@@ -66,6 +66,7 @@ Typical requests and how to handle them:
 - "Read the clues in a British voice" / "what voices are there?": update_settings voice, game_audio.
 - "Emma's birthday is March 14": set_birthday (that day the TV wishes Emma a happy birthday). "Put on the Halloween look": update_settings theme.
 - "A button isn't working" / "is the ring wired right?": get_diagnostics, test_ring.
+- "Is Emma's buzzer slower?" / "prove the buttons are fair": buzz_test.
 - "How full is the SD card?" / "clear the audio of the games we've played": get_diagnostics (storage), game_audio.
 - "Is the card reader working?" / "call this card Space": nfc_cards.
 - "Update the hub's system" / "did the update work?": os_update.
@@ -880,6 +881,29 @@ def test_ring(pattern: Literal["red", "green", "blue", "yellow", "white", "rainb
 
 
 @tool
+async def buzz_test(action: Literal["results", "open", "go", "clear", "close"] = "results") -> dict:
+    """The buzzer test on the TV: is every button equally fast? Counts down 3, 2, 1, GO, everyone presses
+    at GO, and the TV shows who was first and how many ms behind each of the others was.
+
+    open: put it on the TV. go: start a countdown (opens the test too; the physical host button also
+    starts one while it's open). clear: forget the rounds so far, e.g. after people swapped buttons.
+    close: back to the game. results: just look. Works between clues, not during one; the game waits.
+
+    Returns showing, and while it's on the TV: phase (ready, countdown, open, result), this round's players
+    (place, behind_ms, or early_ms if they pressed before GO), each one's total over the rounds (wins,
+    behind_ms = usually behind the first, late_ms = usually behind the middle of the others), handicap_ms
+    (added in games, left out of the test) and verdict: more (rounds_left), even, or slow (which
+    buttons). A round takes about 7 seconds; look at the results after that. It measures person and button
+    together: before blaming a button, have two people swap, clear and test again. If the lag stays
+    with the button it's the button; if it moves, it's the person. Not available to cloud assistants.
+    """
+    if action != "results":
+        await hub.do("buzz_test", step=action)
+    view = hub.buzz_test_view()
+    return {"showing": True, **view} if view else {"showing": False}
+
+
+@tool
 async def nfc_cards(action: Literal["status", "name", "forget", "tap"] = "status",
                     card: str | None = None, name: str | None = None) -> dict:
     """The optional NFC card reader and the cards the hub knows.
@@ -1187,7 +1211,7 @@ ACTION_COVERAGE = {
     "read_replay": "host_action", "read_stop": "host_action",
     "answer": "host_action", "lock": "host_action", "next": "host_action", "walk_away": "host_action",
     "skip": "host_action", "lifeline": "use_lifeline", "accept_answer": "fix_result",
-    "clear_audio": "game_audio", "clear_all_audio": "game_audio",
+    "buzz_test": "buzz_test", "clear_audio": "game_audio", "clear_all_audio": "game_audio",
 }
 
 # --- HTTP app with key check -------------------------------------------------

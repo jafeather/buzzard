@@ -1,0 +1,31 @@
+/* The buzzer test on the TV (buzz-test.js) */
+#buzz-test { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2.2vh; padding: 4vh 5vw 11vh; text-align: center; color: var(--cream); font-family: var(--display);
+  background: radial-gradient(ellipse at center, var(--plum2) 0%, var(--night) 75%); }
+body.sim #sim { z-index: 6; }
+.bt-top { font-size: 3vh; letter-spacing: .12em; text-transform: uppercase; color: var(--zap); }
+.bt-head { font-size: 9vh; line-height: 1.1; color: var(--gold); text-shadow: .6vh .6vh 0 var(--ink); }
+.bt-count { font-size: 46vh; line-height: 1; color: var(--gold); text-shadow: 1vh 1vh 0 var(--ink); animation: pop .3s ease-out; }
+.bt-how { font-family: var(--body); font-weight: 700; font-size: 3.4vh; line-height: 1.5; max-width: 72vw; }
+.bt-how b { color: var(--gold); }
+.bt-dots { display: flex; gap: 2vw; margin: 2vh 0; }
+.bt-dots span { font-size: 3vh; padding: 1vh 2vw; border-radius: 1.4vh; background: var(--plum); border: .35vh solid var(--ink); border-top: 1vh solid var(--c); }
+.bt-verdict { font-size: 3.2vh; color: var(--soft); max-width: 86vw; }
+.bt-verdict.even { color: var(--zap); } .bt-verdict.slow { color: var(--coral); }
+.bt-foot { font-family: var(--body); font-weight: 700; font-size: 2.3vh; color: var(--muted); }
+.bt-rows { width: 100%; display: flex; flex-direction: column; gap: 1.3vh; }
+.bt-cols { display: flex; justify-content: flex-end; font-family: var(--body); font-weight: 700; font-size: 2vh; color: var(--muted); padding-right: 1.4vw; }
+.bt-cols span { width: 17vw; text-align: right; } .bt-cols span + span { width: 15vw; }
+.bt-row { display: flex; align-items: center; gap: 1.4vw; padding: 1vh 1.4vw; border-radius: 1.4vh; background: var(--plum);
+  border: .35vh solid var(--ink); border-left: 1.2vw solid var(--c); text-align: left; min-height: 10.5vh; }
+.bt-row.first { background: var(--plum2); border-color: var(--gold); border-left-color: var(--c); }
+.bt-row.none { opacity: .55; }
+.bt-place { width: 3vw; font-size: 5vh; color: var(--gold); text-align: center; }
+.bt-pic { width: 7vh; height: 7vh; border-radius: 50%; background: var(--c); flex: none; overflow: hidden; }
+.bt-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bt-name { width: 16vw; font-size: 4vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-track { flex: 1; height: 2.4vh; }
+.bt-track i { display: block; height: 100%; border-radius: 0 1.2vh 1.2vh 0; background: var(--c); }
+.bt-ms { width: 15.6vw; font-size: 4.2vh; line-height: 1.05; text-align: right; font-variant-numeric: tabular-nums; }
+.bt-total { width: 13.6vw; font-size: 2.8vh; line-height: 1.15; text-align: right; color: var(--soft); }
+.bt-row small { display: block; font-family: var(--body); font-weight: 700; font-size: 2vh; color: var(--soft); min-height: 1.2em; }

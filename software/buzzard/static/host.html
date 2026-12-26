@@ -70,6 +70,9 @@
     </details>
   </div>
 
+  <div class="card hide" id="bt-bar" style="margin-top:12px"><p class="sub" style="margin:0 0 8px">The buzzer test is on the TV. The game waits behind it.</p>
+    <div class="btns"><button class="gold" id="bt-go">Start countdown</button><button id="bt-close">Back to the game</button></div></div>
+
   <h2 id="board-h">Board</h2>
   <div id="board"></div>
 
@@ -80,7 +83,7 @@
   <h2>All-time</h2>
   <div class="card" id="lb"></div>
 
-  <p style="text-align:center;margin-top:22px"><a href="/diag" style="color:var(--soft);font-weight:700">Diagnostics: buttons, light ring, storage</a></p>
+  <p style="text-align:center;margin-top:22px"><a href="/diag" style="color:var(--soft);font-weight:700">Diagnostics: buttons, buzzer test, light ring, storage</a></p>
 </div>
 
 <div id="fix-back" class="hide"><div id="fix"></div></div>
@@ -98,6 +101,8 @@ $("start").onclick = () => act("start");
 $("correct").onclick = () => act("correct");
 $("wrong").onclick = () => act("wrong");
 $("reveal").onclick = () => act("reveal");
+$("bt-go").onclick = () => act("buzz_test", { step: "go" });
+$("bt-close").onclick = () => act("buzz_test", { step: "close" });
 $("board-btn").onclick = () => act("board");
 // --- game library: list, preview, archive -------------------------------------------------
 let showArchived = false;
@@ -285,6 +290,8 @@ let S, editing = false;
 connect((s) => { S = s; render(); });
 
 function render() {
+  $("bt-bar").classList.toggle("hide", !S.buzz_test);
+  $("bt-go").disabled = ["countdown", "open"].includes(S.buzz_test?.phase);
   const g = S.game;
   const lad = g.ladder;
   $("phase").textContent = lad ? ladderPhase(g) : g.phase.replace("_", " ");

@@ -332,7 +332,7 @@ The two cards are the same hub to Tailscale and the relay, so **never run both a
   player's color. Wrong: red flashes. Daily Double: fast rainbow. Game over: the winner's color pulses.
   Boot: a white chase.
 - **`/diag` page** (`http://buzzard.local/diag`, linked at the bottom of the host and settings pages): each button
-  lights while held down, recent presses with what the game did and the lag, the ring's live colors
+  lights while held down, the buzzer test ([hosting.md](hosting.md#are-the-buzzers-fair)), recent presses with what the game did and the lag, the ring's live colors
   with test patterns, and CPU temperature, under-voltage/throttling, addresses, version. **Storage** shows
   how full the microSD card is, split into system, voice and game data, and clears games' voice
   audio ([read-aloud.md](read-aloud.md#clearing-audio)). The same

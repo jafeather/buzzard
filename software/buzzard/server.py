@@ -604,6 +604,7 @@ class Action(BaseModel):
     date: str | None = None
     age: int | str | None = None
     choice: str | None = None
+    step: str | None = None
     lifeline: str | None = None
     question_timer_s: int | None = None
     game_model: str | None = None

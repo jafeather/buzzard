@@ -19,6 +19,7 @@ import sys
 import time
 
 from . import lights, ringcal
+from .fairness import COUNT_S
 
 log = logging.getLogger("buzzard.ring")
 
@@ -167,6 +168,9 @@ class RingDriver:
             return lights.pattern(self.test_pattern, t)
         if t < 1.2:                                   # boot sweep
             return lights.chase((255, 255, 255), t)
+        test = getattr(self.hub, "buzz_test", None)
+        if test and test.number:
+            return self._buzz_test(test)
         g = self.hub.game
         ev = g.event
         if ev.get("seq") != self._event_seq:
@@ -187,6 +191,14 @@ class RingDriver:
         return lights.frame(ring, g.started, ev, now - self._event_at, t, self._led,
                             remaining, limit, theme_ring=self._theme_ring(),
                             reading_left=reading_left)
+
+    def _buzz_test(self, test) -> list[lights.Pixel]:
+        """The buzzer test: the countdown drains, white = GO, then the winner's colour."""
+        left = (test.go_ns - time.monotonic_ns()) / 1e9
+        if test.running:
+            return lights.drain(lights.READING, left / COUNT_S) if left > 0 else lights.fill((255, 255, 255))
+        order = test.ranked(test.presses)
+        return lights.fill(lights.hex_rgb(self._led[order[0][0]]) if order else lights.OFF)
 
     def render(self, now: float | None = None) -> None:
         now = time.monotonic() if now is None else now

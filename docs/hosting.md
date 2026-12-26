@@ -25,6 +25,24 @@ no answer before it's on the screen. The Apple TV app needs no pairing. The phys
 On the hub's own setup Wi-Fi (BuzzardSetup), adding a Wi-Fi network works without pairing, so a new hub can
 be set up with no TV.
 
+## Are the buzzers fair?
+
+Host page → **Diagnostics → Buzzer test → Show on the TV** (or `http://buzzard.local/diag`). Then press the
+physical host button: the TV counts down 3, 2, 1, **GO!**, everyone presses, and it shows who was first and how far
+behind each of the others was, to a tenth of a millisecond when it's close. The host button starts the next round.
+
+- **Presses before GO** are too early and sit that round out.
+- **After five rounds** it says whether a button keeps coming in late: at least 40 ms behind the middle of the others, in
+  at least four rounds out of five. Less than that is within how much people's own reactions vary.
+- **Is it the button or the person?** The test times both together. Press all the buttons at once with a flat book, or swap
+  buttons, choose **Start over** and test again: a lag that stays with the button is the button's.
+- **Handicaps are left out**, so a player with one is slower in a game than in this test. The Diagnostics page lists them.
+
+It works on the title screen, on the board and after a game, and the game waits behind it. It leaves the TV when you choose
+**Close**, go on with the game, or after five minutes without a press. The times are the ones a game uses: the moment the
+hub's hardware saw the button go down, so a slow TV affects everyone alike. It shows on the hub's own TV page, not yet
+in the Apple TV or iPad app.
+
 ## How it works
 
 `software/buzzard/access.py`. The setting is `pair_to_host`. Pairing (`POST /api/phones/pair` with the code)
