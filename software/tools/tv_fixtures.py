@@ -134,12 +134,13 @@ async def buzzes(dump) -> None:
     hub.buzz_test = None
     await hub.do("start")
     await hub.do("select", category=0, clue=0)
-    await hub.handle_press("Y", 200 * NS)
-    await hub.handle_press("B", 200 * NS)
+    # Soon after boot on the shared clock: a later press would be in the future on a fresh machine.
+    await hub.handle_press("Y", 20 * NS)
+    await hub.handle_press("B", 20 * NS)
     await hub.do("open")
-    await hub.handle_press("G", 201 * NS)
-    await hub.handle_press("R", 201 * NS + 84_000_000)
-    await hub.handle_press("Y", 201 * NS + 310_000_000)
+    await hub.handle_press("G", 21 * NS)
+    await hub.handle_press("R", 21 * NS + 84_000_000)
+    await hub.handle_press("Y", 21 * NS + 310_000_000)
     dump("buzz-times")
 
 
