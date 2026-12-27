@@ -48,8 +48,7 @@ loses power, open the host page when it's back: **Unfinished game** at the top s
 were played. **Resume game** goes on at the clue it was at. If buzzing was open, open it again. **Throw away** forgets it.
 
 Putting another game on halfway keeps the old one there too. **End game** doesn't: that throws the progress away. The last
-three are kept, for a week. In the Buzzard app for iPhone and iPad
-it's on the **Play** tab, under the same names.
+three are kept, for a week. In the Buzzard app for iPhone and iPad it's on the **Play** tab.
 
 ## Who buzzed when
 
