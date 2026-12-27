@@ -61,6 +61,22 @@ During each clue the TV shows by the players' names how the race went:
 The times include handicaps, since that's what decides who answers. When a wrong answer reopens buzzing, the
 times start over for the next race. The Apple TV app shows it too, and so does an iPad showing the hub's game (not a game played without a hub).
 
+## Player stats
+
+Host page → **All player stats** (under All-time, or `http://buzzard.local/stats`): how many games were played in all, and for
+each player their games, wins, right answers, streak, best score, Daily Doubles and finals, and the categories
+they're best and worst at. **Show everyone on the TV** puts them side by side; open a player and choose **Show … on the TV**
+for their own page. **Take off the TV** or the physical host button goes back to the game, which waits behind them. Not during a clue.
+
+- **Streak**: right answers in a row, from game to game. A wrong answer ends it; not buzzing doesn't. The longest one is kept too.
+- **Top and toughest categories**: more right than wrong, or more wrong than right, with at least two answers. More answers count for
+  more, so 5 of 5 is ahead of 2 of 2. The same category name in two games counts as one. A quiz ladder counts under its title.
+- **What counts**: finished games with a player's real name, and in a multi-round game each finished round. Fixing a result
+  after the game fixes the stats. Games and wins go back to the first game, but the hub only saves who answered what since this
+  feature came (December 2026), so everything about answers starts there.
+
+The iPhone, iPad and Apple TV apps don't show these yet: use the web page, and the TV page on the hub's own HDMI or in a browser.
+
 ## Are the buzzers fair?
 
 Host page → **Diagnostics → Buzzer test → Show on the TV** (or `http://buzzard.local/diag`). Then press the

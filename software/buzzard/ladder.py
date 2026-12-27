@@ -87,6 +87,7 @@ class LadderGame(GameBase):
         self.menu = False                       # the lifeline menu is up
         self._walk_ts: int | None = None        # first "walk away" press, waiting for the second
         self.outcome: str | None = None         # right, wrong, timeout, walked
+        self.answered: list[list] = []          # [level, right] for every question answered in this climb
         self.family = False                     # deadline is the family's talking time
         self.deadline_s = 0.0                   # how long the countdown on screen lasts in all
         self._left: float | None = None         # question time left while its clock is stopped
@@ -266,6 +267,7 @@ class LadderGame(GameBase):
     def _win(self) -> None:
         self.won = self.level
         self.outcome, self.phase = "right", "result"
+        self.answered.append([self.level, True])
         self.take_home = self.banked()
         self._show_score(self.take_home)
         self._result_at = self.clock()
@@ -279,6 +281,8 @@ class LadderGame(GameBase):
         self._stop_clock()
         self._due = None
         self.outcome, self.phase = outcome, "result"
+        if outcome != "walked":
+            self.answered.append([self.level, False])
         self.take_home = self.safe_amount() if outcome == "wrong" else self.banked()
         self._show_score(self.take_home)
         self._result_at = self.clock()
@@ -358,6 +362,7 @@ class LadderGame(GameBase):
         if not self.started or self.phase not in ("result", "done") or self.outcome not in ("wrong", "timeout"):
             raise ValueError("only an answer that was just marked wrong, or ran out of time, can be counted as right")
         self.revision += 1
+        self.answered = self.answered[:-1]      # it wasn't wrong after all
         self._win()
 
     # --- buttons --------------------------------------------------------------------------
@@ -414,7 +419,8 @@ class LadderGame(GameBase):
                 "take_home": self.take_home, "lifelines": dict(self.lifelines), "used": sorted(self._used),
                 "asked": self.asked, "question": self.question and question_key(self.question),
                 "choices": dict(self.choices), "right": self.right, "gone": sorted(self.gone),
-                "selected": self.selected, "outcome": self.outcome, "family": self.family, "left": left}
+                "selected": self.selected, "outcome": self.outcome, "family": self.family, "left": left,
+                "answered": [list(a) for a in self.answered]}
 
     def resume(self, s: dict) -> None:
         """The question's answers appear again one by one if they were still doing that; a locked answer
@@ -423,6 +429,7 @@ class LadderGame(GameBase):
         super().resume(s)
         for k in ("phase", "seat", "level", "won", "take_home", "asked", "right", "selected", "outcome"):
             setattr(self, k, s[k])
+        self.answered = [list(a) for a in s.get("answered", [])]    # not in progress saved before 2026-12-27
         self.lifelines, self.choices = dict(s["lifelines"]), dict(s["choices"])
         self._used, self.gone, self._left = set(s["used"]), set(s["gone"]), s["left"]
         self.question = next(q for q in self.data["questions"] if question_key(q) == s["question"])
@@ -444,6 +451,11 @@ class LadderGame(GameBase):
 
     def results(self) -> list[tuple[str, int, bool]]:
         return [(self.seat, self.take_home, self.won == self.levels)] if self.seat else []
+
+    def answers(self) -> list[tuple[str, str, int, str, bool]]:
+        """A ladder has no categories: its title stands in for one."""
+        return [(self.seat, self.data["title"], self.prizes[level - 1], "ladder", ok)
+                for level, ok in self.answered] if self.seat else []
 
     def reading(self) -> tuple[tuple, str] | None:
         """(what, text) the TV reads aloud at this moment: the question, then each answer."""

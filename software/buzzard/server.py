@@ -22,7 +22,7 @@ from pydantic import BaseModel
 
 import asyncio
 
-from . import access, agents, cards, diag, history, os_update, power, storage
+from . import access, agents, cards, diag, history, os_update, player_stats, power, storage
 from . import ai_accounts, chatgpt, guard, portal
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
@@ -170,6 +170,12 @@ def settings_page(request: Request):
 def make_page(request: Request):
     """Make a new game with the owner's AI account (docs/make-a-game.md)."""
     return _host_page(request, "make.html")
+
+
+@app.get("/stats")
+def stats_page(request: Request):
+    """Everyone's all-time stats, and buttons to show them on the TV."""
+    return _host_page(request, "stats.html")
 
 
 @app.get("/diag")
@@ -612,6 +618,12 @@ class Action(BaseModel):
     final_timer_s: int | None = None
     game_model: str | None = None
     games_per_day: int | None = None
+
+
+@app.get("/api/player-stats")
+def get_player_stats():
+    """All-time stats for every saved player (player_stats.py)."""
+    return player_stats.everyone()
 
 
 @app.get("/api/ages")

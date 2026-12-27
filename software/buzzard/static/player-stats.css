@@ -1,0 +1,52 @@
+/* The player stats (player-stats.js): on the TV, and the shared pieces for the host's page (stats.html) */
+.ps-pic { display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden; border-radius: 50%;
+  background: var(--c); color: var(--ink); font-family: var(--display); }
+.ps-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ps-track { display: block; background: var(--night); border-radius: 99px; overflow: hidden; }
+.ps-track i { display: block; height: 100%; border-radius: 0 99px 99px 0; background: var(--zap); }
+.ps-cat { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+.ps-cat-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-cat-v { white-space: nowrap; font-family: var(--body); font-weight: 700; color: var(--soft); }
+.ps-cat .ps-track { grid-column: 1 / -1; }
+.ps-cat.bad .ps-track i { background: var(--coral); }
+.ps-none { font-family: var(--body); font-weight: 700; color: var(--soft); }
+
+#player-stats { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2.4vh; padding: 3.5vh 4vw 8vh; color: var(--cream); font-family: var(--display);
+  background: radial-gradient(ellipse at center, var(--plum2) 0%, var(--night) 75%); }
+#player-stats .ps-head { font-size: 8.5vh; line-height: 1.1; color: var(--gold); text-shadow: .6vh .6vh 0 var(--ink); }
+#player-stats .ps-foot { font-family: var(--body); font-weight: 700; font-size: 2.3vh; color: var(--muted); }
+#player-stats > .ps-foot:last-child { position: absolute; bottom: 3vh; }
+body.sim #player-stats > .ps-foot:last-child { bottom: 10.6vh; } body.sim #player-stats { padding-bottom: 14vh; }
+#player-stats .ps-none { font-size: 2.6vh; margin: 1vh 0; }
+.ps-tiles { display: flex; gap: 1.6vw; }
+.ps-tiles div { display: flex; align-items: baseline; gap: .8vw; font-family: var(--body); font-weight: 700; font-size: 2.7vh; color: var(--soft); padding: .8vh 1.8vw;
+  border-radius: 1.4vh; background: var(--plum); border: .35vh solid var(--ink); }
+.ps-tiles b { font-family: var(--display); font-weight: 400; font-size: 4.6vh; color: var(--cream); }
+.ps-rows { width: 100%; display: flex; flex-direction: column; gap: 1.1vh; }
+.ps-row { display: grid; grid-template-columns: 2.6vw 7vh minmax(0, 1.1fr) 6vw 6vw 19vw 7vw minmax(0, 1.5fr); align-items: center; gap: 1.4vw;
+  padding: .6vh 1.6vw; min-height: 8.6vh; border-radius: 1.4vh; background: var(--plum); border: .35vh solid var(--ink); border-left: 1.2vw solid var(--c); }
+.ps-cols { --c: transparent; min-height: 0; padding-block: 0; background: none; border-color: transparent; font-family: var(--body); font-weight: 700; font-size: 2.2vh; color: var(--muted); }
+.ps-cols span:nth-child(4), .ps-cols span:nth-child(5), .ps-cols span:nth-child(7), .ps-num { text-align: center; }
+.ps-rank { font-size: 4.4vh; color: var(--gold); text-align: center; }
+.ps-row .ps-pic { width: 7vh; height: 7vh; font-size: 4vh; }
+.ps-name { font-size: 4vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-num { font-size: 4.2vh; line-height: 1; font-variant-numeric: tabular-nums; }
+.ps-num small { display: block; min-height: 1.1em; font-family: var(--body); font-weight: 700; font-size: 1.9vh; color: var(--soft); margin-top: .4vh; }
+.ps-right { display: flex; align-items: center; gap: 1vw; } .ps-right b { font-weight: 400; font-size: 4.2vh; width: 6.4vw; text-align: right; }
+.ps-right .ps-track { flex: 1; height: 2.2vh; }
+.ps-best { font-size: 2.8vh; line-height: 1.1; color: var(--cream); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.ps-one { width: 100%; display: flex; flex-direction: column; gap: 2.8vh; }
+.ps-me { display: flex; align-items: center; justify-content: center; gap: 2vw; } .ps-me .ps-pic { width: 14vh; height: 14vh; font-size: 8vh; border: .6vh solid var(--c); }
+.ps-one .ps-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1vw; }
+#player-stats .ps-tile { text-align: center; padding: 1.6vh .4vw 1.2vh; border-radius: 1.4vh; background: var(--plum); border: .35vh solid var(--ink); }
+.ps-tile b { display: block; font-weight: 400; font-family: var(--display); color: var(--cream); font-variant-numeric: tabular-nums; }
+.ps-tile span, .ps-tile small { display: block; font-family: var(--body); font-weight: 700; }
+.ps-tile span { color: var(--soft); } .ps-tile small { color: var(--muted); min-height: 1.35em; }
+#player-stats .ps-tile b { font-size: 5vh; line-height: 1.1; } #player-stats .ps-tile span { font-size: 2.3vh; } #player-stats .ps-tile small { font-size: 1.95vh; }
+.ps-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4vw; }
+#player-stats section { padding: 1.8vh 1.6vw 2.2vh; border-radius: 1.4vh; background: var(--plum); border: .35vh solid var(--ink); min-width: 0; min-height: 41vh; }
+#player-stats section h2 { margin: 0 0 1.2vh; font-weight: 400; font-size: 3.2vh; color: var(--gold); }
+#player-stats .ps-cat { font-size: 2.8vh; gap: .4vh 1vw; margin-top: 1.1vh; }
+#player-stats .ps-cat-v { font-size: 2.2vh; } #player-stats .ps-cat .ps-track { height: 1.5vh; }
