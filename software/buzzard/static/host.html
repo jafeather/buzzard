@@ -57,6 +57,7 @@
 </div>
 
 <div class="wrap">
+  <div id="unfinished" class="hide"></div>   <!-- games cut off by a crash or a pulled plug -->
   <div id="game-panel" class="hide">
     <h2>Choose a game <button id="close-games">Close</button></h2>
     <a class="tb gold" href="/make" style="display:block;text-align:center;padding:13px;margin-bottom:10px;background:var(--gold);color:var(--ink)">✨ Make a new game</a>
@@ -174,6 +175,26 @@ async function archiveGame(id, on) {
   if (!r.ok) return alert((await r.json()).detail);
   closeSheet();
   if (showArchived) loadArchived();
+}
+
+// --- unfinished games: cut off by a crash, a restart or a power cut ---------------------------
+function renderUnfinished(show) {
+  const list = S.unfinished || [], box = $("unfinished"), key = JSON.stringify(list);
+  box.classList.toggle("hide", !show || !list.length);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.innerHTML = `<h2>Unfinished ${list.length > 1 ? "games" : "game"}</h2>` + list.map((x) => `<div class="card unf">
+    <div class="t">${esc(x.title)}</div>
+    <div class="sub">${x.clues === null ? `Question ${esc(x.played)}` : `${esc(x.played)} of ${esc(x.clues)} clues played`}
+      · stopped ${esc(new Date(x.at * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}</div>
+    <div class="who">${x.players.map((p) => `<span><i class="dot" style="background:${p.color}"></i>${esc(p.name)} ${money(p.score)}</span>`).join("")}</div>
+    <div class="btns"><button data-forget="${esc(x.play_id)}">Throw away</button>
+      <button class="gold" data-resume="${esc(x.play_id)}">Resume game</button></div></div>`).join("");
+  box.querySelectorAll("[data-resume]").forEach((b) => b.onclick = async () => {
+    await act("resume", { play_id: b.dataset.resume }); showGames(false); });
+  box.querySelectorAll("[data-forget]").forEach((b) => b.onclick = () =>
+    confirm("Throw away this game's scores and progress? The game itself stays in your list.")
+      && act("forget_unfinished", { play_id: b.dataset.forget }));
 }
 
 // --- sheets: game preview, and the references for the clue in play ------------------------
@@ -319,6 +340,7 @@ function render() {
   $("choose-game").classList.toggle("hide", playing);
   $("end-game").classList.toggle("hide", !playing);
   if (playing) $("game-panel").classList.add("hide");
+  renderUnfinished(!playing);
   $("choose-game").textContent = $("game-panel").classList.contains("hide") ? "Choose a game" : "Hide games";
   $("start").classList.toggle("hide", g.started);
   $("open").classList.toggle("hide", !g.started || !!lad);

@@ -57,6 +57,7 @@ Typical requests and how to handle them:
 - "Dad is red, Emma is green...": call set_players.
 - "Emma is 9 and Dad is a grown-up" / "Emma turned 10": set_player_ages (remembered for the next games).
 - "What's the score?": call get_status.
+- "The hub crashed" / "somebody pulled the plug" / "we lost our game": resume_game.
 - Running the game yourself: host_action select -> open -> (players buzz) -> correct/wrong -> board.
   Daily Double (phase dd_wager): daily_double_wager. After the last clue: final_jeopardy wager/show_clue/start_timer/judge.
 - Running a quiz ladder: host_action join (who's in the hot seat) -> start -> answer (choice) -> lock ->
@@ -93,7 +94,7 @@ CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "set_player_ages", "sen
                "archive_game", "list_actions", "get_history", "set_player_avatar"}
 # Running a game from the cloud: only when the host allows it on the settings page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "adjust_score", "fix_result", "daily_double_wager",
-                    "final_jeopardy", "load_game", "end_game", "set_handicap",
+                    "final_jeopardy", "load_game", "end_game", "resume_game", "set_handicap",
                     "set_catch_up", "use_lifeline"}
 
 
@@ -660,6 +661,23 @@ async def end_game() -> dict:
     return hub.game.snapshot()
 
 
+@tool
+async def resume_game(step: Literal["list", "resume", "forget"] = "resume", play_id: str | None = None) -> dict:
+    """Go on with a game that was cut off: the hub crashed, restarted or lost power, or another game
+    was put on the TV halfway. The hub saves the game being played after every change, so scores,
+    names and used clues come back, at the clue it was at (if buzzing was open, the host opens it again).
+
+    step: list (the unfinished games, latest first: play_id, title, at, played, players and scores),
+    resume (put one back on the TV; without play_id the latest) or forget (needs play_id: throw its
+    progress away; ask the user first). A game being played now is kept as unfinished. end_game throws
+    a game's progress away; a finished game has none. The last 3 are kept, for 7 days."""
+    if step != "list":
+        await hub.do("resume" if step == "resume" else "forget_unfinished", play_id=play_id)
+    if step == "resume":
+        return hub.game.snapshot()
+    return {"unfinished": hub.unfinished()}
+
+
 # --- players ----------------------------------------------------------------
 @tool
 async def set_players(names: dict[str, str]) -> list[dict]:
@@ -812,9 +830,9 @@ def hub_power(action: Literal["restart", "shutdown"], during_game: bool = False)
     """Restart the hub (back in about a minute) or shut it down, right away. Only when the user asks.
 
     After a shutdown nobody can turn it on from here: someone has to press the hub's power button,
-    or unplug its power and plug it back in, so tell the user that first. A game being played is
-    lost, so that's refused unless during_game=true: ask the user before you set it. Refused while an update is
-    being installed. Your connection drops when it works. Not available to cloud assistants.
+    or unplug its power and plug it back in, so tell the user that first. A game being played
+    stops (resume_game goes on with it afterwards), so that's refused unless during_game=true: ask the user before
+    you set it. Refused while an update is being installed. Your connection drops when it works. Not available to cloud assistants.
     """
     return power.run(hub, action, during_game)
 
@@ -1259,6 +1277,7 @@ ACTION_COVERAGE = {
     "join": "host_action", "leave": "host_action", "start": "host_action", "select": "host_action", "open": "host_action", "correct": "host_action",
     "wrong": "host_action", "reveal": "host_action", "board": "host_action",
     "adjust": "adjust_score", "name": "set_players", "load": "load_game", "end": "end_game",
+    "resume": "resume_game", "forget_unfinished": "resume_game",
     "rejudge": "fix_result", "final_rejudge": "fix_result",
     "dd_wager": "daily_double_wager", "final_wager": "final_jeopardy",
     "final_clue": "final_jeopardy", "final_timer": "final_jeopardy", "final_judge": "final_jeopardy",

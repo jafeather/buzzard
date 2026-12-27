@@ -186,6 +186,78 @@ def test_a_restart_between_rounds_goes_on(hub):
     asyncio.run(run())
 
 
+def test_cut_off_at_any_moment(hub):
+    """After every step of two rounds: crash, and resume where it was."""
+    import json
+    mid = match_of(2, final=True)
+
+    def view(h):
+        snap = json.loads(json.dumps(h.snapshot()))
+        for p in snap["players"]:
+            p.pop("buzz")
+        return {k: v for k, v in snap.items() if k not in ("event", "opens_at", "settings")}
+
+    def crash(h):
+        assert h.progress.flush()
+        return Hub()
+
+    async def run():
+        h = hub
+        await h.do("load", game_id=mid)
+        for p in "GB":
+            await h.do("join", player=p)
+        for n in range(2):
+            winner, other = "GR"[n], "B"
+            await h.do("start")
+            assert h.unfinished() == []
+            for action, kw in [
+                    ("select", dict(category=0, clue=0)), ("reveal", {}),
+                    ("rejudge", dict(category=0, clue=0, results={winner: True})), ("board", {}),
+                    ("adjust", dict(player=other, delta=300)), ("select", dict(category=0, clue=1)), ("reveal", {}),
+                    ("board", {}), ("final_wager", dict(player=winner, amount=100)), ("final_clue", {}),
+                    ("final_judge", dict(player=winner, correct=True))]:
+                await h.do(action, **kw)
+                before = view(h)
+                h = crash(h)
+                assert not h.game.started
+                if n:                                   # the TV is back at the start of round 2
+                    assert h.game.match.round == 1 and h.game.scores == {"R": 0, "G": 300, "B": 300, "Y": 0}
+                (u,) = h.unfinished()
+                assert u["title"] == f"Family night, round {n + 1}: Board {n + 1}"
+                assert [p["id"] for p in u["players"]] == ["R", "G", "B"]
+                await h.do("resume")
+                assert view(h) == before, (n, action)
+                assert h.game.press(h.game.host, 1) == "ignored"
+            await h.do("final_judge", player=other, correct=False)
+            assert h.game.phase == "done"
+            h = crash(h) if not n else h
+            assert h.unfinished() == []
+        assert h.game.scores == {"R": 300, "G": 300, "B": 600, "Y": 0} and h.game.leaders() == ["B"]
+        assert history.leaderboard("match")[0]["name"] == "Leo"
+        assert crash(h).unfinished() == []
+    asyncio.run(run())
+
+
+def test_old_rounds_are_not_brought_back(hub):
+    mid = match_of(2)
+
+    async def run():
+        await hub.do("load", game_id=mid)
+        await hub.do("select", category=0, clue=0)
+        await hub.do("load", game_id=mid)               # left half-way, then played from its start
+        assert len(hub.unfinished()) == 1
+        await play(hub, "G")
+        assert hub.unfinished() == []
+        await hub.do("next_round")
+        await hub.do("select", category=0, clue=0)
+        await hub.do("end")                             # on purpose
+        assert hub.unfinished() == [] and hub.game.scores["G"] == 600
+        await hub.do("select", category=0, clue=0)
+        await hub.do("start_over")
+        assert hub.unfinished() == [] and hub.game.match.round == 0
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize("finals,expected", [("each", [True, True]), ("last", [False, True]), ("none", [False, False])])
 def test_finals(hub, finals, expected):
     data = storage.load(match_of(2, final=True, finals=finals))

@@ -96,8 +96,8 @@ class Match:
         self.people = [p for p in PLAYERS if p in (named if len(named) > 1 else here)]
 
     def state(self) -> dict:
-        return {"round": self.round, "scores": self.scores, "people": self.people,
-                "hosts": {str(i): h for i, h in self.hosts.items()},
+        return {"round": self.round, "scores": dict(self.scores), "people": list(self.people),
+                "hosts": {str(i): {"player": h["player"], "name": h["name"]} for i, h in self.hosts.items()},
                 "catch_up": self.catch_up, "catch_up_used": self.catch_up_used}
 
     def after(self, game: RoundGame) -> dict:
@@ -163,6 +163,12 @@ class RoundGame(Game):
         if self.phase == "done":                    # the next round starts from these
             self.revision += 1
             self._finish(event=False)
+
+    @property
+    def under_way(self) -> bool:
+        """The scores of earlier rounds are saved already: only what happened in this one counts."""
+        return self.started and self.phase != "done" and bool(
+            self.used or self.current or self.scores != self.match.scores)
 
     def leaders(self) -> list[str]:
         who = self.standing()

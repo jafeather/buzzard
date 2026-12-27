@@ -191,7 +191,7 @@ WantedBy=graphical.target
 - **Front button:** clean shutdown (the kernel handles it, no app needed). Press again to boot.
 - **Settings page:** **System** → **Restart** or **Shut down**, or the MCP tool `hub_power`. A polkit rule
   (`files/buzzard-power.rules`) lets the app do that and nothing more. It's refused while an update is being installed,
-  and asks first when a game is being played, because that game is lost. After a shutdown, press the front button or
+  and asks first when a game is being played, because that game stops (it can be resumed afterwards). After a shutdown, press the front button or
   unplug the power and plug it back in.
 - Over SSH: `sudo poweroff`.
 - Pulling the plug mid-game is usually fine but risks the SD card; saved data is written as it
@@ -210,7 +210,10 @@ Pi: buzzard-update.timer (every 5 min) ─── git fetch deploy ◀───�
       └─ no  ▶ try again next time
 ```
 
-- **Never mid-game:** the updater skips while a game is started and not finished.
+- **Never mid-game:** the updater skips while a game is started and not finished, unless nobody has touched it for 30
+  minutes. The setup takes minutes, so it looks again right before it restarts the app: if a game was started meanwhile, it
+  goes back to the running version and tries again after the game. A game that is cut off anyway can be
+  [resumed](hosting.md#resuming-a-game-that-was-cut-off).
 - **Force it now** (over Tailscale SSH): `sudo buzzard-update`. It shows each step and ends with "Done" (and the version now running) or "Update failed". Ctrl-C stops watching, not the update.
 - **Only from `deploy`:** if that branch can't be fetched, the hub stays on the version it has.
 - **Pin a version:** `sudo touch /etc/buzzard/hold` stops automatic updates until removed.

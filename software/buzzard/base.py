@@ -26,6 +26,8 @@ class GameBase:
 
     def __init__(self, data: dict, game_id: str = "", settings: dict | None = None):
         self.data = data
+        self.phase = ""
+        self.play_id: str | None = None         # this play's saved progress (progress.py)
         self.game_id = game_id
         self.settings = {**DEFAULT_SETTINGS, **(settings or {})}
         self.buzzer = Buzzer()                  # also holds the players' handicaps, from game to game
@@ -84,6 +86,27 @@ class GameBase:
     def played(self) -> int:
         """How many clues or questions have been played."""
         return 0
+
+    # Saving a game in progress and going on with it later, on another start of the hub (progress.py).
+    def progress(self) -> dict:
+        """Everything about this play of the game that isn't in the game file, as plain JSON. Moments
+        that can't be picked up exactly (a running timer, a race to buzz) are saved as the step before."""
+        return {"names": dict(self.names), "scores": dict(self.scores), "joined": sorted(self.joined),
+                "active": list(self.active), "message": self.message, "revision": self.revision,
+                "handicap_ns": dict(self.buzzer.handicap_ns), "catch_up_ns": dict(self.buzzer.catch_up_ns)}
+
+    def resume(self, s: dict) -> None:
+        """Go on from what progress() returned. Only on a game that hasn't started."""
+        self.names, self.scores = dict(s["names"]), dict(s["scores"])
+        self.joined, self.active = set(s["joined"]), tuple(s["active"])
+        self.message, self.revision = s["message"], s["revision"]
+        self.buzzer.handicap_ns, self.buzzer.catch_up_ns = dict(s["handicap_ns"]), dict(s["catch_up_ns"])
+        self.started = True
+
+    @property
+    def under_way(self) -> bool:
+        """Something has happened that would be a pity to lose."""
+        return self.started and self.phase != "done"
 
     def results(self) -> list[tuple[str, int, bool]]:
         """(player, score, won) for everyone whose result counts, once the game is done."""

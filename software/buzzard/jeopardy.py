@@ -22,6 +22,8 @@ from .refs import refs
 DEFAULT_CATCH_UP = {"on": False, "threshold": 2500, "step_ms": 100, "cap_ms": 400}
 CATCH_UP_LIMITS = {"threshold": (0, 100_000), "step_ms": (10, 500), "cap_ms": (25, 500)}
 
+READING = "Host is reading… wait for the light!"
+
 
 def catch_up_delay(lead: int, conf: dict) -> int:
     """Milliseconds of delay for a player this many points ahead of second place."""
@@ -136,7 +138,7 @@ class Game(GameBase):
         else:
             self.phase = "reading"
             self.catch_up_used = self.catch_up_used or self.catch_up["on"]
-            self.message = "Host is reading… wait for the light!"
+            self.message = READING
 
     def daily_double_wager(self, player: str, amount: int) -> None:
         if self.phase != "dd_wager":
@@ -442,6 +444,43 @@ class Game(GameBase):
             self.message = f"{self.names[winner]}!"
             self._event("buzz", winner)
         return winner
+
+    # --- saving and going on (progress.py) ---------------------------------------
+    @property
+    def under_way(self) -> bool:
+        return super().under_way and bool(self.used or self.current or any(self.scores.values()))
+
+    def progress(self) -> dict:
+        reading = self.phase in ("reading", "open")     # buzzing was open: the host opens it again
+        return {**super().progress(),
+                "phase": "reading" if reading else self.phase,
+                "message": READING if reading else self.message,
+                "used": sorted(map(list, self.used)), "current": self.current and list(self.current),
+                "picker": self.picker, "wager": self.wager, "answer_shown": self.answer_shown,
+                "daily_doubles": sorted(map(list, self.daily_doubles)),
+                "outcomes": [[*k, {**o, "results": dict(o["results"])}] for k, o in self.outcomes.items()],
+                "corrections": list(self.corrections),
+                "catch_up": dict(self.catch_up), "catch_up_used": self.catch_up_used,
+                "excluded": sorted(self.buzzer.excluded),
+                "winner": None if reading else self.buzzer.winner,
+                "finalists": list(self.finalists), "final_wagers": dict(self.final_wagers),
+                "final_results": dict(self.final_results),
+                # a timer that was running starts over when the host is ready
+                "final_clock": "up" if self.final_clock == "up" else "ready",
+                "final_clock_s": self.final_clock_s if self.final_clock == "up" else 0}
+
+    def resume(self, s: dict) -> None:
+        super().resume(s)
+        for k in ("phase", "picker", "wager", "answer_shown", "corrections", "catch_up", "catch_up_used",
+                  "finalists", "final_wagers", "final_results", "final_clock", "final_clock_s"):
+            setattr(self, k, s[k])
+        self.used = set(map(tuple, s["used"]))
+        self.daily_doubles = set(map(tuple, s["daily_doubles"]))
+        self.current = tuple(s["current"]) if s["current"] else None
+        self.outcomes = {(ci, qi): o for ci, qi, o in s["outcomes"]}
+        self.buzzer.sitting_out = set(PLAYERS) - set(self.active)
+        self.buzzer.excluded, self.buzzer.winner = set(s["excluded"]), s["winner"]
+        self.buzzer.state = "decided" if s["winner"] else "closed"
 
     # --- for the hub -----------------------------------------------------------
     @property

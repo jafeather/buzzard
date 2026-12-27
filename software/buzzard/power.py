@@ -40,7 +40,7 @@ def run(hub, action: str, during_game: bool = False) -> dict:
         raise ValueError("action must be restart or shutdown")
     g = hub.game
     if g.started and g.phase != "done" and not during_game:
-        raise ValueError("a game is being played, and it would be lost")
+        raise ValueError("a game is being played (it can be resumed on the host page afterwards)")
     if _updating():
         raise ValueError("the hub is installing an update; try again in a few minutes")
     if SIM:

@@ -36,9 +36,19 @@ take turns). An AI assistant can write the boards and set it up too ([mcp.md](mc
   who has the host page open can see the answers, so close it on the players' phones.
 - Someone else wants to host this round? Change **Host** on the title screen; if they had a later round, the two swap.
 - Stop between two rounds and go on another day: the scores are kept, and **Play** goes on with the next round.
+- Cut off in the middle of a round? The TV comes back at the start of that round. **Resume game** on the host page goes on where it was.
 
 The iPhone, iPad and Apple TV apps can play the rounds, but don't show whose turn it is to host, or have a button for the
 next round yet: use the host button or the host page for that.
+
+## Resuming a game that was cut off
+
+The hub saves the game after every change: each right or wrong answer, wager and score fix. If it crashes, restarts or
+loses power, open the host page when it's back: **Unfinished game** at the top shows the title, scores and how many clues
+were played. **Resume game** goes on at the clue it was at. If buzzing was open, open it again. **Throw away** forgets it.
+
+Putting another game on halfway keeps the old one there too. **End game** doesn't: that throws the progress away. The last
+three are kept, for a week. Not in the iPhone, iPad and Apple TV apps yet: use the web page.
 
 ## Who buzzed when
 

@@ -604,7 +604,7 @@ function askPower(action) {
   const off = action === "shutdown", g = S && S.game;
   $("pw-err").textContent = "";
   $("pw-q").textContent = (off ? "Shut down the hub? To turn it on again you press its power button, or unplug the power and plug it back in."
-    : "Restart the hub? It takes about a minute.") + (g && g.started && g.phase !== "done" ? " The game being played will be lost." : "");
+    : "Restart the hub? It takes about a minute.") + (g && g.started && g.phase !== "done" ? " The game being played stops; you can resume it on the host page afterwards." : "");
   $("pw-yes").textContent = off ? "Shut down" : "Restart";
   pwShow("pw-ask");
 }

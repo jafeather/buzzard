@@ -404,6 +404,39 @@ class LadderGame(GameBase):
         self.lifeline(kind)
         return kind
 
+    # --- saving and going on (progress.py) -----------------------------------------------------
+    def progress(self) -> dict:
+        left = self._left
+        if self.deadline is not None and not self.family:
+            left = max(0.0, self.deadline - self.clock())
+        return {**super().progress(),
+                "phase": self.phase, "seat": self.seat, "level": self.level, "won": self.won,
+                "take_home": self.take_home, "lifelines": dict(self.lifelines), "used": sorted(self._used),
+                "asked": self.asked, "question": self.question and question_key(self.question),
+                "choices": dict(self.choices), "right": self.right, "gone": sorted(self.gone),
+                "selected": self.selected, "outcome": self.outcome, "family": self.family, "left": left}
+
+    def resume(self, s: dict) -> None:
+        """The question's answers appear again one by one if they were still doing that; a locked answer
+        is held again. The question timer goes on with the time that was left at the last change, and
+        the family gets its talking time again."""
+        super().resume(s)
+        for k in ("phase", "seat", "level", "won", "take_home", "asked", "right", "selected", "outcome"):
+            setattr(self, k, s[k])
+        self.lifelines, self.choices = dict(s["lifelines"]), dict(s["choices"])
+        self._used, self.gone, self._left = set(s["used"]), set(s["gone"]), s["left"]
+        self.question = next(q for q in self.data["questions"] if question_key(q) == s["question"])
+        now = self._result_at = self.clock()
+        self.shown = 0 if self.phase == "question" else 4
+        if self.phase == "question":
+            self._due = now + self.pace(str(self.question["question"]), 0)
+        elif self.phase == "locked":
+            self._due = now + LOCK_S
+        elif self.phase == "choosing" and s["family"]:
+            self.family, self.deadline_s, self.deadline = True, float(FAMILY_S), now + FAMILY_S
+        elif self.phase == "choosing":
+            self._run_clock()
+
     # --- for the hub ------------------------------------------------------------------------
     @property
     def played(self) -> int:
