@@ -109,6 +109,47 @@ final class HostFlowTests: XCTestCase {
         XCTAssertEqual(try game()["game_id"] as? String, "family-starter")
     }
 
+    /// Two games are cut off (another one is put on, which the hub treats like a crash): one goes on, one is thrown away.
+    func testResumeAnUnfinishedGame() throws {
+        for u in try unfinished() { try act(["action": "forget_unfinished", "play_id": u["play_id"] as? String ?? ""]) }
+        let quizzes = [["Cut Off Night", 700], ["Forgotten Night", 100]] as [[Any]]
+        for q in quizzes {
+            let game: [String: Any] = ["title": q[0], "daily_doubles": 0, "categories": [["name": "Space", "clues": [
+                ["value": 200, "clue": "The planet we live on", "response": "What is Earth?"],
+                ["value": 400, "clue": "The closest star to us", "response": "What is the Sun?"]]]]]
+            _ = try request("api/games", post: ["game": game, "load": true])
+            try act(["action": "start"])
+            try act(["action": "select", "category": 0, "clue": 0])
+            try act(["action": "reveal"]); try act(["action": "board"])
+            try act(["action": "adjust", "player": "red", "delta": q[1]])
+        }
+        try act(["action": "load", "game_id": "family-starter"])
+        XCTAssertEqual(try unfinished().count, 2)
+
+        app.launch()
+        connected()
+        let away = app.buttons["Throw away Forgotten Night"]
+        XCTAssertTrue(away.waitForExistence(timeout: 10))
+        shot("unfinished")
+        scrollTo(away)
+        away.tap()
+        app.alerts.buttons["Throw away"].firstMatch.tap()
+        XCTAssertTrue(away.waitForNonExistence(timeout: 10))
+        let resume = app.buttons["Resume Cut Off Night"]
+        scrollTo(resume)
+        resume.tap()
+        XCTAssertTrue(app.buttons["End game"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(resume.exists)
+        shot("resumed")
+        let g = try game(), clues = (g["categories"] as? [[String: Any]])?.first?["clues"] as? [[String: Any]]
+        XCTAssertEqual(g["title"] as? String, "Cut Off Night")
+        XCTAssertEqual((g["players"] as? [[String: Any]])?.first?["score"] as? Int, 700)
+        XCTAssertEqual(clues?.map { $0["used"] as? Bool }, [true, false])
+        XCTAssertEqual(try unfinished().count, 0)
+        try act(["action": "end"])
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
     func testHostAQuizLadder() throws {
         try act(["action": "load", "game_id": "family-quiz-ladder"])
         try press("G")
@@ -655,6 +696,7 @@ final class HostFlowTests: XCTestCase {
         }
     }
 
+    private func unfinished() throws -> [[String: Any]] { try get("api/state")["unfinished"] as? [[String: Any]] ?? [] }
     private func phase() throws -> String { try game()["phase"] as? String ?? "" }
     private func game() throws -> [String: Any] { try get("api/state")["game"] as? [String: Any] ?? [:] }
 

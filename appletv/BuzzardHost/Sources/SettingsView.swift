@@ -735,7 +735,7 @@ private struct HubSettings: View {
         let off = what == .shutdown, playing = HostScreen(state.game).playing
         ask = Ask(title: off ? "Shut down the hub?" : "Restart the hub?",
                   message: (off ? "Someone has to turn it on again at the hub itself." : "It takes about a minute.")
-                      + (playing ? " The game being played will be lost." : ""),
+                      + (playing ? " The game being played stops; you can resume it on the Play tab afterwards." : ""),
                   button: off ? "Shut down" : "Restart", destructive: off || playing) { run(what, duringGame: playing) }
     }
 

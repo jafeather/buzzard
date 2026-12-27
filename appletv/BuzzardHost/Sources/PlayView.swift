@@ -118,6 +118,7 @@ struct PlayView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        if !h.playing, !state.unfinished.isEmpty { UnfinishedPanel(games: state.unfinished) { ask = $0 } }
         if state.audio.available { ReadAloudView(state: state, canReplay: h.canReplay) }
     }
 
@@ -145,6 +146,43 @@ struct PlayView: View {
         }
         PlayersPanel(game: g) { ask = $0 }
         LeaderboardPanel(rows: state.hub.leaderboard, ladder: g.ladder != nil)
+    }
+}
+
+/// Games cut off by a crash, a restart or a power cut: go on with one, or throw its progress away.
+struct UnfinishedPanel: View {
+    let games: [UnfinishedGame]
+    let ask: (Ask) -> Void
+    @Environment(HostSession.self) private var session
+    @Environment(\.colors) private var t
+
+    var body: some View {
+        Panel(title: games.count > 1 ? "Unfinished games" : "Unfinished game") {
+            ForEach(games) { g in
+                if g.id != games.first?.id { Divider().overlay(t.muted) }
+                Text(g.title).font(.lilita(18)).foregroundStyle(t.gold)
+                Note("\(g.progress) · stopped \(g.at.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
+                ForEach(g.players) { p in
+                    HStack(spacing: 8) {
+                        Dot(color: p.color)
+                        Text(p.name).lineLimit(1)
+                        Spacer()
+                        Text(Money.format(p.score)).monospacedDigit()
+                    }
+                    .font(.nunito(15, bold: true))
+                    .accessibilityElement(children: .combine)
+                }
+                HStack(spacing: 10) {
+                    Button("Throw away") {
+                        ask(Ask(title: "Throw away this game's progress?", message: "Its scores are lost. The game itself stays in your list.",
+                                button: "Throw away", destructive: true) { session.act(.forgetUnfinished(g.id)) })
+                    }
+                    .buttonStyle(.chunky(small: true)).accessibilityLabel("Throw away \(g.title)")
+                    Button("Resume game") { session.act(.resume(g.id)) }
+                        .buttonStyle(.chunky(.gold, small: true)).accessibilityLabel("Resume \(g.title)")
+                }
+            }
+        }
     }
 }
 

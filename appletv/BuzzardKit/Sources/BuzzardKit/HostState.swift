@@ -8,6 +8,8 @@ import Foundation
 public struct HostState: Decodable, Equatable, Sendable {
     public var hub: HubState
     public var games: [GameInfo]
+    /// Games that were cut off and can be resumed, the latest first.
+    public var unfinished: [UnfinishedGame]
     public var birthdays: [Birthday]
     public var audio: AudioState
     public var cloud: CloudStatus?
@@ -18,12 +20,13 @@ public struct HostState: Decodable, Equatable, Sendable {
 
     public var game: GameState { hub.game }
 
-    enum CodingKeys: String, CodingKey { case games, birthdays, audio, cloud, maker, host, wifiJob = "wifi_job" }
+    enum CodingKeys: String, CodingKey { case games, unfinished, birthdays, audio, cloud, maker, host, wifiJob = "wifi_job" }
 
     public init(from d: Decoder) throws {
         hub = try HubState(from: d)
         let c = try d.container(keyedBy: CodingKeys.self)
         games = (try? c.decode([GameInfo].self, forKey: .games)) ?? []
+        unfinished = (try? c.decode([UnfinishedGame].self, forKey: .unfinished)) ?? []
         birthdays = (try? c.decode([Birthday].self, forKey: .birthdays)) ?? []
         audio = (try? c.decode(AudioState.self, forKey: .audio)) ?? AudioState()
         cloud = try? c.decode(CloudStatus.self, forKey: .cloud)
@@ -35,6 +38,38 @@ public struct HostState: Decodable, Equatable, Sendable {
     public static func decode(_ data: Data) throws -> HostState {
         try JSONDecoder().decode(HostState.self, from: data)
     }
+}
+
+/// A game that was cut off (the hub crashed, restarted or lost power, or another game was put on).
+public struct UnfinishedGame: Decodable, Equatable, Sendable, Identifiable {
+    public struct Player: Decodable, Equatable, Sendable, Identifiable {
+        public var id: String
+        public var name: String
+        public var color: String
+        public var score: Int
+    }
+
+    public var id: String               // this play of the game, not the game
+    public var title: String
+    public var at: Date                 // its last change
+    public var played: Int
+    public var clues: Int?              // nil: a quiz ladder
+    public var players: [Player]
+
+    enum CodingKeys: String, CodingKey { case title, at, played, clues, players, id = "play_id" }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = (try? c.decode(String.self, forKey: .title)) ?? "Game"
+        at = Date(timeIntervalSince1970: (try? c.decode(Double.self, forKey: .at)) ?? 0)
+        played = (try? c.decode(Int.self, forKey: .played)) ?? 0
+        clues = try? c.decode(Int.self, forKey: .clues)
+        players = (try? c.decode([Player].self, forKey: .players)) ?? []
+    }
+
+    /// "12 of 30 clues played", or "Question 7" in a quiz ladder.
+    public var progress: String { clues.map { "\(played) of \($0) clues played" } ?? "Question \(played)" }
 }
 
 /// One game in the library.
