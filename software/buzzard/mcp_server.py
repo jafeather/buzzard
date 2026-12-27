@@ -1244,11 +1244,12 @@ def get_player_stats(player: str | None = None) -> dict:
     """All-time stats over every kind of game: how many games were played in all (games, by_type) and, for
     each player (or just `player`, a saved name): games, wins, best score per game type, right, wrong and
     percent, streak (right answers in a row up to now) and best_streak, daily_doubles and finals (right,
-    wrong), top_categories (mostly right) and worst_categories (mostly wrong), best and worst first.
+    wrong), best_at (categories they get mostly right, best first; the hub keeps no list of weak ones,
+    to stay encouraging).
 
     Games and wins go back to the first game. Everything about answers counts from answers_since, when the
     hub began saving them (null = none yet), and only from finished games. A category needs two answers
-    from a player to be in a list, and one that's half right is in neither. A quiz ladder has no
+    from a player to be listed. A quiz ladder has no
     categories, so its title stands in for one.
     """
     if player is None:

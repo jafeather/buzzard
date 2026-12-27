@@ -24,17 +24,15 @@ export function numbers(p) {
   ];
 }
 
-// One list of categories. The bar is the share they got right (top) or wrong (toughest).
-export function categories(p, good) {
-  const list = good ? p.top_categories : p.worst_categories;
-  if (!list.length) return `<p class="ps-none">${p.percent === null ? "Starts with the next game they finish."
-    : good ? "None yet: it takes two answers in a category, mostly right." : "None so far. Nice!"}</p>`;
-  return list.map((c) => {
+// The categories they get mostly right. The bar is the share.
+export function bestAt(p) {
+  if (!p.best_at.length) return `<p class="ps-none">${p.percent === null ? "Starts with the next game they finish."
+    : "Coming soon: get two right in the same category."}</p>`;
+  return `<div class="ps-cats">${p.best_at.map((c) => {
     const n = c.right + c.wrong;
-    return `<div class="ps-cat ${good ? "good" : "bad"}"><span class="ps-cat-n">${esc(c.name)}</span>
-      <span class="ps-cat-v">${good ? `${c.right} of ${n} right` : `${c.wrong} of ${n} wrong`}</span>
-      <span class="ps-track"><i style="width:${100 * (good ? c.right : c.wrong) / n}%"></i></span></div>`;
-  }).join("");
+    return `<div class="ps-cat"><span class="ps-cat-n">${esc(c.name)}</span><span class="ps-cat-v">${c.right} of ${n} right</span>
+      <span class="ps-track"><i style="width:${100 * c.right / n}%"></i></span></div>`;
+  }).join("")}</div>`;
 }
 
 function all(s) {
@@ -51,7 +49,7 @@ function all(s) {
         <span class="ps-num">${p.wins}</span><span class="ps-num">${p.games}</span>
         <span class="ps-right"><b>${percent(p)}</b><span class="ps-track"><i style="width:${p.percent || 0}%"></i></span></span>
         <span class="ps-num">${p.percent === null ? "–" : p.streak}<small>${p.best_streak ? `best ${p.best_streak}` : ""}</small></span>
-        <span class="ps-best">${p.top_categories.length ? esc(p.top_categories[0].name) : "–"}</span></div>`).join("")}</div>`
+        <span class="ps-best">${p.best_at.length ? esc(p.best_at[0].name) : "–"}</span></div>`).join("")}</div>`
       : `<p class="ps-none">Finish a game with named players to start the stats.</p>`}
     ${s.players.length && !s.answers ? `<div class="ps-foot">Right answers, streaks and categories start with the next game you finish</div>` : ""}
     ${s.more ? `<div class="ps-foot">and ${plural(s.more, "more player")}</div>` : ""}`;
@@ -60,8 +58,7 @@ function all(s) {
 const one = (p) => `<div class="ps-one">
   <div class="ps-me">${pic(p)}<div class="ps-head">${esc(p.name)}</div></div>
   <div class="ps-grid">${numbers(p).map(([v, l, sub]) => `<div class="ps-tile"><b>${v}</b><span>${l}</span><small>${sub}</small></div>`).join("")}</div>
-  <div class="ps-lists"><section><h2>Top categories</h2>${categories(p, true)}</section>
-    <section><h2>Toughest categories</h2>${categories(p, false)}</section></div></div>`;
+  <section><h2>Best at</h2>${bestAt(p)}</section></div>`;
 
 // Draw them on the TV, or take them away (s = undefined).
 let box = null;

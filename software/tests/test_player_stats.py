@@ -1,4 +1,4 @@
-"""Player stats: saved answers, streaks, best and worst categories, and showing them on the TV."""
+"""Player stats: saved answers, streaks, best categories, and showing them on the TV."""
 import asyncio
 
 import pytest
@@ -31,13 +31,13 @@ def test_streaks_run_from_game_to_game():
     assert (ben["streak"], ben["best_streak"], ben["percent"]) == (0, 0, 0)
 
 
-def test_best_and_worst_categories():
+def test_best_at():
     add(1, *[("Ann", "Space", True)] * 2, *[("Ann", "Food", True)] * 3, ("Ann", "Once", True),
         ("Ann", "Even", True), ("Ann", "Even", False), ("Ann", "Rivers", True), ("Ann", "Rivers", False))
     add(2, ("Ann", " SPACE", True), ("Ann", "space", True), ("Ann", "rivers", False), game_id="h")
     ann = player_stats.find("Ann")
-    assert [(c["name"], c["right"]) for c in ann["top_categories"]] == [("space", 4), ("Food", 3)]
-    assert ann["worst_categories"] == [{"name": "rivers", "right": 1, "wrong": 2}]
+    assert [(c["name"], c["right"]) for c in ann["best_at"]] == [("space", 4), ("Food", 3)]
+    assert "rivers" not in str(ann)                              # nothing about weak ones
 
 
 def test_games_count_once_and_old_ones_have_no_answers():
@@ -47,7 +47,7 @@ def test_games_count_once_and_old_ones_have_no_answers():
     assert (s["games"], s["by_type"], s["answers"], s["answers_since"]) == (2, {"jeopardy": 1, "ladder": 1}, 0, None)
     ann = s["players"][0]
     assert (ann["name"], ann["games"], ann["wins"], ann["best"]) == ("Ann", 2, 1, {"jeopardy": 500, "ladder": 32000})
-    assert ann["percent"] is None and ann["top_categories"] == []
+    assert ann["percent"] is None and ann["best_at"] == []
     with pytest.raises(ValueError, match="Ann, Ben"):
         player_stats.find("Zed")
     for i in range(8):
@@ -82,7 +82,7 @@ def test_a_played_game_and_a_fix(client):
         ann = player_stats.find("Ann")
         assert (ann["right"], ann["wrong"], ann["streak"], ann["best_streak"]) == (4, 1, 0, 4)
         assert ann["finals"] == {"right": 0, "wrong": 1} and ann["games"] == 1
-        assert {c["name"] for c in ann["top_categories"]} == {"Space", "Food"}
+        assert {c["name"] for c in ann["best_at"]} == {"Space", "Food"}
         assert player_stats.find("Ben")["wrong"] == 1
         await hub.do("rejudge", category=0, clue=0, results={"blue": True})
         assert (player_stats.find("Ann")["right"], player_stats.find("Ben")["right"]) == (3, 1)

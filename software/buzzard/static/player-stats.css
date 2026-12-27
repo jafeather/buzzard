@@ -8,7 +8,6 @@
 .ps-cat-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-cat-v { white-space: nowrap; font-family: var(--body); font-weight: 700; color: var(--soft); }
 .ps-cat .ps-track { grid-column: 1 / -1; }
-.ps-cat.bad .ps-track i { background: var(--coral); }
 .ps-none { font-family: var(--body); font-weight: 700; color: var(--soft); }
 
 #player-stats { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -45,8 +44,8 @@ body.sim #player-stats > .ps-foot:last-child { bottom: 10.6vh; } body.sim #playe
 .ps-tile span, .ps-tile small { display: block; font-family: var(--body); font-weight: 700; }
 .ps-tile span { color: var(--soft); } .ps-tile small { color: var(--muted); min-height: 1.35em; }
 #player-stats .ps-tile b { font-size: 5vh; line-height: 1.1; } #player-stats .ps-tile span { font-size: 2.3vh; } #player-stats .ps-tile small { font-size: 1.95vh; }
-.ps-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4vw; }
-#player-stats section { padding: 1.8vh 1.6vw 2.2vh; border-radius: 1.4vh; background: var(--plum); border: .35vh solid var(--ink); min-width: 0; min-height: 41vh; }
-#player-stats section h2 { margin: 0 0 1.2vh; font-weight: 400; font-size: 3.2vh; color: var(--gold); }
-#player-stats .ps-cat { font-size: 2.8vh; gap: .4vh 1vw; margin-top: 1.1vh; }
-#player-stats .ps-cat-v { font-size: 2.2vh; } #player-stats .ps-cat .ps-track { height: 1.5vh; }
+#player-stats .ps-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 2.4vh 3vw; }
+#player-stats section { padding: 1.8vh 1.6vw 2.2vh; border-radius: 1.4vh; background: var(--plum); border: .35vh solid var(--ink); min-height: 34vh; }
+#player-stats section h2 { margin: 0 0 1.2vh; font-weight: 400; font-size: 3.6vh; color: var(--gold); }
+#player-stats .ps-cat { font-size: 3.2vh; gap: .6vh 1vw; }
+#player-stats .ps-cat-v { font-size: 2.4vh; } #player-stats .ps-cat .ps-track { height: 1.5vh; }

@@ -51,7 +51,7 @@
 
 <script type="module">
 import { connect, act, esc } from "/static/shared.js";
-import { categories, day, numbers, percent, pic, plural, typesText } from "/static/player-stats.js";
+import { bestAt, day, numbers, percent, pic, plural, typesText } from "/static/player-stats.js";
 const $ = (id) => document.getElementById(id);
 let S = null, seen = "";
 
@@ -87,8 +87,7 @@ async function load() {
     <summary>${pic(p)}<span class="n">${esc(p.name)}</span><span class="m">${plural(p.wins, "win")} in ${plural(p.games, "game")}${
       p.percent === null ? "" : ` · ${percent(p)} right`}${p.streak > 1 ? ` · ${p.streak} in a row` : ""}</span><span class="chev">▶</span></summary>
     <div class="in"><div class="ps-grid">${numbers(p).map(([v, l, sub]) => `<div class="ps-tile"><b>${v}</b><span>${l}</span><small>${sub}</small></div>`).join("")}</div>
-      <h3>Top categories</h3>${categories(p, true)}
-      <h3>Toughest categories</h3>${categories(p, false)}
+      <h3>Best at</h3>${bestAt(p)}
       <button class="gold" data-show="${esc(p.name)}">Show ${esc(p.name)} on the TV</button></div></details>`).join("")
     || `<div class="card" style="margin-top:14px"><span class="sub">Finish a game with named players to start the stats.</span></div>`;
   document.querySelectorAll("[data-show]").forEach((b) => b.onclick = () => act("show_stats", { on: true, name: b.dataset.show }));

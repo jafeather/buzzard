@@ -134,7 +134,7 @@ itself: count down to `go_at` on your own, using `go_at - now` as the time left 
 `player_stats` (only there while the host has the player stats on the TV; show it over the game): `{player, games, by_type, answers, answers_since,
 players[], more}`. `player` is `null` for everyone side by side (at most 6 `players[]`, best first; `more` didn't fit), or the name whose own page
 it is, and then `players[]` has only them: `{name, color (hex), avatar, games, wins, best {game type: score}, right, wrong, percent (null = no answers yet),
-streak, best_streak, daily_doubles {right, wrong}, finals {right, wrong}, top_categories[], worst_categories[]}`, categories as `{name, right, wrong}`.
+streak, best_streak, daily_doubles {right, wrong}, finals {right, wrong}, best_at[]}`, with `{name, right, wrong}` for each category.
 The web TV page (`static/player-stats.js`) draws it; the Apple TV app doesn't yet.
 
 `leaderboard[]`: all-time `{name, avatar, games, wins, best, catch_up_games}`, best first, for the game-over
