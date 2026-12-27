@@ -49,7 +49,7 @@ Typical requests and how to handle them:
 - "Make a quiz ladder" / "a new ladder game" / "a multiple-choice game, one player going for the million": the same steps
   with game_type="ladder" in every plan_game call and in get_game_format: leave it out there and you get
   the format and tips of the Jeopardy-style board, which don't fit.
-- "Make a multi-round game" / "four rounds, each of us hosts one": plan_game with rounds, write and save_game each board
+- "Make a multi-round game" / "four rounds, each of us hosts one": plan_game with rounds (2 to 4; 0 if they didn't say how many), write and save_game each board
   (load=false), then save_multi_round with their ids in order (load=true to play now). host_action next_round goes on.
 - "Give Dad a dinosaur avatar": set_player_avatar with an SVG you draw (or a picture / https link).
 - "Archive the old games": archive_game (reversible; list_games include_archived shows them). Played games
@@ -455,7 +455,7 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
               difficulty: Literal["easy", "medium", "hard", "mixed"] | None = None,
               size: Literal["standard", "quick"] | None = None, final: bool | None = None,
               notes: str | None = None, you_choose: bool = False,
-              asked: list[Literal["game", "players", "ages", "seats", "pictures", "topics", "angle",
+              asked: list[Literal["game", "rounds", "players", "ages", "seats", "pictures", "topics", "angle",
                                   "lineup", "finish"]] | None = None,
               game_type: Literal["jeopardy", "ladder"] | None = None, rounds: int | None = None) -> dict:
     """Guide the user through setting up a new game, one question at a time. Call this first, right
@@ -472,8 +472,9 @@ def plan_game(request: str, audience: str | None = None, categories: list[str] |
     multiple choice; categories are then its topics, and size quick means 10 levels instead of 15).
     If the user says ladder, multiple choice or "going for the million", pass "ladder", on every call.
     Leave it out if the user hasn't said.
-    rounds: 2 to 8 for a multi-round game (a board per round, scores carry on, another player hosts each
-    round); one per player if they don't say how many. Pass it on every call.
+    rounds: 2, 3 or 4 for a multi-round game (a board per round, scores carry on, another player hosts
+    each round), as the user says; 0 if they want one but didn't say how many (it then asks). Pass it
+    on every call; leave it out for a single board.
 
     Returns ready, and seats: who's on which buzzer color now, their saved age and who has a picture. If not ready:
     ask_user (the one question to ask now: ask, how to ask it, options to pick from), still_to_come
@@ -590,7 +591,7 @@ async def save_game(game: dict[str, Any], game_id: str | None = None,
 async def save_multi_round(title: str, game_ids: list[str], hosts: list[str] | None = None,
                            finals: Literal["each", "last", "none"] = "each", game_id: str | None = None,
                            overwrite: bool = False, load: bool = False) -> dict:
-    """Make a multi-round game from boards that are already saved: 2 to 8 rounds, one board each, with
+    """Make a multi-round game from boards that are already saved: 2 to 4 rounds, one board each, with
     the scores carried from round to round and a different player hosting each round. Whoever hosts a
     round sees its answers, so they don't buzz in it and keep the score they had.
 

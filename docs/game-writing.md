@@ -25,7 +25,7 @@ join them with `save_multi_round` ([how](mcp.md#multi-round-games)).
 Nobody should have to list everything up front. "I want to play a new Buzzard game" is enough: the
 assistant then asks **one easy question per message** and skips what it already knows:
 
-1. **What kind of game:** the full board, a quick board, a multi-round game or a Quiz Ladder.
+1. **What kind of game:** the full board, a quick board, a multi-round game (then: 2, 3 or 4 rounds?) or a Quiz Ladder.
 2. **Who's playing, how old, and who has which color.** Ages set how hard each value is, so the
    assistant always asks for them when they're missing, even if it knows who's playing ("the kids").
    The names go on the buzzers and the TV, and the hub remembers the ages for next time.

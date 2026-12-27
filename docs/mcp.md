@@ -65,13 +65,13 @@ the code from the TV.
 |---|---|
 | `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores, and during a clue each player's `buzz`: first, how many ms behind, too early, locked out |
 | `send_feedback` ☁ | Send a bug report, idea, question or praise to whoever runs the hub (`kind`, `message`, optional `game_id`). Kept on the hub and sent to the owner's inbox over Tailscale only ([deploy.md](deploy.md#6c-feedback-and-alerts-your-inbox-on-tailscale-optional)); `delivered` and `note` say whether it arrived. Show the user the wording first. At most 20 a day |
-| `plan_game` ☁ | Start here for a new game: guides the user through it, one question at a time ([Guided setup](#guided-setup)). Give it what you know (request, audience with ages, categories, difficulty, size, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder; `rounds` for a multi-round game) and `asked`, the steps already asked; it returns the next question and how to ask it, or `ready` with the brief. Also returns the categories the library already has. Nothing is saved |
+| `plan_game` ☁ | Start here for a new game: guides the user through it, one question at a time ([Guided setup](#guided-setup)). Give it what you know (request, audience with ages, categories, difficulty, size, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder; `rounds` for a multi-round game: 2, 3 or 4, or 0 to have it ask) and `asked`, the steps already asked; it returns the next question and how to ask it, or `ready` with the brief. Also returns the categories the library already has. Nothing is saved |
 | `get_game_format` ☁ | Game JSON schema, limits, writing tips, good and bad examples, how narrow a topic should be (`topics`), example, for `game_type` `jeopardy` (default) or `ladder`. Each kind has its own; `format_for` says which one this is and `other_format` how to get the other. Call before `save_game` |
 | `list_games` ☁ | Saved games (id, title, `game_type` (`match` = a multi-round game, with its `rounds` and, if it was left half-way, `next_round`), categories, audience, starred, builtin, made_by, clue count, has sources); starred first. `played_at`: when it was last played to the end; `archives_at`: when it goes to the archive by itself (unix times or null; see [Played games](#played-games)). Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
 | `list_actions` ☁ | Host actions and what each does |
 | `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV; from the cloud, `load` needs the host's OK like `load_game`, and without it the game is only saved). Errors say what to fix. Refuses clues that give their answer away: the answer's words in the clue, or, since clues are read aloud, a word that sounds like the answer (“sounds like knight” → night). Warns about clues that only work on screen (spelling, anagrams, letters) |
-| `save_multi_round` ☁ | Make a [multi-round game](#multi-round-games) from boards already saved with `save_game`: `title`, `game_ids` (2–8 boards, in order), optional `hosts` (per round: a player's name, a button color, or the name of someone without a buzzer; left out: the players take turns), `finals` (`each` round plays its final (default), only the `last`, or `none`), `game_id`, `overwrite`, `load`. Returns who hosts which round with the names on the buzzers now |
+| `save_multi_round` ☁ | Make a [multi-round game](#multi-round-games) from boards already saved with `save_game`: `title`, `game_ids` (2–4 boards, in order), optional `hosts` (per round: a player's name, a button color, or the name of someone without a buzzer; left out: the players take turns), `finals` (`each` round plays its final (default), only the `last`, or `none`), `game_id`, `overwrite`, `load`. Returns who hosts which round with the names on the buzzers now |
 | `star_game` ☁ | Favorite / unfavorite a game |
 | `archive_game` ☁ | Archive a game (hidden from the lists, not deleted) or restore it (`archived: false`); built-ins too. Played games are archived by themselves ([Played games](#played-games)) |
 | `delete_game` | Delete a user game (not built-ins). Ask the user first |
@@ -129,8 +129,9 @@ approve each call, and still ask before anything that changes the hub.
 ## Multi-round games
 
 Several boards in a row, with the scores carried from round to round and another player hosting each one.
-Save each round's board with `save_game`, then join them with `save_multi_round`. With `plan_game`, pass `rounds`
-(one per player if the user doesn't say); each round is then a quick board unless they ask for full ones.
+Save each round's board with `save_game`, then join them with `save_multi_round`. With `plan_game`, pass `rounds`:
+2, 3 or 4, as the user says, or 0 to have it ask them. Four is the most for now (`MAX_ROUNDS` in `match.py` and
+`match-host.js`; a longer game saved earlier still plays). Each round is then a quick board unless they ask for full ones.
 
 - **The host of a round doesn't play in it**, because they see the answers: their button does nothing and they keep the
   score they had. With as many rounds as players, everyone hosts once and misses one round.
@@ -184,6 +185,7 @@ question (`ask_user`), how to ask it, and the `asked` list to send back, so noth
 | Step | Question | Skipped when |
 |---|---|---|
 | **game** | Full board, quick board, multi-round or Quiz Ladder? | the user gave any of it, or players or topics. A request that clearly asks for a ladder ("a new ladder game", "multiple choice") counts, even when the assistant leaves `game_type` out; if it names both kinds, this is asked |
+| **rounds** | How many rounds: 2, 3 or 4? | it isn't a multi-round game, or the user said how many |
 | **players** | Who's playing, how old, which color? Starts from the names on the buzzers, or lists the saved players, with the ages it remembers; asks only for the missing ones | the audience is known |
 | **ages** | How old, roughly? | ages are known |
 | **seats** | Who's on which color? | names are set, or `players` was asked |

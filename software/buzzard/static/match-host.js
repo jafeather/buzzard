@@ -56,23 +56,32 @@ export const matchPreview = (x) => `<div class="sub">The scores carry on from ro
   (x.next_round ? `<p class="sub">Left after round ${x.next_round - 1}: Play goes on with round ${x.next_round}.</p>` : "");
 
 // --- making one --------------------------------------------------------------------------------
+const MAX_ROUNDS = 4;      // as in match.py
+
 export function newMatch(S, openSheet, closeSheet) {
   const boards = S.games.filter((x) => x.game_type === "jeopardy");
   const people = S.game.players.map((p) => p.name);
   if (boards.length < 2) return alert("A multi-round game needs at least two boards in the list, one for each round.");
   const fresh = [...boards].sort((a, b) => (a.played_at || 0) - (b.played_at || 0));     // not played yet first
   const named = S.game.players.filter((p) => !["Red", "Green", "Blue", "Yellow"].includes(p.name)).length;
-  let rounds = fresh.slice(0, Math.min(named > 1 ? named : 4, fresh.length)).map((x) => ({ game_id: x.id, host: "" }));
+  const rounds = [];
+  const setCount = (n) => {
+    rounds.length = Math.min(n, rounds.length);
+    while (rounds.length < n) rounds.push({ game_id: fresh.find((x) => !rounds.some((r) => r.game_id === x.id)).id, host: "" });
+  };
+  const most = Math.min(MAX_ROUNDS, boards.length);
+  setCount(Math.min(named > 1 ? named : MAX_ROUNDS, most));
   let title = "", finals = "each";
   const draw = (err = "") => {
     openSheet(`<h3>New multi-round game</h3><div class="sub">One board for each round. The scores carry on, and each round's host doesn't play in it.</div>
-      <div class="row"><input type="text" id="mr-title" maxlength="60" placeholder="Name, like Family night" value="${esc(title)}"></div>` +
-      rounds.map((r, i) => `<div class="mr"><div class="row" style="margin:0"><b style="flex:1">Round ${i + 1}</b>
-          ${rounds.length > 2 ? `<button data-del="${i}" style="font-size:13px;padding:6px 10px">Remove</button>` : ""}</div>
+      <div class="row"><input type="text" id="mr-title" maxlength="60" placeholder="Name, like Family night" value="${esc(title)}"></div>
+      <div class="row"><span style="flex:1;font-weight:700">How many rounds?</span><div class="seg" id="mr-count">${[2, 3, 4].map((n) =>
+        `<button data-count="${n}" class="${n === rounds.length ? "on" : ""}" aria-pressed="${n === rounds.length}" style="min-width:52px;font-size:16px" ${n > most ? "disabled" : ""}>${n}</button>`).join("")}</div></div>
+      ${most < MAX_ROUNDS ? `<div class="sub">Each round needs its own board, and there are ${boards.length} in the list.</div>` : ""}` +
+      rounds.map((r, i) => `<div class="mr"><b>Round ${i + 1}</b>
         <select data-board="${i}">${boards.map((x) => `<option value="${esc(x.id)}" ${x.id === r.game_id ? "selected" : ""}>${esc(x.title)}${x.played_at ? " (played)" : ""}</option>`).join("")}</select>
         <select data-host="${i}"><option value="">Host: players take turns</option>${people.map((n) => `<option ${n === r.host ? "selected" : ""} value="${esc(n)}">Host: ${esc(n)}</option>`).join("")}
           <option value="none" ${r.host === "none" ? "selected" : ""}>Host: someone without a buzzer</option></select></div>`).join("") +
-      (rounds.length < Math.min(8, boards.length) ? `<button id="mr-add" style="width:100%;margin-top:8px;font-size:14px;padding:9px">Add a round</button>` : "") +
       `<select id="mr-finals" style="margin-top:12px">${[["each", "Final question: in every round"], ["last", "Final question: only in the last round"], ["none", "No final questions"]]
         .map(([v, t]) => `<option value="${v}" ${v === finals ? "selected" : ""}>${t}</option>`).join("")}</select>
       <div id="mr-err" style="color:var(--coral);font-weight:700;margin-top:8px">${esc(err)}</div>
@@ -81,10 +90,7 @@ export function newMatch(S, openSheet, closeSheet) {
     $("mr-finals").onchange = (e) => (finals = e.target.value);
     document.querySelectorAll("[data-board]").forEach((el) => el.onchange = () => (rounds[+el.dataset.board].game_id = el.value));
     document.querySelectorAll("[data-host]").forEach((el) => el.onchange = () => (rounds[+el.dataset.host].host = el.value));
-    document.querySelectorAll("[data-del]").forEach((el) => el.onclick = () => { rounds.splice(+el.dataset.del, 1); draw(); });
-    if ($("mr-add")) $("mr-add").onclick = () => {
-      rounds.push({ game_id: fresh.find((x) => !rounds.some((r) => r.game_id === x.id)).id, host: "" }); draw();
-    };
+    document.querySelectorAll("[data-count]").forEach((el) => el.onclick = () => { setCount(+el.dataset.count); draw(); });
     $("mr-save").onclick = async () => {
       const game = { game_type: "match", title: title.trim() || "Multi-round game", finals,
         rounds: rounds.map((r) => (r.host ? r : { game_id: r.game_id })) };

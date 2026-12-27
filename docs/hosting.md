@@ -27,7 +27,7 @@ be set up with no TV.
 
 ## Multi-round games: everyone hosts a round
 
-Host page → **Choose a game → New multi-round game**: pick a board for each round, and who hosts it (or let the players
+Host page → **Choose a game → New multi-round game**: choose 2, 3 or 4 rounds, a board for each, and who hosts it (or let the players
 take turns). An AI assistant can write the boards and set it up too ([mcp.md](mcp.md#multi-round-games)).
 
 - Whoever hosts a round doesn't play in it, since they see the answers. Their score waits, and all scores carry on to the next round.

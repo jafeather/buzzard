@@ -171,7 +171,8 @@ def test_hub_saves_it_per_game_and_marks_the_history():
         red = asyncio.create_task(hub.handle_press("R", t))
         await asyncio.sleep(0.03)
         assert hub.game.phase == "open"                             # red has to wait
-        await hub.handle_press("G", time.monotonic_ns())
+        # Pressed 30 ms after red, however late a busy machine wakes this test up.
+        await hub.handle_press("G", t + 30_000_000)
         assert hub.game.buzzer.winner == "G"                        # at once
         await red
         assert hub.game.buzzer.winner == "G"

@@ -625,10 +625,10 @@ def _validate_ladder(data: dict) -> None:
 
 
 def _validate_match(data: dict) -> None:
-    from .match import FINALS, MAX_ROUNDS
+    from .match import FINALS
     rounds = data.get("rounds")
-    if not isinstance(rounds, list) or not 2 <= len(rounds) <= MAX_ROUNDS:
-        raise ValueError(f"a multi-round game needs 'rounds': 2 to {MAX_ROUNDS} saved boards")
+    if not isinstance(rounds, list) or len(rounds) < 2:
+        raise ValueError("a multi-round game needs 'rounds': at least 2 saved boards")
     for i, r in enumerate(rounds):
         if not isinstance(r, dict) or not isinstance(r.get("game_id"), str):
             raise ValueError(f"round {i + 1}: needs 'game_id', the id of a saved board")
@@ -643,7 +643,11 @@ def _validate_match(data: dict) -> None:
 
 
 def _check_boards(data: dict) -> None:
-    """Every round's board has to be in the library, and be a board."""
+    """Every round's board has to be in the library, and be a board. The most rounds is checked here,
+    on saving only, so a longer game saved under an earlier limit can still be played."""
+    from .match import MAX_ROUNDS
+    if len(data["rounds"]) > MAX_ROUNDS:
+        raise ValueError(f"a multi-round game has 2 to {MAX_ROUNDS} rounds, not {len(data['rounds'])}")
     for i, r in enumerate(data["rounds"]):
         try:
             board = json.loads(find(r["game_id"])[0].read_text())
