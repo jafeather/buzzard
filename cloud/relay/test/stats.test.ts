@@ -8,12 +8,48 @@ import { admits, allowed, applyState, bytes, classify, DATA_MAX_BYTES, nextBatch
 const fixtures = new URL("./fixtures/", import.meta.url);
 const load = (f: string) => JSON.parse(readFileSync(new URL(f, fixtures), "utf8"));
 const beat = () => structuredClone(load("heartbeat-interval.json").data);
+const NO_AUDIO = { audio_jobs: [], audio_deliveries: [], audio_queue: null, audio_dropped: null };   // an older hub
+const JOB = { seq: 1, at: "2026-12-27T12:00:00Z", game: "board", trigger: "request", outcome: "ready", questions: 2,
+  clips: 3, cached: 1, remote: 1, local: 1, remote_failures: 1, fallbacks: 1, wav_fallbacks: 0, elapsed_ms: 8000,
+  queue_ms: 1000, paused_ms: 0, remote_ms: 4000, local_ms: 2000, encode_ms: 500, write_ms: 100, audio_ms: 12000,
+  rx_bytes: 240000, stored_bytes: 50000, vm_samples: 1, vm_wait_ms: 400, vm_synth_ms: 3000 };
+const DELIVERY = { seq: 1, at: "2026-12-27T12:00:02.123456Z", client: "apple", outcome: "ready", expected: 3, fetched: 3,
+  elapsed_ms: 9500 };
 
 test("a contract heartbeat passes unchanged", () => {
   const d = beat();
   const r = sanitize(d);
   assert.ok(r.ok);
+  assert.deepEqual(r.data, { ...NO_AUDIO, ...d });
+});
+
+test("audio records pass whole or not at all", () => {
+  const d = { ...beat(), audio_jobs: [JOB], audio_deliveries: [DELIVERY], audio_queue: 2, audio_dropped: 0 };
+  let r = sanitize(d);
+  assert.ok(r.ok);
   assert.deepEqual(r.data, d);
+  const { vm_samples, ...short } = JOB;
+  d.audio_jobs = [short, { ...JOB, clips: 1.5 }, { ...JOB, clips: true }, { ...JOB, clips: "3" }, { ...JOB, game: "chess" },
+    { ...JOB, at: "yesterday" }, { ...JOB, seq: 2, title: "Secret", game_id: "g1", error: "x" }] as any;
+  d.audio_deliveries = [{ ...DELIVERY, client: "Jo's iPad" }, { ...DELIVERY, token: "abc" }] as any;
+  r = sanitize(d);
+  assert.ok(r.ok);
+  assert.deepEqual(r.data.audio_jobs, [{ ...JOB, seq: 2 }]);
+  assert.deepEqual(r.data.audio_deliveries, [DELIVERY]);
+});
+
+test("a heartbeat full of audio and events fits; a marker keeps no audio", () => {
+  const n = Number.MAX_SAFE_INTEGER, many = (o: object) => Array.from({ length: 9 }, (_, i) =>
+    Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === "seq" ? i + 1 : typeof v === "number" ? n : v])));
+  const d = { ...beat(), audio_jobs: many(JOB), audio_deliveries: many(DELIVERY), audio_queue: 0, audio_dropped: 0,
+    events: Array.from({ length: 20 }, () => ({ at: "2026-12-27T12:00:00Z", kind: "error", detail: "x".repeat(120) })) };
+  const r = sanitize(d);
+  assert.ok(r.ok);
+  assert.ok(bytes(r.data) < DATA_MAX_BYTES);
+  assert.deepEqual((r.data.audio_jobs as any[]).map((j) => j.seq), [2, 3, 4, 5, 6, 7, 8, 9]);      // at most 8
+  const m = sanitize({ ...d, reason: "stats_off" });
+  assert.ok(m.ok);
+  assert.deepEqual(Object.keys(m.data).sort(), ["reason", "sent_at", "seq", "stats_gen"]);
 });
 
 test("unknown and nested extra fields are dropped; wrong types become null", () => {
@@ -146,7 +182,7 @@ test("every fixture matches the contract", () => {
       if (it.kind === "metrics" && !fx.bad) {
         const r = sanitize(it.data);
         assert.ok(r.ok, `${f}: ${JSON.stringify(r)}`);
-        assert.deepEqual(r.data, it.data, `${f}: fixture has fields outside the contract`);
+        assert.deepEqual(r.data, it.data.reason === "stats_off" ? it.data : { ...NO_AUDIO, ...it.data }, `${f}: fixture has fields outside the contract`);
       }
     }
   }

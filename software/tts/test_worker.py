@@ -112,6 +112,13 @@ def test_voice_computer_with_the_app_client(tmp_path, monkeypatch):
             assert pc.view()["up"] and asked == ["buzzard-voice"]
             wavs = await asyncio.gather(*(pc.synth("Hello there.", 1.0, fake) for _ in range(5)))
             assert all(w and wave.open(io.BytesIO(w)).getnframes() == 19200 for w in wavs) and pc.made == 5
+            # how long it waited for its turn and took, for the hub's health stats
+            head, _ = srv.answer(b'{"op": "say", "text": "Hi"}')
+            assert head["wait_ms"] >= 0 and head["synth_ms"] >= 0 and "wait_ms" not in srv.answer(b'{"op": "info"}')[0]
+            srv.speaking.acquire()
+            threading.Timer(0.05, srv.speaking.release).start()
+            head, _ = await asyncio.to_thread(srv.answer, b'{"op": "say", "text": "Hi"}')
+            assert 30 < head["wait_ms"] < 5000 and head["synth_ms"] < head["wait_ms"]
             # the same voice id with another file: the audio would be saved under the wrong name
             assert await pc.synth("Hello.", 1.0, {"id": "fake", "sha256": "other"}) is None
             assert not pc.view()["up"] and "different version" in pc.note

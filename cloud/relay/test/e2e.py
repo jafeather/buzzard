@@ -159,7 +159,8 @@ def check_stats(sink: Sink) -> None:
     hb = sink.wait(lambda i: i["kind"] == "metrics" and i["hub_id"] == hub_id, "a heartbeat")
     d = hb["data"]
     assert hb["v"] == 1 and len(hb["id"]) >= 32 and hb["received_at"].endswith("Z"), hb
-    assert set(d) <= {"seq", "sent_at", "reason", "stats_gen", "hub", "system", "app", "counters", "last_game", "events"}, d
+    assert set(d) <= {"seq", "sent_at", "reason", "stats_gen", "hub", "system", "app", "counters", "last_game", "events",
+                      "audio_jobs", "audio_deliveries", "audio_queue", "audio_dropped"}, d
     assert d["reason"] == "boot" and d["hub"]["sim"] is True and "games_started" in d["counters"], d
     assert {e["kind"] for e in d["events"]} >= {"boot"}, d["events"]
     h = sink.headers[-1]

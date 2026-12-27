@@ -1,6 +1,7 @@
 """Health stats ("heartbeats") the hub sends through the relay to its owner's dashboard.
 
 Small and content-free: is the hub up, which version, is the hardware OK, how much is it used.
+How long read-aloud audio takes to make is in there too (audio_stats.py), without saying for which game.
 Never clue text, answers, player names, pictures, scores, network names or addresses.
 The relay only stamps the hub id and forwards (docs/fleet-metrics.md has the contract).
 
@@ -31,6 +32,9 @@ STUCK_AFTER_S = 60        # a button held this long is reported stuck
 COUNTERS = ("games_started", "games_finished", "clues_played", "buzzes", "ai_games_saved", "errors")
 EVENT_KINDS = {"game_started", "game_finished", "game_ended_early", "update_applied", "update_failed",
                "error", "button_fault", "ring_fault", "boot", "shutdown"}
+AUDIO_JOBS_MAX = 8        # audio records per heartbeat; the rest goes with the next ones
+AUDIO_WAITING_MAX = 100   # records kept for later heartbeats
+DATA_MAX_BYTES = 16 * 1024 - 512    # the relay's limit, less room for the empty fields it adds
 REASONS = {"interval", "boot", "game_started", "game_finished", "update", "shutdown", "stats_off"}
 UPDATE_DIR = Path(os.environ.get("BUZZARD_UPDATE_DIR", "/var/lib/buzzard-update"))
 
@@ -65,6 +69,10 @@ def _put(key: str, value) -> None:
 class Metrics:
     def __init__(self) -> None:
         self.events: deque = deque(maxlen=20)      # since the last heartbeat
+        self.audio_jobs: deque = deque()            # records not sent yet, oldest first
+        self.audio_seq = 0                          # numbers them from app start, also over opt-outs
+        self.audio_dropped = 0                      # didn't fit in audio_jobs, since start or opt-in
+        self._audio_last: dict | None = None        # the newest one sent
         self.seq = int(_safe(lambda: _get("seq", 0), 0))
         self._wake = asyncio.Event()
         self._reason = "boot"
@@ -105,6 +113,35 @@ class Metrics:
         if send:
             self.nudge(send)
 
+    def audio_job(self, job: dict) -> None:
+        """One game's audio is done (audio_stats.py). It goes with the next heartbeats, 8 at a time."""
+        if not self.on:
+            return
+        self.audio_seq += 1
+        at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        self.audio_jobs.append({"seq": self.audio_seq, "at": at, **job})
+        self._trim_audio()
+
+    def _trim_audio(self) -> None:
+        while len(self.audio_jobs) > AUDIO_WAITING_MAX:
+            self.audio_jobs.popleft()
+            self.audio_dropped += 1
+
+    def _add_audio(self, data: dict, queued: int) -> None:
+        """Put the waiting records that fit into a heartbeat."""
+        data |= {"audio_jobs": [], "audio_queue": queued, "audio_dropped": self.audio_dropped}
+        room = DATA_MAX_BYTES - _size(data)
+        while self.audio_jobs and len(data["audio_jobs"]) < AUDIO_JOBS_MAX:
+            room -= _size(self.audio_jobs[0]) + 1
+            if room < 0:
+                break
+            data["audio_jobs"].append(self.audio_jobs.popleft())
+
+    def audio_view(self) -> dict:
+        """For cloud_assistants (stats) over MCP."""
+        return {"waiting": len(self.audio_jobs), "dropped": self.audio_dropped, "records": self.audio_seq,
+                "last": self.audio_jobs[-1] if self.audio_jobs else self._audio_last}
+
     def nudge(self, reason: str) -> None:
         """Send a heartbeat now (or as soon as the relay allows) instead of waiting."""
         self._reason = reason if reason in REASONS else "interval"
@@ -121,6 +158,8 @@ class Metrics:
         self.gen += 1
         _safe(lambda: _put("stats_gen", self.gen), None)
         self.events.clear()
+        self.audio_jobs.clear()
+        self.audio_dropped, self._audio_last = 0, None
         self.nudge("interval" if on else "stats_off")
 
     def state(self) -> dict:
@@ -280,15 +319,29 @@ class Metrics:
         if reason == "stats_off":
             return False
         self.check_boot()
+        gen, ok = self.gen, False
         data = await asyncio.to_thread(self.heartbeat, hub, reason, hub.cloud.calls if hub.cloud else 0)
-        ok = await send(data)
+        if gen != self.gen:                     # switched off meanwhile: nothing goes out
+            return False
+        self._add_audio(data, hub.tts.queued() if hub.tts else 0)
+        try:
+            ok = await send(data)
+        finally:
+            if not ok and gen == self.gen:      # not connected: keep them for next time
+                self.events.extendleft(reversed(data["events"]))
+                self.audio_jobs.extendleft(reversed(data["audio_jobs"]))
+                self._trim_audio()
         if ok:
             self._last_sent = time.monotonic()
             self._reason = "interval"
-        else:                                   # not connected: keep the events for next time
-            for e in reversed(data["events"]):
-                self.events.appendleft(e)
+            if gen == self.gen and data["audio_jobs"]:
+                self._audio_last = data["audio_jobs"][-1]
         return ok
+
+
+def _size(data: dict) -> int:
+    """Bytes of UTF-8 JSON, as the relay counts them."""
+    return len(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode())
 
 
 def version() -> str | None:

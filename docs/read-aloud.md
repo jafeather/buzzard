@@ -112,6 +112,8 @@ machine in a homelab, can make the audio instead. It's the same voices and the s
 - **The finished audio is kept on the hub**, so games play offline as before. The hub also keeps its own copy of the voice, and
   only accepts audio made with exactly the same voice file.
 - **See which one is used:** `/diag` → **Voice computer**, or `game_audio` over MCP (`service.computer`).
+- **It says how long it took:** each answer carries `wait_ms` (waiting for other hubs' readings) and `synth_ms`, for the hub's
+  health stats. It keeps and sends nothing else. Hubs also work with a voice computer that's older or newer than they are.
 
 **Set it up once** (4 CPU cores, 2 GB of memory and 10 GB of disk are plenty):
 
@@ -131,6 +133,13 @@ time a hub asks for it (the hub makes the audio itself meanwhile).
 
 Measured on 4 cloud CPU cores (2026-12-26), the 32 readings of a full game: 2.5 s with Norman (medium), 13 s with Cori
 (high). Turning each reading into an MP3 still happens on the hub and comes on top.
+
+### How long it takes
+
+With health stats on, the hub measures each game's audio: how many readings were made and where, and the time spent in the
+queue, on the voice computer, with its own voice, making MP3s and saving. It goes to the owner's dashboard, without anything
+that says which game it was ([fleet-metrics.md](fleet-metrics.md#read-aloud-audio)). The newest record is also in
+`cloud_assistants(action="stats")` over MCP (`hub.audio.last`).
 
 ### Voices
 

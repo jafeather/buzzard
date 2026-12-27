@@ -53,8 +53,8 @@ async def lifespan(app):
     played_watch = asyncio.create_task(hub.watch_played())
     if hub.tts:                                # read clues aloud: make missing audio in the background
         hub.tts.on_progress = hub.broadcast
-        hub.tts.queue_all()
-        hub.tts.queue(hub.game.game_id, front=True)
+        hub.tts.queue_all("startup")
+        hub.tts.queue(hub.game.game_id, front=True, trigger="startup")
         hub.tts.start()
     from . import cloud
     from .mcp_server import mcp_asgi

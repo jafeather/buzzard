@@ -100,6 +100,7 @@ def main() -> None:
                    cwd=os.path.join(ROOT, "software"), env={**os.environ, **env}, check=True)
     os.environ["BUZZARD_STATS_INTERVAL"] = "30"
     os.environ["BUZZARD_STATS_MIN_GAP"] = "3"           # with the relay's METRICS_REFILL_MS=2000
+    os.environ["BUZZARD_TTS"] = "beep"                  # makes audio, with a test tone for a voice
     hub = start_hub(data, PORT)
     hid = hub_id()
     mine = lambda: [i for i in sink.items if i["hub_id"] == hid]
@@ -128,6 +129,14 @@ def main() -> None:
     ok("game: game_started and game_finished heartbeats, counters and last_game filled")
     beat = sink.wait(lambda i: i["hub_id"] == hid and i["kind"] == "metrics" and i["data"]["reason"] == "interval", "interval", 45)
     ok("interval heartbeat on schedule")
+    jobs = {j["seq"]: j for i in mine() if i["kind"] == "metrics" for j in i["data"]["audio_jobs"]}
+    assert jobs and sorted(jobs) == list(range(1, len(jobs) + 1)), jobs
+    assert all(j["outcome"] == "ready" and j["cached"] + j["local"] == j["clips"] > 0 for j in jobs.values()), jobs
+    assert jobs[1]["trigger"] == "startup"              # the library check
+    assert beat["data"]["audio_dropped"] == 0 and beat["data"]["audio_queue"] >= 0
+    assert "Blue thing" not in json.dumps(mine()) and "tiny" not in json.dumps(mine())
+    audio = next(i for i in mine() if i["kind"] == "metrics" and i["data"]["audio_jobs"])
+    ok(f"audio: {len(jobs)} records of games' audio, numbered without gaps, nothing of the games in them")
 
     # --- ingest down, then back: late but in order, same ids ----------------------------------------------
     sink.mode = "down"
@@ -238,7 +247,7 @@ def main() -> None:
     print(f"ALL GOOD ({len(tx)} envelopes; pulled-plug detection {unplug_s} s)")
 
     if os.environ.get("WRITE_FIXTURES"):
-        write_fixtures(hid, tx, {"boot": [con, boot], "heartbeat-interval": beat, "game-started": start,
+        write_fixtures(hid, tx, {"boot": [con, boot], "heartbeat-interval": beat, "audio": audio, "game-started": start,
                                  "game-finished": fin, "late-delivery": late, "replayed": replayed,
                                  "bad-batch": bad_batch, "disconnect-timeout": gone, "opt-out-marker": marker,
                                  "opt-in": back})

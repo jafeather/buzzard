@@ -140,14 +140,17 @@ class Hub:
             *((tts.beep_synth, tts.beep_info) if mode == "beep" else (tts.socket_synth, tts.socket_info)),
             paused=lambda: self.game.phase in ("open", "answering"),
             install=tts.beep_install if mode == "beep" else voices.install,
-            computer=None if mode == "beep" else tts.VoiceComputer())
+            computer=None if mode == "beep" else tts.VoiceComputer(),
+            on_job=metrics.audio_job, measuring=lambda: metrics.on)
         if self.tts:
             self.tts.set_speed(self.settings.get("voice_speed"))
             if self.settings.get("voice") in voices.CATALOG:    # else the installed default
                 self.tts.choose(self.settings["voice"])
-            self.tts.order.clear()
+            self.tts.forget_queue()
             storage.on_save(self._make_audio)
+        self._audio_trigger = "startup"            # why audio is made (audio_stats.TRIGGERS)
         self._resume_match()
+        self._audio_trigger = "request"
         self.read: dict | None = None              # the clue the TV is reading aloud right now
         self.opens_at: float | None = None         # open_after_reading: when buzzing opens by itself
         self._read_target = None                   # what's on screen that could be read
@@ -157,7 +160,7 @@ class Hub:
         """Make a game's audio, also if the host cleared it before."""
         if self.tts:
             self.tts.restore(game_id)
-            self.tts.queue(game_id, front=front)
+            self.tts.queue(game_id, front=front, trigger=self._audio_trigger)
 
     def _resume_match(self) -> None:
         """After a restart: a multi-round game that was between two rounds goes on."""
@@ -892,14 +895,14 @@ class Hub:
                 self.settings["voice"] = voices.check(voice)
                 if self.tts:
                     self.tts.choose(voice)
-                    self.tts.queue(g.game_id, front=True)
+                    self.tts.queue(g.game_id, front=True, trigger="settings")
             if voice_speed is not None:
                 if voice_speed not in tts.SPEEDS:
                     raise ValueError(f"voice_speed must be one of {', '.join(tts.SPEEDS)}")
                 self.settings["voice_speed"] = voice_speed
                 if self.tts:
                     self.tts.set_speed(voice_speed)
-                    self.tts.queue(g.game_id, front=True)
+                    self.tts.queue(g.game_id, front=True, trigger="settings")
             if read_aloud is not None:
                 # On: from the next clue (not the one on screen). Off: stop at once.
                 self.settings["read_aloud"] = bool(read_aloud)
@@ -914,6 +917,8 @@ class Hub:
             if stats_on is not None and bool(stats_on) != self.settings.get("stats_on", True):
                 self.settings["stats_on"] = bool(stats_on)
                 metrics.set_on(bool(stats_on))
+                if self.tts and not stats_on:
+                    self.tts.forget_jobs()
             if theme is not None:
                 from . import themes
                 if theme != "auto" and theme not in themes.all_themes():
