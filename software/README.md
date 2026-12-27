@@ -55,6 +55,7 @@ pytest
 | `buzzard/chatgpt.py`, `buzzard/ai_accounts.py`, `buzzard/maker.py` | Making a game with the owner's ChatGPT plan or Claude/OpenAI key: the accounts, and the job that writes and checks the game. See [../docs/make-a-game.md](../docs/make-a-game.md) |
 | `buzzard/voices.py`, `voices.json` | The voices the host can pick, and downloading them |
 | `buzzard/tts.py` | Read clues aloud: text preparation, audio cache, the queue that asks the voice service (`tts/`, GPL-3.0, its own program) for audio |
+| `buzzard/audio_stats.py` | How long each game's audio took to make and where the time went, for the health stats ([docs/fleet-metrics.md](../docs/fleet-metrics.md#read-aloud-audio)) |
 | `buzzard/nfc.py`, `buzzard/cards.py` | Optional NFC card reader (PN532 on a serial port, `BUZZARD_NFC`) and the saved cards. See [../docs/nfc.md](../docs/nfc.md) |
 | `buzzard/storage.py` | Game library: built-in games + saved games in `$BUZZARD_DATA` (default `~/.buzzard`), stars, validation |
 | `buzzard/static/` | `tv.html`, `host.html` (running the game), `settings.html` (setup), `host.css` (both), `shared.js`, `sounds.js`, `theme.css` (palette), `img/` (mascot, logo, stage, icons), `fonts/` (Lilita One + Nunito, bundled for offline use, SIL Open Font License) |

@@ -1,0 +1,123 @@
+{
+  "v": 1,
+  "id": "132224ff-66c8-4575-9f6b-752610940b6a",
+  "kind": "metrics",
+  "hub_id": "hubsim01",
+  "session": 1,
+  "order": 3,
+  "received_at": "2026-12-27T16:09:35.846Z",
+  "data": {
+    "seq": 2,
+    "sent_at": "2026-12-27T16:09:35Z",
+    "reason": "game_started",
+    "stats_gen": 0,
+    "hub": {
+      "version": "4a43e20",
+      "updated_at": null,
+      "boot_id": "00b2fb7b",
+      "uptime_s": 3,
+      "theme": "classic",
+      "sim": true
+    },
+    "system": {
+      "cpu_temp_c": null,
+      "load1": 0.57,
+      "mem_used_pct": 5,
+      "disk_used_pct": 4,
+      "net": "ethernet",
+      "wifi_rssi_dbm": null,
+      "throttled": null
+    },
+    "app": {
+      "tv_screens": 0,
+      "host_pages": 0,
+      "phase": "board",
+      "buttons": {
+        "host": "ok",
+        "red": "ok",
+        "green": "ok",
+        "blue": "ok",
+        "yellow": "ok"
+      },
+      "ring": "missing",
+      "cloud_calls_since_boot": 0
+    },
+    "counters": {
+      "games_started": 1,
+      "games_finished": 0,
+      "clues_played": 0,
+      "buzzes": 0,
+      "ai_games_saved": 0,
+      "errors": 0
+    },
+    "last_game": null,
+    "events": [
+      {
+        "at": "2026-12-27T16:09:32Z",
+        "kind": "game_started",
+        "detail": ""
+      }
+    ],
+    "audio_jobs": [
+      {
+        "seq": 1,
+        "at": "2026-12-27T16:09:32.967433Z",
+        "game": "board",
+        "trigger": "startup",
+        "outcome": "ready",
+        "questions": 1,
+        "clips": 1,
+        "cached": 0,
+        "remote": 0,
+        "local": 1,
+        "remote_failures": 0,
+        "fallbacks": 0,
+        "wav_fallbacks": 0,
+        "elapsed_ms": 419,
+        "queue_ms": 339,
+        "paused_ms": 0,
+        "remote_ms": 0,
+        "local_ms": 3,
+        "encode_ms": 71,
+        "write_ms": 0,
+        "audio_ms": 620,
+        "rx_bytes": 0,
+        "stored_bytes": 4120,
+        "vm_samples": 0,
+        "vm_wait_ms": 0,
+        "vm_synth_ms": 0
+      },
+      {
+        "seq": 2,
+        "at": "2026-12-27T16:09:34.998989Z",
+        "game": "board",
+        "trigger": "startup",
+        "outcome": "ready",
+        "questions": 31,
+        "clips": 32,
+        "cached": 0,
+        "remote": 0,
+        "local": 32,
+        "remote_failures": 0,
+        "fallbacks": 0,
+        "wav_fallbacks": 0,
+        "elapsed_ms": 2449,
+        "queue_ms": 44,
+        "paused_ms": 0,
+        "remote_ms": 0,
+        "local_ms": 112,
+        "encode_ms": 1887,
+        "write_ms": 13,
+        "audio_ms": 27520,
+        "rx_bytes": 0,
+        "stored_bytes": 179167,
+        "vm_samples": 0,
+        "vm_wait_ms": 0,
+        "vm_synth_ms": 0
+      }
+    ],
+    "audio_deliveries": [],
+    "audio_queue": 2,
+    "audio_dropped": 0
+  }
+}

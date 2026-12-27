@@ -5,7 +5,7 @@ hub is up, current on software, its buttons and lights work, and how much it get
 is only the transport: it checks each heartbeat against this contract, stamps it, and forwards it to
 an ingest URL the owner runs. Nothing is stored or shown in Cloudflare beyond a short retry buffer.
 
-**Never sent:** clue text, answers, player or hub names, pictures, scores, Wi-Fi network names, addresses.
+**Never sent:** clue text, answers, player or hub names, game titles or ids, pictures, scores, Wi-Fi network names, addresses.
 
 ## Setup (owner)
 
@@ -37,7 +37,8 @@ A hub's id is on its diagnostics page (`/diag`, Cloud line: "connected to … as
 
 Turning it off is a real cutoff:
 
-- The hub drops anything it had waiting and stops collecting events.
+- The hub drops anything it had waiting and stops collecting events. That includes the timing of audio it's making at that
+  moment: the audio is finished, but nothing about it is sent, also not after stats are switched back on.
 - It sends one final `stats_off` marker that holds only `seq`, `sent_at`, `reason` and `stats_gen`.
   It resends the marker on every connection until the relay acknowledges it.
 - The relay empties that hub's outbox and stops forwarding its heartbeats and connect/disconnect
@@ -139,7 +140,15 @@ dropped.
                "ai_games_saved": 12, "errors": 3},
   "last_game": {"started_at": "2026-12-16T00:12:40Z", "finished_at": "2026-12-16T00:58:03Z",
                 "players": 4, "clues": 30},
-  "events": [{"at": "2026-12-17T14:40:11Z", "kind": "update_applied", "detail": "9f56fa4->82bae31"}]
+  "events": [{"at": "2026-12-17T14:40:11Z", "kind": "update_applied", "detail": "9f56fa4->82bae31"}],
+  "audio_jobs": [{"seq": 1, "at": "2026-12-17T14:41:02.512034Z", "game": "board", "trigger": "request", "outcome": "ready",
+                  "questions": 31, "clips": 32, "cached": 1, "remote": 30, "local": 1, "remote_failures": 1,
+                  "fallbacks": 1, "wav_fallbacks": 0, "elapsed_ms": 21400, "queue_ms": 200, "paused_ms": 0,
+                  "remote_ms": 9100, "local_ms": 3900, "encode_ms": 7600, "write_ms": 300, "audio_ms": 171000,
+                  "rx_bytes": 7400000, "stored_bytes": 1026000, "vm_samples": 30, "vm_wait_ms": 40, "vm_synth_ms": 7900}],
+  "audio_deliveries": [],
+  "audio_queue": 0,
+  "audio_dropped": 0
 }
 ```
 
@@ -158,9 +167,52 @@ dropped.
 - `events`: at most 20 since the last heartbeat. Kinds: `boot`, `shutdown`, `game_started`,
   `game_finished`, `game_ended_early`, `update_applied`, `update_failed`, `error`, `button_fault`,
   `ring_fault`. `detail` is a short code, never free text (an `error` gives `module:ExceptionType`).
+- `audio_jobs`, `audio_deliveries`, `audio_queue` and `audio_dropped`: see below. From a hub older than these, the
+  relay sends empty lists and `null`.
 - Any value can be `null` when unknown, such as no Wi-Fi signal on Ethernet or no temperature in
   the simulator.
 - `sim: true` marks the desktop simulator.
+
+### Read-aloud audio
+
+How long it takes to make a game's [read-aloud audio](read-aloud.md), and where the time goes. A record is about one game
+but doesn't say which. Every field is required, all numbers are whole and not negative, and the relay drops a record with
+anything wrong in it. Code: `software/buzzard/audio_stats.py` and the queue in `tts.py`.
+
+**`audio_jobs`**: one record when a game's audio is `ready`, `failed` or `cancelled`. At most 8 per heartbeat, oldest first;
+more wait for the next ones, so audio never delays or enlarges a heartbeat past its limit.
+
+| Field | Meaning |
+| --- | --- |
+| `seq` | 1, 2, 3… since the app started (with `hub.boot_id` it identifies the record). A record that couldn't be sent is sent again unchanged. Not reset when stats are switched off and on |
+| `at` | When it ended (UTC) |
+| `game` | `board` or `ladder` (each round of a multi-round game is a board) |
+| `trigger` | Why it was first queued: `request` (saved, loaded, or asked for), `startup` (the library check when the app starts), `settings` (another voice or speed), `background` (anything else) |
+| `outcome` | `ready`: every reading was checked to be there. `failed`: the voice couldn't make one. `cancelled`: the game was changed, cleared or deleted meanwhile, or the voice or speed was |
+| `questions` | Clues plus the final clue, or a quiz ladder's questions |
+| `clips` | All readings: `questions`, the final's category, and a ladder's answers |
+| `cached`, `remote`, `local` | Readings that were there already (or are said twice in the game), made by the voice computer, and made by the hub. For `ready` they add up to `clips` |
+| `remote_failures` | Requests to the voice computer that failed. Not the minute that the hub then leaves it alone, and 0 on a hub that has none |
+| `fallbacks` | `local` readings made because the voice computer didn't answer |
+| `wav_fallbacks` | New readings kept as WAV because making the MP3 failed |
+| `elapsed_ms` | From first queued to the end. A pause, a retry or a more urgent game in between doesn't start a new record |
+| `queue_ms` | Until the hub first started on it |
+| `paused_ms` | Waiting because buzzing was open or a player was answering |
+| `remote_ms` | Requests to the voice computer until the audio was in, failed ones included |
+| `local_ms` | The hub's own voice, failed tries included |
+| `encode_ms`, `write_ms` | Adding the silence and making the MP3; saving it |
+| `audio_ms`, `stored_bytes` | Length and size of the new readings |
+| `rx_bytes` | WAV received from the voice computer |
+| `vm_samples`, `vm_wait_ms`, `vm_synth_ms` | Of the `remote` readings, how many came with the voice computer's own times, and those times added up: waiting for its turn, and making the audio. They're part of `remote_ms`. All 0 with a voice computer that doesn't send them yet |
+
+A stopped or restarted app sends no record for what it hadn't finished; the next start makes the rest, as a `startup` job.
+
+**`audio_queue`** is how many games are waiting for audio right now, the one being made included. **`audio_dropped`** counts
+records lost because more than 100 were waiting, since the app started or stats were switched on.
+
+**`audio_deliveries`** (at most 8) is for how long a screen takes to have all of a game's audio after it's put on the TV:
+`seq`, `at`, `client` (`web`, `apple`, `unknown`), `outcome` (`ready`, `failed`, `timeout`, `no_screen`), `expected`,
+`fetched`, `elapsed_ms`. The relay passes these on, but **no hub sends them yet**.
 
 ## Fixtures and tests
 
@@ -173,6 +225,7 @@ replaced by `hubsim01`:
 - `bad-batch`: one envelope the ingest refuses.
 - `disconnect-timeout`: a pulled plug.
 - `opt-out-marker` and `opt-in`.
+- `audio`: a heartbeat with `audio_jobs`, made with the simulator's test tone. The others are from a hub older than those.
 - `transcript-1`: everything from one run, in `order`.
 
 - `npm test` (in `cloud/relay`) checks the contract code, and checks every fixture against it.

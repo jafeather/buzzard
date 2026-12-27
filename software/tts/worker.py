@@ -13,7 +13,7 @@ Keeps one voice loaded and answers requests on a Unix socket, one at a time:
     -> {"op": "info"}\\n
     <- {"ok": true, "bytes": 0, "id": ..., "sha256": ..., "name": ..., "license": ..., "threads": n}\\n
     -> {"op": "say", "text": "...", "length_scale": 1.0}\\n
-    <- {"ok": true, "bytes": N, "id": ..., "sha256": ...}\\n + N bytes of WAV (mono, 16-bit)
+    <- {"ok": true, "bytes": N, "id": ..., "sha256": ..., "synth_ms": t}\\n + N bytes of WAV (mono, 16-bit)
     <- {"ok": false, "error": "..."}\\n on a bad request
 
 Both take an optional "voice": "<id>": if another voice is loaded, that one is loaded first, from
@@ -139,8 +139,10 @@ def handle(voice: Voice, line: bytes) -> tuple[dict, bytes]:
             if not 0.5 <= scale <= 2.0:
                 raise ValueError("length_scale must be 0.5 to 2.0")
             voice.use(req.get("voice"))
+            t = time.monotonic()
             wav = voice.say(text, scale)
-            return {"ok": True, "bytes": len(wav), "id": voice.info["id"], "sha256": voice.info["sha256"]}, wav
+            return {"ok": True, "bytes": len(wav), "id": voice.info["id"], "sha256": voice.info["sha256"],
+                    "synth_ms": round((time.monotonic() - t) * 1000, 3)}, wav
         raise ValueError("op must be info or say")
     except Exception as e:                  # noqa: BLE001 - one bad request never stops the service
         return {"ok": False, "error": str(e)[:300]}, b""

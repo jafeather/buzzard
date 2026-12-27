@@ -225,7 +225,8 @@ class CloudLink:
         with them (forwarding? waiting, dropped, ingest problems). docs/fleet-metrics.md"""
         from .metrics import metrics
         out: dict = {"hub": {"on": metrics.on, "gen": metrics.gen, "seq": metrics.seq,
-                             "last_sent_s_ago": round(time.monotonic() - metrics._last_sent) if metrics._last_sent else None}}
+                             "last_sent_s_ago": round(time.monotonic() - metrics._last_sent) if metrics._last_sent else None,
+                             "audio": metrics.audio_view()}}
         try:
             out["relay"] = (await self._api("GET", "/hub/api/status")).get("stats")
         except RuntimeError as e:

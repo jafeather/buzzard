@@ -108,7 +108,7 @@ the code from the TV.
 | `wifi_status` | The hub's network: current Wi-Fi and signal, Ethernet, hotspot on/off, saved networks, last join attempt, and the setup hotspot's name, password and address (`setup_wifi`; the page opens by itself on a phone that joins); `scan=true` adds networks in range |
 | `add_wifi` | Save a network (`ssid`, `password`, `connect_now`). Joining runs in the background; on failure the hub returns to its previous network or hotspot. Only when the user asks |
 | `forget_wifi` | Delete a saved network (not the one in use). Ask the user first |
-| `cloud_assistants` | Cloud AI through the relay: `status` (connection, connector address), `list` linked assistants, `link_code` (one-time code to type on the relay's sign-in page), `remove` (by `link_id`; ask first), `stats` (health stats: sent by this hub? forwarded by the relay? waiting, dropped, ingest problems; see [fleet-metrics.md](fleet-metrics.md)). Local only |
+| `cloud_assistants` | Cloud AI through the relay: `status` (connection, connector address), `list` linked assistants, `link_code` (one-time code to type on the relay's sign-in page), `remove` (by `link_id`; ask first), `stats` (health stats: sent by this hub? forwarded by the relay? waiting, dropped, ingest problems; `hub.audio.last` is how long the newest game's read-aloud audio took and where the time went; see [fleet-metrics.md](fleet-metrics.md#read-aloud-audio)). Local only |
 | `test_ring` | Show `red`/`green`/`blue`/`yellow`/`white`/`rainbow`/`chase`/`off` on the lid ring for 0.5–60 s; `auto` returns it to the game |
 
 A newly loaded game opens on the TV's title screen (`started: false` in `get_status`); `start`, the host button or

@@ -8,6 +8,7 @@ export const BODY_MAX_BYTES = 1024 * 1024;      // one POST to the ingest
 export const BATCH_MAX = 50;
 export const EVENTS_MAX = 20;
 export const DETAIL_MAX = 120;
+export const AUDIO_MAX = 8;                     // audio records of each kind in one heartbeat
 
 export type Kind = "metrics" | "hub_connected" | "hub_disconnected";
 export type Envelope = {
@@ -28,6 +29,19 @@ export const REASONS = ["interval", "boot", "game_started", "game_finished", "up
 export const EVENT_KINDS = ["boot", "shutdown", "game_started", "game_finished", "game_ended_early",
   "update_applied", "update_failed", "error", "button_fault", "ring_fault"] as const;
 
+// Read-aloud audio: one record per game made (or given up), and one per game fetched by a screen.
+const AUDIO_JOB: Shape = {
+  seq: "int", at: "iso", game: ["board", "ladder"], trigger: ["request", "startup", "settings", "background"],
+  outcome: ["ready", "failed", "cancelled"], questions: "int", clips: "int", cached: "int", remote: "int",
+  local: "int", remote_failures: "int", fallbacks: "int", wav_fallbacks: "int", elapsed_ms: "int",
+  queue_ms: "int", paused_ms: "int", remote_ms: "int", local_ms: "int", encode_ms: "int", write_ms: "int",
+  audio_ms: "int", rx_bytes: "int", stored_bytes: "int", vm_samples: "int", vm_wait_ms: "int", vm_synth_ms: "int",
+};
+const AUDIO_DELIVERY: Shape = {
+  seq: "int", at: "iso", client: ["web", "apple", "unknown"], outcome: ["ready", "failed", "timeout", "no_screen"],
+  expected: "int", fetched: "int", elapsed_ms: "int",
+};
+
 const HEARTBEAT: Shape = {
   seq: "int", sent_at: "iso", reason: REASONS, stats_gen: "int",
   hub: { version: "str", updated_at: "iso", boot_id: "str", uptime_s: "int", theme: "str", sim: "bool" },
@@ -40,6 +54,8 @@ const HEARTBEAT: Shape = {
     ai_games_saved: "int", errors: "int" },
   last_game: { nullable: { started_at: "iso", finished_at: "iso", players: "int", clues: "int" } },
   events: { list: { at: "iso", kind: EVENT_KINDS, detail: "str" }, max: EVENTS_MAX },
+  audio_jobs: { list: AUDIO_JOB, max: AUDIO_MAX }, audio_deliveries: { list: AUDIO_DELIVERY, max: AUDIO_MAX },
+  audio_queue: "int", audio_dropped: "int",       // null: a hub that doesn't measure this yet
 };
 const REQUIRED = ["seq", "sent_at", "reason", "stats_gen"];
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/;

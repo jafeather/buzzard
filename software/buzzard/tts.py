@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from . import storage, tailnet, voices
+from .audio_stats import Job, questions, required, revision
 
 log = logging.getLogger("buzzard.tts")
 
@@ -211,22 +212,28 @@ async def _encode_mp3(wav: bytes) -> bytes | None:
     return out
 
 
-async def store(k: str, wav: bytes) -> dict:
-    """Save one reading (MP3 if ffmpeg works, else WAV) with its length."""
-    wav, ms = _pad_wav(wav, END_PAD_S)
-    mp3 = await _encode_mp3(wav)
+async def store(k: str, wav: bytes, job: Job) -> tuple[str, int, int]:
+    """Save one reading (MP3 if ffmpeg works, else WAV) with its length: (ext, length in ms, bytes)."""
+    with job.timing("encode"):
+        wav, ms = _pad_wav(wav, END_PAD_S)
+        mp3 = await _encode_mp3(wav)
     ext, data = ("mp3", mp3) if mp3 else ("wav", wav)
-    d = cache_dir()
-    tmp = d / f".{k}.{ext}.part"
-    tmp.write_bytes(data)
-    tmp.replace(d / f"{k}.{ext}")
-    (d / f"{k}.json").write_text(json.dumps({"ms": ms, "ext": ext, "made": int(time.time())}))
-    return lookup(k)
+    with job.timing("write"):
+        d = cache_dir()
+        tmp = d / f".{k}.{ext}.part"
+        tmp.write_bytes(data)
+        tmp.replace(d / f"{k}.{ext}")
+        (d / f"{k}.json").write_text(json.dumps({"ms": ms, "ext": ext, "made": int(time.time())}))
+    return ext, ms, len(data)
 
 
 # --- the voice service ----------------------------------------------------------------------
 class VoiceDown(Exception):
     """The voice service isn't running (or isn't installed)."""
+
+
+class NoComputer(VoiceDown):
+    """The owner has no voice computer (or this hub isn't on their Tailscale network)."""
 
 
 class _Changed(Exception):
@@ -284,6 +291,7 @@ class VoiceComputer:
     def __init__(self):
         self.addresses: tuple[str, str] | None = None      # (the hub's, its) while it works
         self.note = "not looked for yet"                   # why it isn't used
+        self.exists = False                                # there is one, working or not
         self.made = 0                                      # readings it made since start
         self._retry_at = 0.0                               # monotonic time to try again after a failure
 
@@ -291,7 +299,7 @@ class VoiceComputer:
         if not self.addresses:
             me, it, why = await asyncio.to_thread(tailnet.find, None, tailnet.VOICE)
             if why:
-                raise VoiceDown(why)
+                raise (VoiceDown if why == tailnet.off(tailnet.VOICE) else NoComputer)(why)
             self.addresses = (me, it)
         return await _ask(req, timeout, self.addresses)
 
@@ -300,15 +308,21 @@ class VoiceComputer:
         if note != self.note:
             log.info("voice computer not used, making audio on the hub: %s", note)
         self.addresses, self.note = None, note
+        self.exists = not isinstance(e, NoComputer)
         # It answered but can't do it yet (fetching the voice): ask again sooner.
         self._retry_at = time.monotonic() + (RETRY_S if isinstance(e, VoiceDown) else RETRY_S / 4)
 
-    async def synth(self, text: str, length_scale: float, voice: dict) -> bytes | None:
+    async def synth(self, text: str, length_scale: float, voice: dict, job: Job | None = None) -> bytes | None:
+        """The WAV, or None if the hub has to make it. job: where the time it took is counted."""
         if time.monotonic() < self._retry_at:
             return None
+        job = job or Job()
+        spent = job.seconds["remote"]
         try:
-            head, wav = await self._request({"op": "say", "text": text, "length_scale": length_scale,
-                                             "voice": voice.get("id")}, 30)
+            with job.timing("remote"):
+                head, wav = await self._request({"op": "say", "text": text, "length_scale": length_scale,
+                                                 "voice": voice.get("id")}, 30)
+            job.received(head, len(wav))
             # Files are named after the hub's voice file, so it has to be the very same voice.
             if (head.get("id"), head.get("sha256")) != (voice.get("id"), voice.get("sha256")):
                 raise VoiceDown(f"{tailnet.VOICE} has a different version of this voice")
@@ -320,8 +334,12 @@ class VoiceComputer:
                 raise VoiceDown(f"{tailnet.VOICE} sent a broken recording: {e}") from e
         except Exception as e:              # noqa: BLE001 - whatever it is, the hub makes this one
             self._failed(e)
+            if self.exists:
+                job.counts["remote_failures"] += 1
+            else:                           # no such computer: looking for it wasn't an attempt
+                job.seconds["remote"] = spent
             return None
-        self.note = ""
+        self.note, self.exists = "", True
         self.made += 1
         return wav
 
@@ -329,7 +347,7 @@ class VoiceComputer:
         """Is it there? For /diag, and so that it's used again soon after it comes back."""
         try:
             await self._request({"op": "info"}, 30)
-            self.note, self._retry_at = "", 0.0
+            self.note, self.exists, self._retry_at = "", True, 0.0
         except Exception as e:              # noqa: BLE001
             self._failed(e)
 
@@ -344,6 +362,17 @@ class VoiceComputer:
 
 
 # --- the queue ----------------------------------------------------------------------------
+class Work:
+    """A queued game's audio in one version: its text, voice and speed. If any of them changes, the
+    game gets a new Work, and the old one (and its Job) is given up."""
+
+    def __init__(self, texts: dict[str, str], speed: float, voice: tuple):
+        self.revision, self.speed, self.voice = revision(texts), speed, voice
+        self.texts = required(texts)
+        self.begun = False
+        self.job: Job | None = None         # None: not measured (health stats were off when it began)
+
+
 class Maker:
     """Works through games in priority order and makes any reading that's missing.
 
@@ -357,7 +386,9 @@ class Maker:
                  info: Callable[[str | None], Awaitable[dict]] = socket_info,
                  paused: Callable[[], bool] = lambda: False,
                  install: Callable[[str, Callable], Awaitable[None]] = voices.install,
-                 computer: VoiceComputer | None = None):
+                 computer: VoiceComputer | None = None,
+                 on_job: Callable[[dict], None] | None = None,
+                 measuring: Callable[[], bool] = lambda: False):
         self.synth, self.info, self.paused, self.install = synth, info, paused, install
         self.computer = computer           # asked first; `synth` is the hub's own voice, the backup
         self.choice: str | None = None     # the voice the host picked; None = the installed default
@@ -370,6 +401,8 @@ class Maker:
         self.speed = 1.0
         self.order: list[str] = []         # game ids still to check, first = next
         self.current: str | None = None    # game being worked on
+        self.work: dict[str, Work] = {}    # game id -> what's being made for it, while it's queued
+        self.on_job, self.measuring = on_job, measuring    # how long it took, for the health stats
         self.made = 0                      # readings made since start (/diag)
         self._wake = asyncio.Event()
         self._task: asyncio.Task | None = None
@@ -398,7 +431,7 @@ class Maker:
         if s != self.speed:
             self.speed = s
             self._status.clear()
-            self.queue_all()
+            self.queue_all("settings")
 
     def choose(self, voice: str | None) -> None:
         """Use this voice from now on (None: whatever the voice service was installed with).
@@ -406,6 +439,8 @@ class Maker:
         if voice == self.choice and not self.voice_error:
             return
         self.choice, self.voice_error, self.switching = voice, "", True
+        for g in self.order:
+            self._plan(g, "settings")
         self._wake.set()
 
     # what's ready
@@ -482,6 +517,8 @@ class Maker:
         otherwise the next start would make it all again)."""
         storage.save_audio_cleared(storage.audio_cleared() | game_ids)
         self.order = [g for g in self.order if g not in game_ids]
+        for g in game_ids:
+            self._finish(g, "cancelled")
         self._delete_cleared(game_ids)
 
     def restore(self, game_id: str) -> None:
@@ -510,10 +547,63 @@ class Maker:
         out[""] = sum(n for k, n in sizes.items() if k not in used)
         return out
 
+    # what's being made, and how long it takes (audio_stats.py)
+    def _target(self) -> tuple:
+        """(id, sha256) of the voice that new audio will be in; None for what isn't known yet."""
+        if self.switching:
+            return self.choice, None
+        return (self.voice.get("id"), self.voice.get("sha256")) if self.voice else (None, None)
+
+    def _plan(self, game_id: str, trigger: str, texts: dict[str, str] | None = None) -> None:
+        """Note what a queued game needs. Goes on with the work in hand if nothing changed; otherwise
+        that is cancelled and new work starts. texts: the game as it is now, if it may have changed."""
+        old, voice = self.work.get(game_id), self._target()
+        if texts is None and old:
+            texts = old.texts
+        if texts is None:
+            try:
+                texts = game_texts(storage.load(game_id))
+            except (ValueError, FileNotFoundError):
+                texts = {}
+        texts = required(texts)
+        if old:
+            same_voice = all(a is None or b is None or a == b for a, b in zip(old.voice, voice))
+            if (old.revision, old.speed) == (revision(texts), self.speed) and same_voice:
+                old.voice = tuple(b if a is None else a for a, b in zip(old.voice, voice))
+                return
+            self._finish(game_id, "cancelled")
+        new = self.work[game_id] = Work(texts, self.speed, voice)
+        if texts and self.measuring():
+            new.job = Job("ladder" if "q0" in texts else "board", trigger, questions(texts), len(texts))
+
+    def _finish(self, game_id: str, outcome: str) -> None:
+        w = self.work.pop(game_id, None)
+        if w and w.job and self.on_job:
+            self.on_job(w.job.record(outcome))
+
+    def forget_jobs(self) -> None:
+        """Health stats were switched off: drop what was measured. The audio is still made."""
+        for w in self.work.values():
+            w.job = None
+
+    def forget_queue(self) -> None:
+        self.order.clear()
+        self.work.clear()
+
+    def queued(self) -> int:
+        """Games waiting for audio, the one being worked on included."""
+        return len({*self.order, *([self.current] if self.current else [])})
+
     # queueing
-    def queue(self, game_id: str, front: bool = False) -> None:
+    def queue(self, game_id: str, front: bool = False, trigger: str = "request") -> None:
+        """trigger: why (audio_stats.TRIGGERS), if it isn't queued already."""
         if game_id in storage.audio_cleared():
             return
+        try:
+            texts = game_texts(storage.load(game_id))
+        except (ValueError, FileNotFoundError):
+            texts = {}
+        self._plan(game_id, trigger, texts)
         if game_id in self.order:
             self.order.remove(game_id)
         if front:
@@ -522,7 +612,7 @@ class Maker:
             self.order.insert(1 if self.order else 0, game_id)
         self._wake.set()
 
-    def queue_all(self) -> None:
+    def queue_all(self, trigger: str = "background") -> None:
         """Every game in the library, newest file first (the loaded game is bumped separately)."""
         cleared = storage.audio_cleared()
         items = [g for g in storage.list_all(include_archived=False) if g["id"] not in cleared]
@@ -534,6 +624,8 @@ class Maker:
         for g in sorted(items, key=mtime, reverse=True):
             if g["id"] not in self.order:
                 self.order.append(g["id"])
+        for g in self.order:                # also those queued before, if the voice or the speed changed
+            self._plan(g, trigger)
         self._wake.set()
 
     # the worker loop
@@ -590,8 +682,14 @@ class Maker:
             if choice == self.choice:       # else picked again meanwhile: go round once more
                 self.switching = False
             self.up, self.error = True, ""
+            for w in self.work.values():    # nothing made yet: it's simply made in this voice
+                if not w.begun:
+                    w.voice = self._target()
             if before and self.voice != before:
-                self.queue_all()            # every game again, in the new voice
+                self.queue_all("settings")  # every game again, in the new voice
+            else:
+                for g in self.order:
+                    self._plan(g, "settings")
         except _Changed:
             return False
         except Exception as e:              # noqa: BLE001 - service missing, starting, crashed
@@ -623,7 +721,7 @@ class Maker:
                     await self._sleep(RETRY_S)
                 continue
             game_id = self.order[0]
-            self.current = game_id
+            self.current, work = game_id, self.work.get(game_id)
             try:
                 done = await self.make_game(game_id)
             except VoiceDown as e:
@@ -632,13 +730,15 @@ class Maker:
                 done = False
             except Exception:               # noqa: BLE001 - one bad game mustn't stop the queue
                 log.exception("making audio for %s failed", game_id)
-                done = True
+                done = self.work.get(game_id) is work       # else it was changed meanwhile: try that
+                if done:
+                    self._finish(game_id, "failed")
             finally:
                 self.current = None
             if game_id in storage.audio_cleared():      # cleared while it was being made
                 self._delete_cleared({game_id})
-            if done and self.order and self.order[0] == game_id:
-                self.order.pop(0)
+            if done and game_id in self.order:              # perhaps no longer first
+                self.order.remove(game_id)
             self._status.pop(game_id, None)
             if self.on_progress:
                 await self.on_progress()
@@ -652,29 +752,51 @@ class Maker:
 
     async def make_game(self, game_id: str) -> bool:
         """Make every missing reading of one game. Returns False if it was interrupted to let a
-        more urgent game go first (it stays in the queue)."""
+        more urgent game go first, or if the game, the voice or the speed changed meanwhile (it stays
+        in the queue)."""
         try:
-            data = storage.load(game_id)
+            texts = required(game_texts(storage.load(game_id)))
         except (ValueError, FileNotFoundError):
+            self._finish(game_id, "cancelled")
             return True
-        for text in game_texts(data).values():
+        if game_id in self.work:
+            self._plan(game_id, "background", texts)    # its file was changed without a save
+        work = self.work.get(game_id)
+        if work:
+            work.begun = True
+            if work.job:
+                work.job.begin()
+        for name, text in texts.items():
             if game_id in storage.audio_cleared():
                 return True                 # cleared meanwhile
-            while self.paused():
-                await asyncio.sleep(0.5)
-            if self.switching or (self.order and self.order[0] != game_id):
-                return False                # another voice, or something more urgent arrived
-            if not text or self.find(text):
+            job = work and work.job or Job()            # looked up each time: stats may be switched off
+            if self.paused():
+                with job.timing("paused"):
+                    while self.paused():
+                        await asyncio.sleep(0.5)
+            if self.switching or (self.order and self.order[0] != game_id) or self.work.get(game_id) is not work:
+                return False                # another voice, something more urgent, or a changed game
+            if self.find(text):
+                job.cached(name)
                 continue
             k = key(self.voice, self.speed, text)
-            wav = await self.computer.synth(text, self.speed, self.voice) if self.computer else None
+            wav = await self.computer.synth(text, self.speed, self.voice, job) if self.computer else None
+            source, fallback = "remote", False
             if wav is None:
-                wav = await self.synth(text, self.speed, self.voice.get("id"))
-            await store(k, wav)
+                source, fallback = "local", bool(self.computer and self.computer.exists)
+                with job.timing("local"):
+                    wav = await self.synth(text, self.speed, self.voice.get("id"))
+            ext, ms, size = await store(k, wav, job)
+            job.stored(name, source, fallback, ext, ms, size)
             self.made += 1
             self._status.pop(game_id, None)
             if self.on_progress:
                 await self.on_progress()
+        if game_id in storage.audio_cleared():
+            return True
+        if self.switching or self.work.get(game_id) is not work:
+            return False                    # changed during the last reading: go through it again
+        self._finish(game_id, "ready" if all(map(self.find, texts.values())) else "failed")
         return True
 
     def collect_garbage(self) -> int:

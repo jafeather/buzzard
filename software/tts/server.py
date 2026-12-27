@@ -17,6 +17,7 @@ import json
 import os
 import socketserver
 import threading
+import time
 import urllib.request
 
 import worker
@@ -90,8 +91,12 @@ class Server(socketserver.ThreadingTCPServer):
             voice = None
         if isinstance(voice, str) and self.missing(voice):
             return {"ok": False, "error": f"buzzard-voice is still downloading {voice}"}, b""
+        t = time.monotonic()
         with self.speaking:
-            return worker.handle(self.voice, line)
+            waited = time.monotonic() - t
+            head, body = worker.handle(self.voice, line)
+        # With synth_ms, for the hub's health stats (docs/fleet-metrics.md). Nothing is kept here.
+        return ({**head, "wait_ms": round(waited * 1000, 3)} if body else head), body
 
 
 class Handler(socketserver.StreamRequestHandler):

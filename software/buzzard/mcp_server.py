@@ -849,7 +849,9 @@ async def cloud_assistants(action: Literal["status", "list", "link_code", "remov
     AI app (codes from several hubs can go in one sign-in). remove: unlink one by link_id; it stops
     working on this hub at once (ask the user first). stats: health stats (docs/fleet-metrics.md):
     whether this hub sends them, and whether the relay forwards them (waiting, dropped, ingest
-    problems). Not available to cloud assistants.
+    problems). hub.audio: how long making read-aloud audio takes: last = the newest game's counts and
+    times (*_ms: elapsed, queue, paused, remote = the owner's voice computer, local = the hub's own
+    voice, encode, write), records = how many since the app started. Not available to cloud assistants.
     """
     if not hub.cloud or not hub.cloud.status()["configured"]:
         raise ValueError("cloud assistants aren't set up on this hub (see docs/cloud.md)")

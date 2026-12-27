@@ -28,6 +28,11 @@ NO_INBOX, OFF = _NONE.format(NAME), _OFF.format(NAME)
 NO_ANSWER = f"{NAME} didn't answer"
 
 
+def off(name: str) -> str:
+    """What find() says about a machine that's on the network but not running."""
+    return _OFF.format(name)
+
+
 def _status() -> dict:
     try:
         p = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=5,
@@ -62,7 +67,7 @@ def find(status: dict | None = None, name: str = NAME) -> tuple[str, str, str]:
             ip = _address(node)
             if not ip:
                 break
-            return (me, ip, "") if node.get("Online") else ("", "", _OFF.format(name))
+            return (me, ip, "") if node.get("Online") else ("", "", off(name))
     return "", "", _NONE.format(name)
 
 
