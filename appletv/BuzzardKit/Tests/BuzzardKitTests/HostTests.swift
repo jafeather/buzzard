@@ -173,6 +173,19 @@ final class HostTests: XCTestCase {
         XCTAssertNil(oldHub.playedAt)
     }
 
+    func testUnfinishedGames() throws {
+        XCTAssertEqual(try load("title").unfinished, [])
+        let g = try JSONDecoder().decode([UnfinishedGame].self, from: json(#"""
+        [{"play_id": "a1", "at": 1000.5, "game_id": "g", "game_type": "jeopardy", "title": "Family Starter", "played": 12, "clues": 30,
+          "players": [{"id": "R", "name": "Dad", "color": "#e53935", "score": -200}]},
+         {"play_id": "b2", "at": 900, "title": "Climb", "played": 7, "clues": null, "players": []}]
+        """#))
+        XCTAssertEqual(g.map(\.progress), ["12 of 30 clues played", "Question 7"])
+        XCTAssertEqual(g[0].at, Date(timeIntervalSince1970: 1000.5))
+        XCTAssertEqual(g[0].players.map(\.score), [-200])
+        XCTAssertEqual(HubAction.resume(g[0].id).fields, ["play_id": "a1"])
+    }
+
     func testSavedGamePreview() throws {
         let g = try JSONDecoder().decode(SavedGame.self, from: json(#"""
         {"title": "T", "categories": [{"name": "A", "clues": [{"value": 200, "clue": "c", "response": "r", "daily_double": true}]}],

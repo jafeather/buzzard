@@ -42,6 +42,9 @@ public struct HubAction: Equatable, Sendable {
     public static let readReplay = HubAction("read_replay"), readStop = HubAction("read_stop")
     public static let finalClue = HubAction("final_clue"), finalTimer = HubAction("final_timer")
     public static func load(_ game: String) -> HubAction { .init("load", ["game_id": .string(game)]) }
+    /// `play` is an `UnfinishedGame`'s id.
+    public static func resume(_ play: String) -> HubAction { .init("resume", ["play_id": .string(play)]) }
+    public static func forgetUnfinished(_ play: String) -> HubAction { .init("forget_unfinished", ["play_id": .string(play)]) }
     public static func select(_ category: Int, _ clue: Int) -> HubAction {
         .init("select", ["category": .int(category), "clue": .int(clue)])
     }

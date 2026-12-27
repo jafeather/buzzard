@@ -292,7 +292,7 @@ def test_killed_for_real(tmp_path):
     def start():
         p = subprocess.Popen([sys.executable, "-m", "uvicorn", "buzzard.server:app", "--port", str(port), "--host", "127.0.0.1"],
                              env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(150):
+        for _ in range(600):                                    # a busy computer can take a while
             try:
                 call("state")
                 return p
