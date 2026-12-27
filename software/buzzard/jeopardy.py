@@ -491,6 +491,13 @@ class Game(GameBase):
         lead = self.leaders()
         return [(p, self.scores[p], p in lead) for p in self.active]
 
+    def answers(self) -> list[tuple[str, str, int, str, bool]]:
+        cats = self.data["categories"]
+        out = [(p, cats[ci]["name"], o["value"], "daily_double" if o["dd"] else "clue", ok)
+               for (ci, _), o in self.outcomes.items() for p, ok in o["results"].items()]
+        return out + [(p, self.data["final"]["category"], self.final_wagers.get(p, 0), "final", ok)
+                      for p, ok in self.final_results.items()]
+
     # --- views ---------------------------------------------------------------
     def for_players(self, snap: dict) -> dict:
         clue, final = snap["clue"], snap["final"]

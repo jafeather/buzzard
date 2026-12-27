@@ -24,7 +24,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 import logging
 from urllib.parse import parse_qs
 
-from . import access, agents, cards, cloud, diag, feedback, game_plan, history, storage, topics
+from . import access, agents, cards, cloud, diag, feedback, game_plan, history, player_stats, storage, topics
 from . import os_update as osupdate
 from . import power
 from .engine import COLOR_NAMES, PLAYERS
@@ -65,6 +65,8 @@ Typical requests and how to handle them:
   walk_away keeps the money. Only lock when the player says it's their final answer.
 - "Tell the developer...", "this is broken", "I have an idea for Buzzard": send_feedback (show the
   user the wording first; nothing personal unless they want it in).
+- "What's Emma best at?" / "who has the longest streak?" / "how many games have we played?": get_player_stats.
+  "Put the leaderboard on the TV" / "show Emma's stats on the TV": show_player_stats.
 - "Who's winning all-time?": get_history. "Give Dad a head start handicap": set_handicap.
 - "The kids are playing with us tonight" / "make it fairer when someone runs away with it": set_catch_up.
 - "Read the clues in a British voice" / "what voices are there?": update_settings voice, game_audio.
@@ -91,11 +93,11 @@ CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("caller", default=
 
 # What cloud assistants (through the relay, docs/cloud.md) may use. The hub decides, not the relay.
 CLOUD_TOOLS = {"get_status", "plan_game", "set_players", "set_player_ages", "send_feedback", "get_game_format", "list_games", "get_game", "save_game", "save_multi_round", "star_game",
-               "archive_game", "list_actions", "get_history", "set_player_avatar"}
+               "archive_game", "list_actions", "get_history", "get_player_stats", "set_player_avatar"}
 # Running a game from the cloud: only when the host allows it on the settings page (cloud_can_host).
 CLOUD_HOST_TOOLS = {"host_action", "adjust_score", "fix_result", "daily_double_wager",
                     "final_jeopardy", "load_game", "end_game", "resume_game", "set_handicap",
-                    "set_catch_up", "use_lifeline"}
+                    "set_catch_up", "use_lifeline", "show_player_stats"}
 
 
 def cloud_allowed() -> set[str]:
@@ -112,7 +114,7 @@ def _gate(name: str) -> None:
 # Tools that only read. Marked readOnlyHint so apps like ChatGPT don't ask the user to confirm
 # each call (they treat any tool without the hint as a write action).
 READ_ONLY = {"get_status", "plan_game", "get_game_format", "list_games", "get_game", "list_actions",
-             "get_diagnostics", "list_ai_connections", "wifi_status", "get_history"}
+             "get_diagnostics", "list_ai_connections", "wifi_status", "get_history", "get_player_stats"}
 
 
 def tool(fn):
@@ -1239,6 +1241,33 @@ def get_history(game_type: Literal["jeopardy", "ladder", "match"] = "jeopardy") 
 
 
 @tool
+def get_player_stats(player: str | None = None) -> dict:
+    """All-time stats over every kind of game: how many games were played in all (games, by_type) and, for
+    each player (or just `player`, a saved name): games, wins, best score per game type, right, wrong and
+    percent, streak (right answers in a row up to now) and best_streak, daily_doubles and finals (right,
+    wrong), best_at (categories they get mostly right, best first; the hub keeps no list of weak ones,
+    to stay encouraging).
+
+    Games and wins go back to the first game. Everything about answers counts from answers_since, when the
+    hub began saving them (null = none yet), and only from finished games. A category needs two answers
+    from a player to be listed. A quiz ladder has no
+    categories, so its title stands in for one.
+    """
+    if player is None:
+        return player_stats.everyone()
+    return {**player_stats.everyone(), "players": [player_stats.find(player)]}
+
+
+@tool
+async def show_player_stats(on: bool = True, player: str | None = None) -> dict:
+    """Put the all-time player stats on the TV: everyone side by side, or one player's own page
+    (`player`: a saved name). on=false goes back to the game; so does the physical host button. Works on the
+    title screen, between clues and after a game, not during a clue; the game waits behind it."""
+    await hub.do("show_stats", on=on, name=player)
+    return {"showing": hub.stats_tv is not None, "player": hub.stats_tv and hub.stats_tv["name"]}
+
+
+@tool
 async def game_audio(game_id: str | None = None, action: Literal["status", "make", "clear", "clear_all"] = "status") -> dict:
     """Read-aloud audio for a game (the TV reads clues aloud when the read_aloud setting is on).
 
@@ -1287,7 +1316,7 @@ ACTION_COVERAGE = {
     "answer": "host_action", "lock": "host_action", "next": "host_action", "walk_away": "host_action",
     "skip": "host_action", "lifeline": "use_lifeline", "accept_answer": "fix_result",
     "next_round": "host_action", "round_host": "host_action", "start_over": "host_action",
-    "buzz_test": "buzz_test", "clear_audio": "game_audio", "clear_all_audio": "game_audio",
+    "buzz_test": "buzz_test", "show_stats": "show_player_stats", "clear_audio": "game_audio", "clear_all_audio": "game_audio",
 }
 
 # --- HTTP app with key check -------------------------------------------------

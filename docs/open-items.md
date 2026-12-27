@@ -20,6 +20,8 @@ See `v1-spec.md` for the full v1 feature list.
 - [x] MCP server (`docs/mcp.md`): local assistants by code, cloud assistants through the relay
 - [ ] REST/OpenAPI docs for non-MCP clients
 - [x] Scoreboard history (leaderboard on the TV and host page)
+- [x] Player stats: `/stats` on the host's phone and on the TV (`player_stats.py`, every answer saved in the `answers` table).
+  MCP `get_player_stats`, `show_player_stats`. Not in the iPhone, iPad and Apple TV apps yet
 - [ ] After v1: Quick Draw, Stop When It's Right, Family Feud style (see `game-ideas.md`)
 - [x] Phone host page: player names, pictures, host controls. Setup (game options, handicaps, sound, theme,
   AI, Wi-Fi, feedback) moved to its own settings page, `/settings` (2026-12-21)

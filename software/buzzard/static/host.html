@@ -76,6 +76,9 @@
   <div class="card hide" id="bt-bar" style="margin-top:12px"><p class="sub" style="margin:0 0 8px">The buzzer test is on the TV. The game waits behind it.</p>
     <div class="btns"><button class="gold" id="bt-go">Start countdown</button><button id="bt-close">Back to the game</button></div></div>
 
+  <div class="card hide" id="ps-bar" style="margin-top:12px"><p class="sub" style="margin:0 0 8px">Player stats are on the TV. The game waits behind them.</p>
+    <button class="gold" id="ps-close" style="width:100%">Back to the game</button></div>
+
   <h2 id="board-h">Board</h2>
   <div id="board"></div>
 
@@ -85,6 +88,8 @@
 
   <h2>All-time</h2>
   <div class="card" id="lb"></div>
+  <div class="btns"><a class="tb" href="/stats" style="text-align:center;padding:13px">All player stats</a>
+    <button class="gold" id="ps-show">Show on the TV</button></div>
 
   <p style="text-align:center;margin-top:22px"><a href="/diag" style="color:var(--soft);font-weight:700">Diagnostics: buttons, buzzer test, light ring, storage</a></p>
 </div>
@@ -107,6 +112,8 @@ $("wrong").onclick = () => act("wrong");
 $("reveal").onclick = () => act("reveal");
 $("bt-go").onclick = () => act("buzz_test", { step: "go" });
 $("bt-close").onclick = () => act("buzz_test", { step: "close" });
+$("ps-show").onclick = () => act("show_stats", { on: true });
+$("ps-close").onclick = () => act("show_stats", { on: false });
 $("board-btn").onclick = () => act("board");
 // --- game library: list, preview, archive -------------------------------------------------
 let showArchived = false;
@@ -322,6 +329,8 @@ function render() {
   $("bt-go").disabled = ["countdown", "open"].includes(S.buzz_test?.phase);
   const g = S.game;
   const lad = g.ladder;
+  $("ps-bar").classList.toggle("hide", !S.player_stats);
+  $("ps-show").disabled = !!S.player_stats || g.started && !["board", "done"].includes(g.phase);
   renderMatch(g, S.games);
   $("phase").textContent = lad ? ladderPhase(g) : g.phase.replace("_", " ");
   $("msg").textContent = g.message || (lad ? (g.players.some((p) => p.joined) ? `${g.players.find((p) => p.joined).name} is in the hot seat` : "Who's in the hot seat?") : "") || (g.picker ? `${g.players.find((p) => p.id === g.picker).name} picks` : "Pick a clue");

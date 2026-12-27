@@ -16,7 +16,7 @@ import secrets
 import time
 from collections import deque
 
-from . import access, cards, diag, history, maker, portal, storage, tts, voices, wifi
+from . import access, cards, diag, history, maker, player_stats, portal, storage, tts, voices, wifi
 from .metrics import metrics
 from .base import DEFAULT_SETTINGS, GameBase
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
@@ -71,6 +71,7 @@ ACTIONS = {
     "skip": "Quiz ladder: replace a bad question with another at the same level. Doesn't use a lifeline.",
     "accept_answer": "Quiz ladder fix: count the last answer as right after it was marked wrong (or time ran out). The climb goes on.",
     "buzz_test": "Buzzer test on the TV: a countdown, everyone presses at GO, and the TV shows who was first and how far behind each button was. Needs step: open (put the test on the TV), go (start a countdown; also opens the test, and so does the physical host button once it's open), clear (forget the rounds so far) or close (back to the game). Only between clues; the game waits. Handicaps are left out.",
+    "show_stats": "Put the player stats on the TV: everyone's games, wins, right answers, streaks and best category, or one player's own page with name (a saved player). on=false takes them off again, and so does the physical host button. Only between clues; the game waits.",
     "next_round": "Multi-round game: once a round is over, put the next one on the TV, with the scores so far and its own host (the physical host button does this too).",
     "round_host": "Multi-round game, on a round's title screen: someone else hosts this round. Needs player, or none for somebody without a buzzer. If that player had a later round to host, the two swap.",
     "start_over": "Multi-round game: back to round 1 with every score at 0.",
@@ -122,6 +123,7 @@ class Hub:
         self._recorded: tuple = (None, -1, 0.0)    # (game, revision, ts) last saved to history
         self.buzz_log = BuzzLog()                  # who buzzed when on this clue, for the TV
         self.buzz_test: BuzzTest | None = None     # the buzzer test, while it's on the TV
+        self.stats_tv: dict | None = None          # the player stats, while they're on the TV: {"name": who or None}
         self.press_log: deque = deque(maxlen=40)   # every press and what the game did with it (/diag)
         self.last_activity = time.monotonic()      # any press or host action (updates wait for idle games)
         self.buttons = None                        # gpio.ButtonReader when running on the Pi
@@ -338,6 +340,18 @@ class Hub:
         elif step == "clear":
             self.buzz_test.clear(now)
 
+    # --- player stats (player_stats.py) ----------------------------------------
+    def _show_stats(self, on: bool, name: str | None) -> None:
+        if not on:
+            self.stats_tv = None
+            return
+        if not self._between_clues():
+            raise ValueError("finish what's on the TV first: the player stats can be shown on the title "
+                             "screen, on the board and after the game")
+        if name:
+            name = player_stats.find(name)["name"]
+        self.buzz_test, self.stats_tv = None, {"name": name or None}
+
     async def _run_buzz_test(self, test: BuzzTest) -> None:
         """End each round in time, and take a forgotten test off the TV."""
         while self.buzz_test is test:
@@ -380,6 +394,8 @@ class Hub:
         from . import themes
         test = self.buzz_test_view()
         test = {"buzz_test": test} if test else {}
+        if self.stats_tv:
+            test["player_stats"] = player_stats.for_tv(self.stats_tv["name"])
         if not host:
             audio = self.audio_state()
             return {"host": False, "theme": themes.active(self.settings), "birthdays": [], "cloud": None,
@@ -604,6 +620,7 @@ class Hub:
                                m.data["title"] if m else g.data["title"],
                                [(g.names[p], COLOR_NAMES[p], score, won) for p, score, won in g.results()],
                                ts=ts, replace=True, catch_up=g.catch_up_used or bool(m and m.catch_up_used))
+            history.record_answers(g.game_type, g.game_id, [(g.names[p], *rest) for p, *rest in g.answers()], ts)
             log.info("game over: %s, saved %d player results (revision %d)",
                      g.data["title"], n, g.revision)
         self._save_progress()
@@ -643,6 +660,11 @@ class Hub:
             else:
                 self.buzz_test.go(time.monotonic_ns())
                 entry["result"] = "host"
+        elif self.stats_tv:                             # nor these: the host button goes back to the game
+            entry["phase"] = "player stats"
+            entry["result"] = "host" if button == HOST else "ignored"
+            if button == HOST:
+                self.stats_tv = None
         elif button == HOST:
             g = self.game
             before = (g, g.phase, g.started)
@@ -839,6 +861,10 @@ class Hub:
         elif action == "buzz_test":
             need(step=step)
             self._buzz_test_step(step)
+            if self.buzz_test:
+                self.stats_tv = None
+        elif action == "show_stats":
+            self._show_stats(on is not False, name)
         elif action == "birthday":
             from . import themes
             storage.save_birthday(*themes.check_birthday(name, date))
@@ -969,9 +995,8 @@ class Hub:
                 self.progress.forget(g.play_id)     # ended on purpose
             need(game_id=game_id)
             self._load(game_id)
-        if self.buzz_test and (self.game is not g or not self._between_clues()
-                               or g.started and action == "start"):
-            self.buzz_test = None                       # the host went on with a game
+        if self.game is not g or not self._between_clues() or g.started and action == "start":
+            self.buzz_test = self.stats_tv = None       # the host went on with a game
         await self.broadcast()
 
 

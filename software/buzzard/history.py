@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS players (
 CREATE TABLE IF NOT EXISTS results (
   id INTEGER PRIMARY KEY, ts REAL, game_type TEXT, game_id TEXT, title TEXT,
   name TEXT COLLATE NOCASE, color TEXT, score INTEGER, won INTEGER);
+CREATE TABLE IF NOT EXISTS answers (
+  id INTEGER PRIMARY KEY, ts REAL, game_type TEXT, game_id TEXT, name TEXT COLLATE NOCASE,
+  category TEXT, value INTEGER, kind TEXT, correct INTEGER);
 """
 
 
@@ -138,6 +141,21 @@ def record(game_type: str, game_id: str, title: str, rows: list[tuple[str, str, 
     return len(rows)
 
 
+def _avatar_url(filename: str | None, version: int | None) -> str | None:
+    return f"/avatars/{filename}?v={version or 0}" if filename else None
+
+
+def record_answers(game_type: str, game_id: str, rows: list[tuple[str, str, int, str, bool]], ts: float) -> None:
+    """Every answer given in a finished game (or round), in the order they were given, for the player
+    stats. rows: (name, category, value, kind, correct). Replaces an earlier save with the same ts and game."""
+    with _db() as con:
+        con.execute("DELETE FROM answers WHERE ts = ? AND game_id = ?", (ts, game_id))
+        con.executemany(
+            "INSERT INTO answers (ts, game_type, game_id, name, category, value, kind, correct) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [(ts, game_type, game_id, n, c, int(v), k, int(ok)) for n, c, v, k, ok in rows if is_real_name(n)])
+
+
 def leaderboard(game_type: str | None = "jeopardy") -> list[dict]:
     """All-time standings: games played, wins, best score (per game type), and how many of the
     games had the catch-up handicap on. A quiz ladder ranks by best climb, then by wins (climbs to
@@ -154,8 +172,7 @@ def leaderboard(game_type: str | None = "jeopardy") -> list[dict]:
     out = []
     for r in rows:
         d = dict(r)
-        f, v = d.pop("avatar_file"), d.pop("avatar_v")
-        d["avatar"] = f"/avatars/{f}?v={v or 0}" if f else None
+        d["avatar"] = _avatar_url(d.pop("avatar_file"), d.pop("avatar_v"))
         out.append(d)
     return out
 
@@ -173,3 +190,17 @@ def recent(limit: int = 10) -> list[dict]:
             "SELECT ts, game_type, title, name, score, won, catch_up FROM results "
             "ORDER BY ts DESC, score DESC LIMIT ?", (limit * 4,)).fetchall()
     return [{**dict(r), "catch_up": bool(r["catch_up"])} for r in rows]
+
+
+def for_stats() -> tuple[list[dict], list[dict], dict[str, dict]]:
+    """What player_stats.py works from: (results, answers in the order given, {name in lower case:
+    {name, color, avatar}} of the saved players)."""
+    with _db() as con:
+        results = [dict(r) for r in con.execute(
+            "SELECT ts, game_type, game_id, name, score, won FROM results ORDER BY ts, id")]
+        answers = [dict(r) for r in con.execute(
+            "SELECT ts, name, category, kind, correct FROM answers ORDER BY ts, id")]
+        players = {r["name"].casefold(): {"name": r["name"], "color": r["color"],
+                                          "avatar": _avatar_url(r["avatar"], r["avatar_v"])}
+                   for r in con.execute("SELECT name, color, avatar, avatar_v FROM players")}
+    return results, answers, players

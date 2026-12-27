@@ -111,3 +111,8 @@ class GameBase:
     def results(self) -> list[tuple[str, int, bool]]:
         """(player, score, won) for everyone whose result counts, once the game is done."""
         return []
+
+    def answers(self) -> list[tuple[str, str, int, str, bool]]:
+        """Every answer given so far, in order, for the player stats: (player, category, points at
+        stake, kind, correct). kind: clue, daily_double, final or ladder."""
+        return []

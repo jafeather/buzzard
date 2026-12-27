@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#23033a">
+<title>Buzzard – Player stats</title>
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/icon-192.png">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/host.css">
+<link rel="stylesheet" href="/static/player-stats.css">
+<style>
+  .big { display: flex; flex-wrap: wrap; gap: 0 26px; align-items: baseline; margin-top: 14px; }
+  .big b { font-family: var(--display); font-weight: 400; font-size: 34px; color: var(--gold); }
+  .big span { font-weight: 700; font-size: 14px; color: var(--soft); }
+  .p { padding: 0; margin-top: 10px; border-left: 6px solid var(--c); }
+  .p summary { display: grid; grid-template-columns: 44px 1fr auto; gap: 2px 12px; align-items: center; padding: 12px; cursor: pointer; list-style: none; }
+  .p summary::-webkit-details-marker { display: none; }
+  .p .ps-pic { width: 44px; height: 44px; font-size: 24px; grid-row: 1 / 3; }
+  .p .n { font-family: var(--display); font-size: 20px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p .m { font-size: 13px; font-weight: 700; color: var(--soft); }
+  .p .chev { grid-row: 1 / 3; grid-column: 3; color: var(--soft); transition: transform .15s; }
+  .p[open] .chev { transform: rotate(90deg); }
+  .p .in { padding: 0 12px 14px; }
+  .p .ps-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .p .ps-tile { background: var(--night); border-radius: 10px; padding: 9px 4px 7px; text-align: center; }
+  .p .ps-tile b { font-size: 20px; } .p .ps-tile span { font-size: 12px; } .p .ps-tile small { font-size: 11px; }
+  .p h3 { font-family: var(--display); font-weight: 400; font-size: 15px; color: var(--gold); margin: 16px 0 0; }
+  .p .ps-cat { font-size: 14px; font-weight: 700; gap: 3px 10px; margin-top: 9px; } .p .ps-cat-v { font-size: 12px; }
+  .p .ps-track { height: 8px; } .p .ps-none { font-size: 13px; margin: 6px 0 0; }
+  .p .in button, #all { width: 100%; margin-top: 16px; }
+</style>
+</head>
+<!-- data-page is "host" on purpose: themes style all of the host's pages the same way -->
+<body data-page="host">
+<div class="top">
+  <div class="brand"><span class="title">Player stats</span><a class="tb" href="/host">Back to game</a></div>
+  <div id="on-tv" class="hide"><p class="sub" id="on-tv-t" style="margin:4px 0 8px"></p>
+    <button class="gold" id="off" style="width:100%">Take off the TV</button></div>
+</div>
+<div class="wrap">
+  <div class="big" id="big"></div>
+  <p class="sub" id="types" style="margin:2px 0 0"></p>
+  <button class="gold" id="all">Show everyone on the TV</button>
+  <p class="sub" id="busy" style="margin:8px 0 0"></p>
+  <div id="list"></div>
+  <p class="sub" id="note" style="margin-top:16px"></p>
+</div>
+
+<script type="module">
+import { connect, act, esc } from "/static/shared.js";
+import { bestAt, day, numbers, percent, pic, plural, typesText } from "/static/player-stats.js";
+const $ = (id) => document.getElementById(id);
+let S = null, seen = "";
+
+$("all").onclick = () => act("show_stats", { on: true });
+$("off").onclick = () => act("show_stats", { on: false });
+connect((s) => {
+  S = s;
+  const key = JSON.stringify([s.leaderboard, s.game.phase, s.game.event.seq]);     // a game ended or was fixed
+  if (key !== seen) { seen = key; load(); }
+  live();
+});
+
+// What changes while the page is open: what's on the TV, and whether the TV is free.
+function live() {
+  const on = S.player_stats, free = !S.game.started || ["board", "done"].includes(S.game.phase);
+  $("on-tv").classList.toggle("hide", !on);
+  if (on) $("on-tv-t").textContent = `${on.player ? on.player + "'s stats are" : "Everyone's stats are"} on the TV. The game waits behind them.`;
+  $("busy").textContent = free ? "" : "You can show stats on the TV once this clue or question is over.";
+  document.querySelectorAll("[data-show], #all").forEach((b) => {
+    b.disabled = !free || (!!on && (b.dataset.show || null) === on.player);
+  });
+}
+
+async function load() {
+  const r = await fetch("/api/player-stats");
+  if (!r.ok) return;
+  const s = await r.json(), open = new Set([...document.querySelectorAll(".p[open]")].map((d) => d.dataset.name));
+  $("big").innerHTML = `<span><b>${s.games.toLocaleString()}</b> ${s.games === 1 ? "game" : "games"} played</span>` +
+    (s.answers ? `<span><b>${s.answers.toLocaleString()}</b> ${s.answers === 1 ? "answer" : "answers"} given</span>` : "");
+  $("types").textContent = typesText(s);
+  $("all").classList.toggle("hide", !s.players.length);
+  $("list").innerHTML = s.players.map((p) => `<details class="card p" data-name="${esc(p.name)}" style="--c:${p.color}" ${open.has(p.name) ? "open" : ""}>
+    <summary>${pic(p)}<span class="n">${esc(p.name)}</span><span class="m">${plural(p.wins, "win")} in ${plural(p.games, "game")}${
+      p.percent === null ? "" : ` · ${percent(p)} right`}${p.streak > 1 ? ` · ${p.streak} in a row` : ""}</span><span class="chev">▶</span></summary>
+    <div class="in"><div class="ps-grid">${numbers(p).map(([v, l, sub]) => `<div class="ps-tile"><b>${v}</b><span>${l}</span><small>${sub}</small></div>`).join("")}</div>
+      <h3>Best at</h3>${bestAt(p)}
+      <button class="gold" data-show="${esc(p.name)}">Show ${esc(p.name)} on the TV</button></div></details>`).join("")
+    || `<div class="card" style="margin-top:14px"><span class="sub">Finish a game with named players to start the stats.</span></div>`;
+  document.querySelectorAll("[data-show]").forEach((b) => b.onclick = () => act("show_stats", { on: true, name: b.dataset.show }));
+  $("note").textContent = !s.players.length ? "" : (s.answers_since
+    ? `Right answers, streaks and categories count from ${day(s.answers_since)}, when the hub began saving them.`
+    : "Right answers, streaks and categories start with the next game you finish.")
+    + " Games that were ended early don't count. A category needs two answers to be listed.";
+  live();
+}
+</script>
+</body>
+</html>
