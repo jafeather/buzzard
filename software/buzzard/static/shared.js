@@ -37,10 +37,11 @@ export async function loadTheme() {
 }
 
 // Live connection to the Buzzard server. Calls onState(state) on every change.
-export function connect(onState) {
+// audio: this page plays the readings, and tells the hub when it has them (gotAudio).
+export function connect(onState, { audio = false } = {}) {
   let ws, boot = null;
   const open = () => {
-    ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?page=${encodeURIComponent(document.body.dataset.page || "")}`);
+    ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?page=${encodeURIComponent(document.body.dataset.page || "")}${audio ? "&audio=web" : ""}`);
     ws.onmessage = (e) => {
       const s = JSON.parse(e.data);
       // The app restarted (an update): reload so this screen runs the new page too.
@@ -56,6 +57,11 @@ export function connect(onState) {
   open();
   return {
     press: (b) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ press: b })),
+    gotAudio: (token, fetched) => {
+      if (!ws || ws.readyState !== 1) return false;
+      ws.send(JSON.stringify({ audio: { token, fetched } }));
+      return true;
+    },
   };
 }
 

@@ -87,9 +87,9 @@ final class FixtureTests: XCTestCase {
 
     func testSocketURL() {
         XCTAssertEqual(HubConnection(base: URL(string: "https://s1.example.com")!).socketURL.absoluteString,
-                       "wss://s1.example.com/ws?page=tv")
+                       "wss://s1.example.com/ws?page=tv&audio=apple")
         XCTAssertEqual(HubConnection(base: URL(string: "http://192.168.1.20")!).socketURL.absoluteString,
-                       "ws://192.168.1.20/ws?page=tv")
+                       "ws://192.168.1.20/ws?page=tv&audio=apple")
         XCTAssertEqual(HubConnection(base: URL(string: "http://h")!).url("/static/img/logo.webp")?.absoluteString,
                        "http://h/static/img/logo.webp")
     }

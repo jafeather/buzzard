@@ -138,8 +138,9 @@ Measured on 4 cloud CPU cores (2026-12-26), the 32 readings of a full game: 2.5 
 
 With health stats on, the hub measures each game's audio: how many readings were made and where, and the time spent in the
 queue, on the voice computer, with its own voice, making MP3s and saving. It goes to the owner's dashboard, without anything
-that says which game it was ([fleet-metrics.md](fleet-metrics.md#read-aloud-audio)). The newest record is also in
-`cloud_assistants(action="stats")` over MCP (`hub.audio.last`).
+that says which game it was ([fleet-metrics.md](fleet-metrics.md#read-aloud-audio)). It also measures how long it
+takes from choosing a game until a TV has all of its audio. The newest of both are in `cloud_assistants(action="stats")` over
+MCP (`hub.audio.last` and `last_delivery`).
 
 ### Voices
 
