@@ -14,7 +14,7 @@ from __future__ import annotations
 from .engine import COLOR_NAMES, PLAYERS
 from .jeopardy import Game
 
-MAX_ROUNDS = 8
+MAX_ROUNDS = 4
 FINALS = ("each", "last", "none")       # which rounds play their board's final
 _COLORS = {**{p.lower(): p for p in PLAYERS}, **{n.lower(): p for p, n in COLOR_NAMES.items()}}
 
