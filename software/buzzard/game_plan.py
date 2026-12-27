@@ -17,6 +17,7 @@ import json
 import re
 
 from . import storage, topics
+from .match import MAX_ROUNDS
 
 # The conversation, in order. Each step is one short message to the user, asked at most once, and
 # skipped when the answer is already known. `asked` (sent back by the assistant) says which are done.
@@ -97,7 +98,7 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
          notes: str | None = None, you_choose: bool = False, asked: list[str] | None = None,
          seats: list[dict] | None = None, can_set_players: bool = True,
          game_type: str | None = None, regulars: list[str] | None = None,
-         ages: dict[str, int | str] | None = None) -> dict:
+         ages: dict[str, int | str] | None = None, rounds: int | None = None) -> dict:
     """See mcp_server.plan_game for the meaning of each argument. seats, regulars (saved players'
     names) and ages (the saved ones: {"Emma": 9, "Dad": "adult"}) come from the hub."""
     saved_ages = ages or {}
@@ -114,9 +115,16 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     categories = [c.strip() for c in (categories or []) if c and c.strip()]
     dupes = sorted({c for c in categories if sum(_norm(c) == _norm(x) for x in categories) > 1})
     categories = list({_norm(c): c for c in reversed(categories)}.values())[::-1]   # first spelling wins
-    shape = QUICK if (size or "").lower() in ("quick", "short", "small") else STANDARD
+    rounds = int(rounds or 1)
+    if rounds > 1 and ladder:
+        raise ValueError("a multi-round game is made of boards, not Quiz Ladders: leave out rounds or game_type")
+    if not 1 <= rounds <= MAX_ROUNDS:
+        raise ValueError(f"rounds must be 2 to {MAX_ROUNDS}")
+    # Several full boards take all evening, so rounds are quick boards unless they ask for more.
+    short = (size or "").lower() in ("quick", "short", "small") or not size and rounds > 1
+    shape = QUICK if short else STANDARD
     levels = 10 if shape is QUICK else 15
-    want = 1 if ladder else shape["categories"]          # a ladder can mix topics freely; one is enough
+    want = 1 if ladder else shape["categories"] * rounds      # a ladder can mix topics freely; one is enough
     if difficulty and difficulty not in storage.DIFFICULTIES:
         difficulty = None
     audience = (audience or "").strip() or None
@@ -130,7 +138,9 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     known = {"game_type": "ladder" if ladder else "jeopardy", "request": request.strip(), "audience": audience,
              "categories": categories, "difficulty": difficulty,
              **({"levels": levels, "questions": f"{levels * 2} (two for each of the {levels} levels)"} if ladder else
-                {"board": f"{shape['categories']} categories x {shape['clues']} clues",
+                {"board": f"{shape['categories']} categories x {shape['clues']} clues"
+                 + (" in each round" if rounds > 1 else ""),
+                 **({"rounds": rounds} if rounds > 1 else {}),
                  "final": True if final is None else bool(final)}),
              "notes": notes}
     recent = _recent_categories()
@@ -160,14 +170,16 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
         if about not in done:
             todo.append({"about": about, "ask": ask, **extra, **({"how": how} if how else {})})
 
-    undecided = not game_type and "game" not in done and (
+    undecided = not game_type and rounds == 1 and "game" not in done and (
         not (size or audience or categories) or bool(_LADDER.search(request or "")))
     if undecided:
         step("game", "What kind of game: the full board (6 categories, everyone buzzes in), a quick board "
-             "(3 categories), or a Quiz Ladder (one player at a time, multiple choice, going for the top)?",
+             "(3 categories), a multi-round game (a board per round, everyone hosts one and the scores carry on), "
+             "or a Quiz Ladder (one player at a time, multiple choice, going for the top)?",
              "Pass the answer as game_type and size: Full board is game_type=\"jeopardy\", size=\"standard\"; "
-             "Quick board is game_type=\"jeopardy\", size=\"quick\"; Quiz Ladder is game_type=\"ladder\".",
-             options=["Full board", "Quick board", "Quiz Ladder"])
+             "Quick board is game_type=\"jeopardy\", size=\"quick\"; Quiz Ladder is game_type=\"ladder\". "
+             "Multi-round is game_type=\"jeopardy\" and rounds = how many people play, unless they say a number.",
+             options=["Full board", "Quick board", "Multi-round", "Quiz Ladder"])
     if not audience:
         if named:
             ask = f"Who's playing? The buzzers have {seated}: same again?"
@@ -209,6 +221,9 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
                    "Pass the ones they agree to as categories.")
         else:
             how = "Show the categories as a numbered list. Pass the ones they agree to as categories."
+        if rounds > 1:
+            how += (f" Group them by round, {shape['categories']} each, and say who hosts which round (they take "
+                    "turns, or the user picks); everyone is a player in the rounds they don't host.")
         if repeats:
             how += (f" Mention that the library already has {', '.join(repeats)}: new clues on the same "
                     "topic, or something else?")
@@ -229,6 +244,8 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
     if undecided and not ready:       # don't claim a board before the user picked one
         known = {k: v for k, v in known.items() if k not in ("board", "final")} | {"game_type": None}
     if ready:
+        if rounds > 1 and not size:
+            assumed["size"] = "quick boards (3 categories a round), so the whole game doesn't take all evening"
         if not audience:
             assumed["audience"] = (f"the players on the buzzers: {', '.join(aged(s['name']) for s in named)}"
                                    if named and not no_age else
@@ -257,9 +274,12 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
                        + (f"no picture yet for {', '.join(no_pic)}; " if no_pic else "")
                        + "anyone can get a picture for the TV by describing it; draw it as an SVG and call "
                        "set_player_avatar.")
-        out["next"] = (f"Write the game now: get_game_format with game_type=\"{known['game_type']}\", then "
+        out["next"] = ((f"Write {rounds} boards, one for each round, and save each by itself with save_game and "
+                        "load=false (no category or answer twice in the whole game). Then call save_multi_round "
+                        "with their ids in order, and load=true if they want to play now. For each board: "
+                        if rounds > 1 else "") + f"Write the game now: get_game_format with game_type=\"{known['game_type']}\", then "
                        "save_game with audience and "
-                       "difficulty set (load=true if they want to play now). Tell the user the title "
+                       "difficulty set" + ("" if rounds > 1 else " (load=true if they want to play now)") + ". Tell the user the title "
                        f"and {'topics' if ladder else 'categories'}, and mention any assumptions, but never the answers."
                        + (f" The library already has {', '.join(repeats)}: write new clues there." if repeats else "")
                        + avatars)
@@ -274,7 +294,8 @@ def plan(request: str = "", audience: str | None = None, categories: list[str] |
             "show choices to tap, use it for 'options' and your suggestions. Wait for the answer; don't write "
             f"clues yet. Then call plan_game again with everything you know so far and asked={json.dumps(after)}"
             + (", and their choice as game_type. " if now["about"] == "game" else
-               f", with game_type=\"{known['game_type']}\" (every time, unless they want the other kind). ") +
+               f", with game_type=\"{known['game_type']}\""
+               + (f" and rounds={rounds}" if rounds > 1 else "") + " (every time, unless they want the other kind). ") +
             "If they skip a question, or leave that one to you, just go on: leave it blank and keep it in "
             "asked. If they answer more than you asked, pass that too. If they're done with questions ('just "
             "make it'), call it with you_choose=true.")

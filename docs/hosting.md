@@ -25,6 +25,22 @@ no answer before it's on the screen. The Apple TV app needs no pairing. The phys
 On the hub's own setup Wi-Fi (BuzzardSetup), adding a Wi-Fi network works without pairing, so a new hub can
 be set up with no TV.
 
+## Multi-round games: everyone hosts a round
+
+Host page → **Choose a game → New multi-round game**: pick a board for each round, and who hosts it (or let the players
+take turns). An AI assistant can write the boards and set it up too ([mcp.md](mcp.md#multi-round-games)).
+
+- Whoever hosts a round doesn't play in it, since they see the answers. Their score waits, and all scores carry on to the next round.
+- When a round is over, the TV shows the scores and who hosts next. Tap **Next** on the host page or press the host button.
+- The host page then asks you to **hand the phone over**, and shows nothing until the new host taps their name. Anyone else
+  who has the host page open can see the answers, so close it on the players' phones.
+- Someone else wants to host this round? Change **Host** on the title screen; if they had a later round, the two swap.
+- Stop between two rounds and go on another day: the scores are kept, and **Play** goes on with the next round.
+- Cut off in the middle of a round? The TV comes back at the start of that round. **Resume game** on the host page goes on where it was.
+
+The iPhone, iPad and Apple TV apps can play the rounds, but don't show whose turn it is to host, or have a button for the
+next round yet: use the host button or the host page for that.
+
 ## Resuming a game that was cut off
 
 The hub saves the game after every change: each right or wrong answer, wager and score fix. If it crashes, restarts or

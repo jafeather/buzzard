@@ -198,6 +198,43 @@ def save_ladder_seen(game_id: str, seen: dict[str, float] | None) -> None:
     _ladder_seen_file().write_text(json.dumps(every))
 
 
+def _matches_file() -> Path:
+    return data_dir() / "matches.json"
+
+
+def _matches() -> dict:
+    try:
+        return json.loads(_matches_file().read_text())
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def match_state(match_id: str) -> dict | None:
+    """Where an unfinished multi-round game was left, between two rounds (match.Match.after, plus the
+    players' names), or None."""
+    return _matches().get("states", {}).get(match_id)
+
+
+def save_match_state(match_id: str, state: dict | None) -> None:
+    m = _matches()
+    states = {i: s for i, s in m.get("states", {}).items() if i != match_id}
+    if state is not None:
+        states[match_id] = state
+    _matches_file().write_text(json.dumps({**m, "states": states}, indent=1))
+
+
+def match_on_tv() -> str | None:
+    """The unfinished multi-round game that was on the TV, for after a restart."""
+    m = _matches()
+    return m.get("on_tv") if m.get("on_tv") in m.get("states", {}) else None
+
+
+def set_match_on_tv(match_id: str | None) -> None:
+    m = _matches()
+    if m.get("on_tv") != match_id:
+        _matches_file().write_text(json.dumps({**m, "on_tv": match_id}, indent=1))
+
+
 def _audio_cleared_file() -> Path:
     return data_dir() / "audio_cleared.json"
 
@@ -398,7 +435,8 @@ def read_aloud_problems(data: dict) -> tuple[list[str], list[str]]:
 
 
 def game_type(data: dict) -> str:
-    """"jeopardy" (also for files from before there were other types) or "ladder"."""
+    """"jeopardy" (also for files from before there were other types), "ladder", or "match": a
+    multi-round game, which points at boards (match.py)."""
     return data.get("game_type") or "jeopardy"
 
 
@@ -529,7 +567,7 @@ def duplicates(data: dict, game_id: str | None = None, library: bool = True) -> 
     return out
 
 
-GAME_TYPES = ("jeopardy", "ladder")
+GAME_TYPES = ("jeopardy", "ladder", "match")
 MAX_QUESTION, MAX_CHOICE = 140, 40          # what fits on the TV, readable from the couch
 # Answers that only make sense in a fixed order: the hub shuffles them every time.
 _ORDER_BOUND = re.compile(r"\b(all|none|both|neither|either|any) of (the )?(above|below|these|those)\b"
@@ -586,6 +624,36 @@ def _validate_ladder(data: dict) -> None:
         raise ValueError(f"the same question is in the game twice: {twice[:80]!r}")
 
 
+def _validate_match(data: dict) -> None:
+    from .match import FINALS, MAX_ROUNDS
+    rounds = data.get("rounds")
+    if not isinstance(rounds, list) or not 2 <= len(rounds) <= MAX_ROUNDS:
+        raise ValueError(f"a multi-round game needs 'rounds': 2 to {MAX_ROUNDS} saved boards")
+    for i, r in enumerate(rounds):
+        if not isinstance(r, dict) or not isinstance(r.get("game_id"), str):
+            raise ValueError(f"round {i + 1}: needs 'game_id', the id of a saved board")
+        _valid_id(r["game_id"])
+        if r.get("host") is not None and (not isinstance(r["host"], str) or len(r["host"]) > 20):
+            raise ValueError(f"round {i + 1}: 'host' must be a name of at most 20 characters or a button color")
+    ids = [r["game_id"] for r in rounds]
+    if len(set(ids)) < len(ids):
+        raise ValueError("the same board is in there twice: every round needs its own, or people know the answers")
+    if data.get("finals", "each") not in FINALS:
+        raise ValueError(f"'finals' must be one of {', '.join(FINALS)}")
+
+
+def _check_boards(data: dict) -> None:
+    """Every round's board has to be in the library, and be a board."""
+    for i, r in enumerate(data["rounds"]):
+        try:
+            board = json.loads(find(r["game_id"])[0].read_text())
+        except FileNotFoundError:
+            raise ValueError(f"round {i + 1}: there's no saved game {r['game_id']!r}. Save its board first")
+        if game_type(board) != "jeopardy":
+            raise ValueError(f"round {i + 1}: {r['game_id']!r} isn't a board of clues. A multi-round game is "
+                             "made of Jeopardy-style boards")
+
+
 def validate(data: dict) -> None:
     if not isinstance(data, dict) or not str(data.get("title", "")).strip():
         raise ValueError("game needs a title")
@@ -595,6 +663,8 @@ def validate(data: dict) -> None:
         raise ValueError(f"'game_type' must be one of {', '.join(GAME_TYPES)}")
     if game_type(data) == "ladder":
         return _validate_ladder(data)
+    if game_type(data) == "match":
+        return _validate_match(data)
     cats = data.get("categories")
     if not cats and data.get("questions"):
         raise ValueError("this has 'questions' instead of 'categories': for a Quiz Ladder, add "
@@ -651,6 +721,7 @@ def list_all(include_archived: bool = False) -> list[dict]:
     """Games for the lists. Archived games only with include_archived (marked archived: true).
     played_at: when it was last finished; archives_at: when it goes to the archive by itself."""
     starred, hidden, done, out, seen = stars(), archived(), played(), [], set()
+    boards, matches, waiting = {}, {}, _matches().get("states", {})
     for d, builtin in ((user_dir(), False), (BUILTIN_DIR, True)):
         for f in sorted(d.glob("*.json")):
             if f.stem in seen:
@@ -660,15 +731,19 @@ def list_all(include_archived: bool = False) -> list[dict]:
                 validate(data)
             except (ValueError, KeyError, AttributeError, TypeError):
                 continue
-            ladder = game_type(data) == "ladder"
+            ladder, match = game_type(data) == "ladder", game_type(data) == "match"
             seen.add(f.stem)
+            if match:
+                matches[f.stem] = data["rounds"]
+            else:
+                boards[f.stem] = (data["title"], len(entries(data)))
             if f.stem in hidden and not include_archived:
                 continue
             out.append({
                 "id": f.stem, "title": data["title"], "builtin": builtin,
                 "starred": f.stem in starred,
                 "game_type": game_type(data),
-                "categories": [] if ladder else [c["name"] for c in data["categories"]],
+                "categories": [] if ladder or match else [c["name"] for c in data["categories"]],
                 **({"levels": data.get("levels", 15)} if ladder else {}),
                 "audience": data.get("audience", ""),
                 "made_by": data.get("made_by", ""),
@@ -678,14 +753,24 @@ def list_all(include_archived: bool = False) -> list[dict]:
                 "archives_at": None if f.stem in hidden | starred else _archives_at(done.get(f.stem)),
                 "clues": len(entries(data)),
                 "has_sources": any(q.get("sources") for q in data["questions"]) if ladder else
-                any(q.get("sources") for c in data["categories"] for q in c["clues"]),
+                any(q.get("sources") for c in data.get("categories", []) for q in c["clues"]),
             })
+    for g in out:
+        if g["id"] in matches:                  # its boards may come after it in the folder
+            found = [boards.get(r["game_id"]) for r in matches[g["id"]]]
+            g["clues"] = sum(b[1] for b in found if b)
+            g["rounds"] = [{"game_id": r["game_id"], "host": r.get("host") or "",
+                            "title": b[0] if b else None} for r, b in zip(matches[g["id"]], found)]
+            # the round it goes on with, when it was left between two rounds
+            g["next_round"] = waiting[g["id"]]["round"] + 1 if g["id"] in waiting else None
     out.sort(key=lambda g: (not g["starred"], g["title"].lower()))
     return out
 
 
 def save(data: dict, game_id: str | None = None, overwrite: bool = False) -> str:
     validate(data)
+    if game_type(data) == "match":
+        _check_boards(data)
     game_id = _valid_id(game_id) if game_id else slugify(data["title"])
     path = user_dir() / f"{game_id}.json"
     if not overwrite:
@@ -694,6 +779,8 @@ def save(data: dict, game_id: str | None = None, overwrite: bool = False) -> str
             game_id = f"{base}-{n}"
             path, n = user_dir() / f"{game_id}.json", n + 1
     path.write_text(json.dumps(data, indent=2))
+    if game_id in _matches().get("states", {}):  # its rounds may have changed: start over
+        save_match_state(game_id, None)
     for fn in list(_on_save):
         try:
             fn(game_id)
@@ -715,11 +802,15 @@ def delete(game_id: str) -> None:
     path, builtin = find(game_id)
     if builtin:
         raise ValueError("built-in games can't be deleted")
+    for g in list_all(include_archived=True):
+        if any(r["game_id"] == game_id for r in g.get("rounds", [])):
+            raise ValueError(f"it's a round of {g['title']!r}: delete that multi-round game first")
     path.unlink()
     if game_id in stars() | archived() | set(played()):     # a later game may get the same id
         _stars_file().write_text(json.dumps(sorted(stars() - {game_id})))
         _archive_file().write_text(json.dumps(sorted(archived() - {game_id})))
         _save_played({i: e for i, e in played().items() if i != game_id})
     save_catch_up(game_id, None) if game_id in catch_ups() else None
+    save_match_state(game_id, None) if match_state(game_id) else None
     save_ladder_seen(game_id, None) if game_id in ladder_seen() else None
     save_audio_cleared(audio_cleared() - {game_id}) if game_id in audio_cleared() else None

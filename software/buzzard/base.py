@@ -21,6 +21,7 @@ DEFAULT_SETTINGS = {"buzz_timeout_s": 5, "sound_on": True, "volume": 80,
 class GameBase:
     game_type = ""
     actions: set[str] = set()       # the hub actions that only some game types have (hub.GAME_ACTIONS)
+    match = None                    # the multi-round game this is a round of (match.py)
     catch_up_used = False           # the automatic handicap was on (kept in the history)
 
     def __init__(self, data: dict, game_id: str = "", settings: dict | None = None):

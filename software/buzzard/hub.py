@@ -24,6 +24,7 @@ from .buzz_log import BuzzLog
 from .fairness import BuzzTest
 from .jeopardy import Game
 from .ladder import LadderGame, default_pace
+from .match import Match, RoundGame
 from .progress import Progress, new_id
 
 log = logging.getLogger("buzzard")
@@ -70,9 +71,12 @@ ACTIONS = {
     "skip": "Quiz ladder: replace a bad question with another at the same level. Doesn't use a lifeline.",
     "accept_answer": "Quiz ladder fix: count the last answer as right after it was marked wrong (or time ran out). The climb goes on.",
     "buzz_test": "Buzzer test on the TV: a countdown, everyone presses at GO, and the TV shows who was first and how far behind each button was. Needs step: open (put the test on the TV), go (start a countdown; also opens the test, and so does the physical host button once it's open), clear (forget the rounds so far) or close (back to the game). Only between clues; the game waits. Handicaps are left out.",
+    "next_round": "Multi-round game: once a round is over, put the next one on the TV, with the scores so far and its own host (the physical host button does this too).",
+    "round_host": "Multi-round game, on a round's title screen: someone else hosts this round. Needs player, or none for somebody without a buzzer. If that player had a later round to host, the two swap.",
+    "start_over": "Multi-round game: back to round 1 with every score at 0.",
+    "end": "End the game early: back to the title screen with the same game, fresh. Scores and progress are lost; nothing is added to the history. In a multi-round game only this round starts again, with the scores it began with.",
     "resume": "Go on with an unfinished game, one that was cut off by a crash, a restart or a power cut, or because another game was put on: same scores, names and used clues, at the clue it was at. Optional play_id (from the list of unfinished games); without it, the latest one. A game being played now is kept as unfinished.",
     "forget_unfinished": "Throw away an unfinished game's saved progress: needs play_id. The game itself stays in the library.",
-    "end": "End the game early: back to the title screen with the same game, fresh. Scores and progress are lost; nothing is added to the history.",
 }
 
 GAMES = {cls.game_type: cls for cls in (Game, LadderGame)}
@@ -104,7 +108,8 @@ class Hub:
         storage.archive_played()
         # a starred game if there is one, else a board (from the archive if everything is there)
         games = storage.list_all() or storage.list_all(include_archived=True)
-        first = next((x for x in games if x["starred"] or x["game_type"] == "jeopardy"), games[0])["id"]
+        first = next((x for x in games if x["starred"] and x["game_type"] != "match" or x["game_type"] == "jeopardy"),
+                     games[0])["id"]
         self.game = self._new_game(first)
         self.progress = Progress()                 # the game being played, and unfinished ones
         self.clients: set = set()
@@ -140,6 +145,7 @@ class Hub:
                 self.tts.choose(self.settings["voice"])
             self.tts.order.clear()
             storage.on_save(self._make_audio)
+        self._resume_match()
         self.read: dict | None = None              # the clue the TV is reading aloud right now
         self.opens_at: float | None = None         # open_after_reading: when buzzing opens by itself
         self._read_target = None                   # what's on screen that could be read
@@ -151,8 +157,31 @@ class Hub:
             self.tts.restore(game_id)
             self.tts.queue(game_id, front=front)
 
+    def _resume_match(self) -> None:
+        """After a restart: a multi-round game that was between two rounds goes on."""
+        match_id = storage.match_on_tv()
+        if match_id:
+            try:
+                self._load(match_id)
+            except (ValueError, FileNotFoundError):     # a round's board is gone
+                log.exception("couldn't go on with the multi-round game %s", match_id)
+
+    def _round(self, match: Match) -> RoundGame:
+        """The board of the round a multi-round game is at."""
+        game_id = match.data["rounds"][match.round]["game_id"]
+        try:
+            data = storage.load(game_id)
+        except (ValueError, FileNotFoundError) as e:
+            raise ValueError(f"can't play round {match.round + 1}: {e}")
+        g = getattr(self, "game", None)
+        return RoundGame(data, game_id, self.settings, match, dict(g.names if g else COLOR_NAMES),
+                         catch_up=storage.catch_ups().get(game_id))
+
     def _new_game(self, game_id: str) -> GameBase:
-        return self._game(storage.load(game_id), game_id)
+        data = storage.load(game_id)
+        if storage.game_type(data) == "match":
+            return self._round(Match(data, game_id, storage.match_state(game_id)))
+        return self._game(data, game_id)
 
     def _game(self, data: dict, game_id: str) -> GameBase:
         if storage.game_type(data) == "ladder":
@@ -163,19 +192,53 @@ class Hub:
 
     def _load(self, game_id: str) -> None:
         """Put a game on the TV's title screen, keeping names, handicaps and who's playing."""
-        g, new = self.game, self._new_game(game_id)
+        state = storage.match_state(game_id)
+        if state:                                       # goes on where it was left, with the same people
+            for p, name in state["names"].items():
+                self._set_name(self.game, p, name)
+        self._put_on(self._new_game(game_id))
+
+    def _put_on(self, new: GameBase) -> None:
+        g, m = self.game, new.match
         new.names = g.names
         new.buzzer.handicap_ns = g.buzzer.handicap_ns
         # The same people usually play the next game. Not across game types: one has a team of
         # players, the other a single hot seat.
-        if new.game_type == g.game_type:
+        if m and m.people:
+            new.joined = set(m.people)
+        elif g.match and g.match.people and new.game_type == g.game_type:  # whoever hosted the last round plays again too
+            new.joined = set(g.match.people) if set(g.match.people) != set(PLAYERS) else set()
+        elif new.game_type == g.game_type:
             new.joined = set(g.active if g.started and set(g.active) != set(PLAYERS) else g.joined)
+        if m:
+            new.seat_host()
         self.game = new
-        self._make_audio(game_id, front=True)            # its audio first
+        storage.set_match_on_tv(m.id if m else None)
+        if m:                                           # the later rounds' audio, after this one's
+            for r in reversed(m.data["rounds"][m.round + 1:]):
+                self._make_audio(r["game_id"], front=True)
+        self._make_audio(new.game_id, front=True)       # its audio first
+
+    def _next_round(self) -> None:
+        g = self.game
+        if not g.match:
+            raise ValueError("the game on the TV has only one round")
+        if g.phase != "done":
+            raise ValueError("this round isn't over yet")
+        if g.match.last:
+            raise ValueError("that was the last round")
+        self._put_on(self._round(Match(g.match.data, g.match.id, g.match.after(g))))
+
+    @staticmethod
+    def _set_name(g: GameBase, p: str, name: str) -> None:
+        g.set_name(p, name)
+        saved = history.get_player(g.names[p])
+        if saved:
+            g.buzzer.set_handicap(p, saved["handicap_ms"])
 
     # --- games in progress (progress.py) ---------------------------------------
     def _save_progress(self) -> None:
-        g = self.game
+        g, m = self.game, self.game.match
         if g.phase == "done":                       # its results are in the history now
             self.progress.forget(g.play_id)
             g.play_id = None
@@ -183,12 +246,20 @@ class Hub:
             g.play_id = g.play_id or new_id()
             clues = None if g.game_type == "ladder" else sum(len(c["clues"]) for c in g.data["categories"])
             self.progress.save(g.play_id, {
-                "game_id": g.game_id, "game_type": g.game_type, "title": g.data["title"],
+                "game_id": g.game_id, "game_type": g.game_type, "title": f"{m.data['title']}, round {m.round + 1}: {g.data['title']}" if m else g.data["title"],
+                "match": m and {"id": m.id, "data": m.data, "state": m.state()},
                 "summary": {"played": g.played, "clues": clues, "players": [
-                    {"id": p, "name": g.names[p], "color": COLORS[p], "score": g.scores[p]} for p in g.active]},
+                    {"id": p, "name": g.names[p], "color": COLORS[p], "score": g.scores[p]} for p in (g.standing() if m else g.active)]},
                 # when its results were saved, if it was over before (a fix made it go on)
                 "recorded": self._recorded[2] if self._recorded[0] is g else None,
                 "data": g.data, "state": g.progress()})
+
+    def _forget_rounds(self, match_id: str, upto: int) -> None:
+        """Throw away a multi-round game's unfinished rounds up to this one: they'd bring old scores back."""
+        for i, r in self.progress.newest_first():
+            m = r.get("match")
+            if m and m["id"] == match_id and m["state"]["round"] <= upto and i != self.game.play_id:
+                self.progress.forget(i)
 
     def unfinished(self) -> list[dict]:
         """Games that were cut off and can be resumed, the latest first. Not the one on the TV."""
@@ -204,13 +275,16 @@ class Hub:
             raise ValueError("no unfinished game with that play_id")
         r = copy.deepcopy(self.progress.saved[play_id])     # the game changes its own copy, not the saved one
         try:
-            g = self._game(r["data"], r["game_id"])
+            m = r.get("match")
+            g = RoundGame(r["data"], r["game_id"], self.settings, Match(m["data"], m["id"], m["state"]),
+                          r["state"]["names"]) if m else self._game(r["data"], r["game_id"])
             g.resume(r["state"])
         except (KeyError, IndexError, TypeError, AttributeError, StopIteration) as e:
             log.exception("couldn't resume %s", r["title"])
             raise ValueError("this game's saved progress is damaged, so it can't go on") from e
         g.play_id = play_id
         self.game = g
+        storage.set_match_on_tv(g.match.id if m else None)
         self._started_for = g                       # counted when it began
         self._asked = (g, getattr(g, "asked", 0))
         if r["recorded"]:
@@ -312,13 +386,13 @@ class Hub:
                     "game": self.game.for_players(self.snapshot()), "unfinished": [], "games": [], "sim": SIM, "boot": BOOT_ID,
                     "network": diag.network(), "wifi_job": self.wifi.job.view(),
                     "idle_s": int(time.monotonic() - self.last_activity),
-                    "leaderboard": history.leaderboard(self.game.game_type),
+                    "leaderboard": history.leaderboard("match" if self.game.match else self.game.game_type),
                     "audio": {k: audio[k] for k in ("available", "urls") if k in audio}, "maker": None, **test}
         return {"theme": themes.active(self.settings), "birthdays": storage.birthdays(), "cloud": self.cloud.status() if self.cloud else None,
                 "game": self.snapshot(), "unfinished": self.unfinished(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "idle_s": int(time.monotonic() - self.last_activity),
-                "leaderboard": history.leaderboard(self.game.game_type),
+                "leaderboard": history.leaderboard("match" if self.game.match else self.game.game_type),
                 "audio": self.audio_state(), "maker": self.maker.view(), **test}
 
     def audio_state(self) -> dict:
@@ -488,6 +562,8 @@ class Hub:
         g = self.game
         if g.started and self._started_for is not g:
             self._started_for = g
+            if g.match:
+                g.match.started(g.active, g.names)
             metrics.game_started()
             if g.game_id in storage.audio_cleared():    # cleared while it was on the title screen
                 self._make_audio(g.game_id, front=True)
@@ -515,9 +591,19 @@ class Hub:
                 metrics.game_finished(len(g.active), g.played)
                 storage.mark_played(g.game_id, ts)
             self._recorded = (g, g.revision, ts)
-            n = history.record(g.game_type, g.game_id, g.data["title"],
+            m = g.match
+            if m and not m.last:                        # the results count once, after the last round
+                storage.save_match_state(m.id, {**m.after(g), "names": g.names})
+                log.info("round %d of %d over: %s", m.round + 1, m.rounds, m.data["title"])
+            elif m and first:
+                storage.save_match_state(m.id, None)
+                storage.mark_played(m.id, ts)
+            if m:                                       # this round was cut off before, and played again
+                self._forget_rounds(m.id, m.round)
+            n = 0 if m and not m.last else history.record("match" if m else g.game_type, m.id if m else g.game_id,
+                               m.data["title"] if m else g.data["title"],
                                [(g.names[p], COLOR_NAMES[p], score, won) for p, score, won in g.results()],
-                               ts=ts, replace=True, catch_up=g.catch_up_used)
+                               ts=ts, replace=True, catch_up=g.catch_up_used or bool(m and m.catch_up_used))
             log.info("game over: %s, saved %d player results (revision %d)",
                      g.data["title"], n, g.revision)
         self._save_progress()
@@ -558,9 +644,13 @@ class Hub:
                 self.buzz_test.go(time.monotonic_ns())
                 entry["result"] = "host"
         elif button == HOST:
-            before = (self.game.phase, self.game.started)
-            self.game.host_button()
-            changed = (self.game.phase, self.game.started) != before
+            g = self.game
+            before = (g, g.phase, g.started)
+            if g.match and g.phase == "done" and not g.match.last:
+                self._next_round()
+            else:
+                g.host_button()
+            changed = (self.game, g.phase, g.started) != before
             entry["result"] = "host" if changed else "host (no effect)"
         else:
             result = self.game.press(button, ts)
@@ -687,6 +777,8 @@ class Hub:
             need(player=player)
             if g.started:
                 raise ValueError("players join on the title screen, before the game starts")
+            if g.match and action == "join" and player_id(player) == g.host:
+                raise ValueError(f"{g.names[g.host]} hosts this round; round_host changes that")
             g.join(player_id(player), on=action == "join")
         elif action == "rejudge":
             need(category=category, clue=clue, results=results)
@@ -701,10 +793,9 @@ class Hub:
         elif action == "name":
             need(player=player)
             p = player_id(player)
-            g.set_name(p, name or "")
-            saved = history.get_player(g.names[p])
-            if saved:
-                g.buzzer.set_handicap(p, saved["handicap_ms"])
+            self._set_name(g, p, name or "")
+            if g.match:
+                g.seat_host()                           # a round's host can be given by name
             history.save_player(g.names[p], color=COLOR_NAMES[p])
         elif action == "handicap":
             need(player=player, ms=ms)
@@ -831,6 +922,37 @@ class Hub:
                 self.settings["volume"] = int(volume)
             g.settings = self.settings
             storage.save_settings(self.settings)
+        elif action == "next_round":
+            self._next_round()
+        elif action == "round_host":
+            need(player=player)
+            if not g.match:
+                raise ValueError("only a multi-round game has a host for each round")
+            if g.started:
+                raise ValueError("change the host on the title screen, before the round starts")
+            before = g.host
+            g.match.set_host(None if player.strip().lower() == "none" else player_id(player), g.names)
+            g.seat_host()
+            if before and before != g.host and g.joined:
+                g.join(before)                          # they have a buzzer again
+        elif action == "start_over":
+            if not g.match:
+                raise ValueError("only a multi-round game can start over from round 1 (end or load restarts a game)")
+            storage.save_match_state(g.match.id, None)
+            self.progress.forget(g.play_id)
+            self._forget_rounds(g.match.id, g.match.rounds)
+            self._load(g.match.id)
+        elif action == "end" and g.match:
+            if not g.started:
+                raise ValueError("no game in progress (the TV is on the title screen)")
+            metrics.game_ended_early(g.played)
+            self.progress.forget(g.play_id)             # ended on purpose
+            m = g.match
+            if m.round:                                 # also when it was over: this round is played again
+                storage.save_match_state(m.id, {**m.state(), "names": g.names})
+            else:
+                storage.save_match_state(m.id, None)
+            self._put_on(self._round(m))
         elif action == "resume":
             self._resume(play_id)
         elif action == "forget_unfinished":

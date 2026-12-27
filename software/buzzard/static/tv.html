@@ -95,6 +95,12 @@
            border: .35vh solid var(--ink); border-top: 1vh solid; box-shadow: 0 .6vh 0 var(--ink); transition: transform .2s, opacity .2s; }
   .score .n { font-family: var(--display); font-size: 2.9vh; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .score .s { font-family: var(--display); font-size: 4.6vh; color: var(--cream); }
+  .score .host-tag, .joins .host-tag { font-family: var(--display); font-size: 1.9vh; line-height: 1; padding: .5vh .8vw;
+    border-radius: 99px; background: var(--zap); color: var(--ink); white-space: nowrap; }
+  .score .host-tag { position: absolute; top: -2.7vh; left: 50%; transform: translateX(-50%); }
+  .logo-big.small { height: 24vh; width: auto; }
+  .joins .so-far { font-family: var(--display); font-size: 3vh; color: var(--gold); }
+  .joins .j.host { opacity: 1; }
   .score.out { opacity: .35; } .score.hot { transform: translateY(-1vh) scale(1.04); }
   .neg { color: var(--coral) !important; }
 
@@ -245,7 +251,8 @@ function buzzTags(b) {
 
 function render() {
   const g = S.game;
-  $("title").innerHTML = `<img src="${asset("logo")}" alt="Buzzard"><span>${esc(g.title)}</span>`;
+  const m = g.match;                                             // a multi-round game (software/buzzard/match.py)
+  $("title").innerHTML = `<img src="${asset("logo")}" alt="Buzzard"><span>${esc(g.title)}${m ? ` · Round ${m.round} of ${m.rounds}` : ""}</span>`;
   $("msg").textContent = g.message;
   document.querySelector("header").style.opacity = g.started ? "" : "0";
   document.querySelector("main").style.opacity = g.started ? "" : "0";
@@ -294,12 +301,13 @@ function render() {
 
   // scores (the game-over screen has its own podium)
   $("scores").style.opacity = g.phase === "done" || !g.started || g.ladder ? "0" : "";
-  $("scores").innerHTML = g.players.filter((p) => !g.started || p.playing).map((p) => `
+  $("scores").innerHTML = g.players.filter((p) => !g.started || p.playing || p.hosting).map((p) => `
     <div class="score ${p.excluded ? "out" : ""} ${g.winner === p.id && g.phase === "answering" ? "hot" : ""}"
          style="border-color:${p.color}">
       ${p.avatar ? `<img class="av" src="${esc(p.avatar)}" alt="" style="border-color:${p.color}">` : ""}
       <div class="txt"><div class="n">${esc(p.name)}</div>
       <div class="s ${p.score < 0 ? "neg" : ""}">${money(p.score)}</div></div>
+      ${p.hosting ? `<span class="host-tag">HOST</span>` : ""}
       ${p.catch_up_ms ? `<span class="lag">🐢 +${p.catch_up_ms} ms</span>` : ""}
       ${buzzTags(p.buzz)}
     </div>`).join("");
@@ -373,7 +381,7 @@ function setOverlay(ov, key, cls, html) {
   const wasShown = ov.classList.contains("show");
   ov.classList.toggle("show", !!key);
   if (!key) return;                       // fade the backdrop out with its content still in it
-  ov.classList.toggle("title", key === "title");
+  ov.classList.toggle("title", key.startsWith("title"));
   const cur = ov.querySelector(".ov-screen:not(.leaving)");
   if (cur && wasShown && key === ovKey) {
     if (cur.dataset.html !== html) { cur.innerHTML = html; cur.dataset.html = html; }
@@ -398,12 +406,15 @@ function renderOverlay(g) {
   const cat = g.current ? g.categories[g.current[0]].name : "";
   if (!g.started) {
     cls = " title";
-    html = `<img class="logo-big" src="${asset("logo")}" alt="Buzzard">
+    html = `<img class="logo-big ${g.match ? "small" : ""}" src="${asset("logo")}" alt="Buzzard">
       <div class="ov-text" style="font-size:5vh;color:var(--gold)">${esc(g.title)}</div>
+      ${g.match ? `<div class="ov-top" style="margin:1vh 0 0">${esc(g.match.title)} · Round ${g.match.round} of ${g.match.rounds}${
+        g.match.host.name ? ` · ${esc(g.match.host.name)} hosts` : ""}</div>` : ""}
       ${words.top ? `<div class="lad-line" style="color:var(--zap);margin-top:1vh">${words.top}</div>` : ""}
-      <div class="joins">${g.players.map((p) => `<div class="j ${p.joined ? "in" : ""}" style="--glow:${p.color}">
+      <div class="joins">${g.players.map((p) => `<div class="j ${p.joined ? "in" : ""} ${p.hosting ? "host" : ""}" style="--glow:${p.color}">
         <div class="c" style="border-color:${p.color}">${p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : `<b style="background:${p.color}"></b>`}</div>
-        <div class="n">${esc(p.name)}</div><div class="s">${p.joined ? words.in : words.out}</div></div>`).join("")}</div>
+        <div class="n">${esc(p.name)}</div>${g.match && g.match.round > 1 && p.standing ? `<div class="so-far">${money(p.score)}</div>` : ""}
+        ${p.hosting ? `<div class="host-tag">HOST</div>` : `<div class="s">${p.joined ? words.in : words.out}</div>`}</div>`).join("")}</div>
       <div class="join-hint">${words.hint || (g.players.some((p) => p.joined)
         ? `${g.players.filter((p) => p.joined).length} playing · the others sit out · press again to drop out`
         : "Players: press your button to join (nobody pressed = everyone plays)")}</div>
@@ -448,20 +459,24 @@ function renderOverlay(g) {
     if (t === "running") html += `<div class="final-secs" id="fsecs"></div><div class="bar" id="fbar"></div>`;
     if (t === "up") html += `<div class="ov-resp">Time's up! Pens down</div>`;
   } else if (g.phase === "done") {
-    const ranked = g.players.filter((p) => p.playing).sort((a, b) => b.score - a.score);
+    const ranked = g.players.filter((p) => p.playing || p.standing).sort((a, b) => b.score - a.score);
+    const between = g.match && !g.match.last;
     cls = " done";
-    html = `<img class="mascot" style="height:20vh" src="${asset("mascot")}" alt=""><div class="ov-top">Game over</div>
+    html = `<img class="mascot" style="height:20vh" src="${asset("mascot")}" alt=""><div class="ov-top">${between ? `Round ${g.match.round} of ${g.match.rounds} is over` : "Game over"}</div>
       ${g.final ? `<div class="ov-resp" style="margin:0 0 2vh">${esc(g.final.response)}</div>` : ""}
-      <div class="dd-title" style="font-size:9vh">${esc(g.message)}</div>
+      <div class="dd-title" style="font-size:9vh">${esc(between ? g.message.replace(/^Round \d+ is over\. /, "") : g.message)}</div>
       <div class="podium">${ranked.map((p) =>
         `<div style="border-color:${p.color}">${p.avatar ? `<img class="av" src="${esc(p.avatar)}" alt="">` : ""}${esc(p.name)}<b class="${p.score < 0 ? "neg" : ""}">${money(p.score)}</b></div>`).join("")}</div>
-      ${S.leaderboard.length ? `<table class="lb"><tr><th>All-time</th><th>Wins</th><th>Best</th><th>Games</th></tr>
+      ${between ? `<div class="ov-resp" style="margin-top:3vh">Round ${g.match.round + 1} is next${
+        g.match.next_host.name ? `: ${esc(g.match.next_host.name)} hosts` : ""}</div>
+        <div class="join-hint" style="margin-top:2vh">Press the host button to go on</div>` : ""}
+      ${!between && S.leaderboard.length ? `<table class="lb"><tr><th>All-time</th><th>Wins</th><th>Best</th><th>Games</th></tr>
         ${S.leaderboard.slice(0, 5).map((r) =>
           `<tr><td>${r.avatar ? `<img src="${esc(r.avatar)}" alt="">` : ""}${esc(r.name)}</td><td>${r.wins}</td><td>${money(r.best)}</td><td>${r.games}</td></tr>`).join("")}</table>` : ""}`;
   } else show = false;
 
   // Which screen this is. Same screen: update in place (no animation). New screen: cross-fade.
-  const key = !g.started ? "title" : lad ? lad.key : g.phase === "done" ? "done"
+  const key = !g.started ? "title" + (g.match ? g.match.round : "") : lad ? lad.key : g.phase === "done" ? "done"
     : g.phase.startsWith("final") ? g.phase
     : g.phase === "dd_wager" ? "dd" + g.current : "clue" + g.current;
   setOverlay(ov, show ? key : null, cls, html);

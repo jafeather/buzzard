@@ -16,12 +16,16 @@ With no assistant at hand, the hub can write a game itself: see [make-a-game.md]
 The hub also plays a **Quiz Ladder**: one player, 15 or 10 multiple-choice questions that get harder. See
 [Writing a quiz ladder](#writing-a-quiz-ladder).
 
+A **multi-round game** strings several boards together: the scores carry on and another player hosts each round. Write each
+round as its own board (a quick one, unless you have all evening), with no category or answer twice in the whole game, then
+join them with `save_multi_round` ([how](mcp.md#multi-round-games)).
+
 ## Planning with the user
 
 Nobody should have to list everything up front. "I want to play a new Buzzard game" is enough: the
 assistant then asks **one easy question per message** and skips what it already knows:
 
-1. **What kind of game:** the full board, a quick board or a Quiz Ladder.
+1. **What kind of game:** the full board, a quick board, a multi-round game or a Quiz Ladder.
 2. **Who's playing, how old, and who has which color.** Ages set how hard each value is, so the
    assistant always asks for them when they're missing, even if it knows who's playing ("the kids").
    The names go on the buzzers and the TV, and the hub remembers the ages for next time.

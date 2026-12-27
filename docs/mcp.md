@@ -55,6 +55,7 @@ the code from the TV.
 - "Connect to the Buzzard game server. Make a middle-school game with categories U.S. history, geography, sports, science, space and music, and put it on the TV."
 - "Dad is red, Mom is blue, Emma is green, Jack is yellow."
 - "Make a quiz ladder about animals and space for the kids (8 and 10), and put it on the TV."
+- "Make a multi-round game for the four of us: a quick board each, and everybody hosts one round."
 - "Star the game we just played." / "What's the score?" / "Give Emma 400 points."
 - "Host the game: pick the $400 Space clue and open buzzing when I say go."
 
@@ -64,23 +65,24 @@ the code from the TV.
 |---|---|
 | `get_status` ☁ | Current game: phase, clue in play (with response), players, names, scores, and during a clue each player's `buzz`: first, how many ms behind, too early, locked out |
 | `send_feedback` ☁ | Send a bug report, idea, question or praise to whoever runs the hub (`kind`, `message`, optional `game_id`). Kept on the hub and sent to the owner's inbox over Tailscale only ([deploy.md](deploy.md#6c-feedback-and-alerts-your-inbox-on-tailscale-optional)); `delivered` and `note` say whether it arrived. Show the user the wording first. At most 20 a day |
-| `plan_game` ☁ | Start here for a new game: guides the user through it, one question at a time ([Guided setup](#guided-setup)). Give it what you know (request, audience with ages, categories, difficulty, size, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder) and `asked`, the steps already asked; it returns the next question and how to ask it, or `ready` with the brief. Also returns the categories the library already has. Nothing is saved |
+| `plan_game` ☁ | Start here for a new game: guides the user through it, one question at a time ([Guided setup](#guided-setup)). Give it what you know (request, audience with ages, categories, difficulty, size, notes; `game_type`: `jeopardy` or `ladder`, the Quiz Ladder; `rounds` for a multi-round game) and `asked`, the steps already asked; it returns the next question and how to ask it, or `ready` with the brief. Also returns the categories the library already has. Nothing is saved |
 | `get_game_format` ☁ | Game JSON schema, limits, writing tips, good and bad examples, how narrow a topic should be (`topics`), example, for `game_type` `jeopardy` (default) or `ladder`. Each kind has its own; `format_for` says which one this is and `other_format` how to get the other. Call before `save_game` |
-| `list_games` ☁ | Saved games (id, title, `game_type`, categories, audience, starred, builtin, made_by, clue count, has sources); starred first. `played_at`: when it was last played to the end; `archives_at`: when it goes to the archive by itself (unix times or null; see [Played games](#played-games)). Archived games only with `include_archived` |
+| `list_games` ☁ | Saved games (id, title, `game_type` (`match` = a multi-round game, with its `rounds` and, if it was left half-way, `next_round`), categories, audience, starred, builtin, made_by, clue count, has sources); starred first. `played_at`: when it was last played to the end; `archives_at`: when it goes to the archive by itself (unix times or null; see [Played games](#played-games)). Archived games only with `include_archived` |
 | `get_game` ☁ | Full content of one game, plus `warnings` for clues in it that repeat or ask about the same thing (same or nearly the same answer, same subject, very similar wording) |
 | `list_actions` ☁ | Host actions and what each does |
 | `save_game` ☁ | Validate and save a game (`overwrite`, `load` to put it on the TV; from the cloud, `load` needs the host's OK like `load_game`, and without it the game is only saved). Errors say what to fix. Refuses clues that give their answer away: the answer's words in the clue, or, since clues are read aloud, a word that sounds like the answer (“sounds like knight” → night). Warns about clues that only work on screen (spelling, anagrams, letters) |
+| `save_multi_round` ☁ | Make a [multi-round game](#multi-round-games) from boards already saved with `save_game`: `title`, `game_ids` (2–8 boards, in order), optional `hosts` (per round: a player's name, a button color, or the name of someone without a buzzer; left out: the players take turns), `finals` (`each` round plays its final (default), only the `last`, or `none`), `game_id`, `overwrite`, `load`. Returns who hosts which round with the names on the buzzers now |
 | `star_game` ☁ | Favorite / unfavorite a game |
 | `archive_game` ☁ | Archive a game (hidden from the lists, not deleted) or restore it (`archived: false`); built-ins too. Played games are archived by themselves ([Played games](#played-games)) |
 | `delete_game` | Delete a user game (not built-ins). Ask the user first |
-| `load_game` ☁· | Put a saved game on the TV (scores reset, names kept). Works on archived games too |
-| `end_game` ☁· | End the game in progress early: back to the title screen with the same game, fresh. Scores and progress are lost, nothing goes on the leaderboard. Ask the user first |
+| `load_game` ☁· | Put a saved game on the TV (scores reset, names kept). Works on archived games too. A multi-round game left between two rounds goes on with the next one |
+| `end_game` ☁· | End the game in progress early: back to the title screen with the same game, fresh. Scores and progress are lost, nothing goes on the leaderboard. In a multi-round game only this round starts again. Ask the user first |
 | `resume_game` ☁· | Go on with a game that was cut off by a crash, a restart, a power cut or another game: `list` the unfinished ones, `resume` one (the latest without `play_id`) or `forget` one (ask first). See [Unfinished games](#unfinished-games) |
 | `set_player_avatar` ☁ | A player's picture (TV score row, buzz-in, leaderboard), saved with their name: `svg` (a drawing the AI writes; best for "a cartoon dog with sunglasses"), `image_base64` (PNG/JPEG/WebP/GIF) or `image_url` (public https); `remove: true`. Player = color or saved name; needs a real name |
 | `set_players` ☁ | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
 | `set_player_ages` ☁ | Remember roughly how old players are, by name: `{"Emma": 9, "Dad": "adult"}`; an empty value forgets one. `plan_game` then pitches the game without asking again. The hub adds a year each year. Also on the settings page |
 | `adjust_score` ☁· | Add or subtract points for a player |
-| `host_action` ☁· | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board`, `read_replay` / `read_stop` (read the clue aloud again, or stop; see [read-aloud.md](read-aloud.md)). Quiz ladder: `join` (player; the hot seat), `answer` (`choice` A–D, changeable), `lock` (final), `next` (after a result), `walk_away` (keep the last amount won), `skip` (replace a bad question, no lifeline used) |
+| `host_action` ☁· | `start` (leave the title screen), `select` (category, clue: 0-based), `open`, `correct`, `wrong`, `reveal` (show the answer on the TV; after a timeout it stays hidden until this), `board`, `read_replay` / `read_stop` (read the clue aloud again, or stop; see [read-aloud.md](read-aloud.md)). Quiz ladder: `join` (player; the hot seat), `answer` (`choice` A–D, changeable), `lock` (final), `next` (after a result), `walk_away` (keep the last amount won), `skip` (replace a bad question, no lifeline used). Multi-round game: `next_round` (once a round is over), `round_host` (`player` or `none`; on the round's title screen), `start_over` (round 1, scores at 0; ask first) |
 | `use_lifeline` ☁· | Quiz ladder: one of the player's three lifelines, each once per game: `fifty_fifty`, `ask_family` (45 seconds to talk), `swap` (another question at the same level) |
 | `daily_double_wager` ☁· | Daily Double (phase `dd_wager`): player + amount, then `host_action` correct/wrong |
 | `fix_result` ☁· | Fix a judgement after the fact (host tapped the wrong button): `category` + `clue` + `results` (`{"red": false, "blue": true}`; `{}` = nobody), optional `wager` for a Daily Double; or `final_player` + `final_correct` after the game. Scores move by the difference; a finished game's leaderboard entry is re-saved. Quiz ladder: no arguments; counts the last answer as right after a wrong or a time-out, and the climb goes on |
@@ -92,7 +94,7 @@ the code from the TV.
 | `ai_account` | The AI account `make_game` uses (ChatGPT plan, Claude key or OpenAI key): `status`, `models` it offers that write good games, `disconnect` (ask first). Connecting is only on the settings page, so nothing secret passes through a chat |
 | `game_audio` | Read-aloud audio for a game (default: the one on the TV): `status` (readings ready out of total, voice service up, queue, the voices to pick from, a voice switch's download progress or error, and in `service.computer` whether the owner's faster computer `buzzard-voice` makes the audio, see [read-aloud.md](read-aloud.md#a-faster-computer-for-the-audio-optional)), `make` (move it to the front of the queue), `clear` (delete a game's audio to free space: needs `game_id`, refused while it's being played; made again when the game is next put on the TV) or `clear_all` (every game's, except the one on the TV unless it's over). Ask the user before clearing. The hub makes audio by itself when a game is saved, so `make` is rarely needed. Local only |
 | `set_birthday` | Save a family member's birthday (`name`, `date` as month-day `MM-DD`; an empty date forgets it). On that day the birthday theme shows, with "Happy Birthday, <name>!" on the title screen; see [themes.md](themes.md) |
-| `get_history` ☁ | All-time leaderboard (games, wins, best score), saved players, recent results. `game_type`: `jeopardy` (default) or `ladder` (ordered by best climb; a win is reaching the top). `catch_up_games` / `catch_up` mark games played with the catch-up handicap on |
+| `get_history` ☁ | All-time leaderboard (games, wins, best score), saved players, recent results. `game_type`: `jeopardy` (default) or `ladder` (ordered by best climb; a win is reaching the top) or `match` (multi-round games, counted once each). `catch_up_games` / `catch_up` mark games played with the catch-up handicap on |
 | `press_button` | Simulator only: press host/red/green/blue/yellow, for testing without hardware |
 | `list_ai_connections` | Paired AI assistants: id, name, when paired, when last used |
 | `remove_ai_connection` | Disconnect a paired assistant by id; its key stops working at once. Ask the user first |
@@ -123,6 +125,23 @@ the other game type are refused with the list of those that work. Rules: [plans/
 Read-only tools (`READ_ONLY` in `mcp_server.py`: status, games, planning, history, diagnostics)
 carry the MCP `readOnlyHint` annotation. Apps like ChatGPT then run them without asking the user to
 approve each call, and still ask before anything that changes the hub.
+
+## Multi-round games
+
+Several boards in a row, with the scores carried from round to round and another player hosting each one.
+Save each round's board with `save_game`, then join them with `save_multi_round`. With `plan_game`, pass `rounds`
+(one per player if the user doesn't say); each round is then a quick board unless they ask for full ones.
+
+- **The host of a round doesn't play in it**, because they see the answers: their button does nothing and they keep the
+  score they had. With as many rounds as players, everyone hosts once and misses one round.
+- **Playing:** `load_game`, then `start` and play the board as usual. When it's over (`done`), `next_round` (or the physical
+  host button) puts the next board on the title screen, with the same players checked in. From round 2, last place picks first.
+- `get_status` has `match`: `round`, `rounds`, `host`, `next_host`, `last` and the `plan` for all rounds. In `players`,
+  `hosting` marks this round's host.
+- **The result counts once**, after the last round, on a leaderboard of its own (`get_history` with `game_type: "match"`).
+- **Between rounds the scores are saved**, so a restart, or another game in between, loses nothing. A round cut off half-way is
+  an [unfinished game](#unfinished-games): `resume_game` goes on inside it, `start` plays that round again from its beginning.
+- A board that is part of a multi-round game can't be deleted before that game is.
 
 ## Played games
 
@@ -164,7 +183,7 @@ question (`ask_user`), how to ask it, and the `asked` list to send back, so noth
 
 | Step | Question | Skipped when |
 |---|---|---|
-| **game** | Full board, quick board or Quiz Ladder? | the user gave any of it, or players or topics. A request that clearly asks for a ladder ("a new ladder game", "multiple choice") counts, even when the assistant leaves `game_type` out; if it names both kinds, this is asked |
+| **game** | Full board, quick board, multi-round or Quiz Ladder? | the user gave any of it, or players or topics. A request that clearly asks for a ladder ("a new ladder game", "multiple choice") counts, even when the assistant leaves `game_type` out; if it names both kinds, this is asked |
 | **players** | Who's playing, how old, which color? Starts from the names on the buzzers, or lists the saved players, with the ages it remembers; asks only for the missing ones | the audience is known |
 | **ages** | How old, roughly? | ages are known |
 | **seats** | Who's on which color? | names are set, or `players` was asked |
