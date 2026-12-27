@@ -45,21 +45,27 @@ main() {
     echo "skipping ${new:0:7}: it failed before (a new push gets a fresh try)"; return 0
   fi
 
-  # Never mid-game: a game is in progress once it left the title screen and isn't finished,
-  # unless nobody has touched it for 30 minutes (a game left on the TV shouldn't block updates forever).
-  local state
-  if state=$(curl -sf --max-time 5 "$STATE_URL"); then
-    if jq -e '.game.started and .game.phase != "done" and ((.idle_s // 0) < 1800)' >/dev/null <<<"$state"; then
-      echo "game in progress; will update ${new:0:7} later (or after 30 idle minutes)"
-      return 0
-    fi
+  if playing "$STATE_URL"; then
+    echo "game in progress; will update ${new:0:7} later (or after 30 idle minutes)"
+    return 0
   fi
 
   echo "updating ${cur:0:7} -> ${new:0:7}"
   report "$new" pending "Deploying to the hub"
-  local tv_before=no
+  local tv_before=no rc=0
   if tv_up; then tv_before=yes; fi
-  if deploy "$new" && healthy && tv_still_up "$tv_before"; then
+  setup "$new" || rc=1
+  # The setup takes minutes, and someone may have started a game meanwhile. Then the app isn't
+  # restarted: back to the version it's running, and all of this again once the game is over.
+  if [ "$rc" = 0 ] && playing "$STATE_URL"; then
+    echo "a game started during the setup; will update to ${new:0:7} later"
+    git -C "$APP" checkout -q --detach "$cur"
+    mkdir -p "$(dirname "$DEPLOYED")"
+    echo "$cur" >"$DEPLOYED"
+    report "$new" pending "Waiting for the game to end"
+    return 0
+  fi
+  if [ "$rc" = 0 ] && restart_app && healthy && tv_still_up "$tv_before"; then
     echo "deployed ${new:0:7}"
     mkdir -p "$(dirname "$DEPLOYED")"
     echo "$new" >"$DEPLOYED"
@@ -74,19 +80,32 @@ main() {
   echo "update failed; rolling back to ${cur:0:7}" >&2
   local tail_log
   tail_log=$(journalctl -u buzzard -n 15 --no-pager -o cat 2>/dev/null | tail -c 120 || true)
-  deploy "$cur" || true
+  { setup "$cur" && restart_app; } || true
   mkdir -p "$(dirname "$FAILED")"
   echo "$new" >"$FAILED"
   report "$new" failure "Rolled back: ${tail_log//$'\n'/ }"
   return 1
 }
 
-deploy() {   # deploy COMMIT
+# Never mid-game: a game is in progress once it left the title screen and isn't finished,
+# unless nobody has touched it for 30 minutes (a game left on the TV shouldn't block updates forever;
+# it can be resumed on the host page).
+playing() {  # playing STATE_URL
+  local state
+  state=$(curl -sf --max-time 5 "$1") || return 1
+  jq -e '.game.started and .game.phase != "done" and ((.idle_s // 0) < 1800)' >/dev/null <<<"$state"
+}
+
+setup() {    # setup COMMIT
   git -C /opt/buzzard/app checkout -q --detach "$1" || return 1   # set -e is off inside an if
   echo "running setup for ${1:0:7} (a minute or two; each step is listed)..."
-  ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml \
-    && echo "restarting the app..." && systemctl restart buzzard.service \
-    && { systemctl try-restart buzzard-tts.service || true; }
+  ansible-playbook -i localhost, -c local /opt/buzzard/app/provision/site.yml
+}
+
+restart_app() {
+  echo "restarting the app..."
+  systemctl restart buzzard.service || return 1
+  systemctl try-restart buzzard-tts.service || true
 }
 
 healthy() {  # the app answers within 30 s and stays up
