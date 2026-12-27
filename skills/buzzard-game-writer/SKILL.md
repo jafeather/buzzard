@@ -16,7 +16,7 @@ isn't `ready`, ask its one `ask_user` question in a short, friendly message, the
 the answer and the `asked` list it gave you. Without the tools, do the same by hand, one per message:
 
 - **What kind of game:** full board (6 categories), quick board (3), Quiz Ladder, or a multi-round game (a board per round,
-  everyone hosts one, scores carry on: write each board, then join them with `save_multi_round`).
+  everyone hosts one, scores carry on; ask if they want 2, 3 or 4 rounds: write each board, then join them with `save_multi_round`).
 - **Who's playing and how old:** always get rough ages (e.g. "kids 7 and 10 plus grandparents");
   "the family" isn't enough. And who has which color (red, green, blue, yellow): `set_players`. Save the ages they tell you with `set_player_ages`.
 - **Pictures:** offer once to draw one for anyone without (`set_player_avatar`).

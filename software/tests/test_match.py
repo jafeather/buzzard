@@ -1,5 +1,6 @@
 """Multi-round games: a board per round, a different host each round, scores that carry on."""
 import asyncio
+import json
 
 import pytest
 
@@ -270,7 +271,7 @@ def test_what_cant_be_saved(hub):
     a, b = storage.save(board("A")), storage.save(board("B"))
     ladder = next(g["id"] for g in storage.list_all() if g["game_type"] == "ladder")
     game = lambda *ids, **kw: {"game_type": "match", "title": "M", "rounds": [{"game_id": i} for i in ids], **kw}
-    for bad, why in [(game(a), "2 to 8"), (game(a, a), "twice"), (game(a, "nope"), "no saved game"),
+    for bad, why in [(game(a), "at least 2"), (game(a, a), "twice"), (game(a, "nope"), "no saved game"),
                      (game(a, ladder), "isn't a board"), (game(a, b, finals="x"), "finals")]:
         with pytest.raises(ValueError, match=why):
             storage.save(bad)
@@ -331,3 +332,48 @@ def test_planning_rounds():
     assert "save_multi_round" in r["next"] and "other 12" in r["assumed"]["categories"]
     with pytest.raises(ValueError):
         plan("x", rounds=2, game_type="ladder")
+
+
+def test_planning_asks_how_many_rounds():
+    from buzzard.game_plan import plan
+    q = plan("a multi-round game", audience="adults", rounds=0)
+    assert not q["ready"] and q["ask_user"][0]["about"] == "rounds"
+    assert q["ask_user"][0]["options"] == ["2", "3", "4"]
+    assert q["brief"]["rounds"] is None and "the number they picked as rounds" in q["next"]
+    assert "lineup" in q["still_to_come"]
+    for n in (2, 3, 4):
+        r = plan("a multi-round game", audience="adults", rounds=n, asked=["rounds"])
+        assert r["brief"]["rounds"] == n and f"rounds={n}" in r["next"]
+    # Left to us: one for each player.
+    seats = [{"color": c, "name": n, "named": True, "avatar": True} for c, n in
+             [("red", "Dad"), ("green", "Emma"), ("blue", "Leo")]]
+    r = plan("a multi-round game", rounds=0, asked=["rounds"], seats=seats)
+    assert r["brief"]["rounds"] == 3 and "rounds=3" in r["next"]
+    r = plan("a multi-round game", rounds=0, you_choose=True, seats=seats)
+    assert r["ready"] and "3 rounds" in r["assumed"]["rounds"] and "Write 3 boards" in r["next"]
+    for n in (5, -1):
+        with pytest.raises(ValueError, match="2 to 4"):
+            plan("x", rounds=n)
+    assert "rounds" not in plan("a quick board", size="quick")["brief"]
+
+
+def test_four_rounds_at_most_but_a_longer_saved_game_still_plays(hub):
+    with pytest.raises(ValueError, match="2 to 4 rounds, not 5"):
+        match_of(5)
+    mid = match_of(4)
+    path = storage.find(mid)[0]
+    data = json.loads(path.read_text())
+    data["rounds"].append({"game_id": storage.save(board("Extra"))})
+    path.write_text(json.dumps(data))           # saved when more rounds were allowed
+    assert len(next(g for g in storage.list_all() if g["id"] == mid)["rounds"]) == 5
+    asyncio.run(hub.do("load", game_id=mid))
+    assert len(hub.game.match.plan(hub.game.names)) == 5
+
+
+def test_the_host_page_has_the_same_limit():
+    from pathlib import Path
+
+    import buzzard
+    from buzzard.match import MAX_ROUNDS
+    js = (Path(buzzard.__file__).parent / "static" / "match-host.js").read_text()
+    assert f"const MAX_ROUNDS = {MAX_ROUNDS};" in js
