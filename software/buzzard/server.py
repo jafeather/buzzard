@@ -84,6 +84,7 @@ async def lifespan(app):
         log.removeHandler(errors)
         await hub.cloud.stop()
         await stop_hardware()
+        await asyncio.to_thread(hub.progress.flush)
 
 
 async def start_hardware() -> None:
@@ -585,6 +586,7 @@ class Action(BaseModel):
     ms: int | None = None
     buzz_timeout_s: float | None = None
     game_id: str | None = None
+    play_id: str | None = None
     results: dict[str, bool] | None = None
     sound_on: bool | None = None
     volume: int | None = None

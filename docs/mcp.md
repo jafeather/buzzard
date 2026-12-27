@@ -75,6 +75,7 @@ the code from the TV.
 | `delete_game` | Delete a user game (not built-ins). Ask the user first |
 | `load_game` ☁· | Put a saved game on the TV (scores reset, names kept). Works on archived games too |
 | `end_game` ☁· | End the game in progress early: back to the title screen with the same game, fresh. Scores and progress are lost, nothing goes on the leaderboard. Ask the user first |
+| `resume_game` ☁· | Go on with a game that was cut off by a crash, a restart, a power cut or another game: `list` the unfinished ones, `resume` one (the latest without `play_id`) or `forget` one (ask first). See [Unfinished games](#unfinished-games) |
 | `set_player_avatar` ☁ | A player's picture (TV score row, buzz-in, leaderboard), saved with their name: `svg` (a drawing the AI writes; best for "a cartoon dog with sunglasses"), `image_base64` (PNG/JPEG/WebP/GIF) or `image_url` (public https); `remove: true`. Player = color or saved name; needs a real name |
 | `set_players` ☁ | Names per color: `{"red": "Dad", "green": "Emma"}` (also accepts R G B Y) |
 | `set_player_ages` ☁ | Remember roughly how old players are, by name: `{"Emma": 9, "Dad": "adult"}`; an empty value forgets one. `plan_game` then pitches the game without asking again. The hub adds a year each year. Also on the settings page |
@@ -101,7 +102,7 @@ the code from the TV.
 | `get_diagnostics` | Hardware health: buttons held down right now, recent presses (accepted/won/lost/early/ignored, lag), the ring's 16 live colors, CPU temperature, under-voltage/throttling, addresses, version, the card reader, and `storage`: what fills the microSD card in bytes (total, used, free; game, voice and system data; each game's audio and when it was last played). Same data as the `/diag` page |
 | `buzz_test` | The buzzer test on the TV ([hosting.md](hosting.md#are-the-buzzers-fair)): `open`, `go` (start a 3, 2, 1, GO countdown; the physical host button does too once it's open), `clear` (forget the rounds, e.g. after swapping buttons), `close`, or `results` (default, changes nothing): this round's order and how many ms behind first each button was, totals over the rounds, handicaps (left out of the test) and a `verdict` (`more` rounds needed, `even`, or `slow` with the buttons). Between clues only; the game waits. Local only |
 | `os_update` | Raspberry Pi OS and package updates ([deploy.md](deploy.md#5b-system-updates)): `status` (last result, each check, last success) or `start` (ask the user first: busy for up to an hour, one restart, and a failed update can't be undone; refused during a game, and unless the owner turned it on for this hub). Local only |
-| `hub_power` | `restart` the hub (back in about a minute) or `shutdown` (someone must press its power button or replug it to turn it on again). Only when the user asks; refused while an update is being installed, and during a game unless `during_game=true` (that game is lost). Local only |
+| `hub_power` | `restart` the hub (back in about a minute) or `shutdown` (someone must press its power button or replug it to turn it on again). Only when the user asks; refused while an update is being installed, and during a game unless `during_game=true` (that game stops; `resume_game` goes on with it). Local only |
 | `wifi_status` | The hub's network: current Wi-Fi and signal, Ethernet, hotspot on/off, saved networks, last join attempt, and the setup hotspot's name, password and address (`setup_wifi`; the page opens by itself on a phone that joins); `scan=true` adds networks in range |
 | `add_wifi` | Save a network (`ssid`, `password`, `connect_now`). Joining runs in the background; on failure the hub returns to its previous network or hotspot. Only when the user asks |
 | `forget_wifi` | Delete a saved network (not the one in use). Ask the user first |
@@ -133,6 +134,20 @@ deleted: archived games are in `list_games` with `include_archived`, and `load_g
 - **Restored games** (`archive_game` with `archived: false`) stay until they are played again.
 - **The game on the TV** isn't archived while it's on the title screen or being played.
 - **Games ended early** (`end_game`) don't count as played.
+
+## Unfinished games
+
+The hub saves the game being played after every change, so a crash, a restart, a pulled plug or another game put on
+the TV halfway doesn't lose it. `resume_game` (or **Resume game** on the host page) puts it back: scores, names,
+handicaps, used clues, Daily Doubles, and the clue it was at. The board comes from the save, so it works even if the
+game was edited or deleted since.
+
+- **If buzzing was open**, the clue is back in the reading phase and the host opens it again. Players who already
+  answered wrong stay out. The final's timer starts over, and a quiz ladder's question timer goes on with the time left at the last change.
+- **Nothing resumes by itself.** After a restart the TV shows the title screen until the host chooses.
+- **`end_game`** throws the progress away. The last 3 unfinished games are kept, for 7 days.
+
+How it works: `software/buzzard/progress.py`; the host's state (`/api/state`, `/ws`) lists them in `unfinished`.
 
 ## Writing games
 

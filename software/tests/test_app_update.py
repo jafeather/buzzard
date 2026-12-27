@@ -95,3 +95,21 @@ def test_a_version_that_cant_be_checked_out_isnt_called_installed(pi):
     code, out = pi.update()
     assert code == 1 and pi.running == pi.first, out
     assert pi.saved("deployed") is None and pi.saved("failed") == new
+
+
+def test_a_game_started_during_the_setup_is_not_cut_off(pi):
+    """The setup takes minutes: the updater looks again right before it restarts the app."""
+    new = pi.commit("two")
+    git(pi.github, "branch", "-f", "deploy", "main")
+    calm = (pi.tmp / "bin" / "curl").read_text()
+    (pi.tmp / "bin" / "curl").write_text(
+        f"#!/bin/bash\nif [ -e {pi.tmp}/setup ]; then echo '{{\"game\": {{\"started\": true, \"phase\": \"board\"}}, \"idle_s\": 5}}'\n"
+        "else echo '{\"tv_connected_s\": 0, \"game\": {\"started\": false}}'; fi\n")
+    (pi.tmp / "bin" / "systemctl").write_text(f"#!/bin/bash\necho \"$@\" >>{pi.tmp}/restarts\n")
+    code, out = pi.update()
+    assert code == 0 and "later" in out and pi.running == pi.first
+    assert not (pi.tmp / "restarts").exists() and pi.saved("deployed") == pi.first and pi.saved("failed") is None
+    assert pi.update()[0] == 0 and pi.running == pi.first            # still playing
+    (pi.tmp / "bin" / "curl").write_text(calm)                       # the game is over
+    assert pi.update()[0] == 0 and pi.running == new and pi.saved("deployed") == new
+    assert "restart buzzard.service" in (pi.tmp / "restarts").read_text()

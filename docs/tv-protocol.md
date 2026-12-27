@@ -43,7 +43,7 @@ nothing else. TV clients send nothing (the simulator's `{"press": …}` is for t
 ## The state (fields a TV uses)
 
 Top level: `game`, `theme`, `network`, `leaderboard`, `boot`, `sim`, `audio`. Other fields (`games`,
-`cloud`, `wifi_job`, `idle_s`, `maker`) are for the host page; ignore them. `audio.urls` (when reading
+`unfinished`, `cloud`, `wifi_job`, `idle_s`, `maker`) are for the host page; ignore them. `audio.urls` (when reading
 aloud is on) lists the game's readings, for fetching them ahead of time. Unknown fields may appear at
 any time, so decoders must ignore them.
 

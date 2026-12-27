@@ -25,6 +25,15 @@ no answer before it's on the screen. The Apple TV app needs no pairing. The phys
 On the hub's own setup Wi-Fi (BuzzardSetup), adding a Wi-Fi network works without pairing, so a new hub can
 be set up with no TV.
 
+## Resuming a game that was cut off
+
+The hub saves the game after every change: each right or wrong answer, wager and score fix. If it crashes, restarts or
+loses power, open the host page when it's back: **Unfinished game** at the top shows the title, scores and how many clues
+were played. **Resume game** goes on at the clue it was at. If buzzing was open, open it again. **Throw away** forgets it.
+
+Putting another game on halfway keeps the old one there too. **End game** doesn't: that throws the progress away. The last
+three are kept, for a week. Not in the iPhone, iPad and Apple TV apps yet: use the web page.
+
 ## Who buzzed when
 
 During each clue the TV shows by the players' names how the race went:

@@ -8,6 +8,7 @@ tests/test_mcp.py fails if the two drift apart.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import logging
 import os
@@ -23,6 +24,7 @@ from .buzz_log import BuzzLog
 from .fairness import BuzzTest
 from .jeopardy import Game
 from .ladder import LadderGame, default_pace
+from .progress import Progress, new_id
 
 log = logging.getLogger("buzzard")
 
@@ -68,6 +70,8 @@ ACTIONS = {
     "skip": "Quiz ladder: replace a bad question with another at the same level. Doesn't use a lifeline.",
     "accept_answer": "Quiz ladder fix: count the last answer as right after it was marked wrong (or time ran out). The climb goes on.",
     "buzz_test": "Buzzer test on the TV: a countdown, everyone presses at GO, and the TV shows who was first and how far behind each button was. Needs step: open (put the test on the TV), go (start a countdown; also opens the test, and so does the physical host button once it's open), clear (forget the rounds so far) or close (back to the game). Only between clues; the game waits. Handicaps are left out.",
+    "resume": "Go on with an unfinished game, one that was cut off by a crash, a restart or a power cut, or because another game was put on: same scores, names and used clues, at the clue it was at. Optional play_id (from the list of unfinished games); without it, the latest one. A game being played now is kept as unfinished.",
+    "forget_unfinished": "Throw away an unfinished game's saved progress: needs play_id. The game itself stays in the library.",
     "end": "End the game early: back to the title screen with the same game, fresh. Scores and progress are lost; nothing is added to the history.",
 }
 
@@ -102,6 +106,7 @@ class Hub:
         games = storage.list_all() or storage.list_all(include_archived=True)
         first = next((x for x in games if x["starred"] or x["game_type"] == "jeopardy"), games[0])["id"]
         self.game = self._new_game(first)
+        self.progress = Progress()                 # the game being played, and unfinished ones
         self.clients: set = set()
         self.client_pages: dict = {}               # websocket -> "tv" / "host" / … (health stats)
         self.local_tvs: dict = {}                  # websocket -> when the hub's own TV browser connected
@@ -147,7 +152,9 @@ class Hub:
             self.tts.queue(game_id, front=front)
 
     def _new_game(self, game_id: str) -> GameBase:
-        data = storage.load(game_id)
+        return self._game(storage.load(game_id), game_id)
+
+    def _game(self, data: dict, game_id: str) -> GameBase:
         if storage.game_type(data) == "ladder":
             g = LadderGame(data, game_id, self.settings, seen=storage.ladder_seen(game_id))
             g.pace = lambda text, step: self._pace(g, text, step)
@@ -165,6 +172,51 @@ class Hub:
             new.joined = set(g.active if g.started and set(g.active) != set(PLAYERS) else g.joined)
         self.game = new
         self._make_audio(game_id, front=True)            # its audio first
+
+    # --- games in progress (progress.py) ---------------------------------------
+    def _save_progress(self) -> None:
+        g = self.game
+        if g.phase == "done":                       # its results are in the history now
+            self.progress.forget(g.play_id)
+            g.play_id = None
+        elif g.under_way:
+            g.play_id = g.play_id or new_id()
+            clues = None if g.game_type == "ladder" else sum(len(c["clues"]) for c in g.data["categories"])
+            self.progress.save(g.play_id, {
+                "game_id": g.game_id, "game_type": g.game_type, "title": g.data["title"],
+                "summary": {"played": g.played, "clues": clues, "players": [
+                    {"id": p, "name": g.names[p], "color": COLORS[p], "score": g.scores[p]} for p in g.active]},
+                # when its results were saved, if it was over before (a fix made it go on)
+                "recorded": self._recorded[2] if self._recorded[0] is g else None,
+                "data": g.data, "state": g.progress()})
+
+    def unfinished(self) -> list[dict]:
+        """Games that were cut off and can be resumed, the latest first. Not the one on the TV."""
+        return [{"play_id": i, "at": r["at"], **{k: r[k] for k in ("game_id", "game_type", "title")}, **r["summary"]}
+                for i, r in self.progress.newest_first() if i != self.game.play_id]
+
+    def _resume(self, play_id: str | None) -> None:
+        found = self.unfinished()
+        if not found:
+            raise ValueError("there's no unfinished game to go on with")
+        play_id = play_id or found[0]["play_id"]
+        if play_id not in [x["play_id"] for x in found]:
+            raise ValueError("no unfinished game with that play_id")
+        r = copy.deepcopy(self.progress.saved[play_id])     # the game changes its own copy, not the saved one
+        try:
+            g = self._game(r["data"], r["game_id"])
+            g.resume(r["state"])
+        except (KeyError, IndexError, TypeError, AttributeError, StopIteration) as e:
+            log.exception("couldn't resume %s", r["title"])
+            raise ValueError("this game's saved progress is damaged, so it can't go on") from e
+        g.play_id = play_id
+        self.game = g
+        self._started_for = g                       # counted when it began
+        self._asked = (g, getattr(g, "asked", 0))
+        if r["recorded"]:
+            self._recorded = (g, -1, r["recorded"])     # over before: replace those results
+        self._make_audio(g.game_id, front=True)
+        log.info("resumed %s", r["title"])
 
     # --- views ---------------------------------------------------------------
     def snapshot(self) -> dict:
@@ -257,13 +309,13 @@ class Hub:
         if not host:
             audio = self.audio_state()
             return {"host": False, "theme": themes.active(self.settings), "birthdays": [], "cloud": None,
-                    "game": self.game.for_players(self.snapshot()), "games": [], "sim": SIM, "boot": BOOT_ID,
+                    "game": self.game.for_players(self.snapshot()), "unfinished": [], "games": [], "sim": SIM, "boot": BOOT_ID,
                     "network": diag.network(), "wifi_job": self.wifi.job.view(),
                     "idle_s": int(time.monotonic() - self.last_activity),
                     "leaderboard": history.leaderboard(self.game.game_type),
                     "audio": {k: audio[k] for k in ("available", "urls") if k in audio}, "maker": None, **test}
         return {"theme": themes.active(self.settings), "birthdays": storage.birthdays(), "cloud": self.cloud.status() if self.cloud else None,
-                "game": self.snapshot(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
+                "game": self.snapshot(), "unfinished": self.unfinished(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
                 "idle_s": int(time.monotonic() - self.last_activity),
                 "leaderboard": history.leaderboard(self.game.game_type),
@@ -468,6 +520,7 @@ class Hub:
                                ts=ts, replace=True, catch_up=g.catch_up_used)
             log.info("game over: %s, saved %d player results (revision %d)",
                      g.data["title"], n, g.revision)
+        self._save_progress()
 
     async def _expire(self, game: Game, seq: int, limit: float) -> None:
         await asyncio.sleep(limit)
@@ -572,7 +625,8 @@ class Hub:
                  question_timer_s: int | None = None, date: str | None = None,
                  age: int | str | None = None, game_model: str | None = None,
                  games_per_day: int | None = None, pair_to_host: bool | None = None,
-                 step: str | None = None, final_timer_s: int | None = None) -> None:
+                 step: str | None = None, final_timer_s: int | None = None,
+                 play_id: str | None = None) -> None:
         self.last_activity = time.monotonic()
         g = self.game
 
@@ -777,12 +831,20 @@ class Hub:
                 self.settings["volume"] = int(volume)
             g.settings = self.settings
             storage.save_settings(self.settings)
+        elif action == "resume":
+            self._resume(play_id)
+        elif action == "forget_unfinished":
+            need(play_id=play_id)
+            if play_id not in [x["play_id"] for x in self.unfinished()]:
+                raise ValueError("no unfinished game with that play_id")
+            self.progress.forget(play_id)
         elif action in ("load", "end"):
             if action == "end":
                 if not g.started:
                     raise ValueError("no game in progress (the TV is on the title screen)")
                 game_id = g.game_id
                 metrics.game_ended_early(g.played)
+                self.progress.forget(g.play_id)     # ended on purpose
             need(game_id=game_id)
             self._load(game_id)
         if self.buzz_test and (self.game is not g or not self._between_clues()
