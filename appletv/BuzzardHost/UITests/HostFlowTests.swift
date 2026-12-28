@@ -349,6 +349,18 @@ final class HostFlowTests: XCTestCase {
 
     private var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }
 
+    /// The startup intro (left out of the other tests) ends by itself and then lets taps through.
+    func testIntroGivesWayToTheApp() throws {
+        app.launchArguments = ["-local", "test", "-fresh", "YES", "-mode", "ask", "-intro", "YES"]
+        app.launch()
+        shot("intro")                               // whatever a slow simulator has got to
+        let first = app.buttons["Buzzer game"]
+        XCTAssertTrue(first.waitForExistence(timeout: 90))
+        XCTAssertTrue(app.buttons["Skip the intro"].waitForNonExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 10))
+    }
+
     /// The first screen, then a quiz ladder with no hub at all: a name, a lifeline, answers until one is
     /// wrong, and the result is still there after a restart.
     func testPlayWithoutAHub() throws {
