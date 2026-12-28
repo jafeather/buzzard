@@ -248,6 +248,10 @@ def plan(simulated: str) -> tuple[list[str], list[str]]:
     return re.findall(r"^Inst (\S+)", simulated, re.M), re.findall(r"^Remv (\S+)", simulated, re.M)
 
 
+def updates(n: int) -> str:
+    return f"{n} update" + ("" if n == 1 else "s")
+
+
 def playing() -> bool:
     s = get("/api/state")
     g = (s or {}).get("game") or {}
@@ -360,7 +364,7 @@ def run() -> int:
             if not new and not gone:
                 say("ok", "Already up to date.", finished_at=time.time(), last_ok=time.time(), packages=0, checks=[])
                 return 0
-            say("running", f"Downloading {len(new)} updates", packages=len(new))
+            say("running", f"Downloading {updates(len(new))}", packages=len(new))
             if apt("--download-only", "full-upgrade").returncode:
                 raise Stop("The download failed. Nothing was installed.")
             if playing():
@@ -370,13 +374,13 @@ def run() -> int:
                 changed = True
                 say("running", "Copying the system. The hub keeps working")
                 c.copy(c.layout())
-                say("running", f"Installing {len(new)} updates on the copy. The hub keeps working")
+                say("running", f"Installing {updates(len(new))} on the copy. The hub keeps working")
                 install_on_spare(c, unhold=not held)
             else:
                 pending = {"boot_id": boot_id(), "before": before, "packages": len(new), "phase": "installing"}
                 write(PENDING, pending)
                 changed = True
-                say("running", f"Installing {len(new)} updates. Don't unplug the hub.")
+                say("running", f"Installing {updates(len(new))}. Don't unplug the hub.")
                 if apt("full-upgrade").returncode and not repair():
                     raise Stop("Some updates didn't install. The hub wasn't restarted.")
         finally:
@@ -529,7 +533,7 @@ def finish_trial(pending: dict) -> int:
         done, checks = False, pending.get("checks") or []
     PENDING.unlink(missing_ok=True)
     if done:
-        text = {"update": f"Installed {n} updates. Buzzard is working.",
+        text = {"update": f"Installed {updates(n)}. Buzzard is working.",
                 "back": "The hub is back on the previous system, and Buzzard is working.",
                 }.get(kind, "The new copy of the system works, and the hub now uses it.")
         # Going back isn't an update, but the next one shouldn't come the very next night.
@@ -577,13 +581,13 @@ def finish() -> int:
         rows = wait_healthy(pending.get("before") or {})
         n = pending.get("packages", 0)
         if problems := bad(rows):
-            say("failed", f"Installed {n} updates, but this isn't working: {problems}.",
+            say("failed", f"Installed {updates(n)}, but this isn't working: {problems}.",
                 finished_at=time.time(), checks=rows)
             alert("Buzzard: problem after the system update", f"Not working: {problems}.\n"
                   "This hub can't undo a system update. Open /diag, or see docs/deploy.md.", "warning")
             return 1
-        say("ok", f"Installed {n} updates. Buzzard is working.", finished_at=time.time(), last_ok=time.time(), checks=rows)
-        alert("Buzzard: system updated", f"Installed {n} updates. Buzzard is working.\n"
+        say("ok", f"Installed {updates(n)}. Buzzard is working.", finished_at=time.time(), last_ok=time.time(), checks=rows)
+        alert("Buzzard: system updated", f"Installed {updates(n)}. Buzzard is working.\n"
               "Software can't press the buttons or hear the TV: open /diag for a quick look.", "white_check_mark")
         return 0
     except Exception as e:                  # noqa: BLE001
