@@ -221,8 +221,9 @@
     <p class="sub" style="margin:4px 0 0" id="os-when"></p>
     <div id="os-checks"></div>
     <button class="gold" id="os-start" style="width:100%;margin-top:10px">Update now</button>
+    <button class="hide" id="os-back" style="width:100%;margin-top:8px">Go back to the previous system</button>
     <div id="os-err" style="color:var(--coral);font-weight:700;font-size:14px;margin-top:6px"></div>
-    <p class="sub" style="margin:8px 0 0">Updates Raspberry Pi OS and the TV's browser, restarts the hub, then checks that Buzzard still works. It can take up to an hour. Buzzard itself updates on its own.</p>
+    <p class="sub" style="margin:8px 0 0" id="os-help"></p>
   </div>
   </section>
 
@@ -628,6 +629,12 @@ $("pw-yes").onclick = async () => {
 // --- System update (docs/deploy.md) ---------------------------------------------
 let osTimer;
 const osDay = (t) => new Date(t * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+// One copy of the system: the update changes the running one, and stays even if it's bad. Two: it's tried on the other copy.
+const OS_ONE = { help: "Updates Raspberry Pi OS and the TV's browser, restarts the hub, then checks that Buzzard still works. It can take up to an hour. Buzzard itself updates on its own.",
+  ask: "Update the system now? The hub restarts, and can't be used for up to an hour. If the update causes a problem, this hub can't undo it." };
+const OS_TWO = { help: "Raspberry Pi OS and the TV's browser update by themselves once a month, the first night the hub is on at 4 AM. If Buzzard doesn't work afterwards, the hub undoes the update. Buzzard itself updates on its own.",
+  ask: "Update the system now? It can take up to an hour. You can keep using the hub until it restarts at the end; it waits for a game to finish." };
+let osText = OS_ONE;
 const OS_MARK = { ok: "✓", failed: "✗", same: "–" };
 async function loadOs() {
   clearTimeout(osTimer);
@@ -636,24 +643,31 @@ async function loadOs() {
   catch { $("os-when").textContent = "The hub isn't answering. It may be restarting."; osTimer = setTimeout(loadOs, 5000); return; }
   $("os-card").classList.toggle("hide", !u.available);
   const busy = u.state === "running";
+  osText = u.can_undo ? OS_TWO : OS_ONE;
+  $("os-help").textContent = osText.help;
+  $("os-back").classList.toggle("hide", !u.can_go_back);
+  $("os-back").disabled = busy;
   $("os-msg").textContent = busy ? `${u.message}…`.replace(/\.…$/, ".") : u.message || "Not updated from here yet.";
   $("os-msg").style.color = u.state === "failed" ? "var(--coral)" : "";
   $("os-when").textContent = busy ? "You can close this page." : u.finished_at ? osDay(u.finished_at)
     + (u.last_ok && u.last_ok !== u.finished_at && u.state !== "ok" ? `. Last successful update: ${osDay(u.last_ok)}` : "") : "";
+  if (u.overdue && !busy) $("os-when").textContent += ". No update for over 45 days. Leave the hub on overnight, or update it now.";
   $("os-checks").innerHTML = busy ? "" : u.checks.map((c) => `<div class="net"><span class="n">${esc(c.label)}${c.note ? ` <span class="sub">${esc(c.note)}</span>` : ""}</span>
     <span style="font-weight:900;color:${c.result === "ok" ? "#5fe08b" : c.result === "failed" ? "var(--coral)" : "var(--muted)"}" aria-label="${c.result === "ok" ? "works" : "not working"}">${OS_MARK[c.result]}</span></div>`).join("");
   $("os-start").disabled = busy;
   if (busy) osTimer = setTimeout(loadOs, 3000);
 }
-$("os-start").onclick = async () => {
-  if (!confirm("Update the system now? The hub restarts, and can't be used for up to an hour. If the update causes a problem, this hub can't undo it.")) return;
+const osAsk = async (action, question) => {
+  if (!confirm(question)) return;
   $("os-err").textContent = "";
   try {
-    const r = await fetch("/api/os-update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: true }) });
+    const r = await fetch("/api/os-update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: true, action }) });
     if (!r.ok) $("os-err").textContent = `Not started: ${(await r.json()).detail}.`;
   } catch { $("os-err").textContent = "Couldn't reach the hub."; }
   loadOs();
 };
+$("os-start").onclick = () => osAsk("update", osText.ask);
+$("os-back").onclick = () => osAsk("back", "Go back to the system from before the last update? The hub restarts and is back in a few minutes. Games, scores and settings stay.");
 const osLoaded = loadOs();
 
 // Links like /settings#wifi (the TV shows one when there's no Wi-Fi): the lists above fill in after

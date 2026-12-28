@@ -75,7 +75,7 @@ Typical requests and how to handle them:
 - "Is Emma's buzzer slower?" / "prove the buttons are fair": buzz_test.
 - "How full is the SD card?" / "clear the audio of the games we've played": get_diagnostics (storage), game_audio.
 - "Is the card reader working?" / "call this card Space": nfc_cards.
-- "Update the hub's system" / "did the update work?": os_update.
+- "Update the hub's system" / "did the update work?" / "undo the system update": os_update.
 - "Restart Buzzard" / "turn the hub off": hub_power.
 - "Add grandma's Wi-Fi" / "what network is it on?": add_wifi, wifi_status, forget_wifi.
 - "Let Buzzard write the game itself" / "use my ChatGPT plan" / "use my Claude key": make_game. Normally you write games
@@ -815,17 +815,22 @@ def get_diagnostics() -> dict:
 
 
 @tool
-def os_update(action: Literal["status", "start"] = "status") -> dict:
+def os_update(action: Literal["status", "start", "back"] = "status") -> dict:
     """Raspberry Pi OS and system package updates (Buzzard's own updates are automatic).
 
-    status: state (never, running, ok, failed = installed but something isn't working, refused =
-    nothing was changed), message, checks (each part of the hub: ok, failed, or same = it wasn't
-    working before either), last_ok (unix time). start: install updates now. The hub is busy for up
-    to an hour and restarts once; a failed update is reported but can't be undone, so ask the user
-    first and never start it on your own. Refused during a game, and on hubs where
-    the owner hasn't turned it on (available: false). Not available to cloud assistants.
+    status: state (never, running, ok, failed, refused = nothing was changed), message, checks (each
+    part of the hub: ok, failed, or same = it wasn't working before either), last_ok (unix time),
+    monthly (this hub also updates itself every month at 4 AM), overdue (no update for 45 days: it's
+    probably off at night, so suggest leaving it on overnight once), can_undo, can_go_back.
+    start: install updates now. Takes up to an hour. With can_undo the hub keeps working meanwhile,
+    restarts once at the end, and undoes an update that doesn't work. Without it the hub can't be used
+    meanwhile, and a bad update stays.
+    back: return to the system from before the last update (only with can_go_back; games, scores and
+    settings stay). One restart, a few minutes.
+    Ask the user before start or back; never do either on your own. Refused during a game, and on hubs
+    where it isn't available. Not available to cloud assistants.
     """
-    return osupdate.start(hub) if action == "start" else osupdate.status()
+    return osupdate.status() if action == "status" else osupdate.start(hub, back=action == "back")
 
 
 @tool

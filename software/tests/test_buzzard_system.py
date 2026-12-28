@@ -54,6 +54,21 @@ def test_trial_start_uses_the_other_copy():
     assert "tryboot_a_b=1" in normal and "boot_partition=2" in normal and "boot_partition=3" in trial
 
 
+def test_a_trial_that_hangs_ends_by_itself(tmp_path):
+    config = tmp_path / "boot/firmware/config.txt"
+    config.parent.mkdir(parents=True)
+    config.write_text("[all]\ndtparam=spi=on\n")
+    bs.guard_trial(tmp_path)
+    assert "watchdog" not in config.read_text()         # systemd wouldn't answer it: it would end good trials too
+    d = tmp_path / "usr/lib/systemd/system.conf.d"
+    d.mkdir(parents=True)
+    (d / "40-rpi.conf").write_text("[Manager]\nRuntimeWatchdogSec=1m\n")
+    bs.guard_trial(tmp_path)
+    bs.guard_trial(tmp_path)
+    assert config.read_text() == "[all]\ndtparam=spi=on\n\n[tryboot]\nkernel_watchdog_timeout=90\n[all]\n"
+    assert "tryboot" in (tmp_path / "etc/systemd/system/emergency.service.d/buzzard-trial.conf").read_text()
+
+
 def test_fstab_shares_the_data_once():
     once = bs.fstab_with_data("UUID=a / ext4 defaults 0 1\n", "dddd")
     assert bs.fstab_with_data(once, "dddd") == once

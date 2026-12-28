@@ -1,5 +1,6 @@
 """System updates: the app's side (request, status, health) and the root script, with apt faked."""
 import asyncio
+import contextlib
 import importlib.util
 import json
 import re
@@ -200,6 +201,22 @@ def test_power_cut_before_installing_does_not_block_forever(on_pi):
     assert os_update.status()["state"] == "running"
 
 
+def test_two_copies_need_no_permission_and_can_go_back(client, on_pi, monkeypatch):
+    monkeypatch.setattr(os_update, "ALLOWED", on_pi / "allow")
+    monkeypatch.setattr(os_update, "_two_copies", lambda: True)
+    monkeypatch.setattr(hub.game, "started", False)
+    s = client.get("/api/os-update").json()
+    assert s["available"] and s["can_undo"] and s["monthly"] and not s["can_go_back"] and not s["overdue"]
+    back = {"confirm": True, "action": "back"}
+    assert client.post("/api/os-update", json=back).status_code == 409
+    old = os_update.time.time() - 46 * 86400
+    (on_pi / "spare.json").write_text(json.dumps({"usable": True, "same": False, "first": old}))
+    s = client.get("/api/os-update").json()
+    assert s["can_go_back"] and s["overdue"]
+    assert client.post("/api/os-update", json=back).status_code == 200
+    assert os_update._request().read_text() == "back"
+
+
 def test_health_sees_the_hubs_own_tv_only(client):
     assert client.get("/api/health").json()["tv_connected_s"] == 0
     with client.websocket_connect("/ws?page=tv") as ws:
@@ -220,9 +237,10 @@ def test_cloud_assistants_cannot_update():
 
 # --- two copies of the system: trying the spare one ----------------------------------------------
 @pytest.fixture
-def two(script, monkeypatch):
+def two(script, monkeypatch, tmp_path):
     """A hub running copy A. `two.root` is the root partition of the running copy."""
-    c = types.SimpleNamespace(root=4, default="A", trial=[], copied=0)
+    c = types.SimpleNamespace(root=4, default="A", trial=[], copied=0, log=[], info={}, Stop=type("Stop", (Exception,), {}),
+                              SPARE_INFO=tmp_path / "state/spare.json", check_spare=lambda d: None)
     spec = {4: ("A", 2, 4), 5: ("B", 3, 5)}
     c.layout = lambda: None
     c.slots = lambda d: (spec[c.root], spec[9 - c.root])
@@ -232,15 +250,33 @@ def two(script, monkeypatch):
     def copy(d):
         c.copied += 1
 
-    def try_spare(d, before):
-        script.write(script.PENDING, {"phase": "trial", "trial": "B", "from": "A", "before": before})
+    def try_spare(d, before, packages=0, kind="try"):
+        now, spare = c.slots(d)
+        script.write(script.PENDING, {"phase": "trial", "trial": spare[0], "from": now[0], "before": before,
+                                      "packages": packages, "kind": kind})
+        c.log.append(f"try {kind}")
         c.restart(True)
-    c.copy, c.try_spare = copy, try_spare
+        raise Restarted
+
+    @contextlib.contextmanager
+    def inside_spare(d):
+        c.log.append("inside")
+        yield lambda *cmd: ("chroot", "/spare", *cmd)
+        c.log.append("outside")
+    c.copy, c.try_spare, c.inside_spare = copy, try_spare, inside_spare
+    c.note_spare = lambda usable, same=False: c.info.update(usable=usable, same=same)
+    c.spare_info = lambda: c.info
+    c.take_settings = lambda d: c.log.append("settings")
     monkeypatch.setattr(script, "card", lambda: c)
     monkeypatch.setattr(script.wait_healthy, "__defaults__", (0,))
-    script.trial()
+    with pytest.raises(Restarted):
+        script.trial()
     script.boot = "two"
     return c
+
+
+class Restarted(BaseException):
+    """The hub went off here."""
 
 
 def test_a_working_copy_is_kept(script, two):
@@ -273,6 +309,101 @@ def test_nothing_is_tried_on_a_broken_hub(script, two):
     script.now["ok"]["app"] = False
     assert script.trial() == 1
     assert two.copied == 1 and status(script)["state"] == "refused"
+
+
+def test_an_update_goes_to_the_spare_copy_only(script, two):
+    script.PENDING.unlink()
+    script.calls.clear()
+    two.log.clear()
+    with pytest.raises(Restarted):
+        script.run()
+    assert not installed(script)                                    # the running system stays as it is
+    assert "chroot /spare apt-get --no-download full-upgrade" in script.calls
+    assert two.log == ["inside", "outside", "settings", "try update"] and two.info["usable"]
+    assert script.calls.index("apt-get --download-only full-upgrade") < len(script.calls) - 1
+    assert "apt-mark unhold rpi-eeprom" in script.calls and "chroot /spare apt-mark unhold rpi-eeprom" in script.calls
+    two.root, script.boot = 5, "three"
+    assert script.finish() == 0
+    assert status(script)["message"] == "Installed 2 updates. Buzzard is working." and two.default == "B"
+    assert two.info == {"usable": True, "same": False}              # the old system can be gone back to
+
+
+def test_a_bad_update_is_undone_and_said_so(script, two):
+    script.PENDING.unlink()
+    with pytest.raises(Restarted):
+        script.run()
+    two.root, script.boot, script.now["ok"]["app"] = 5, "three", False
+    assert script.finish() == 1
+    two.root, script.boot = 4, "four"
+    assert script.finish() == 1
+    s = status(script)
+    assert "undone" in s["message"] and "Buzzard app" in s["message"] and two.default == "A" and not two.info["usable"]
+
+
+def test_an_install_that_fails_changes_nothing(script, two):
+    script.PENDING.unlink()
+    script.fail = {"chroot /spare apt-get --no-download full-upgrade"}
+    assert script.run() == 1
+    s = status(script)
+    assert s["state"] == "refused" and "still runs" in s["message"] and s["last_try"] and script.alerts
+    assert not script.PENDING.exists() and "try update" not in two.log
+
+
+def test_go_back_on_request(script, two):
+    script.PENDING.unlink()
+    script.REQUEST.write_text("back")
+    assert script.run() == 1 and "no previous system" in status(script)["message"]      # only a plain copy there
+    two.info = {"usable": True, "same": False}
+    two.log.clear()
+    script.REQUEST.write_text("back")
+    with pytest.raises(Restarted):
+        script.run()
+    assert two.log == ["settings", "try back"] and two.copied == 1 and not script.REQUEST.exists()
+    two.root, script.boot = 5, "three"
+    assert script.finish() == 0 and "previous system" in status(script)["message"]
+
+
+def test_a_crash_in_the_check_goes_back_once(script, two, monkeypatch):
+    two.root = 5
+    monkeypatch.setattr(script, "wait_healthy", lambda before: 1 / 0)
+    assert script.finish() == 1
+    assert script.calls[-1] == "systemctl reboot" and two.default == "A" and script.PENDING.exists()
+    two.root, script.boot = 4, "three"
+    assert script.finish() == 1 and "ZeroDivisionError" in status(script)["message"] and not script.PENDING.exists()
+
+
+def test_a_request_file_is_not_trusted(script, tmp_path):
+    (tmp_path / "secret").write_text("back")
+    script.REQUEST.symlink_to(tmp_path / "secret")
+    assert script.take_request() == "update" and not script.REQUEST.is_symlink() and (tmp_path / "secret").exists()
+
+
+def test_monthly_only_at_night_and_only_when_due(script, two, monkeypatch):
+    script.PENDING.unlink()
+    ran, day, synced = [], 86400, ["yes"]
+    real = script.sh
+    monkeypatch.setattr(script, "run", lambda: ran.append(1) or 0)
+    monkeypatch.setattr(script, "sh", lambda *c, **k: types.SimpleNamespace(stdout=synced[0], returncode=0)
+                        if c[0] == "timedatectl" else real(*c, **k))
+
+    def at(hour, **s):
+        ran.clear()
+        monkeypatch.setattr(script.time, "localtime", lambda *a: types.SimpleNamespace(tm_hour=hour))
+        now = script.time.time()
+        script.write(script.STATUS, {k: now - v * day for k, v in s.items()})
+        script.monthly()
+        return bool(ran)
+    assert at(4, last_ok=31) and not at(4, last_ok=29) and not at(17, last_ok=99)
+    assert not at(4, last_ok=40, last_try=2) and at(4, last_ok=40, last_try=8)
+    assert not at(4)                                                # a new hub: starts counting now
+    assert json.loads(two.SPARE_INFO.read_text())["first"]
+    two.info = {"first": script.time.time() - 31 * day}
+    assert at(4)
+    synced[0] = "no"
+    assert not at(4, last_ok=31)
+    synced[0] = "yes"
+    monkeypatch.setattr(script, "card", lambda: None)
+    assert not at(4, last_ok=31)
 
 
 def test_an_undelivered_alert_waits_for_the_app(script, monkeypatch, tmp_path):

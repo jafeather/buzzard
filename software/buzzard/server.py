@@ -520,6 +520,7 @@ def os_update_status():
 
 class OsUpdate(BaseModel):
     confirm: bool
+    action: Literal["update", "back"] = "update"
 
 
 @app.post("/api/os-update")
@@ -527,7 +528,7 @@ def os_update_start(body: OsUpdate):
     if not body.confirm:
         raise HTTPException(400, "confirm must be true")
     try:
-        return os_update.start(hub)
+        return os_update.start(hub, back=body.action == "back")
     except ValueError as e:
         raise HTTPException(409, str(e))
 
