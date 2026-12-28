@@ -14,11 +14,14 @@ public struct HubState: Decodable, Equatable, Sendable {
     /// Read aloud: every reading of the game on the TV (`audio.urls`, only while reading aloud
     /// is on), to fetch ahead of time so a reading starts the moment its clue opens.
     public var audioURLs: [String]
+    /// All of them are made, and the hub asks to hear when this screen has them: send this back
+    /// (`HubConnection.gotAudio`).
+    public var audioConfirm: String?
     /// The buzzer test, while it's on the TV: shown over the game.
     public var buzzTest: BuzzTest?
 
     enum CodingKeys: String, CodingKey { case game, theme, network, leaderboard, boot, sim, audio, buzzTest = "buzz_test" }
-    private struct Audio: Decodable { var urls: [String: String]? }
+    private struct Audio: Decodable { var urls: [String: String]?; var confirm: String? }
 
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -28,7 +31,9 @@ public struct HubState: Decodable, Equatable, Sendable {
         leaderboard = (try? c.decode([LeaderRow].self, forKey: .leaderboard)) ?? []
         boot = try? c.decode(String.self, forKey: .boot)
         sim = try? c.decode(Bool.self, forKey: .sim)
-        audioURLs = ((try? c.decode(Audio.self, forKey: .audio))?.urls ?? [:]).values.sorted()
+        let audio = try? c.decode(Audio.self, forKey: .audio)
+        audioURLs = (audio?.urls ?? [:]).values.sorted()
+        audioConfirm = audio?.confirm
         buzzTest = try? c.decode(BuzzTest.self, forKey: .buzzTest)
     }
 

@@ -24,6 +24,7 @@ import asyncio
 
 from . import access, agents, cards, diag, history, os_update, player_stats, power, storage
 from . import ai_accounts, chatgpt, guard, portal
+from .audio_delivery import CLIENTS
 from .hub import PIN, SIM, hub
 from .mcp_server import mcp, mcp_asgi
 
@@ -949,17 +950,23 @@ async def ws_endpoint(ws: WebSocket):
     hub.client_pages[ws] = (ws.query_params.get("page") or "other")[:12]
     if hub.client_pages[ws] == "tv" and access.is_local(ws):
         hub.local_tvs[ws] = time.monotonic()
+    client = ws.query_params.get("audio")
+    if client and hub.client_pages[ws] in ("tv", "host"):       # can say when it has the audio (audio_delivery.py)
+        hub.deliveries.clients[ws] = client if client in CLIENTS else "unknown"
     await ws.send_text(json.dumps(hub.state(host=access.may_host(ws, hub.settings))))
     try:
         while True:
             msg = json.loads(await ws.receive_text())
             if SIM and "press" in msg and access.may_host(ws, hub.settings):
                 await hub.handle_press(str(msg["press"]), time.monotonic_ns())
+            elif "audio" in msg:
+                hub.deliveries.confirm(ws, msg["audio"])
     except WebSocketDisconnect:
         hub.clients.discard(ws)
     finally:
         hub.client_pages.pop(ws, None)
         hub.local_tvs.pop(ws, None)
+        hub.deliveries.clients.pop(ws, None)
 
 
 # --- MCP (AI assistants), needs a paired key ------------------------------------

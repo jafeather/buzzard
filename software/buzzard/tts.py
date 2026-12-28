@@ -454,12 +454,12 @@ class Maker:
             path, _ = storage.find(game_id)
             sig = (path.stat().st_mtime_ns, self.speed, self.voice and self.voice.get("id"))
         except (OSError, ValueError):
-            return {"ready": 0, "total": 0, "urls": {}, "cleared": False}
+            return {"ready": 0, "total": 0, "urls": {}, "files": 0, "cleared": False}
         hit = self._status.get(game_id)
         if hit and hit[0] == sig:
             return hit[1]
         try:
-            texts = game_texts(storage.load(game_id))
+            texts = required(game_texts(storage.load(game_id)))
         except (ValueError, FileNotFoundError):
             texts = {}
         urls = {}
@@ -467,7 +467,7 @@ class Maker:
             f = self.find(text)
             if f:
                 urls[name] = f["url"]
-        out = {"ready": len(urls), "total": len(texts), "urls": urls,
+        out = {"ready": len(urls), "total": len(texts), "urls": urls, "files": len(set(texts.values())),
                "cleared": game_id in storage.audio_cleared()}
         self._status[game_id] = (sig, out)
         return out
@@ -483,6 +483,11 @@ class Maker:
     def urls(self, game_id: str) -> dict[str, str]:
         """The game's ready readings, {"c0-1": "/tts/<key>.mp3", …}, for the TV to fetch ahead."""
         return dict(self._scan(game_id)["urls"]) if self.voice else {}
+
+    def files(self, game_id: str) -> tuple[int, frozenset[str]]:
+        """How many different files the game needs, and the ones that are there."""
+        scan = self._scan(game_id)
+        return scan["files"], frozenset(scan["urls"].values())
 
     def readings(self, game_id: str) -> dict[str, dict]:
         """urls() with each reading's length, {"c0-1": {"url", "ms"}, …}, for an app that keeps the game."""

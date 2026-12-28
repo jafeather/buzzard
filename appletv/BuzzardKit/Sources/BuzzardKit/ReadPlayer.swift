@@ -7,7 +7,8 @@ import Foundation
 public final class ReadPlayer {
     public enum Action: Equatable, Sendable {
         /// Fetch these ahead of time (the whole game's readings); drop any others.
-        case prefetch([String])
+        /// With `confirm`, tell the hub when they're all here.
+        case prefetch([String], confirm: String? = nil)
         case play(url: String, volume: Float)
         /// The host changed the volume during a reading.
         case volume(Float)
@@ -18,18 +19,20 @@ public final class ReadPlayer {
     private var connected = false
     private var lastSeq: Int?
     private var prefetched: [String]?
+    private var confirm: String?
     private var level: (on: Bool, volume: Int)?
 
     public init(output: @escaping (Action) -> Void) { self.output = output }
 
     /// After a disconnect: the next state is "the first after connecting" again.
-    public func reset() { connected = false }
+    public func reset() { connected = false; confirm = nil }
 
     public func update(_ s: HubState) {
         let st = s.game.settings
-        if s.audioURLs != prefetched {
+        if s.audioURLs != prefetched || s.audioConfirm != nil && s.audioConfirm != confirm {
             prefetched = s.audioURLs
-            output(.prefetch(s.audioURLs))
+            confirm = s.audioConfirm
+            output(.prefetch(s.audioURLs, confirm: s.audioConfirm))
         }
         let volume = Float(max(0, min(100, st.volume))) / 100
         defer { level = (st.soundOn, st.volume) }

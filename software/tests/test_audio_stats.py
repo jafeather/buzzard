@@ -405,7 +405,7 @@ def test_too_many_records_drops_the_oldest(stats):
 def test_opt_out_clears_records_but_not_their_numbering(stats):
     for _ in range(M.AUDIO_WAITING_MAX + 1):
         stats.audio_job(JOB)
-    seq = stats.audio_seq
+    seq = stats.audio_seq["audio_jobs"]
 
     async def off_while_sending(data):
         stats.set_on(False)
@@ -448,3 +448,16 @@ def test_the_hub_measures_and_forgets(b, monkeypatch):
     finally:
         hub.tts = old
         metrics.audio_jobs.clear()
+
+
+def test_deliveries_go_out_too(stats):
+    d = {"client": "web", "outcome": "ready", "expected": 3, "fetched": 3, "elapsed_ms": 10}
+    for _ in range(9):
+        stats.audio_delivery(d)
+        stats.audio_job(JOB)
+    sent, send = sender([False])
+    for _ in range(3):
+        run(stats.send_now(hub, send, "interval"))
+    assert [[x["seq"] for x in s["audio_deliveries"]] for s in sent] == [list(range(1, 9))] * 2 + [[9]]
+    assert [[x["seq"] for x in s["audio_jobs"]] for s in sent] == [list(range(1, 9))] * 2 + [[9]]
+    assert stats.audio_view()["last_delivery"]["seq"] == 9

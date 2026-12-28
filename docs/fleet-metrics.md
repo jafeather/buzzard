@@ -210,9 +210,19 @@ A stopped or restarted app sends no record for what it hadn't finished; the next
 **`audio_queue`** is how many games are waiting for audio right now, the one being made included. **`audio_dropped`** counts
 records lost because more than 100 were waiting, since the app started or stats were switched on.
 
-**`audio_deliveries`** (at most 8) is for how long a screen takes to have all of a game's audio after it's put on the TV:
-`seq`, `at`, `client` (`web`, `apple`, `unknown`), `outcome` (`ready`, `failed`, `timeout`, `no_screen`), `expected`,
-`fetched`, `elapsed_ms`. The relay passes these on, but **no hub sends them yet**.
+**`audio_deliveries`**: one record per game put on the TV with reading aloud on (or when it's switched on), when the first
+screen has fetched every reading. At most 8 per heartbeat, with their own `seq`. Code: `software/buzzard/audio_delivery.py`.
+
+| Field | Meaning |
+| --- | --- |
+| `seq`, `at` | As above, numbered separately |
+| `client` | The screen: `web` (the TV page), `apple` (the Apple TV app, or an iPad or iPhone showing the game), or `unknown` (none, or different kinds) |
+| `outcome` | `ready`: one screen has everything. `failed`: the audio couldn't be made, or no screen could fetch it all. `timeout`: a screen said nothing for 60 s after the last reading was made, or the audio wasn't finished within an hour. `no_screen`: everything was made, and no screen was connected for 30 s |
+| `expected`, `fetched` | Different audio files the game needs, and how many the screen has. A reading that's said twice is one file |
+| `elapsed_ms` | From choosing the game until the hub heard back. It includes making the audio, so **don't add it to an `audio_jobs` time** |
+
+No record is sent when it isn't known: another game was chosen first, reading aloud or stats were switched off, the audio was
+cleared, or only screens with an older app were connected. A restart of the hub isn't a request either.
 
 ## Fixtures and tests
 

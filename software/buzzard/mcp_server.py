@@ -853,7 +853,9 @@ async def cloud_assistants(action: Literal["status", "list", "link_code", "remov
     whether this hub sends them, and whether the relay forwards them (waiting, dropped, ingest
     problems). hub.audio: how long making read-aloud audio takes: last = the newest game's counts and
     times (*_ms: elapsed, queue, paused, remote = the owner's voice computer, local = the hub's own
-    voice, encode, write), records = how many since the app started. Not available to cloud assistants.
+    voice, encode, write), records = how many since the app started,
+    last_delivery = how long until a screen had all of a game's audio after it was put on the TV
+    (client web = the TV page, apple = the Apple app). Not available to cloud assistants.
     """
     if not hub.cloud or not hub.cloud.status()["configured"]:
         raise ValueError("cloud assistants aren't set up on this hub (see docs/cloud.md)")

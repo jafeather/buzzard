@@ -131,7 +131,7 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(api.url(["api", "wifi", "Mom & Dad/5G"]).absoluteString,
                        "http://buzzard.local:8765/api/wifi/Mom%20%26%20Dad%2F5G")
         XCTAssertEqual(api.url(["api", "wifi"], query: ["scan": "true"]).absoluteString, "http://buzzard.local:8765/api/wifi?scan=true")
-        XCTAssertEqual(HubConnection(base: api.base, page: "host").socketURL.absoluteString, "ws://buzzard.local:8765/ws?page=host")
+        XCTAssertEqual(HubConnection(base: api.base, page: "host").socketURL.absoluteString, "ws://buzzard.local:8765/ws?page=host&audio=apple")
     }
 
     func testAPairedDeviceSendsItsKey() {

@@ -78,6 +78,7 @@ final class HostSession {
         guard task == nil else { return }
         let conn = HubConnection(base: hub.url, page: "host", key: key)
         connection = conn
+        sound.reading.onFetched = { [weak conn] in conn?.gotAudio($0, fetched: $1) }
         task = Task { [weak self] in
             for await update in conn.hostStates() {
                 guard let self, !Task.isCancelled else { return }

@@ -32,13 +32,26 @@ only once it's on the screen. A TV client needs nothing else.
 
 `ws(s)://<hub>/ws?page=tv` is a WebSocket. Each message the hub sends is the **whole state** as JSON
 (no diffs): on connect, and after every change. A client can redraw from each message and keep
-nothing else. TV clients send nothing (the simulator's `{"press": …}` is for testing only).
+nothing else. TV clients send nothing but the audio confirmation below (the simulator's `{"press": …}` is for testing only).
 
 - Reconnect after a drop: wait 1–2 s, then back off to about 10 s.
 - `boot` changes every time the hub app restarts, for example after an update. A web page
   reloads itself; an app may refetch theme assets.
 - `birthdays` (top level) is for the settings page only.
 - `theme.id` changing (for example on Dec 1) means: reload theme assets.
+
+### Saying that the audio is here
+
+Optional, for the hub's [health stats](fleet-metrics.md#read-aloud-audio) only. A client that does this connects with
+`&audio=web` or `&audio=apple` (also `?page=host`, for an app that can show the game). Once every reading of the game is made,
+the state has `audio.confirm`, a random token. The client then fetches all of `audio.urls` that it doesn't have yet, and sends
+
+```json
+{"audio": {"token": "<audio.confirm>", "fetched": 32}}
+```
+
+with how many different files it now has. Send it once per token, and again after a reconnect if the token is still there. The hub
+ignores a token that's out of date, and takes `confirm` away when it has heard enough. Nothing waits for this.
 
 ## The state (fields a TV uses)
 

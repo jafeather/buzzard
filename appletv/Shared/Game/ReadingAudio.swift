@@ -11,18 +11,30 @@ private let log = Logger(subsystem: "dev.buzzard.tv", category: "read")
 @MainActor @Observable
 final class ReadingAudio: NSObject, AVAudioPlayerDelegate {
     private(set) var speaking = false
+    /// The hub asked how many of the game's readings are here: its token, and the number.
+    @ObservationIgnored var onFetched: ((String, Int) -> Void)?
 
     @ObservationIgnored private var cache: [String: Data] = [:]
+    @ObservationIgnored private var loading: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var player: AVAudioPlayer?
     @ObservationIgnored private var token = 0
 
     func handle(_ action: ReadPlayer.Action, base: URL) {
         switch action {
-        case .prefetch(let urls):
+        case let .prefetch(urls, confirm):
             let want = Set(urls)
             cache = cache.filter { want.contains($0.key) }
-            for u in urls where cache[u] == nil {
-                Task { if let d = await Self.fetch(u, base) { cache[u] = d } }
+            for u in want where cache[u] == nil && loading[u] == nil {
+                loading[u] = Task {
+                    if let d = await Self.fetch(u, base) { cache[u] = d }
+                    loading[u] = nil
+                }
+            }
+            guard let confirm else { return }
+            let tasks = want.compactMap { loading[$0] }
+            Task {
+                for t in tasks { await t.value }
+                onFetched?(confirm, want.filter { cache[$0] != nil }.count)
             }
         case let .play(url, volume):
             stop()

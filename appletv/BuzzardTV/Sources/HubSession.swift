@@ -52,6 +52,7 @@ final class HubSession {
         guard task == nil, !preview else { return }
         let conn = HubConnection(base: hub.url)
         connection = conn
+        reading.onFetched = { [weak conn] in conn?.gotAudio($0, fetched: $1) }
         task = Task { [weak self] in
             for await update in conn.states() {
                 guard let self else { return }

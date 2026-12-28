@@ -32,8 +32,8 @@ STUCK_AFTER_S = 60        # a button held this long is reported stuck
 COUNTERS = ("games_started", "games_finished", "clues_played", "buzzes", "ai_games_saved", "errors")
 EVENT_KINDS = {"game_started", "game_finished", "game_ended_early", "update_applied", "update_failed",
                "error", "button_fault", "ring_fault", "boot", "shutdown"}
-AUDIO_JOBS_MAX = 8        # audio records per heartbeat; the rest goes with the next ones
-AUDIO_WAITING_MAX = 100   # records kept for later heartbeats
+AUDIO_MAX = 8             # audio records of each kind per heartbeat; the rest goes with the next ones
+AUDIO_WAITING_MAX = 100   # records of each kind kept for later heartbeats
 DATA_MAX_BYTES = 16 * 1024 - 512    # the relay's limit, less room for the empty fields it adds
 REASONS = {"interval", "boot", "game_started", "game_finished", "update", "shutdown", "stats_off"}
 UPDATE_DIR = Path(os.environ.get("BUZZARD_UPDATE_DIR", "/var/lib/buzzard-update"))
@@ -70,9 +70,11 @@ class Metrics:
     def __init__(self) -> None:
         self.events: deque = deque(maxlen=20)      # since the last heartbeat
         self.audio_jobs: deque = deque()            # records not sent yet, oldest first
-        self.audio_seq = 0                          # numbers them from app start, also over opt-outs
-        self.audio_dropped = 0                      # didn't fit in audio_jobs, since start or opt-in
-        self._audio_last: dict | None = None        # the newest one sent
+        self.audio_deliveries: deque = deque()
+        # Numbers each kind from app start, also over opt-outs.
+        self.audio_seq = {"audio_jobs": 0, "audio_deliveries": 0}
+        self.audio_dropped = 0                      # records that didn't fit there, since start or opt-in
+        self._audio_last: dict = {}                 # the newest one of each kind
         self.seq = int(_safe(lambda: _get("seq", 0), 0))
         self._wake = asyncio.Event()
         self._reason = "boot"
@@ -115,32 +117,49 @@ class Metrics:
 
     def audio_job(self, job: dict) -> None:
         """One game's audio is done (audio_stats.py). It goes with the next heartbeats, 8 at a time."""
+        self._add_record("audio_jobs", job)
+
+    def audio_delivery(self, delivery: dict) -> None:
+        """A screen has all of a game's audio, or won't get it (audio_delivery.py)."""
+        self._add_record("audio_deliveries", delivery)
+
+    def _add_record(self, kind: str, record: dict) -> None:
         if not self.on:
             return
-        self.audio_seq += 1
+        self.audio_seq[kind] += 1
         at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-        self.audio_jobs.append({"seq": self.audio_seq, "at": at, **job})
+        self._audio_last[kind] = {"seq": self.audio_seq[kind], "at": at, **record}
+        self._waiting(kind).append(self._audio_last[kind])
         self._trim_audio()
 
+    def _waiting(self, kind: str) -> deque:
+        return getattr(self, kind)
+
     def _trim_audio(self) -> None:
-        while len(self.audio_jobs) > AUDIO_WAITING_MAX:
-            self.audio_jobs.popleft()
-            self.audio_dropped += 1
+        for kind in self.audio_seq:
+            while len(self._waiting(kind)) > AUDIO_WAITING_MAX:
+                self._waiting(kind).popleft()
+                self.audio_dropped += 1
 
     def _add_audio(self, data: dict, queued: int) -> None:
         """Put the waiting records that fit into a heartbeat."""
-        data |= {"audio_jobs": [], "audio_queue": queued, "audio_dropped": self.audio_dropped}
+        data |= {"audio_jobs": [], "audio_deliveries": [], "audio_queue": queued, "audio_dropped": self.audio_dropped}
         room = DATA_MAX_BYTES - _size(data)
-        while self.audio_jobs and len(data["audio_jobs"]) < AUDIO_JOBS_MAX:
-            room -= _size(self.audio_jobs[0]) + 1
-            if room < 0:
-                break
-            data["audio_jobs"].append(self.audio_jobs.popleft())
+        for kind in ("audio_deliveries", "audio_jobs"):     # the small ones first
+            waiting = self._waiting(kind)
+            while waiting and len(data[kind]) < AUDIO_MAX:
+                size = _size(waiting[0]) + 1
+                if size > room:
+                    break
+                room -= size
+                data[kind].append(waiting.popleft())
 
     def audio_view(self) -> dict:
         """For cloud_assistants (stats) over MCP."""
-        return {"waiting": len(self.audio_jobs), "dropped": self.audio_dropped, "records": self.audio_seq,
-                "last": self.audio_jobs[-1] if self.audio_jobs else self._audio_last}
+        return {"waiting": len(self.audio_jobs) + len(self.audio_deliveries), "dropped": self.audio_dropped,
+                "records": self.audio_seq["audio_jobs"], "last": self._audio_last.get("audio_jobs"),
+                "deliveries": self.audio_seq["audio_deliveries"],
+                "last_delivery": self._audio_last.get("audio_deliveries")}
 
     def nudge(self, reason: str) -> None:
         """Send a heartbeat now (or as soon as the relay allows) instead of waiting."""
@@ -159,7 +178,8 @@ class Metrics:
         _safe(lambda: _put("stats_gen", self.gen), None)
         self.events.clear()
         self.audio_jobs.clear()
-        self.audio_dropped, self._audio_last = 0, None
+        self.audio_deliveries.clear()
+        self.audio_dropped, self._audio_last = 0, {}
         self.nudge("interval" if on else "stats_off")
 
     def state(self) -> dict:
@@ -329,13 +349,12 @@ class Metrics:
         finally:
             if not ok and gen == self.gen:      # not connected: keep them for next time
                 self.events.extendleft(reversed(data["events"]))
-                self.audio_jobs.extendleft(reversed(data["audio_jobs"]))
+                for kind in self.audio_seq:
+                    self._waiting(kind).extendleft(reversed(data[kind]))
                 self._trim_audio()
         if ok:
             self._last_sent = time.monotonic()
             self._reason = "interval"
-            if gen == self.gen and data["audio_jobs"]:
-                self._audio_last = data["audio_jobs"][-1]
         return ok
 
 

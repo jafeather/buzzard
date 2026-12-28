@@ -17,6 +17,7 @@ import time
 from collections import deque
 
 from . import access, cards, diag, history, maker, player_stats, portal, storage, tts, voices, wifi
+from .audio_delivery import Deliveries
 from .metrics import metrics
 from .base import DEFAULT_SETTINGS, GameBase
 from .engine import COLOR_NAMES, COLORS, HOST, PLAYERS
@@ -148,6 +149,7 @@ class Hub:
                 self.tts.choose(self.settings["voice"])
             self.tts.forget_queue()
             storage.on_save(self._make_audio)
+        self.deliveries = Deliveries(self, metrics.audio_delivery, lambda: metrics.on)
         self._audio_trigger = "startup"            # why audio is made (audio_stats.TRIGGERS)
         self._resume_match()
         self._audio_trigger = "request"
@@ -223,6 +225,8 @@ class Hub:
             for r in reversed(m.data["rounds"][m.round + 1:]):
                 self._make_audio(r["game_id"], front=True)
         self._make_audio(new.game_id, front=True)       # its audio first
+        if self._audio_trigger == "request":            # somebody chose it (not a restart)
+            self.deliveries.start()
 
     def _next_round(self) -> None:
         g = self.game
@@ -295,6 +299,7 @@ class Hub:
         if r["recorded"]:
             self._recorded = (g, -1, r["recorded"])     # over before: replace those results
         self._make_audio(g.game_id, front=True)
+        self.deliveries.start()
         log.info("resumed %s", r["title"])
 
     # --- views ---------------------------------------------------------------
@@ -406,7 +411,7 @@ class Hub:
                     "network": diag.network(), "wifi_job": self.wifi.job.view(),
                     "idle_s": int(time.monotonic() - self.last_activity),
                     "leaderboard": history.leaderboard("match" if self.game.match else self.game.game_type),
-                    "audio": {k: audio[k] for k in ("available", "urls") if k in audio}, "maker": None, **test}
+                    "audio": {k: audio[k] for k in ("available", "urls", "confirm") if k in audio}, "maker": None, **test}
         return {"theme": themes.active(self.settings), "birthdays": storage.birthdays(), "cloud": self.cloud.status() if self.cloud else None,
                 "game": self.snapshot(), "unfinished": self.unfinished(), "games": storage.list_all(), "sim": SIM, "boot": BOOT_ID,
                 "network": diag.network(), "wifi_job": self.wifi.job.view(),
@@ -424,6 +429,8 @@ class Hub:
                "games": {x["id"]: self.tts.status(x["id"]) for x in storage.list_all()}}
         if g.settings.get("read_aloud"):                       # the TV fetches these ahead of time
             out["urls"] = self.tts.urls(g.game_id)
+            if self.deliveries.token:                          # "tell me when you have them all"
+                out["confirm"] = self.deliveries.token
         return out
 
     def tv_connected_s(self) -> int:
@@ -481,6 +488,7 @@ class Hub:
 
     async def broadcast(self) -> None:
         self._after_change()
+        self.deliveries.refresh()
         full, shown = json.dumps(self.state()), None
         for ws in list(self.clients):
             # Asked every time, so a phone that's removed stops getting answers at once.
@@ -586,6 +594,7 @@ class Hub:
             metrics.game_started()
             if g.game_id in storage.audio_cleared():    # cleared while it was on the title screen
                 self._make_audio(g.game_id, front=True)
+                self.deliveries.start()
         due = g.next_due()
         if due is None:
             self._tick_key = None
@@ -905,7 +914,10 @@ class Hub:
                     self.tts.queue(g.game_id, front=True, trigger="settings")
             if read_aloud is not None:
                 # On: from the next clue (not the one on screen). Off: stop at once.
+                asked = read_aloud and not self.settings.get("read_aloud")
                 self.settings["read_aloud"] = bool(read_aloud)
+                if asked:
+                    self.deliveries.start()
                 if not read_aloud:
                     self.read = None
                     if not self.settings.get("open_after_reading"):
@@ -917,6 +929,7 @@ class Hub:
             if stats_on is not None and bool(stats_on) != self.settings.get("stats_on", True):
                 self.settings["stats_on"] = bool(stats_on)
                 metrics.set_on(bool(stats_on))
+                self.deliveries.drop()
                 if self.tts and not stats_on:
                     self.tts.forget_jobs()
             if theme is not None:

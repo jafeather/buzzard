@@ -198,7 +198,7 @@ for (let i = 0; i < 16; i++) {
 let S = null, PIN = "", lastEvent = null, timerRaf = null;
 fetch("/api/pin").then((r) => (r.ok ? r.json() : {})).then((j) => { PIN = j.pin || ""; if (S) render(); })
   .catch(() => {});
-const link = connect((s) => { S = s; render(); });
+const link = connect((s) => { S = s; render(); }, { audio: true });
 themeReady().then((m) => m && m.sounds && setThemeSounds(m.sounds));
 
 // The TV itself (the Pi's kiosk browser, on localhost) may play sound without a click, and
@@ -328,7 +328,7 @@ function fetchAudio(url) {
   }
   return audioCache.get(url);
 }
-let lastReadSeq, prefetchKey = "";
+let lastReadSeq, prefetchKey = "", confirmed = null;
 function applyRead(g) {
   const urls = (S.audio && S.audio.urls) || {};
   const key = Object.values(urls).sort().join();
@@ -337,6 +337,14 @@ function applyRead(g) {
     const want = new Set(Object.values(urls));
     for (const u of [...audioCache.keys()]) if (!want.has(u)) audioCache.delete(u);
     want.forEach(fetchAudio);
+  }
+  // Every reading is made: the hub wants to know when this screen has them (docs/tv-protocol.md).
+  const token = S.audio && S.audio.confirm;
+  if (token && token !== confirmed) {
+    confirmed = token;
+    Promise.allSettled([...new Set(Object.values(urls))].map(fetchAudio)).then((all) => {
+      if (confirmed === token && !link.gotAudio(token, all.filter((x) => x.status === "fulfilled").length)) confirmed = null;
+    });
   }
   const r = g.read;
   if (lastReadSeq === undefined) { lastReadSeq = r ? r.seq : null; return; }   // just loaded: don't start mid-clue

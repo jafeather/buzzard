@@ -451,7 +451,7 @@ private struct AISettings: View {
             HubToggle(title: "Allow cloud assistants", value: s.cloudOn) { await session.send(.settings("cloud_on", .bool($0))) }
             HubToggle(title: "They can also run a game", note: "Off: they can only write, save and list games. Wi-Fi and settings never work from the cloud.",
                       value: s.cloudCanHost) { await session.send(.settings("cloud_can_host", .bool($0))) }
-            HubToggle(title: "Share health stats", note: "Lets the owner's dashboard see that this hub is up, its version, whether the buttons and lights work, and how many games are played. Never questions, names, pictures or scores.",
+            HubToggle(title: "Share health stats", note: "Lets the owner's dashboard see that this hub is up, its version, whether the buttons and lights work, how many games are played, and how long making read-aloud audio takes. Never questions, names, pictures or scores.",
                       value: s.statsOn) { await session.send(.settings("stats_on", .bool($0))) }
         }
         .listRowBackground(t.plum)

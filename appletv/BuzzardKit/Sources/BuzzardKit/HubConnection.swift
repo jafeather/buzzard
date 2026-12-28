@@ -23,12 +23,12 @@ public final class HubConnection: @unchecked Sendable {
         self.session = session
     }
 
-    /// ws(s)://<hub>/ws?page=<page>
+    /// ws(s)://<hub>/ws?page=<page>&audio=apple (it can say when it has the game's audio)
     public var socketURL: URL {
         var c = URLComponents(url: base, resolvingAgainstBaseURL: false)!
         c.scheme = (c.scheme == "https") ? "wss" : "ws"
         c.path = "/ws"
-        c.queryItems = [URLQueryItem(name: "page", value: page)]
+        c.queryItems = [URLQueryItem(name: "page", value: page), URLQueryItem(name: "audio", value: "apple")]
         return c.url!
     }
 
@@ -118,6 +118,17 @@ public final class HubConnection: @unchecked Sendable {
             }
             DispatchQueue.global().asyncAfter(deadline: .now() + limit) { race.end(.failure(NoAnswer())) }
         }
+    }
+
+    /// Tells the hub how many of the game's readings are here, for the `audio.confirm` it sent.
+    public func gotAudio(_ token: String, fetched: Int) {
+        task?.send(.string(Self.gotAudioMessage(token, fetched: fetched))) { _ in }     // only for its stats
+    }
+
+    static func gotAudioMessage(_ token: String, fetched: Int) -> String {
+        struct Message: Encodable { struct Audio: Encodable { let token: String; let fetched: Int }; let audio: Audio }
+        let data = (try? JSONEncoder().encode(Message(audio: .init(token: token, fetched: fetched)))) ?? Data()
+        return String(decoding: data, as: UTF8.self)
     }
 
     public func stop() {
