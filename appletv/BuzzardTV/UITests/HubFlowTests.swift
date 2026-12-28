@@ -10,7 +10,7 @@ final class HubFlowTests: XCTestCase {
         let address = try XCTUnwrap(ProcessInfo.processInfo.environment["HUB_ADDRESS"].flatMap { $0.isEmpty ? nil : $0 },
                                     "set TEST_RUNNER_HUB_ADDRESS to run this")
         let app = XCUIApplication()
-        app.launchArguments = ["-hub", ""]          // start at the picker, whatever was saved
+        app.launchArguments = ["-hub", "", "-intro", "NO"]     // start at the picker, whatever was saved
         app.launch()
         let remote = XCUIRemote.shared
 

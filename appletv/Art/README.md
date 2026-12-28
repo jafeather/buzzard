@@ -13,4 +13,7 @@ python3 appletv/Art/make_art.py
 - `Fonts/`: Lilita One and Nunito as TTF (tvOS can't use the hub's WOFF2), with their OFL
   licences.
 
+`make_intro.py` (only needs pillow) makes the startup intro's pixel-art pictures, one small file in BuzzardKit's
+resources. Run it again after changing the mascot.
+
 How the app uses them is in [docs/plans/apple-tv-design.md](../../docs/plans/apple-tv-design.md).

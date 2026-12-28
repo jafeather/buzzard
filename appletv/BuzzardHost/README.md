@@ -8,6 +8,9 @@ It opens on two buttons and remembers the choice: **Buzzer game** (all of that) 
 only), for [playing without a hub](#playing-without-a-hub). Either way leads back to the other: Settings → This
 hub, the hub picker, or the bottom of the iPad-only list.
 
+Each start opens with a short version of the [Apple TV app's intro](../BuzzardTV/README.md#using-it), under 3 seconds. A tap
+skips it, it ends at once if a game is on, and its music stays quiet in Silent Mode. It doesn't play with Reduce Motion on.
+
 | Tab | What's there |
 | --- | --- |
 | Play | The buttons for this moment, the clue and its answer, wagers, the final round, quiz ladder controls, read-aloud, the board (tap a played clue to fix its result), players, the all-time table |
