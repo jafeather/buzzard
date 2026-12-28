@@ -38,6 +38,7 @@ FIRMWARE = Path("/boot/firmware")
 DATA = Path("/srv/buzzard-data")
 SHARED = {"buzzard": "/var/lib/buzzard", "buzzard-os": "/var/lib/buzzard-os"}    # on DATA -> where it's used
 PENDING = Path("/var/lib/buzzard-os/pending.json")
+SPARE_INFO = Path("/var/lib/buzzard-os/spare.json")       # is the spare copy fit to start? The app reads it
 LOCK = Path("/run/buzzard-update.lock")
 SPARE = Path("/run/buzzard-spare")
 HOOK = Path("/etc/initramfs-tools/hooks/buzzard-divide")
@@ -47,6 +48,11 @@ BOOTLOADER_TRIED = Path("/var/lib/buzzard-bootloader-updated")
 # What people change on a hub, but each copy has its own of: a Go back takes the newest along.
 SETTINGS = ("/etc/buzzard", "/etc/letsencrypt", "/etc/NetworkManager/system-connections", "/etc/netplan",
             "/var/lib/tailscale", "/var/lib/buzzard-voices")
+HANG_S = 90                                    # a trial start may take this long to reach systemd
+EMERGENCY = """# buzzard-system: a copy of the system that's only being tried goes back by itself.
+[Service]
+ExecStartPre=-/bin/sh -c '[ "$$(od -An -v -tx1 /proc/device-tree/chosen/bootloader/tryboot | tr -d " ")" = 00000001 ] && sleep 10 && systemctl reboot --force'
+"""
 OLDEST_BOOTLOADER = 1713312000                 # 2024-04-17: two-copy starts are fixed and settled by then
 SLOTS = {4: ("A", 2, 4), 5: ("B", 3, 5)}       # root partition number -> name, boot number, root number
 FAT, LINUX = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7", "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
@@ -348,9 +354,24 @@ def swap_ids(text: str, ids: dict[str, str]) -> str:
     return text
 
 
+def note_spare(usable: bool, same: bool = False) -> None:
+    """same: it's just a copy of the running system, so there's nothing to go back to."""
+    now = time.time()
+    replace(SPARE_INFO, json.dumps({"usable": usable, "same": same, "at": now, "first": spare_info().get("first", now)}))
+    os.chmod(SPARE_INFO, 0o644)
+
+
+def spare_info() -> dict:
+    try:
+        return json.loads(SPARE_INFO.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 def copy(d: dict) -> None:
     (_, boot, root), (_, sboot, sroot) = slots(d)
     ids = {uuid(node(d, boot)): uuid(node(d, sboot)), uuid(node(d, root)): uuid(node(d, sroot))}
+    note_spare(False)
     mount_spare(d)
     try:
         sh("rsync", "-aHAXx", "--delete", "--numeric-ids",
@@ -360,11 +381,75 @@ def copy(d: dict) -> None:
         sh("rsync", "-rt", "--modify-window=2", "--delete", f"{FIRMWARE}/", f"{SPARE}/boot/firmware/")
         for f in (SPARE / "etc/fstab", SPARE / "boot/firmware/cmdline.txt"):
             replace(f, swap_ids(f.read_text(), ids))
-        fstab, cmdline = (SPARE / "etc/fstab").read_text(), (SPARE / "boot/firmware/cmdline.txt").read_text()
-        if f"root=UUID={uuid(node(d, sroot))}" not in cmdline or any(f"UUID={o}" in fstab + cmdline for o in ids):
-            raise Stop("The spare copy would start the wrong system.")
+        check_spare(d)
+        guard_trial(SPARE)
         os.sync()
     finally:
+        umount_spare()
+    note_spare(True, same=True)
+
+
+def check_spare(d: dict) -> None:
+    """The mounted spare copy must start itself, not the running one."""
+    (_, boot, root), (_, _, sroot) = slots(d)
+    fstab, cmdline = (SPARE / "etc/fstab").read_text(), (SPARE / "boot/firmware/cmdline.txt").read_text()
+    if (f"root=UUID={uuid(node(d, sroot))}" not in cmdline
+            or any(f"UUID={uuid(node(d, n))}" in fstab + cmdline for n in (boot, root))):
+        raise Stop("The spare copy would start the wrong system.")
+
+
+def guard_trial(system: Path) -> None:
+    """End a trial start by itself when the copy hangs. Both parts do nothing on a normal start."""
+    # The Pi's watchdog restarts it when systemd hasn't taken over in time. Without systemd's side
+    # (Raspberry Pi OS has it) it would restart a good copy too.
+    config = system / "boot/firmware/config.txt"
+    systemd = [f for p in ("etc", "usr/lib") for f in (system / p / "systemd/system.conf.d").glob("*.conf")]
+    if any(re.search(r"^RuntimeWatchdogSec=[1-9]", f.read_text(), re.M) for f in systemd):
+        text = config.read_text()
+        if "kernel_watchdog_timeout" not in text:
+            replace(config, text.rstrip("\n") + f"\n\n[tryboot]\nkernel_watchdog_timeout={HANG_S}\n[all]\n")
+    # Emergency mode (say, the boot partition can't be mounted) waits for a keyboard nobody has.
+    unit = system / "etc/systemd/system/emergency.service.d/buzzard-trial.conf"
+    unit.parent.mkdir(parents=True, exist_ok=True)
+    replace(unit, EMERGENCY)
+
+
+class inside_spare:
+    """The spare copy, mounted so that programs can run in it without touching the running system.
+    `with inside_spare(d) as run: run("apt-get", …)`. Call note_spare() when it's worth starting."""
+
+    def __init__(self, d: dict):
+        self.d = d
+
+    def __enter__(self):
+        note_spare(False)
+        mount_spare(self.d)
+        try:
+            for kind, what, where in (("-t", "proc", "proc"), ("-t", "sysfs", "sys"), ("--bind", "/dev", "dev"),
+                                      ("--bind", "/dev/pts", "dev/pts"), ("-t", "tmpfs", "run"),
+                                      ("--bind", "/var/cache/apt/archives", "var/cache/apt/archives")):
+                (SPARE / where).mkdir(parents=True, exist_ok=True)
+                sh("mount", kind, what, *([what] if kind == "-t" else []), str(SPARE / where))
+                sh("mount", "--make-private", str(SPARE / where))      # or unmounting /dev/pts takes the real one along
+            # Packages may not start or stop services from in there.
+            policy = SPARE / "usr/sbin/policy-rc.d"
+            policy.write_text("#!/bin/sh\nexit 101\n")
+            policy.chmod(0o755)
+        except BaseException:
+            self.__exit__()
+            raise
+        return lambda *cmd: ("chroot", str(SPARE), *cmd)
+
+    def __exit__(self, *exc) -> None:
+        (SPARE / "usr/sbin/policy-rc.d").unlink(missing_ok=True)
+        for p in Path("/proc").glob("[0-9]*"):              # a helper some package left running
+            try:
+                if os.readlink(p / "root").startswith(str(SPARE)):
+                    os.kill(int(p.name), 9)
+            except OSError:
+                pass
+        os.sync()
+        time.sleep(1)
         umount_spare()
 
 
@@ -405,17 +490,20 @@ def restart(trial: bool) -> None:
     sh("systemctl", "reboot", *(["--reboot-argument=0 tryboot"] if trial else []))
 
 
-def try_spare(d: dict, before: dict | None = None, packages: int = 0) -> None:
-    """Restart into the spare copy once. `os-update.py finish` keeps it or goes back."""
+def try_spare(d: dict, before: dict | None = None, packages: int = 0, kind: str = "try") -> None:
+    """Restart into the spare copy once. `os-update.py finish` keeps it or goes back.
+    kind: try (the same system), update (it has `packages` updates) or back (the previous system)."""
     now, spare = slots(d)
     make_default(d, now)                # so that anything but this one start means "go back"
     replace(PENDING, json.dumps({"boot_id": boot_id(), "phase": "trial", "trial": spare[0], "from": now[0],
-                                 "before": before or {}, "packages": packages}))
+                                 "before": before or {}, "packages": packages, "kind": kind}))
     restart(trial=True)
 
 
-def back(d: dict) -> None:
-    now, spare = slots(d)
+def take_settings(d: dict) -> None:
+    """Bring what people changed on the hub to the spare copy."""
+    if spare_info().get("usable") is False:
+        raise Stop("The other copy isn't complete or didn't work, so there's nothing to go back to.")
     mount_spare(d)
     try:
         if not (SPARE / "boot/firmware/cmdline.txt").exists():
@@ -426,8 +514,17 @@ def back(d: dict) -> None:
             if Path(place).is_dir():
                 (SPARE / place[1:]).mkdir(parents=True, exist_ok=True)
                 sh("rsync", "-aHAX", "--delete", f"{place}/", f"{SPARE}{place}/")
+        check_spare(d)
+        guard_trial(SPARE)
+        os.sync()
     finally:
         umount_spare()
+
+
+def back(d: dict) -> None:
+    _, spare = slots(d)
+    take_settings(d)
+    note_spare(True)
     PENDING.unlink(missing_ok=True)
     make_default(d, spare)
     restart(trial=False)

@@ -414,6 +414,8 @@
         - buzzard-os-update.path
         - buzzard-os-update.service
         - buzzard-os-check.service
+        - buzzard-os-monthly.service
+        - buzzard-os-monthly.timer
       register: units
       notify: Reload systemd
 
@@ -469,11 +471,12 @@
         - avahi-daemon.service
         - NetworkManager.service
 
-    - name: Listen for system update requests (settings page)
+    - name: System updates - listen for requests (settings page), and look every night if one is due
       ansible.builtin.systemd:
-        name: buzzard-os-update.path
+        name: "{{ item }}"
         enabled: true
         state: started
+      loop: [buzzard-os-update.path, buzzard-os-monthly.timer]
 
     # ------------------------------------------------------------------ Cloud AI (optional)
     # On when secrets.json has cloud_relay_url (and cloud_enroll_token for the first connection).

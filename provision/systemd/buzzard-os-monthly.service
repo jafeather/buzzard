@@ -1,0 +1,9 @@
+[Unit]
+Description=Buzzard: monthly update of Raspberry Pi OS (if one is due)
+After=network-online.target buzzard.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/buzzard/os-update.py monthly
+# Never cut an install short; the script has its own limits.
+TimeoutStartSec=infinity

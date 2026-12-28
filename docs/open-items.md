@@ -32,11 +32,10 @@ See `v1-spec.md` for the full v1 feature list.
 - [x] Playing on an iPad or iPhone without a hub (`appletv/BuzzardHost/README.md`): Quiz Ladder, and on an
   iPad board games with buzz pads (2026-12-25)
 
-- [ ] System updates (`deploy.md` §5b). Built 2026-12-24: health check, **Update now** on the settings page (off unless the owner allows it), MCP `os_update`.
-  Two copies of the system from first setup, and moving a hub to a new card (§5c, §5d), built 2026-12-24; not yet tried on a real Pi.
-  Still to do: *Update now* updates the spare copy and tries it, *Go back* in settings and MCP, restart by itself when a
-  new copy hangs while starting (`kernel_watchdog_timeout` in config.txt), failure tests on the real Pi, then a monthly
-  update at about 4 AM (never at power-on)
+- [ ] System updates (`deploy.md` §5b, §5c). Built 2026-12-24 and 2026-12-28: two copies of the system, a monthly update at 4 AM that's
+  tried on the spare copy and undone if it fails, **Update now** and **Go back** on the settings page and in MCP `os_update`.
+  Keeping and undoing a copy passed on a real Pi 4 (2026-12-25). Still to do on a real Pi: one **Update now** and one **Go back**; then
+  move the first hub to a two-copy card (§5d), when it's rebuilt with the new board
 
 ## Decided (2026-12-13)
 - Name: **Buzzard** (repo `buzzard`, hostname `buzzard`)

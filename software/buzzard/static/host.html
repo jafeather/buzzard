@@ -57,6 +57,7 @@
 </div>
 
 <div class="wrap">
+  <p id="os-overdue" class="hide sub" style="margin:0 0 10px"><a href="/settings#system" style="color:inherit">The hub's system hasn't been updated for over 45 days. Leave the hub on overnight, or update it in Settings.</a></p>
   <div id="unfinished" class="hide"></div>   <!-- games cut off by a crash or a pulled plug -->
   <div id="game-panel" class="hide">
     <h2>Choose a game <button id="close-games">Close</button></h2>
@@ -183,6 +184,8 @@ async function archiveGame(id, on) {
   closeSheet();
   if (showArchived) loadArchived();
 }
+
+fetch("/api/os-update").then((r) => r.json()).then((u) => $("os-overdue").classList.toggle("hide", !u.overdue)).catch(() => {});
 
 // --- unfinished games: cut off by a crash, a restart or a power cut ---------------------------
 function renderUnfinished(show) {

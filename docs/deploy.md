@@ -232,12 +232,22 @@ Files: `provision/update.sh`, `provision/systemd/buzzard-update.{service,timer}`
 
 ## 5b. System updates
 
-Raspberry Pi OS and its packages (Chromium, the kernel…) are updated only when someone asks: settings page →
-**System** → **Update now**, or the MCP tool `os_update`. Both are off, and the button hidden, until the hub's owner
-turns them on with `sudo touch /etc/buzzard/allow-os-update` (off again: `sudo rm` that file). Only do that on a
-hub whose card you can reinstall yourself.
+Raspberry Pi OS and its packages (Chromium, the kernel…). On a hub with **two copies of the system** (§5c) this needs nobody:
 
-> **A system update can't be undone yet.** If the check afterwards fails, the hub says what isn't working
+- **Every month, at night.** `buzzard-os-monthly.timer` looks at 4 AM whether the last good update is 30 days old, and
+  updates if so. A hub that's off then tries the next night it's on, **never right after being switched on**. After an
+  update that failed it waits a week. After 45 days without one, the host page and settings page suggest leaving the hub on overnight.
+- **Or now:** settings page → **System** → **Update now**, or the MCP tool `os_update`.
+- **A bad update is undone.** It's installed on the spare copy while the hub keeps working; then the hub restarts into that
+  copy once, checks everything, and keeps it or goes back by itself.
+- **Go back to the previous system** (same place, or `os_update` with `back`) for a problem the check can't see. Games, scores
+  and settings stay. The previous system is checked the same way.
+- No updates at all: `sudo touch /etc/buzzard/hold` (stops Buzzard's own updates too).
+
+On a hub with **one copy** there are no monthly updates, and *Update now* is hidden until the owner turns it on with
+`sudo touch /etc/buzzard/allow-os-update`. Only do that on a hub whose card you can reinstall yourself:
+
+> **There, a system update can't be undone.** If the check afterwards fails, the hub says what isn't working
 > but keeps the new packages. If it can't start at all, it can't send an alert either, and the card has to be
 > reinstalled. So copy a backup off the hub first (the nightly ones are on the same card):
 >
@@ -250,10 +260,11 @@ hub whose card you can reinstall yourself.
 2. It stops, changing nothing, if a game is being played, `/etc/buzzard/hold` exists, less than 1.5 GB is free, the
    power is weak, the app, TV screen, saved games or packages aren't healthy already, or the update would
    remove a package Buzzard needs.
-3. It backs up the games, downloads everything, installs it (`apt-get full-upgrade`; the boot chip's firmware,
-   `rpi-eeprom`, is left alone) and restarts, waiting for a game that started meanwhile.
+3. It backs up the games and downloads everything. Two copies: it makes the spare one the same as the running one and
+   installs there (`apt-get full-upgrade` in a chroot). One copy: it installs on the running system. The boot chip's
+   firmware, `rpi-eeprom`, is left alone. Then it waits for a game that started meanwhile, and restarts.
 4. `buzzard-os-check.service` then checks for up to 10 minutes, shows the result on the settings page and
-   sends it to your inbox (§6c), if there is one.
+   sends it to your inbox (§6c), if there is one. Not good, and two copies: another restart, back to the old one.
 
 | Check | Passes when | |
 |---|---|---|
@@ -266,8 +277,8 @@ hub whose card you can reinstall yourself.
 It can't tell whether a button physically works, the ring's colors are right, or the TV can be heard: look at `/diag`.
 
 Only one updater runs at a time (`/run/buzzard-update.lock`), and app updates wait until the check is done. A power
-cut while installing is finished at the next start. Check now, changing nothing:
-`sudo python3 /usr/local/lib/buzzard/os-update.py check`. Logs: `journalctl -u buzzard-os-update -u buzzard-os-check`.
+cut while installing does nothing to a hub with two copies; with one, the install is finished at the next start. Check now, changing nothing:
+`sudo python3 /usr/local/lib/buzzard/os-update.py check`. Logs: `journalctl -u buzzard-os-update -u buzzard-os-monthly -u buzzard-os-check`.
 
 A new major version (Debian 14) needs a fresh install.
 
@@ -289,10 +300,12 @@ scores and settings are on a partition both use. `provision/files/buzzard-system
   `bootstrap.sh` shows (`BUZZARD_ONE_COPY=1`).
 - **How the one-time start works:** the Pi's own `tryboot`. `autoboot.txt` on partition 1 names the normal copy and the
   one to try. Any start other than that one restart uses the normal copy, so a power cut also goes back.
-- **What it doesn't cover:** a copy that hangs without crashing needs the power switched off and on once. The
-  bootloader is in a chip on the Pi, not on the card.
-- **Not connected yet:** *Update now* (§5b) still updates the running copy. Making it update the spare copy and `try` it is next.
-- Tried in virtual machines, with today's Raspberry Pi OS among others; **not yet on a real Pi** (2026-12-24).
+- **A copy that hangs** while it's being tried also ends by itself: the Pi's watchdog restarts it if it doesn't reach systemd
+  within 90 seconds (`kernel_watchdog_timeout`, in the `[tryboot]` part of `config.txt`), systemd's own watchdog takes over
+  from there, and emergency mode restarts after 10 seconds. None of it applies to a normal start. Not seen on a real Pi yet.
+- **What it doesn't cover:** the bootloader is in a chip on the Pi, not on the card.
+- Copying, keeping a good copy and undoing a broken one passed on a real Pi 4 (2026-12-25). Updating the spare copy (§5b) has
+  only been tried in virtual machines.
 
 ## 5d. Moving a hub to a new card
 

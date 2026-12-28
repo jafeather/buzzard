@@ -1,0 +1,11 @@
+[Unit]
+Description=Look every night at 4 AM whether a system update is due
+
+[Timer]
+OnCalendar=*-*-* 04:00
+AccuracySec=1min
+# A hub that was off at 4 AM waits for the next night: never an update right after switching it on.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

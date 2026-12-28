@@ -2,6 +2,8 @@
 """Update Raspberry Pi OS (and every other system package), restart, and check that Buzzard still works.
 
     os-update.py run      check the hub, install updates, restart       (buzzard-os-update.service)
+                          (or go back to the previous system, if that's what the app asked for)
+    os-update.py monthly  the same at 4 AM, when the last update is a month old (buzzard-os-monthly.timer)
     os-update.py finish   after the restart: check again and report     (buzzard-os-check.service)
     os-update.py trial    on a hub with two copies of the system: copy the running one to the spare and
                           try it (buzzard-system try). `finish` keeps it, or restarts into the old one
@@ -11,9 +13,10 @@ Runs as root. Started from the settings page or the os_update MCP tool: the app 
 REQUEST file, and buzzard-os-update.path starts `run`. Progress and the result are in STATUS, which
 the app shows. The result also goes to the owner's inbox (docs/deploy.md §6c).
 
-It updates the system that is running, so a bad update is reported, NOT undone. Undo needs two
-copies of the system (docs/deploy.md, "System updates"). The app's own updater is update.sh; the two
-share LOCK, and update.sh also waits while PENDING exists.
+On a hub with two copies of the system it updates the spare one and tries it, so a bad update is
+undone. On a hub with one copy it updates the running system: a bad update is reported, NOT undone,
+and there's no monthly update. The app's own updater is update.sh; the two share LOCK, and update.sh
+also waits while PENDING exists.
 
 Standard library only: it must run when the app's own Python packages don't.
 """
@@ -33,7 +36,7 @@ import traceback
 import urllib.request
 from pathlib import Path
 
-REQUEST = Path("/var/lib/buzzard/os-update.request")    # made by the app; only its existence matters
+REQUEST = Path("/var/lib/buzzard/os-update.request")    # made by the app; empty, or "back"
 STATE = Path("/var/lib/buzzard-os")                     # root's; the app can read it. Both copies share it
 STATUS = STATE / "status.json"
 PENDING = STATE / "pending.json"                        # an update is under way; survives the restart
@@ -46,12 +49,14 @@ NEEDED_FREE = 1_500_000_000
 STABLE_S = 180          # the app must have run this long without a restart
 TV_S = 60               # and the TV page must have stayed connected this long
 GIVE_UP_S = 600
+MONTH_S = 30 * 86400
+RETRY_S = 7 * 86400     # after an update that failed or was undone
 IDLE_S = 1800           # a game nobody touched for this long doesn't count (same as update.sh)
 
 # Buzzard can't run without these, so an update that would remove one is refused (see site.yml).
 KEEP = {"chromium", "cage", "python3", "python3-venv", "python3-libgpiod", "python3-spidev", "network-manager",
         "dnsmasq-base", "polkitd", "git", "ansible-core", "jq", "curl", "tailscale", "avahi-daemon", "raspi-firmware",
-        "nginx", "certbot", "python3-certbot-dns-cloudflare", "alsa-utils", "ffmpeg", "libcairo2"}
+        "rsync", "nginx", "certbot", "python3-certbot-dns-cloudflare", "alsa-utils", "ffmpeg", "libcairo2"}
 
 LABELS = {"app": "Buzzard app", "tv": "TV screen", "games": "Saved games", "packages": "System packages",
           "kernel": "New kernel in use", "buttons": "Buttons", "ring": "Light ring", "sound": "TV sound device",
@@ -243,6 +248,10 @@ def plan(simulated: str) -> tuple[list[str], list[str]]:
     return re.findall(r"^Inst (\S+)", simulated, re.M), re.findall(r"^Remv (\S+)", simulated, re.M)
 
 
+def updates(n: int) -> str:
+    return f"{n} update" + ("" if n == 1 else "s")
+
+
 def playing() -> bool:
     s = get("/api/state")
     g = (s or {}).get("game") or {}
@@ -269,10 +278,49 @@ def reason_not_to() -> str:
     return ""
 
 
+def begin() -> None:
+    old = read(STATUS)
+    write(STATUS, {"started_at": time.time(), "boot_id": boot_id(), "last_ok": old.get("last_ok"),
+                   "last_try": old.get("last_try")})
+
+
+def take_request() -> str:
+    """What the app asked for. The folder is the app's, so the file could be anything."""
+    try:
+        fd = os.open(REQUEST, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            what = os.read(fd, 16)
+        finally:
+            os.close(fd)
+    except OSError:
+        what = b""
+    REQUEST.unlink(missing_ok=True)         # now, or the .path unit would start this again
+    return "back" if what.strip() == b"back" else "update"
+
+
+def monthly() -> int:
+    """Started every day at 4 AM. Only ever at night: when a hub that was off gets the time from the
+    internet, its clock jumps past 4 AM and the timer fires at that moment."""
+    if time.localtime().tm_hour != 4 or sh("timedatectl", "show", "-p", "NTPSynchronized", "--value").stdout.strip() != "yes":
+        print("not 4 AM (or not sure of the time)")
+        return 0
+    if not (c := card()):
+        print("one copy of the system: no automatic updates")
+        return 0
+    s, now = read(STATUS), time.time()
+    last = s.get("last_ok") or c.spare_info().get("first")
+    if not last:
+        write(c.SPARE_INFO, {"first": now})     # start counting
+        return 0
+    if now - last < MONTH_S or now - (s.get("last_try") or 0) < RETRY_S or PENDING.exists():
+        print("not due yet")
+        return 0
+    return run()
+
+
 def run() -> int:
-    REQUEST.unlink(missing_ok=True)         # first, or the .path unit would start this again
-    started = time.time()
-    write(STATUS, {"started_at": started, "boot_id": boot_id(), "last_ok": read(STATUS).get("last_ok")})
+    back = take_request() == "back"
+    begin()
     say("running", "Waiting for another update to finish")
     lock = open(LOCK, "w")
     for _ in range(150):                    # Buzzard's own update takes a few minutes
@@ -284,8 +332,11 @@ def run() -> int:
     else:
         say("refused", "Another update is still running. Try again later.")
         return 1
-    changed = False
+    if back:
+        return go_back()
+    changed, c = False, None
     try:
+        c = card()
         if why := reason_not_to():
             raise Stop(why)
         say("running", "Checking that Buzzard works now")
@@ -313,17 +364,25 @@ def run() -> int:
             if not new and not gone:
                 say("ok", "Already up to date.", finished_at=time.time(), last_ok=time.time(), packages=0, checks=[])
                 return 0
-            say("running", f"Downloading {len(new)} updates", packages=len(new))
+            say("running", f"Downloading {updates(len(new))}", packages=len(new))
             if apt("--download-only", "full-upgrade").returncode:
                 raise Stop("The download failed. Nothing was installed.")
             if playing():
                 raise Stop("A game started, so nothing was installed. Try again when it's over.")
-            pending = {"boot_id": boot_id(), "before": before, "packages": len(new), "phase": "installing"}
-            write(PENDING, pending)
-            changed = True
-            say("running", f"Installing {len(new)} updates. Don't unplug the hub.")
-            if apt("full-upgrade").returncode and not repair():
-                raise Stop("Some updates didn't install. The hub wasn't restarted.")
+            if c:
+                write(STATUS, {**read(STATUS), "last_try": time.time()})
+                changed = True
+                say("running", "Copying the system. The hub keeps working")
+                c.copy(c.layout())
+                say("running", f"Installing {updates(len(new))} on the copy. The hub keeps working")
+                install_on_spare(c, unhold=not held)
+            else:
+                pending = {"boot_id": boot_id(), "before": before, "packages": len(new), "phase": "installing"}
+                write(PENDING, pending)
+                changed = True
+                say("running", f"Installing {updates(len(new))}. Don't unplug the hub.")
+                if apt("full-upgrade").returncode and not repair():
+                    raise Stop("Some updates didn't install. The hub wasn't restarted.")
         finally:
             if not held:
                 sh("apt-mark", "unhold", "rpi-eeprom")
@@ -332,6 +391,12 @@ def run() -> int:
         while playing():
             say("running", "Installed. The hub restarts when the game is over.")
             time.sleep(60)
+        if c:
+            say("running", "Restarting into the updated copy")
+            c.take_settings(c.layout())     # someone may have changed them since the copy was made
+            c.try_spare(c.layout(), before, len(new), "update")
+            time.sleep(300)                 # keep the lock until the restart stops us
+            raise Stop("The hub didn't restart, so the updates aren't in use.")
         write(PENDING, {**pending, "phase": "restarting"})
         say("running", "Restarting")
         os.sync()
@@ -339,11 +404,28 @@ def run() -> int:
             raise Stop("The updates are installed, but the hub couldn't restart itself. Restart it.")
         time.sleep(300)                     # keep the lock until the restart stops us
         raise Stop("The updates are installed, but the hub didn't restart. Restart it.")
-    except Stop as e:
-        return end_badly(str(e), changed)
     except Exception as e:                  # noqa: BLE001 - never leave the page on "running"
-        traceback.print_exc()
-        return end_badly(f"The update stopped unexpectedly ({type(e).__name__}).", changed)
+        ours = isinstance(e, Stop) or c and isinstance(e, c.Stop)
+        if not ours:
+            traceback.print_exc()
+        return end_badly(str(e) if ours else f"The update stopped unexpectedly ({type(e).__name__}).", changed, bool(c))
+
+
+def install_on_spare(c, unhold: bool) -> None:
+    """The updates are downloaded already; the running system isn't touched."""
+    with c.inside_spare(c.layout()) as inside:
+        def install(*args: str) -> bool:
+            p = sh(*inside(*APT, "--no-download", *args), timeout=7200, env=APT_ENV)
+            print(p.stdout[-4000:], p.stderr[-4000:], sep="\n", flush=True)
+            return p.returncode == 0
+        if not install("full-upgrade"):
+            sh(*inside("dpkg", "--force-confdef", "--force-confold", "--configure", "-a"), timeout=1800, env=APT_ENV)
+            if not (install("-f", "install") and install("full-upgrade")):
+                raise Stop("Some updates didn't install, so they aren't used. The hub still runs the system it had.")
+        if unhold:
+            sh(*inside("apt-mark", "unhold", "rpi-eeprom"))
+        c.check_spare(c.layout())
+    c.note_spare(True)
 
 
 def repair() -> bool:
@@ -352,8 +434,13 @@ def repair() -> bool:
     return apt("-f", "install").returncode == 0 and apt("full-upgrade").returncode == 0
 
 
-def end_badly(message: str, changed: bool) -> int:
-    if changed:                             # a later restart by hand still gets the health check
+def end_badly(message: str, changed: bool, two_copies: bool = False) -> int:
+    if two_copies:                          # the running system is as it was
+        PENDING.unlink(missing_ok=True)
+        say("refused", message, finished_at=time.time(), checks=[])
+        if changed:
+            alert("Buzzard: system update failed", message, "warning")
+    elif changed:                             # a later restart by hand still gets the health check
         say("failed", message, finished_at=time.time(), checks=[])
         alert("Buzzard: system update failed", message, "warning")
     else:
@@ -377,7 +464,7 @@ def trial() -> int:
     """Copy the running system to the spare copy, and try that one."""
     lock = open(LOCK, "w")
     fcntl.flock(lock, fcntl.LOCK_EX)
-    write(STATUS, {"started_at": time.time(), "boot_id": boot_id(), "last_ok": read(STATUS).get("last_ok")})
+    begin()
     try:
         if not (c := card()):
             raise Stop("This hub has only one copy of the system.")
@@ -402,8 +489,28 @@ def trial() -> int:
         return 1
 
 
+def go_back() -> int:
+    """Try the previous system, with today's settings. Same check: if it doesn't work, stay on this one."""
+    try:
+        if not (c := card()) or not c.spare_info().get("usable") or c.spare_info().get("same"):
+            raise Stop("There's no previous system on this hub to go back to.")
+        if why := reason_not_to():
+            raise Stop(why)
+        before = collect()
+        say("running", "Restarting into the previous system")
+        c.take_settings(c.layout())
+        c.try_spare(c.layout(), before, kind="back")
+        time.sleep(300)
+        raise Stop("The hub didn't restart. Restart it.")
+    except Exception as e:                  # noqa: BLE001
+        PENDING.unlink(missing_ok=True)
+        say("refused", str(e) or type(e).__name__, finished_at=time.time(), checks=[])
+        return 1
+
+
 def finish_trial(pending: dict) -> int:
     """Running after a trial start (keep this copy, or go back), or after going back (say so)."""
+    kind, n = pending.get("kind", "try"), pending.get("packages", 0)
     c = card()
     d = c.layout()
     now, _ = c.slots(d)
@@ -411,25 +518,50 @@ def finish_trial(pending: dict) -> int:
         say("running", "Checking that Buzzard works on the new copy")
         rows = wait_healthy(pending.get("before") or {})
         if problems := bad(rows):
+            while playing():                    # someone is already playing, so it can't be that bad
+                time.sleep(60)
             say("running", "Something isn't working. Going back to the old copy", checks=rows)
             write(PENDING, {**pending, "boot_id": boot_id(), "problems": problems, "checks": rows})
             c.restart(trial=False)          # a normal start still uses the old copy
             time.sleep(300)
             return 1
         c.make_default(d, now)
+        c.note_spare(True, same=kind == "try")
         done, checks = True, rows
     else:
+        c.note_spare(False)
         done, checks = False, pending.get("checks") or []
     PENDING.unlink(missing_ok=True)
     if done:
-        say("ok", "The new copy of the system works, and the hub now uses it.", finished_at=time.time(),
-            last_ok=time.time(), checks=checks)
-        alert("Buzzard: system updated", "The new copy of the system works.", "white_check_mark")
+        text = {"update": f"Installed {updates(n)}. Buzzard is working.",
+                "back": "The hub is back on the previous system, and Buzzard is working.",
+                }.get(kind, "The new copy of the system works, and the hub now uses it.")
+        # Going back isn't an update, but the next one shouldn't come the very next night.
+        say("ok", text, finished_at=time.time(), last_ok=time.time(), checks=checks)
+        alert("Buzzard: system updated" if kind != "back" else "Buzzard: back on the previous system", text, "white_check_mark")
         return 0
-    why = f"not working: {pending['problems']}" if pending.get("problems") else "the new copy didn't start"
-    say("failed", f"Undone ({why}). The hub is back on the old copy.", finished_at=time.time(), checks=checks)
-    alert("Buzzard: system update undone", f"The hub went back to the old copy; {why}.", "warning")
+    why = f"not working: {pending['problems']}" if pending.get("problems") else "it didn't start, or the power was cut"
+    what = {"update": "The update was undone", "back": "The previous system doesn't work"}.get(kind, "Undone")
+    say("failed", f"{what} ({why}). The hub runs the system it had before.", finished_at=time.time(), checks=checks)
+    alert("Buzzard: system update undone", f"{what} ({why}). The hub runs the system it had before.", "warning")
     return 1
+
+
+def finish_trial_safely(pending: dict) -> int:
+    """Whatever goes wrong in the check itself must not leave a hub on a copy that's only being tried."""
+    try:
+        return finish_trial(pending)
+    except Exception as e:                  # noqa: BLE001
+        traceback.print_exc()
+        why = f"the check stopped unexpectedly ({type(e).__name__})"
+        if pending.get("gave_up"):          # already restarted once for this
+            PENDING.unlink(missing_ok=True)
+            say("failed", f"The system update was undone: {why}.", finished_at=time.time(), checks=[])
+            return 1
+        write(PENDING, {**pending, "boot_id": boot_id(), "problems": pending.get("problems") or why, "gave_up": True})
+        sh("systemctl", "reboot")           # a normal start uses the copy that worked
+        time.sleep(300)
+        return 1
 
 
 def finish() -> int:
@@ -440,7 +572,7 @@ def finish() -> int:
     lock = open(LOCK, "w")
     fcntl.flock(lock, fcntl.LOCK_EX)
     if pending.get("trial"):
-        return finish_trial(pending)
+        return finish_trial_safely(pending)
     try:
         if pending.get("phase") == "installing":
             say("running", "The hub restarted during the update; finishing it")
@@ -449,13 +581,13 @@ def finish() -> int:
         rows = wait_healthy(pending.get("before") or {})
         n = pending.get("packages", 0)
         if problems := bad(rows):
-            say("failed", f"Installed {n} updates, but this isn't working: {problems}.",
+            say("failed", f"Installed {updates(n)}, but this isn't working: {problems}.",
                 finished_at=time.time(), checks=rows)
             alert("Buzzard: problem after the system update", f"Not working: {problems}.\n"
                   "This hub can't undo a system update. Open /diag, or see docs/deploy.md.", "warning")
             return 1
-        say("ok", f"Installed {n} updates. Buzzard is working.", finished_at=time.time(), last_ok=time.time(), checks=rows)
-        alert("Buzzard: system updated", f"Installed {n} updates. Buzzard is working.\n"
+        say("ok", f"Installed {updates(n)}. Buzzard is working.", finished_at=time.time(), last_ok=time.time(), checks=rows)
+        alert("Buzzard: system updated", f"Installed {updates(n)}. Buzzard is working.\n"
               "Software can't press the buttons or hear the TV: open /diag for a quick look.", "white_check_mark")
         return 0
     except Exception as e:                  # noqa: BLE001
@@ -472,8 +604,8 @@ def main() -> int:
         rows = judge({}, collect())
         print(json.dumps(rows, indent=2))
         return 1 if bad(rows) else 0
-    if cmd in ("run", "finish", "trial"):
-        return {"run": run, "finish": finish, "trial": trial}[cmd]()
+    if cmd in ("run", "monthly", "finish", "trial"):
+        return {"run": run, "monthly": monthly, "finish": finish, "trial": trial}[cmd]()
     print(__doc__)
     return 2
 
