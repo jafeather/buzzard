@@ -2,7 +2,7 @@ import BuzzardKit
 import SwiftUI
 
 /// Game over: the mascot, the Final response, the winner message, a podium by score and, if
-/// the hub has history, the all-time table.
+/// the hub has history, the all-time table. Between two rounds of a multi-round game, what comes next.
 struct DoneView: View {
     @Environment(\.colors) private var t
     let standings: [Player]
@@ -10,12 +10,14 @@ struct DoneView: View {
     let finalResponse: String?
     let message: String
     let leaderboard: [LeaderRow]
+    var match: MatchState?
+    @Environment(\.touch) private var touch
 
     var body: some View {
         VStack(spacing: 0) {
             ThemeImage(kind: .mascot).frame(height: 190)
                 .shadow(color: .black.opacity(0.4), radius: 0, y: 11)
-            Text("GAME OVER").font(.display(32)).tracking(3.8).foregroundStyle(t.zap).padding(.vertical, 14)
+            Text(match?.overText?.uppercased() ?? "GAME OVER").font(.display(32)).tracking(3.8).foregroundStyle(t.zap).padding(.vertical, 14)
             if let finalResponse, !finalResponse.isEmpty {
                 Text(finalResponse).font(.display(50)).foregroundStyle(t.gold).inkShadow().padding(.bottom, 14)
             }
@@ -41,6 +43,13 @@ struct DoneView: View {
                 }
             }
             .padding(.top, 22)
+            if let next = match?.nextText {
+                Text(next).font(.display(50)).foregroundStyle(t.gold).inkShadow().padding(.top, 40)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                if touch == nil {                          // on an iPad, there's a button below
+                    Text("Press the host button to go on").font(.body(26)).foregroundStyle(t.soft).padding(.top, 14)
+                }
+            }
             if !leaderboard.isEmpty {
                 AllTime(rows: leaderboard).padding(.top, 26)
             }
@@ -78,6 +87,13 @@ private struct AllTime: View {
 }
 
 #if DEBUG
+#Preview("Round over (33)") {
+    ZStack {
+        StageBackground()
+        if let s = Fixtures.load("match-round-over") { TVView(frame: TVFrame.from(s)) }
+    }
+}
+
 #Preview("Game over (14)") {
     ZStack {
         StageBackground()

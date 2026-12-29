@@ -20,7 +20,7 @@ public enum ScreenTap: Equatable, Sendable {
                   !g.categories[c].clues[q].used else { return nil }
             return .select(c, q)
         case let .seat(id):
-            guard !g.started, let p = g.player(id) else { return nil }
+            guard !g.started, let p = g.player(id), !p.hosting else { return nil }
             return .join(id, !p.joined)
         case let .answer(letter):
             guard let l = LadderControls(g), l.answers.contains(where: { $0.id == letter && $0.enabled && !$0.selected }) else { return nil }
@@ -60,6 +60,8 @@ public enum CouchStep: Equatable, Sendable {
     case confirm(String)
     case next(String)
     case wait
+    /// A round of a multi-round game is over, and there's another.
+    case roundOver(MatchState)
     case done
 
     /// `checking`: the players asked to see the answer (see `Couch.moment`).
@@ -84,7 +86,7 @@ public enum CouchStep: Equatable, Sendable {
         case .choosing where g.ladder?.menu == true: self = .menu
         case .choosing: self = g.ladder?.selected.map(CouchStep.confirm) ?? .choose
         case .result: self = .next(LadderControls(g)?.nextTitle ?? "Next")
-        case .done: self = .done
+        case .done: self = g.match.flatMap { $0.last ? nil : .roundOver($0) } ?? .done
         }
     }
 }

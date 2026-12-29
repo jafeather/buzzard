@@ -61,6 +61,11 @@ public struct HubAction: Equatable, Sendable {
         .init("final_rejudge", ["player": .string(player), "correct": .bool(correct)])
     }
 
+    // Multi-round games (Match.swift)
+    public static let nextRound = HubAction("next_round"), startOver = HubAction("start_over")
+    /// Someone else hosts this round; nil: somebody without a buzzer.
+    public static func roundHost(_ player: String?) -> HubAction { .init("round_host", ["player": .string(player ?? "none")]) }
+
     // Players
     public static func join(_ player: String, _ on: Bool) -> HubAction { .init(on ? "join" : "leave", ["player": .string(player)]) }
     public static func name(_ player: String, _ name: String) -> HubAction {
@@ -159,6 +164,11 @@ public struct HubAPI: Sendable {
         }
         let body = try JSONSerialization.data(withJSONObject: ["game": game, "load": load, "allow_giveaways": allowGiveaways])
         return try decode(await send("POST", ["api", "games"], data: body, type: "application/json"))
+    }
+
+    /// Saves a new multi-round game; `load` also puts it on the TV.
+    public func save(_ match: MatchDraft, load: Bool) async throws {
+        _ = try await send("POST", ["api", "games"], body: .object(["game": match.json, "load": .bool(load)]))
     }
 
     // MARK: player pictures

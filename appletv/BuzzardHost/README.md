@@ -13,8 +13,8 @@ skips it, it ends at once if a game is on, and its music stays quiet in Silent M
 
 | Tab | What's there |
 | --- | --- |
-| Play | The buttons for this moment, the clue and its answer, wagers, the final round, quiz ladder controls, read-aloud, the board (tap a played clue to fix its result), players, the all-time table |
-| Games | The library: play, preview with answers and sources, star, archive (played games show when, and when they go there by themselves), import JSON; make a new game with your own AI account |
+| Play | The buttons for this moment, the clue and its answer, wagers, the final round, quiz ladder controls, the round and its host in a multi-round game, read-aloud, the board (tap a played clue to fix its result), players, the all-time table |
+| Games | The library: play, preview with answers and sources, star, archive (played games show when, and when they go there by themselves), import JSON; make a new game with your own AI account, or a multi-round game from boards in the list |
 | Settings | Game, players' ages, sound and voice, theme and birthdays, AI assistants (and the account that makes games: a ChatGPT plan, or a Claude or OpenAI key), Wi-Fi, diagnostics (buttons, ring, ring colors, cards, storage), feedback, this hub (restart and shut it down) |
 
 An iPad shows the buttons and the board side by side, and the settings list next to the open page.
@@ -32,6 +32,8 @@ clues read aloud, and nobody has to host:
   a miss the clue ends, because everyone has seen the answer. To let others try, have someone host from
   another phone: this screen follows along.
 - Daily Double and final wagers are tapped in. For the final, pass the iPad around.
+- In a [multi-round game](../../docs/hosting.md#multi-round-games-everyone-hosts-a-round) the title screen's bar also has who hosts
+  the round, or **Nobody** (then all four can play), and **Next** goes on to the next round.
 - The speaker button silences this device, for when a TV is on too.
 
 What a tap does and what the bar offers is in BuzzardKit (`Couch.swift`), with tests. Taps go through the
@@ -53,7 +55,7 @@ is tapped. An iPhone has only the Quiz Ladder; an iPad has board games too.
   pictures and delays. If the game changes on the hub, that turns into **Update the copy**. Swipe a copy left to remove it.
 - **Reading aloud:** with the hub's recordings; without them, in the device's own voice (`DeviceVoice`).
 - **Results** stay on this device, in a table of their own. So does which questions were shown.
-- Not here: making new games, birthdays, the catch-up handicap, fixing a result afterwards.
+- Not here: multi-round games, making new games, birthdays, the catch-up handicap, fixing a result afterwards.
 
 `LadderRules` and `BoardRules` in BuzzardKit are Swift versions of the hub's `ladder.py`, and `jeopardy.py` with
 `engine.py`. `software/tools/rule_recordings.py`

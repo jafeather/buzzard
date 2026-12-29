@@ -61,6 +61,11 @@ struct PlayView: View {
                             ask = Ask(title: "End this game now?",
                                       message: "Scores and progress are lost, and it won't count on the leaderboard.",
                                       button: "End game", destructive: true) { session.act(.end) }
+                            if g.match != nil {
+                                ask?.title = "End this round now?"
+                                ask?.message = "It starts again from the title screen, with the scores it began with."
+                                ask?.button = "End round"
+                            }
                         }
                         .font(.nunito(15, bold: true)).tint(t.coral)
                     }
@@ -96,6 +101,7 @@ struct PlayView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
 
+            if let m = g.match { MatchPanel(game: g, match: m, games: state.games) { ask = $0 } }
             if h.canStart {
                 Button("Start the game") { session.act(.start) }.buttonStyle(.chunky(.go))
             }
@@ -331,4 +337,6 @@ struct LeaderboardTable: View {
 #Preview("Reveal") { playPreview("reveal") }
 #Preview("Final wagers") { playPreview("final-wager") }
 #Preview("Quiz ladder") { playPreview("ladder-selected") }
+#Preview("Multi-round title") { playPreview("match-title") }
+#Preview("Round over") { playPreview("match-round-over") }
 #endif

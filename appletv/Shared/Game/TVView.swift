@@ -22,7 +22,8 @@ struct TVView: View {
             if let test = frame.buzzTest {
                 BuzzTestView(test: test, volume: frame.volume).transition(.opacity)
             } else if case let .title(game, joined, everyone) = frame.screen {
-                TitleView(game: game, joined: joined, everyone: everyone, addresses: addresses)
+                TitleView(game: game, joined: joined, everyone: everyone, addresses: addresses, match: frame.match)
+                    .id(frame.key)
                     .transition(.opacity)
             } else if case let .ladderTitle(game, levels, seat, everyone) = frame.screen {
                 TitleView(game: game, joined: seat.map { [$0] } ?? [], everyone: everyone, addresses: addresses,
@@ -72,7 +73,7 @@ struct TVView: View {
                 FinalClueView(category: category, text: text, timer: timer, seconds: seconds, deadline: deadline)
             case let .done(standings, winners, finalResponse):
                 DoneView(standings: standings, winners: winners, finalResponse: finalResponse,
-                         message: frame.message, leaderboard: frame.leaderboard)
+                         message: frame.message, leaderboard: frame.leaderboard, match: frame.match)
             case let .ladder(q):
                 LadderView(q: q)
             case let .ladderDone(result):
@@ -104,7 +105,7 @@ struct SkyEffects: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let title = frame.key == "title"
+        let title = frame.key.hasPrefix("title")
         ZStack {
             if t.palette.snow { SnowView() }
             if t.palette.fireworks && !reduceMotion { FireworksView(often: title) }
@@ -180,6 +181,7 @@ struct ScoresStrip: View {
                         .frame(height: 10).offset(y: 10)
                     }
                 }
+                .overlay(alignment: .top) { if s.player.hosting { HostTag().offset(y: -18) } }
                 .overlay(alignment: .topTrailing) {
                     if s.player.catchUpMs != 0 { CatchUpBadge(ms: s.player.catchUpMs).offset(x: -15, y: -14) }
                 }
@@ -193,6 +195,17 @@ struct ScoresStrip: View {
                 .animation(.easeOut(duration: 0.2), value: s.out)
             }
         }
+    }
+}
+
+/// On whoever hosts this round of a multi-round game: they don't buzz.
+struct HostTag: View {
+    @Environment(\.colors) private var t
+
+    var body: some View {
+        Text("HOST").font(.display(22)).foregroundStyle(Color.ink)
+            .padding(.horizontal, 15).padding(.vertical, 4)
+            .background(t.gold, in: Capsule())
     }
 }
 

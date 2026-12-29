@@ -11,6 +11,7 @@ struct GamesView: View {
     @State private var playNext: GameInfo?          // asked for in the preview: once that's closed
     @State private var importing = false
     @State private var making = false
+    @State private var match: MatchDraft?          // a new multi-round game being put together
     @State private var ask: Ask?
     @State private var keeping: [String: Double] = [:]      // copies being made: how far along
     @State private var changed: Set<String> = []            // kept here, but different on the hub now
@@ -28,6 +29,12 @@ struct GamesView: View {
                 Section {
                     if let m = state.maker { maker(m) }
                     else { Note("This hub can't make new games yet. It updates by itself when no game is on.") }
+                    Button("New multi-round game") {
+                        match = MatchDraft(games: state.games, players: state.game.players)
+                        if match == nil { session.alert = "A multi-round game needs at least two boards in the list, one for each round." }
+                    }
+                    .buttonStyle(.chunky()).padding(.vertical, 4)
+                    Note("Everyone hosts a round, and the scores carry on.")
                 }
                 .listRowBackground(t.plum)
                 Section {
@@ -62,6 +69,7 @@ struct GamesView: View {
             GamePreview(info: g, audio: state.audio, playable: !playing) { playNext = g }
         }
         .sheet(isPresented: $making) { MakeView(state: state, played: played) }
+        .sheet(item: $match) { NewMatchView(draft: $0, players: state.game.players, playable: !playing, played: played) }
         .sheet(isPresented: $importing) { ImportView(playable: !playing, played: played) }
         // Something changed on the hub (here or on another device): the archive may have, too.
         .onChange(of: state.games) { if archived != nil { Task { await loadArchived() } } }
@@ -91,7 +99,7 @@ struct GamesView: View {
                     }
                     Note(g.summary)
                     HStack(spacing: 6) {
-                        if g.id == state.game.id { Tag(text: "on the TV") }
+                        if g.id == state.game.match?.id ?? state.game.id { Tag(text: "on the TV") }
                         if let d = g.playedAt { Tag(text: "played \(d.formatted(.dateTime.month(.abbreviated).day()))") }
                         if g.hasSources { Tag(text: "sources") }
                         if state.audio.voice != nil, let a = state.audio.games[g.id]?.tag { Tag(text: a) }
@@ -169,7 +177,8 @@ struct GamesView: View {
     }
 
     private func play(_ g: GameInfo) {
-        ask = Ask(title: "Put \"\(g.title)\" on the TV?", message: "Scores reset.", button: "Play") {
+        ask = Ask(title: g.nextRound.map { "Go on with round \($0)?" } ?? "Put \"\(g.title)\" on the TV?",
+                  message: g.nextRound == nil ? "Scores reset." : "The scores so far are kept.", button: "Play") {
             Task { if await session.send(.load(g.id)) { played() } }
         }
     }
@@ -209,7 +218,8 @@ private struct GamePreview: View {
                 Section {
                     Text(info.title).font(.lilita(22)).foregroundStyle(t.gold)
                     Note(info.summary)
-                    Note("Answers are shown: keep this screen from the players.")
+                    if info.rounds == nil { Note("Answers are shown: keep this screen from the players.") }
+                    else { Note("The scores carry on from round to round. Where no host is named, the players take turns.") }
                     if audio.voice != nil, let a = audio.games[info.id] { Note(a.text) }
                     if let problem { Note(problem, bad: true) }
                     if game == nil, problem == nil { ProgressView() }
@@ -220,6 +230,17 @@ private struct GamePreview: View {
                         ForEach(warnings, id: \.self) { Text($0).font(.nunito(14)) }
                     } header: { Text("Problems in this game") } footer: {
                         Note("Ask your AI to \"fix the problems in this game\" (it can read this list too).")
+                    }
+                    .listRowBackground(t.plum)
+                }
+                if let rounds = info.rounds {
+                    Section("Rounds") {
+                        ForEach(rounds.indices, id: \.self) { i in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("\(i + 1). \(rounds[i].title ?? "Its board is gone")").font(.nunito(16, bold: true))
+                                if !["", "none"].contains(rounds[i].host.lowercased()) { Note("\(rounds[i].host) hosts") }
+                            }
+                        }
                     }
                     .listRowBackground(t.plum)
                 }
