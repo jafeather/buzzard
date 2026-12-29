@@ -51,7 +51,9 @@ public struct MatchState: Decodable, Equatable, Sendable {
 }
 
 /// A new multi-round game being put together from boards in the library.
-public struct MatchDraft: Equatable, Sendable {
+public struct MatchDraft: Equatable, Sendable, Identifiable {
+    public let id = UUID()
+
     public struct Round: Equatable, Sendable {
         public var game: String
         /// A player's name, "none" (somebody without a buzzer), or empty: the players take turns.

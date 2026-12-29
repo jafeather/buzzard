@@ -12,7 +12,6 @@ struct GamesView: View {
     @State private var importing = false
     @State private var making = false
     @State private var match: MatchDraft?          // a new multi-round game being put together
-    @State private var joining = false
     @State private var ask: Ask?
     @State private var keeping: [String: Double] = [:]      // copies being made: how far along
     @State private var changed: Set<String> = []            // kept here, but different on the hub now
@@ -32,8 +31,7 @@ struct GamesView: View {
                     else { Note("This hub can't make new games yet. It updates by itself when no game is on.") }
                     Button("New multi-round game") {
                         match = MatchDraft(games: state.games, players: state.game.players)
-                        if match != nil { joining = true }
-                        else { session.alert = "A multi-round game needs at least two boards in the list, one for each round." }
+                        if match == nil { session.alert = "A multi-round game needs at least two boards in the list, one for each round." }
                     }
                     .buttonStyle(.chunky()).padding(.vertical, 4)
                     Note("Everyone hosts a round, and the scores carry on.")
@@ -71,9 +69,7 @@ struct GamesView: View {
             GamePreview(info: g, audio: state.audio, playable: !playing) { playNext = g }
         }
         .sheet(isPresented: $making) { MakeView(state: state, played: played) }
-        .sheet(isPresented: $joining) {
-            if let match { NewMatchView(draft: match, players: state.game.players, playable: !playing, played: played) }
-        }
+        .sheet(item: $match) { NewMatchView(draft: $0, players: state.game.players, playable: !playing, played: played) }
         .sheet(isPresented: $importing) { ImportView(playable: !playing, played: played) }
         // Something changed on the hub (here or on another device): the archive may have, too.
         .onChange(of: state.games) { if archived != nil { Task { await loadArchived() } } }
