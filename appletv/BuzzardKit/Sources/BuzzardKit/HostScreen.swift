@@ -43,9 +43,9 @@ public struct HostScreen: Equatable, Sendable {
             phase = !g.started ? "Quiz ladder" : g.phase == .done ? "Climb over"
                 : "Question \(l.level) of \(l.levels) · for \(Money.format(l.prize))"
         } else {
-            phase = Self.names[g.phase] ?? "Board"
+            phase = g.match.flatMap { g.phase == .done ? $0.overText : nil } ?? Self.names[g.phase] ?? "Board"
         }
-        if let m = g.message, !m.isEmpty { message = m }
+        if !g.headline.isEmpty { message = g.headline }
         else if l != nil, let p = g.players.first(where: \.joined) { message = "\(p.name) is in the hot seat" }
         else if l != nil { message = "Who's in the hot seat?" }
         else if !g.started { message = g.title }

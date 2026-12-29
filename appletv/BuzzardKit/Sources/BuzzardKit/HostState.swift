@@ -91,9 +91,22 @@ public struct GameInfo: Decodable, Equatable, Sendable, Identifiable {
     public var playedAt: Date?
     /// When the hub archives it by itself; nil = it doesn't (never played, starred, restored or archived).
     public var archivesAt: Date?
+    /// A multi-round game's rounds; nil for any other game.
+    public var rounds: [Round]?
+    /// The round it goes on with, when it was left between two rounds.
+    public var nextRound: Int?
+
+    public struct Round: Decodable, Equatable, Sendable {
+        public var gameID: String
+        public var host: String             // a name, a button color, "none", or empty: the players take turns
+        public var title: String?           // nil: its board is gone
+
+        enum CodingKeys: String, CodingKey { case host, title, gameID = "game_id" }
+    }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, categories, levels, clues, audience, difficulty, builtin, starred, archived
+        case id, title, categories, levels, clues, audience, difficulty, builtin, starred, archived, rounds
+        case nextRound = "next_round"
         case gameType = "game_type", madeBy = "made_by", hasSources = "has_sources"
         case playedAt = "played_at", archivesAt = "archives_at"
     }
@@ -115,12 +128,15 @@ public struct GameInfo: Decodable, Equatable, Sendable, Identifiable {
         hasSources = (try? c.decode(Bool.self, forKey: .hasSources)) ?? false
         playedAt = (try? c.decode(Double.self, forKey: .playedAt)).map(Date.init(timeIntervalSince1970:))
         archivesAt = (try? c.decode(Double.self, forKey: .archivesAt)).map(Date.init(timeIntervalSince1970:))
+        rounds = try? c.decode([Round].self, forKey: .rounds)
+        nextRound = try? c.decode(Int.self, forKey: .nextRound)
     }
 
     /// "ages 8 and up · mixed · Quiz ladder · 15 levels · 30 questions · built-in"
     public var summary: String {
-        let size = gameType == "ladder" ? "Quiz ladder · \(levels ?? 15) levels · \(clues) questions"
-            : "\(categories.count) categories · \(clues) clues"
+        let size = rounds.map { "Multi-round game · \($0.count) rounds" + (nextRound.map { " · goes on with round \($0)" } ?? "") }
+            ?? (gameType == "ladder" ? "Quiz ladder · \(levels ?? 15) levels · \(clues) questions"
+            : "\(categories.count) categories · \(clues) clues")
         return [audience, difficulty, size, madeBy.isEmpty ? "" : "by \(madeBy)", builtin ? "built-in" : ""]
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }

@@ -21,7 +21,7 @@ struct PlayersPanel: View {
                     NameField(player: p)
                     trailing(p)
                 }
-                .opacity(game.started && !p.playing ? 0.45 : 1)
+                .opacity(game.started && !p.playing && !p.hosting ? 0.45 : 1)
             }
         }
         .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
@@ -36,13 +36,17 @@ struct PlayersPanel: View {
         if game.ladder != nil {
             return game.started ? nil : "One player at a time: they press their button, or tap Hot seat. Nobody seated: you can still play, but it isn't saved."
         }
-        if game.started { return game.players.contains { !$0.playing } ? "Players marked \"out\" sit this game out." : nil }
+        if game.started { return game.players.contains { !$0.playing && !$0.hosting } ? "Players marked \"out\" sit this game out." : nil }
         return game.players.contains(where: \.joined) ? "Only checked-in players play. Players press their button to join, or tap In or Out."
             : "Players press their button on the title screen to join. If nobody does, everyone plays."
     }
 
     @ViewBuilder private func trailing(_ p: Player) -> some View {
-        if !game.started {
+        if p.hosting {
+            Tag(text: "hosting")
+            score(p)
+        } else if !game.started {
+            if game.match != nil { score(p) }
             let title = game.ladder != nil ? (p.joined ? "Hot seat ✓" : "Hot seat") : p.joined ? "In ✓" : "Out"
             Button(title) { session.act(.join(p.id, !p.joined)) }
                 .buttonStyle(.chunky(p.joined ? .right : .plain, small: true, fill: false))
@@ -50,8 +54,7 @@ struct PlayersPanel: View {
         } else if !p.playing {
             Text(game.ladder == nil ? "out" : "").foregroundStyle(t.muted)
         } else {
-            Text(Money.format(p.score)).font(.nunito(17, bold: true)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                .accessibilityIdentifier("score-\(p.id)")
+            score(p)
             if game.ladder == nil {
                 Button("−") { session.act(.adjust(p.id, -100)) }
                     .buttonStyle(.chunky(small: true, fill: false)).accessibilityLabel("Take 100 from \(p.name)")
@@ -59,6 +62,11 @@ struct PlayersPanel: View {
                     .buttonStyle(.chunky(small: true, fill: false)).accessibilityLabel("Give \(p.name) 100")
             }
         }
+    }
+
+    private func score(_ p: Player) -> some View {
+        Text(Money.format(p.score)).font(.nunito(17, bold: true)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            .accessibilityIdentifier("score-\(p.id)")
     }
 
     // MARK: pictures

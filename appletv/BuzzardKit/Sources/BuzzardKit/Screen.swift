@@ -56,8 +56,9 @@ public enum Screen: Equatable, Sendable {
             return .finalClue(category: g.final?.category ?? "", text: g.final?.clue ?? "", timer: timer, seconds: g.final?.timerS ?? 0,
                               deadline: timer == .running ? g.deadline.map { Date(timeIntervalSince1970: $0) } : nil)
         case .done:
-            // Everyone who played, even if they were wrong on the last clue (excluded).
-            let playing = g.players.filter(\.playing)
+            // Everyone who played, even if they were wrong on the last clue (excluded); in a
+            // multi-round game also this round's host and whoever played before.
+            let playing = g.players.filter { $0.playing || $0.standing }
             let standings = playing.sorted { $0.score > $1.score }
             return .done(standings: standings, winners: playing.filter { g.leaders.contains($0.id) },
                          finalResponse: g.final?.response)

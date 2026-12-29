@@ -39,6 +39,12 @@ LADDER = {"game_type": "ladder", "title": "Fixture Climb", "levels": 10, "questi
     *({"level": n, "question": f"Fixture question {n}?", "correct": f"Right {n}",
        "wrong": [f"Wrong {n}a", f"Wrong {n}b", f"Wrong {n}c"]} for n in range(3, 11))]}
 
+BOARD_2 = {"title": "Fixture Food", "daily_doubles": 0, "categories": [
+    {"name": "Fruit", "clues": [{"value": 200, "clue": "A long yellow one", "response": "What is a banana?"}]}]}
+
+MATCH = {"game_type": "match", "title": "Family Night", "finals": "last",
+         "rounds": [{"game_id": "fixture-food", "host": "Dad"}, {"game_id": "fixture-night"}]}
+
 NS = 1_000_000_000
 
 
@@ -117,6 +123,7 @@ async def run(out: str) -> None:
     dump("done")
     await quiz_ladder(dump)
     await buzzes(dump)
+    await multi_round(dump)
     print(f"wrote {n} fixtures to {out}")
 
 
@@ -144,6 +151,26 @@ async def buzzes(dump) -> None:
     await hub.handle_press("R", 21 * NS + 84_000_000)
     await hub.handle_press("Y", 21 * NS + 310_000_000)
     dump("buzz-times")
+
+
+async def multi_round(dump) -> None:
+    """A round's title screen with its host, that round played and over, and the next one's title screen."""
+    await hub.do("end")
+    storage.save(BOARD_2, "fixture-food", overwrite=True)
+    storage.save(MATCH, "family-night", overwrite=True)
+    await hub.do("load", game_id="family-night")
+    for p in ("green", "blue"):
+        await hub.do("join", player=p)
+    dump("match-title")
+    await hub.do("select", category=0, clue=0)
+    dump("match-reading")
+    await hub.do("open")
+    await hub.handle_press("G", 30 * NS)
+    await hub.do("correct")
+    await hub.do("board")
+    dump("match-round-over")
+    await hub.do("next_round")
+    dump("match-title-2")
 
 
 async def quiz_ladder(dump) -> None:

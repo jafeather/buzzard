@@ -70,10 +70,12 @@ public struct GameState: Decodable, Equatable, Sendable {
     public var ladder: LadderState?
     /// The automatic catch-up handicap's settings; nil in a quiz ladder (no buzzing).
     public var catchUp: CatchUp?
+    /// The multi-round game this board is a round of, or nil.
+    public var match: MatchState?
 
     enum CodingKeys: String, CodingKey {
         case title, started, phase, categories, current, clue, players, picker, winner, wager, deadline
-        case final, leaders, event, message, settings, ring, read, ladder
+        case final, leaders, event, message, settings, ring, read, ladder, match
         case id = "game_id"
         case opensAt = "opens_at"
         case answerShown = "answer_shown"
@@ -105,9 +107,18 @@ public struct GameState: Decodable, Equatable, Sendable {
         opensAt = try? c.decode(Double.self, forKey: .opensAt)
         ladder = try? c.decode(LadderState.self, forKey: .ladder)
         catchUp = try? c.decode(CatchUp.self, forKey: .catchUp)
+        match = try? c.decode(MatchState.self, forKey: .match)
     }
 
     public func player(_ id: String?) -> Player? { players.first { $0.id == id } }
+
+    /// `message`. Between two rounds without its "Round 1 is over.", which the screens say themselves.
+    var headline: String {
+        let m = message ?? ""
+        guard phase == .done, match?.last == false,
+              let r = m.range(of: #"^Round \d+ is over\. "#, options: .regularExpression) else { return m }
+        return String(m[r.upperBound...])
+    }
 }
 
 /// Game phases. Unknown phases (from a newer hub) decode as `.unknown` and show the board.
@@ -239,9 +250,13 @@ public struct Player: Decodable, Equatable, Sendable, Identifiable {
     public var maxWager: Int
     /// When they buzzed on this clue; nil when they didn't (or on an older hub).
     public var buzz: Buzz?
+    /// Multi-round games: hosts this round, so isn't `playing`, but their score still counts.
+    public var hosting: Bool
+    /// Multi-round games: has a score in this game, playing this round or not.
+    public var standing: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, name, color, score, joined, playing, excluded, avatar, buzz, catchUpMs = "catch_up_ms"
+        case id, name, color, score, joined, playing, excluded, avatar, buzz, hosting, standing, catchUpMs = "catch_up_ms"
         case handicapMs = "handicap_ms", maxWager = "max_wager"
     }
 
@@ -259,6 +274,8 @@ public struct Player: Decodable, Equatable, Sendable, Identifiable {
         handicapMs = (try? c.decode(Int.self, forKey: .handicapMs)) ?? 0
         maxWager = (try? c.decode(Int.self, forKey: .maxWager)) ?? 0
         buzz = try? c.decode(Buzz.self, forKey: .buzz)
+        hosting = (try? c.decode(Bool.self, forKey: .hosting)) ?? false
+        standing = (try? c.decode(Bool.self, forKey: .standing)) ?? false
     }
 }
 

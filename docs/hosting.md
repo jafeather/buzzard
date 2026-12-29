@@ -38,8 +38,8 @@ take turns). An AI assistant can write the boards and set it up too ([mcp.md](mc
 - Stop between two rounds and go on another day: the scores are kept, and **Play** goes on with the next round.
 - Cut off in the middle of a round? The TV comes back at the start of that round. **Resume game** on the host page goes on where it was.
 
-The iPhone, iPad and Apple TV apps can play the rounds, but don't show whose turn it is to host, or have a button for the
-next round yet: use the host button or the host page for that.
+The Buzzard app for iPhone and iPad does all of this too: **Games → New multi-round game**, and the round's host and **Next** on the
+Play tab. The Apple TV app shows the round, its host and the scores so far. Playing on an iPad without a hub has single boards only.
 
 ## Resuming a game that was cut off
 

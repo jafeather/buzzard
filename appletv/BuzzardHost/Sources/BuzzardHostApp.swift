@@ -219,6 +219,11 @@ struct HostView: View {
                     .safeAreaInset(edge: .top, spacing: 0) {
                         if !session.connected { ReconnectBar(session: session, leave: leave) }
                     }
+            } else if let m = session.state?.game.match, let round = m.handOver, session.handedOver != round {
+                HandOverView(match: m) { session.handedOver = round }
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if !session.connected { ReconnectBar(session: session, leave: leave) }
+                    }
             } else if let state = session.state {
                 TabView(selection: $tab) {
                     PlayView(state: state, chooseGame: { tab = .games }, showGame: { tab = .play; couch = true })

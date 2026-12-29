@@ -186,6 +186,7 @@ private struct CouchBar: View {
         case .title:
             HStack(spacing: 12) {
                 Button("Start the game") { session.act(.start) }.buttonStyle(.chunky(.go))
+                if let m = g.match { RoundHostPicker(game: g, match: m, nobody: "Nobody, all play").fixedSize() }
                 Button("Choose a game", action: chooseGame).buttonStyle(.chunky())
                 if state.audio.available {
                     HubToggle(title: "Read aloud", value: g.settings.readAloud) { await session.send(.settings("read_aloud", .bool($0))) }
@@ -252,9 +253,11 @@ private struct CouchBar: View {
             Button(title) { session.act(.next) }.buttonStyle(.chunky(.go)).frame(maxWidth: 420)
         case .wait:
             line(g.message ?? "")
+        case let .roundOver(m):
+            NextRoundButton(match: m).frame(maxWidth: 520)
         case .done:
             HStack(spacing: 12) {
-                Button("Play it again") { session.act(.load(g.id)) }.buttonStyle(.chunky())
+                Button("Play it again") { session.act(.load(g.match?.id ?? g.id)) }.buttonStyle(.chunky())
                 Button("Choose another game", action: chooseGame).buttonStyle(.chunky(.gold))
             }
         }
@@ -393,4 +396,5 @@ private struct PlayerButton: View {
 #Preview("Daily Double") { couchPreview("daily-double") }
 #Preview("Final wagers") { couchPreview("final-wager") }
 #Preview("Quiz ladder") { couchPreview("ladder-selected") }
+#Preview("Round over") { couchPreview("match-round-over") }
 #endif

@@ -150,6 +150,92 @@ final class HostFlowTests: XCTestCase {
         try act(["action": "load", "game_id": "family-starter"])
     }
 
+    /// Puts one together in the Games tab. Which boards it starts with is tested in BuzzardKit.
+    func testMakeAMultiRoundGame() throws {
+        app.launch()
+        connected()
+        openTab("Games")
+        tap("New multi-round game")
+        let name = app.textFields["match-title"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        let title = "Test Match \(Int.random(in: 1000...9999))"
+        name.tap(); name.typeText(title + "\n")
+        app.segmentedControls.buttons["2"].tap()
+        shot("match-new")
+        let save = app.buttons["Save"]
+        scrollTo(save)
+        save.tap()
+        let play = app.buttons["Play \(title)"]
+        _ = play.waitForExistence(timeout: 10)
+        scrollTo(play)
+        XCTAssertTrue(play.exists)
+        shot("match-in-games")
+        let made = try XCTUnwrap((try get("api/state")["games"] as? [[String: Any]])?.first { $0["title"] as? String == title })
+        XCTAssertEqual((made["rounds"] as? [[String: Any]])?.count, 2)
+    }
+
+    /// Three rounds of one clue each: two hosted from here, with the phone handed over, and one played on this screen.
+    func testPlayAMultiRoundGame() throws {
+        let boards = try ["One", "Two", "Three"].map { n -> String in
+            let game: [String: Any] = ["title": "Match Board \(n)", "daily_doubles": 0, "categories": [["name": "Space", "clues": [
+                ["value": 200, "clue": "The planet we live on", "response": "What is Earth?"]]]]]
+            let made = try JSONSerialization.jsonObject(with: request("api/games", post: ["game": game])) as? [String: Any]
+            return try XCTUnwrap(made?["game_id"] as? String)
+        }
+        for p in ["R", "G", "B", "Y"] { try act(["action": "leave", "player": p]) }
+        let match: [String: Any] = ["game_type": "match", "title": "Test Match Night", "rounds": [
+            ["game_id": boards[0], "host": "red"], ["game_id": boards[1], "host": "green"], ["game_id": boards[2], "host": "none"]]]
+        _ = try request("api/games", post: ["game": match, "load": true])
+        let green = try XCTUnwrap((try game()["players"] as? [[String: Any]])?[1]["name"] as? String)
+        app.launch()
+        connected()
+        XCTAssertEqual(try hosting(), "R")
+        tap("round-host"); tap(green)                           // green instead: the two swap
+        let end = Date().addingTimeInterval(10)
+        while try hosting() != "G", Date() < end { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertEqual(try hosting(), "G")
+        shot("match-title")
+
+        tap("Start the game")
+        scrollTo(app.buttons["cell-0-0"]); tap("cell-0-0")
+        tap("Open buzzing")
+        try waitForPhase(["open"])
+        try press("R")
+        tap("Correct"); tap("Back to board")
+        try waitForPhase(["done"])
+        XCTAssertTrue(app.buttons["next-round"].waitForExistence(timeout: 10))
+        shot("match-round-over")
+
+        tap("next-round")
+        XCTAssertTrue(app.buttons["hand-over"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Start the game"].exists)     // covered until red has the phone
+        XCTAssertEqual(try hosting(), "R")
+        shot("match-hand-over")
+        tap("hand-over")
+
+        let show = app.buttons["Show the game here"].firstMatch
+        _ = show.waitForExistence(timeout: 10)
+        scrollTo(show)
+        show.tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 10))
+        shot("couch-match-title")
+        tap("Start the game")
+        tap("board-0-0"); tap("Open buzzing")
+        try waitForPhase(["open"])
+        try press("B")
+        tap("Check the answer"); tap("Got it"); tap("Back to the board")
+        XCTAssertTrue(app.buttons["next-round"].waitForExistence(timeout: 10))
+        shot("couch-match-round-over")
+        tap("next-round")
+        XCTAssertTrue(app.buttons["Start the game"].waitForExistence(timeout: 10))
+        let m = try XCTUnwrap(try game()["match"] as? [String: Any])
+        XCTAssertEqual(m["round"] as? Int, 3)
+        XCTAssertEqual((try game()["players"] as? [[String: Any]])?.map { $0["score"] as? Int }, [200, 0, 200, 0])
+        shot("couch-match-last-title")
+        try act(["action": "load", "game_id": "family-starter"])
+    }
+
     func testHostAQuizLadder() throws {
         try act(["action": "load", "game_id": "family-quiz-ladder"])
         try press("G")
@@ -706,6 +792,11 @@ final class HostFlowTests: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["SHOTS_DIR"], !dir.isEmpty {
             try? s.pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(name).png"))
         }
+    }
+
+    /// Who hosts this round of a multi-round game.
+    private func hosting() throws -> String? {
+        ((try game()["match"] as? [String: Any])?["host"] as? [String: Any])?["player"] as? String
     }
 
     private func unfinished() throws -> [[String: Any]] { try get("api/state")["unfinished"] as? [[String: Any]] ?? [] }

@@ -15,6 +15,8 @@ final class HostSession {
     private(set) var policy = ReconnectPolicy()
     /// What the hub said no to, shown as an alert.
     var alert: String?
+    /// The round and host this device was last handed over for (`MatchState.handOver`).
+    var handedOver: String?
     let art = ThemeArt()
     /// The game's sounds and voice, while this device shows the game (CouchView).
     let sound = CouchSound()
