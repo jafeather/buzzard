@@ -37,6 +37,7 @@ struct RootView: View {
     @State private var mode: PlayMode?
     @State private var session: HostSession?
     @State private var store: LocalStore
+    @State private var intro = IntroView.shouldPlay
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -93,6 +94,10 @@ struct RootView: View {
             } else {
                 ModeView()
             }
+        }
+        .accessibilityHidden(intro)
+        .overlay {
+            if intro { IntroView(timeline: .short, gameRunning: session?.gameRunning == true) { intro = false } }
         }
         .environment(\.changeMode, { change($0) })
         .environment(\.localStore, store)

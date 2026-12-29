@@ -58,11 +58,15 @@ final class SoundBank: @unchecked Sendable {
         lock.lock()
         if let b = buffers[key] { lock.unlock(); return b }
         lock.unlock()
-        guard let samples = Sounds.render(type, player: player, theme: theme),
-              let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return nil }
+        guard let samples = Sounds.render(type, player: player, theme: theme), let b = pcm(samples) else { return nil }
+        lock.lock(); buffers[key] = b; lock.unlock()
+        return b
+    }
+
+    private func pcm(_ samples: [Float]) -> AVAudioPCMBuffer? {
+        guard let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return nil }
         b.frameLength = b.frameCapacity
         samples.withUnsafeBufferPointer { b.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
-        lock.lock(); buffers[key] = b; lock.unlock()
         return b
     }
 
@@ -70,15 +74,28 @@ final class SoundBank: @unchecked Sendable {
         queue.async {
             guard let b = self.buffer(p.type, p.player, p.theme) else { return }
             log.info("play \(p.theme, privacy: .public) \(p.type, privacy: .public) \(p.player ?? "-", privacy: .public) at \(p.volume)")
-            DispatchQueue.main.async {
-                if !self.engine.isRunning { try? self.engine.start() }
-                let node = self.players[self.next]
-                self.next = (self.next + 1) % self.players.count
-                node.stop()
-                node.volume = p.volume
-                node.scheduleBuffer(b, at: nil)
-                node.play()
-            }
+            DispatchQueue.main.async { self.start(b, volume: p.volume) }
         }
+    }
+
+    /// Main thread.
+    @discardableResult
+    private func start(_ b: AVAudioPCMBuffer, volume: Float) -> AVAudioPlayerNode {
+        if !engine.isRunning { try? engine.start() }
+        let node = players[next]
+        next = (next + 1) % players.count
+        node.stop()
+        node.volume = volume
+        node.scheduleBuffer(b, at: nil)
+        node.play()
+        return node
+    }
+
+    /// Plays the startup intro's music now (`Sounds.intro`, already rendered) and returns what stops it.
+    @MainActor
+    func playIntro(_ samples: [Float], volume: Float) -> () -> Void {
+        guard let b = pcm(samples) else { return {} }
+        let node = start(b, volume: volume)
+        return { node.stop() }
     }
 }

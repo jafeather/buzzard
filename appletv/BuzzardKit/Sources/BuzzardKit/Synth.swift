@@ -66,11 +66,37 @@ public struct Synth: Sendable {
         }
     }
 
+    /// An old console's noise channel, for drums and explosions: a random level kept for `hold`
+    /// samples (more is deeper), fading like `tone`.
+    public mutating func noise(_ start: Double, _ dur: Double, gain: Double, hold: Int = 1) {
+        let first = Int(start * Self.rate), count = max(1, Int(dur * Self.rate))
+        if samples.count < first + count { samples += [Float](repeating: 0, count: first + count - samples.count) }
+        let down = pow(0.0001 / gain, 1 / Double(count))
+        var env = gain, level = 0.0
+        for k in 0..<count {
+            if k % max(1, hold) == 0 { level = rng.next() * 2 - 1 }
+            samples[first + k] += Float(env * level)
+            env *= down
+        }
+    }
+
     /// The finished sound. Overlapping tones can add up past full scale, which the browser
     /// would clip; this scales the whole sound down instead.
     public var output: [Float] {
         let peak = samples.map(abs).max() ?? 0
         return peak > 0.98 ? samples.map { $0 * 0.98 / peak } : samples
+    }
+
+    /// Samples as a 16-bit mono WAV file.
+    public static func wav(_ samples: [Float], volume: Float = 1) -> Data {
+        var d = Data()
+        func put<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        let bytes = UInt32(samples.count * 2), rate = UInt32(Self.rate)
+        d.append(contentsOf: Array("RIFF".utf8)); put(36 + bytes); d.append(contentsOf: Array("WAVEfmt ".utf8))
+        put(UInt32(16)); put(UInt16(1)); put(UInt16(1)); put(rate); put(rate * 2); put(UInt16(2)); put(UInt16(16))
+        d.append(contentsOf: Array("data".utf8)); put(bytes)
+        for s in samples { put(Int16(max(-1, min(1, s * volume)) * 32767)) }
+        return d
     }
 
     /// Band-limited (PolyBLEP) square and sawtooth, like Web Audio's oscillators.

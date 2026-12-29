@@ -9,7 +9,7 @@ let package = Package(
     platforms: [.tvOS(.v17), .iOS(.v17), .macOS(.v14)],
     products: [.library(name: "BuzzardKit", targets: ["BuzzardKit"])],
     targets: [
-        .target(name: "BuzzardKit"),
+        .target(name: "BuzzardKit", resources: [.process("Resources")]),
         .testTarget(name: "BuzzardKitTests", dependencies: ["BuzzardKit"]),
     ]
 )

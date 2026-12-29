@@ -19,6 +19,9 @@ Run `xcodegen` again after adding files or changing `project.yml`.
   screen's view, plus "Every fixture" in `BuzzardTVApp.swift`.
 - **Without a hub:** run with the launch argument `-fixture 03-board` (Debug builds, Simulator).
   `-connect http://localhost:8765` goes straight to a hub without the picker.
+- **The intro:** drawn and timed in BuzzardKit (`Intro.swift`, music in `IntroSound.swift`), shown by
+  `../Shared/IntroView.swift`, with pictures from `../Art/make_intro.py`. Debug builds leave it out with `-fixture` or
+  `-connect`; `-intro YES` or `-intro NO` decides either way.
 - **UI test against a hub:** enters the address with the remote, waits for the game, presses
   Menu and checks the picker is back. Skipped unless an address is given:
 
@@ -32,6 +35,8 @@ Run `xcodegen` again after adding files or changing `project.yml`.
 
 ## Using it
 
+- Each start opens with a 7-second intro like a 16-bit console's, while the app connects to the hub behind it. Any
+  button skips it, and it ends at once if a game is on. It doesn't play with Reduce Motion on (Settings → Accessibility).
 - First launch: the hubs Bonjour finds (`_buzzard._tcp`; the HTTPS name is used when the hub
   has one and answers there), or **Enter address**: `buzzard.local`, an IP (both http), or a full name (https).
 - The choice is remembered. **Menu** on the game goes back to the picker (it asks first while

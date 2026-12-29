@@ -16,6 +16,7 @@ struct BuzzardTVApp: App {
 /// The hub picker until a hub is chosen, then the game. Menu on the game goes back to the picker.
 struct RootView: View {
     @State private var session: HubSession?
+    @State private var intro = IntroView.shouldPlay
 
     init() {
         #if DEBUG
@@ -42,6 +43,12 @@ struct RootView: View {
             } else {
                 HubPickerView { choose($0) }
             }
+        }
+        // The hub connects behind the intro. Disabled, so the remote's buttons go to the intro.
+        .disabled(intro)
+        .accessibilityHidden(intro)
+        .overlay {
+            if intro { IntroView(timeline: .full, gameRunning: session?.gameRunning == true) { intro = false } }
         }
         .environment(\.colors, ThemeColors(session?.frame?.palette ?? .classic))
         .environment(\.art, session?.art)
