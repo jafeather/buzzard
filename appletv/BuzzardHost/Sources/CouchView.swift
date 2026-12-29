@@ -186,7 +186,7 @@ private struct CouchBar: View {
         case .title:
             HStack(spacing: 12) {
                 Button("Start the game") { session.act(.start) }.buttonStyle(.chunky(.go))
-                if let m = g.match { RoundHostPicker(game: g, match: m, nobody: "Nobody, all play").fixedSize() }
+                if let m = g.match { RoundHostPicker(game: g, match: m, nobody: "Nobody").fixedSize() }
                 Button("Choose a game", action: chooseGame).buttonStyle(.chunky())
                 if state.audio.available {
                     HubToggle(title: "Read aloud", value: g.settings.readAloud) { await session.send(.settings("read_aloud", .bool($0))) }

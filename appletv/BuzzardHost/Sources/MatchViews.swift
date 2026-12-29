@@ -39,7 +39,7 @@ struct NextRoundButton: View {
     @Environment(HostSession.self) private var session
 
     var body: some View {
-        Button("Next: round \(match.round + 1)" + (match.nextHost.map { ", \($0.text)" } ?? "")) { session.act(.nextRound) }
+        Button("Next: round \(match.round + 1)" + (match.nextHost.map { $0.name.isEmpty ? "" : ", \($0.text)" } ?? "")) { session.act(.nextRound) }
             .buttonStyle(.chunky(.go)).accessibilityIdentifier("next-round")
     }
 }

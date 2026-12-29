@@ -33,7 +33,7 @@ clues read aloud, and nobody has to host:
   another phone: this screen follows along.
 - Daily Double and final wagers are tapped in. For the final, pass the iPad around.
 - In a [multi-round game](../../docs/hosting.md#multi-round-games-everyone-hosts-a-round) the title screen's bar also has who hosts
-  the round, or **Nobody, all play**, and **Next** goes on to the next round.
+  the round, or **Nobody** (then all four can play), and **Next** goes on to the next round.
 - The speaker button silences this device, for when a TV is on too.
 
 What a tap does and what the bar offers is in BuzzardKit (`Couch.swift`), with tests. Taps go through the
